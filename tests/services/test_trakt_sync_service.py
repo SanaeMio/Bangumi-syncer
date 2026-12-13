@@ -814,17 +814,19 @@ class TestTraktMovieHistoryToCustomItem:
             assert result is not None
             assert "2024-08-20" in result.release_date
 
-    def test_movie_ori_title_uses_trakt_english_title(self):
-        """电影转换时 ori_title 填入 Trakt 英文标题"""
+    def test_movie_title_prefers_original_title(self):
+        """本地无映射时 title 用条目原名，ori_title 用中文译名"""
         service = _make_service()
         item = _make_movie_item(
             title="Kamen Rider ZEZTZ", original_title="仮面ライダーゼッツ"
         )
+        item.movie["zh_title"] = "假面骑士 ZEZTZ"
         with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
-            mock_bd.get_title_by_tmdb_id.return_value = "标题"
+            mock_bd.get_title_by_tmdb_id.return_value = None
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
-            assert result.ori_title == "Kamen Rider ZEZTZ"
+            assert result.title == "仮面ライダーゼッツ"
+            assert result.ori_title == "假面骑士 ZEZTZ"
 
 
 class TestTraktPreconvertFailure:

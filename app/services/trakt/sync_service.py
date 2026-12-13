@@ -273,6 +273,10 @@ class TraktSyncService:
                     need_details = True
             elif item.type == "movie" and item.movie:
                 trakt_id = item.movie.get("ids", {}).get("trakt")
+                # 观看记录不带上映日期，需要详情端点补齐 released；
+                # 该需求与类型过滤开关无关，避免关闭过滤后反而取不到日期
+                if not item.movie.get("released"):
+                    need_details = True
             if not trakt_id:
                 continue
             tid = str(trakt_id)
@@ -311,24 +315,39 @@ class TraktSyncService:
         sync_filter_enabled: bool,
         show_original_titles: dict[str, str],
         show_genres: dict[str, list[str]],
+        pending_items: list[TraktHistoryItem] | None = None,
     ) -> None:
         """第二阶段：并发获取详情（Semaphore 控制并发避免触发速率限制）。
 
-        将结果写入 show_original_titles 与 show_genres。
+        将结果写入 show_original_titles 与 show_genres；电影详情里的
+        released 回填到观看记录，供转换层作为 release_date 使用。
         """
         if not fetch_tasks:
             return
         sem = asyncio.Semaphore(5)
+        movie_payloads: dict[str, list[dict]] = {}
+        show_payloads: dict[str, list[dict]] = {}
+        for item in pending_items or []:
+            if item.type == "movie" and item.movie:
+                ids = item.movie.get("ids") or {}
+                tid = str(ids.get("trakt") or "")
+                if tid:
+                    movie_payloads.setdefault(tid, []).append(item.movie)
+            elif item.type == "episode" and item.show:
+                ids = item.show.get("ids") or {}
+                tid = str(ids.get("trakt") or "")
+                if tid:
+                    show_payloads.setdefault(tid, []).append(item.show)
 
         async def _fetch_one(
             tid: str, item_type: str, trakt_id_int: int
-        ) -> tuple[str, dict | None]:
+        ) -> tuple[str, str, dict | None]:
             async with sem:
                 if item_type == "episode":
                     resp = await client.get_show_info(tid)
                 else:
                     resp = await client.get_movie_info(trakt_id_int)
-                return tid, resp
+                return tid, item_type, resp
 
         results = await asyncio.gather(
             *[_fetch_one(t, it, tid_int) for t, it, tid_int in fetch_tasks],
@@ -341,13 +360,23 @@ class TraktSyncService:
                     raise result
                 logger.debug(f"获取 Trakt 详情失败: {result}")
                 continue
-            tid, resp = result
+            tid, item_type, resp = result
             if resp:
                 ot = resp.get("original_title")
                 if ot:
                     show_original_titles[tid] = ot
                 if sync_filter_enabled:
                     show_genres[tid] = resp.get("genres", [])
+                if item_type == "movie":
+                    for movie in movie_payloads.get(tid, []):
+                        if resp.get("released") and not movie.get("released"):
+                            movie["released"] = str(resp["released"])[:10]
+                        if resp.get("language") and not movie.get("language"):
+                            movie["language"] = str(resp["language"])
+                elif item_type == "episode":
+                    for show in show_payloads.get(tid, []):
+                        if resp.get("language") and not show.get("language"):
+                            show["language"] = str(resp["language"])
 
     def _apply_genre_filter(
         self,
@@ -450,6 +479,104 @@ class TraktSyncService:
             return (str(show_id), int(season), int(number))
         except (TypeError, ValueError):
             return None
+
+    def _collect_translation_tasks(
+        self, pending_items: list[TraktHistoryItem]
+    ) -> list[tuple[str, str, int | str]]:
+        """收集需要补齐原名与中文译名的条目，按媒体与 Trakt ID 去重。
+
+        观看记录只带英文标题，部分 Bangumi 条目没有英文别名。本地已有
+        标题（bangumi-data TMDB 映射、payload 的原名与中文译名）时跳过，
+        与剧集整季取数的触发方式一致。
+        """
+        tasks: list[tuple[str, str, int | str]] = []
+        seen: set[tuple[str, str]] = set()
+        for item in pending_items:
+            if item.type == "movie" and item.movie:
+                media, payload = "movies", item.movie
+                key_prefix = "movie/"
+                season = None
+            elif item.type == "episode" and item.show:
+                media, payload = "shows", item.show
+                key_prefix = "tv/"
+                season = (item.episode or {}).get("season")
+            else:
+                continue
+            if payload.get("original_title") and payload.get("zh_title"):
+                continue
+            ids = payload.get("ids") or {}
+            trakt_id = ids.get("trakt")
+            tmdb_id = ids.get("tmdb")
+            if not trakt_id:
+                continue
+            if tmdb_id and bangumi_data.get_title_by_tmdb_id(
+                f"{key_prefix}{tmdb_id}", season=season
+            ):
+                continue
+            tid = str(trakt_id)
+            key = (media, tid)
+            if key in seen:
+                continue
+            seen.add(key)
+            tasks.append((media, tid, trakt_id))
+        return tasks
+
+    async def _fetch_translations_batch(
+        self,
+        tasks: list[tuple[str, str, int | str]],
+        client: TraktClient,
+        pending_items: list[TraktHistoryItem],
+    ) -> None:
+        """并发获取翻译标题并回填到观看记录。
+
+        一次请求取回全部语言：``language`` 指明的原语言作为原名回填到
+        ``original_title``，``zh`` 作为中文译名回填到 ``zh_title``。
+        两种标题经既有 title / ori_title 通道参与搜索。
+        """
+        if not tasks:
+            return
+        sem = asyncio.Semaphore(5)
+        payloads: dict[tuple[str, str], list[dict]] = {}
+        for item in pending_items:
+            if item.type == "movie" and item.movie:
+                media, payload = "movies", item.movie
+            elif item.type == "episode" and item.show:
+                media, payload = "shows", item.show
+            else:
+                continue
+            ids = payload.get("ids") or {}
+            tid = str(ids.get("trakt") or "")
+            if tid:
+                payloads.setdefault((media, tid), []).append(payload)
+
+        async def _fetch_one(media: str, tid: str, trakt_id: int | str):
+            async with sem:
+                return media, tid, await client.get_translations(media, trakt_id)
+
+        results = await asyncio.gather(
+            *[_fetch_one(m, t, i) for m, t, i in tasks],
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, Exception):
+                if isinstance(result, TraktAuthError):
+                    # 401：token 失效，向上传播触发整体刷新重试
+                    raise result
+                logger.debug(f"获取 Trakt 翻译标题失败: {result}")
+                continue
+            media, tid, titles = result
+            if not titles:
+                continue
+            for payload in payloads.get((media, tid), []):
+                original_lang = payload.get("language")
+                original_title = (
+                    titles.get(original_lang) if original_lang else None
+                ) or titles.get("en")
+                if original_title and not payload.get("original_title"):
+                    payload["original_title"] = original_title
+                zh_title = titles.get("zh")
+                if zh_title and not payload.get("zh_title"):
+                    payload["zh_title"] = zh_title
 
     def _collect_season_air_date_tasks(
         self,
@@ -731,6 +858,13 @@ class TraktSyncService:
                 sync_filter_enabled,
                 show_original_titles,
                 show_genres,
+                pending_items,
+            )
+
+            # 翻译标题：观看记录只有英文标题时按 Bangumi 原名与中文译名补齐
+            translation_tasks = self._collect_translation_tasks(pending_items)
+            await self._fetch_translations_batch(
+                translation_tasks, client, pending_items
             )
 
             # 整季播出日期：本地数据取不到日期的季才请求，同一季只请求一次；
@@ -910,22 +1044,27 @@ class TraktSyncService:
 
             # 获取剧集标题
             # 优先从 bangumi_data 获取中文标题；未收录时降级使用 Trakt 自带标题
+            local_title: str | None = None
             title: str | None = None
 
             show_tmdb = show.get("ids", {}).get("tmdb")
             if show_tmdb is not None:
-                title = bangumi_data.get_title_by_tmdb_id(
+                local_title = bangumi_data.get_title_by_tmdb_id(
                     f"tv/{show_tmdb}", season=episode.get("season")
                 )
+                title = local_title
 
             if not title:
-                # bangumi_data 未收录时，按日文原名 → 预取原文 → 英文标题顺序降级
+                # 本地无映射时按「条目原名 → 中文译名 → Trakt 英文名」降级；
+                # 原名优先取 translations 回填，再取详情端点的 original_title
+                prefetched = (show_original_titles or {}).get(
+                    str(show.get("ids", {}).get("trakt", ""))
+                )
                 title = (
                     show.get("original_title")
                     or show.get("originalTitle")
-                    or (show_original_titles or {}).get(
-                        str(show.get("ids", {}).get("trakt", ""))
-                    )
+                    or prefetched
+                    or show.get("zh_title")
                     or show.get("title")
                 )
 
@@ -933,8 +1072,14 @@ class TraktSyncService:
                 logger.warning(f"剧集标题为空: {item.trakt_item_id}")
                 return None
 
-            # 获取原始标题，填入 Trakt 英文标题供自定义映射与 bangumi-data 备选匹配
-            ori_title = show.get("title") or title
+            # 本地映射命中时 ori_title 不重要；无映射时次字段取中文译名，
+            # 无译名时用 Trakt 英文标题供自定义映射备选匹配
+            if local_title:
+                ori_title = None
+            else:
+                ori_title = show.get("zh_title") or show.get("title") or title
+                if ori_title == title:
+                    ori_title = None
 
             # 获取季和集数
             season = episode.get("season", 1)
@@ -1009,18 +1154,35 @@ class TraktSyncService:
         ids = movie.get("ids") or {}
         tmdb_num = ids.get("tmdb")
 
-        title: str | None = None
+        local_title: str | None = None
         if tmdb_num is not None:
-            title = bangumi_data.get_title_by_tmdb_id(f"movie/{tmdb_num}")
-            if not title:
-                title = bangumi_data.get_title_by_tmdb_id(str(tmdb_num))
-        if not title:
-            title = (movie.get("title") or "").strip()
+            local_title = bangumi_data.get_title_by_tmdb_id(f"movie/{tmdb_num}")
+            if not local_title:
+                local_title = bangumi_data.get_title_by_tmdb_id(str(tmdb_num))
+
+        if local_title:
+            # 本地库已能定位条目：直接用其标题，翻译标题仅作本地无映射时的补充
+            title = local_title
+            ori_title = None
+        else:
+            # 本地无映射时按「条目原名 → 中文译名 → Trakt 英文名」取用；
+            # title 为主字段、ori_title 为次字段，搜索侧按 ori_title → title
+            # 依次尝试，使三种标题都参与召回
+            title = (
+                movie.get("original_title")
+                or movie.get("zh_title")
+                or (movie.get("title") or "").strip()
+            )
+            ori_title = (
+                movie.get("zh_title")
+                or movie.get("original_title")
+                or movie.get("title")
+            )
+            if ori_title == title:
+                ori_title = None
         if not title:
             logger.warning(f"电影标题为空: {item.trakt_item_id}")
             return None
-
-        ori_title = movie.get("title") or title
 
         release_date = ""
         if movie.get("released"):
