@@ -687,13 +687,13 @@ class TestConvertTraktHistoryToCustomItem:
         """启用三次元支持时，非动画剧集转出 real_action。"""
         service = _make_service()
         item = _make_episode_item(trakt_id=151840, show_trakt=151840)
-        with patch(
-            "app.services.trakt.sync_service.config_manager.get",
-            return_value=True,
-        ):
-            result = service._convert_trakt_history_to_custom_item(
-                "u", item, {"151840": ""}, {"151840": ["action", "drama"]}
-            )
+        result = service._convert_trakt_history_to_custom_item(
+            "u",
+            item,
+            {"151840": ""},
+            {"151840": ["action", "drama"]},
+            enable_real_action=True,
+        )
         assert result is not None
         assert result.media_type == "real_action"
 
@@ -874,13 +874,9 @@ class TestTraktMovieHistoryToCustomItem:
     def test_live_action_movie_converts_to_real_action(self):
         service = _make_service()
         item = _make_movie_item(trakt_id=1)
-        with patch(
-            "app.services.trakt.sync_service.config_manager.get",
-            return_value=True,
-        ):
-            result = service._trakt_movie_history_to_custom_item(
-                "u", item, {"1": ["drama"]}
-            )
+        result = service._trakt_movie_history_to_custom_item(
+            "u", item, {"1": ["drama"]}, enable_real_action=True
+        )
         assert result is not None
         assert result.media_type == "real_action"
 

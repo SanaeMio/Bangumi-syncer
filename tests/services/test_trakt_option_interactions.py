@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -38,7 +38,7 @@ def _episode(title: str = "Friends") -> TraktHistoryItem:
 
 
 class TestAnimeOnlyOption:
-    """仅同步动画开关：关闭后仍取详情与日期。"""
+    """仅同步动画开关：关闭后仍取详情与日期；genres 证据收集随三次元开关。"""
 
     def test_disabled_still_fetches_movie_details_for_date(self):
         """关闭过滤后电影详情请求仍被收集（取 released）。"""
@@ -65,6 +65,61 @@ class TestAnimeOnlyOption:
                 [item], False, {}, {}
             )
         assert tasks == []
+
+    def test_disabled_filter_with_real_action_collects_genres(self):
+        """关闭过滤 + 开启三次元：详情请求仍被收集以取得 genres 证据。"""
+        item = _movie()
+        item.movie["released"] = "2021-12-17"
+        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+            mock_bd.get_title_by_tmdb_id.return_value = None
+            tasks = TraktSyncService()._collect_detail_fetch_tasks(
+                [item], False, {}, {}, collect_genres=True
+            )
+        assert tasks == [("474180", "movie", 474180)]
+
+    @pytest.mark.asyncio
+    async def test_disabled_filter_with_real_action_writes_genres_from_details(self):
+        """关闭过滤 + 开启三次元：详情响应的 genres 写入 show_genres。"""
+        show_genres: dict[str, list[str]] = {}
+        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+            mock_bd.get_title_by_tmdb_id.return_value = None
+            tasks = TraktSyncService()._collect_detail_fetch_tasks(
+                [_episode()], False, {}, show_genres, collect_genres=True
+            )
+        assert tasks == [("1657", "episode", 1657)]
+        show_genres_after = dict(show_genres)
+
+        client = MagicMock()
+        client.get_show_info = AsyncMock(
+            return_value={"title": "Friends", "genres": ["comedy", "drama"]}
+        )
+        with patch("app.services.trakt.sync_service.bangumi_data"):
+            await TraktSyncService()._fetch_details_batch(
+                tasks, client, False, {}, show_genres_after, [_episode()], True
+            )
+        assert show_genres_after == {"1657": ["comedy", "drama"]}
+
+    @pytest.mark.asyncio
+    async def test_disabled_filter_without_real_action_still_skips_genres_writes(self):
+        """关闭过滤且关闭三次元：genres 保持为空，详情回填不写入。"""
+        show_genres: dict[str, list[str]] = {}
+        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+            mock_bd.get_title_by_tmdb_id.return_value = None
+            tasks = TraktSyncService()._collect_detail_fetch_tasks(
+                [_episode()], False, {}, show_genres, collect_genres=False
+            )
+        assert tasks == [("1657", "episode", 1657)]
+        show_genres_after = dict(show_genres)
+
+        client = MagicMock()
+        client.get_show_info = AsyncMock(
+            return_value={"title": "Friends", "genres": ["comedy", "drama"]}
+        )
+        with patch("app.services.trakt.sync_service.bangumi_data"):
+            await TraktSyncService()._fetch_details_batch(
+                tasks, client, False, {}, show_genres_after, [_episode()], False
+            )
+        assert show_genres_after == {}
 
 
 class TestCustomMappingOption:
@@ -93,7 +148,7 @@ class TestCustomMappingOption:
 
 
 class TestRealActionOption:
-    """三次元开关：在匹配侧决定搜索条目类型，本侧不额外请求。"""
+    """三次元开关：匹配侧决定搜索条目类型；关闭类型过滤时经转换链判定媒体类型。"""
 
     @pytest.mark.parametrize("enabled,expected", [(True, [2, 6]), (False, [2])])
     def test_subject_types_follow_option(self, enabled, expected):
@@ -119,3 +174,36 @@ class TestRealActionOption:
             cfg.get.return_value = enabled
             APISearchStep().execute(ctx)
         assert ctx.subject_types == expected
+
+    def test_full_convert_chain_resolves_real_action_with_filter_disabled(self):
+        """关闭过滤 + 开启三次元：genres 证据经完整转换链产出 real_action。
+
+        覆盖「仅同步动画」关闭时的真实管线：genres 由详情批处理写入，
+        转换层按证据判定媒体类型。
+        """
+        item = _episode("Moon Knight")
+        item.show["ids"]["trakt"] = 151840
+        show_genres = {"151840": ["action", "adventure", "fantasy"]}
+        custom_item = TraktSyncService()._convert_trakt_history_to_custom_item(
+            "u",
+            item,
+            {"151840": "Moon Knight"},
+            show_genres,
+            enable_real_action=True,
+        )
+        assert custom_item is not None
+        assert custom_item.media_type == "real_action"
+
+    def test_full_convert_chain_keeps_episode_without_genres(self):
+        """关闭过滤 + 开启三次元：genres 未取到时保持 episode 类型。"""
+        item = _episode("Moon Knight")
+        item.show["ids"]["trakt"] = 151840
+        custom_item = TraktSyncService()._convert_trakt_history_to_custom_item(
+            "u",
+            item,
+            {"151840": "Moon Knight"},
+            {},
+            enable_real_action=True,
+        )
+        assert custom_item is not None
+        assert custom_item.media_type == "episode"

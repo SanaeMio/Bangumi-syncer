@@ -257,16 +257,19 @@ class TraktSyncService:
         sync_filter_enabled: bool,
         show_original_titles: dict[str, str],
         show_genres: dict[str, list[str]],
+        collect_genres: bool = False,
     ) -> list[tuple[str, str, int]]:
         """第一阶段：TMDB 过滤 + 收集需要 API 请求的 tid。
 
         返回 fetch_tasks 列表 (tid, item_type, trakt_id_int)。
-        命中 bangumi_data TMDB ID 的条目会直接写入 show_genres。
+        命中 bangumi_data TMDB ID 的条目会直接写入 show_genres；
+        collect_genres 表示调用方需要 genres 证据（类型过滤或三次元
+        媒体类型判定），与 sync_filter_enabled 独立传入。
         """
         fetch_tasks: list[tuple[str, str, int]] = []  # (tid, item_type, trakt_id_int)
         for item in pending_items:
             trakt_id = None
-            need_details = sync_filter_enabled
+            need_details = sync_filter_enabled or collect_genres
             if item.type == "episode" and item.show:
                 show = item.show
                 trakt_id = show.get("ids", {}).get("trakt")
@@ -283,7 +286,7 @@ class TraktSyncService:
             tid = str(trakt_id)
             if need_details and tid not in show_original_titles:
                 # bangumi_data 仅收录动画条目，TMDB 命中则确认为动画，跳过 Trakt 详情请求
-                if sync_filter_enabled:
+                if collect_genres:
                     if item.type == "episode" and item.show:
                         show = item.show
                         tmdb_id = show.get("ids", {}).get("tmdb")
@@ -317,11 +320,14 @@ class TraktSyncService:
         show_original_titles: dict[str, str],
         show_genres: dict[str, list[str]],
         pending_items: list[TraktHistoryItem] | None = None,
+        collect_genres: bool = False,
     ) -> None:
         """第二阶段：并发获取详情（Semaphore 控制并发避免触发速率限制）。
 
         将结果写入 show_original_titles 与 show_genres；电影详情里的
         released 回填到观看记录，供转换层作为 release_date 使用。
+        genres 的写入由 collect_genres 决定（类型过滤或三次元媒体类型
+        判定需要证据），与 sync_filter_enabled 独立。
         """
         if not fetch_tasks:
             return
@@ -366,7 +372,7 @@ class TraktSyncService:
                 ot = resp.get("original_title")
                 if ot:
                     show_original_titles[tid] = ot
-                if sync_filter_enabled:
+                if collect_genres:
                     show_genres[tid] = resp.get("genres", [])
                 if item_type == "movie":
                     for movie in movie_payloads.get(tid, []):
@@ -723,6 +729,7 @@ class TraktSyncService:
         show_genres: dict[str, list[str]],
         show_original_titles: dict[str, str],
         custom_mappings: dict,
+        enable_real_action: bool = False,
     ) -> tuple[int, int, int, list[dict]]:
         """转换为 CustomItem 并同步。
 
@@ -748,7 +755,11 @@ class TraktSyncService:
 
                 # 转换为 CustomItem
                 custom_item = self._convert_trakt_history_to_custom_item(
-                    user_id, item, show_original_titles, show_genres
+                    user_id,
+                    item,
+                    show_original_titles,
+                    show_genres,
+                    enable_real_action,
                 )
 
                 if not custom_item:
@@ -866,10 +877,14 @@ class TraktSyncService:
 
             # 预先收集 sync/history 不包含 original_title 的节目，
             # 通过 /shows/:id?extended=full 获取日语原名；
-            # 同时收集 genre 用于类型过滤
+            # 同时收集 genre：类型过滤与三次元媒体类型判定共用该证据
             show_original_titles: dict[str, str] = {}
             show_genres: dict[str, list[str]] = {}
             sync_filter_enabled = getattr(config, "sync_filter_enabled", True)
+            enable_real_action = bool(
+                config_manager.get("sync", "enable_real_action", fallback=False)
+            )
+            collect_genres = sync_filter_enabled or enable_real_action
             custom_mappings = (
                 await asyncio.to_thread(mapping_service.load_custom_mappings)
                 if sync_filter_enabled
@@ -878,7 +893,11 @@ class TraktSyncService:
 
             # 第一阶段：TMDB 过滤 + 收集需要 API 请求的 tid
             fetch_tasks = self._collect_detail_fetch_tasks(
-                pending_items, sync_filter_enabled, show_original_titles, show_genres
+                pending_items,
+                sync_filter_enabled,
+                show_original_titles,
+                show_genres,
+                collect_genres,
             )
 
             # 第二阶段：并发获取详情（Semaphore 控制并发避免触发速率限制）
@@ -889,6 +908,7 @@ class TraktSyncService:
                 show_original_titles,
                 show_genres,
                 pending_items,
+                collect_genres,
             )
 
             # 翻译标题：观看记录只有英文标题时按 Bangumi 原名与中文译名补齐
@@ -923,6 +943,7 @@ class TraktSyncService:
                 show_genres,
                 show_original_titles,
                 custom_mappings,
+                enable_real_action,
             )
             skipped_count += sync_skipped
             error_count += sync_error
@@ -1059,12 +1080,13 @@ class TraktSyncService:
         item: TraktHistoryItem,
         show_original_titles: dict[str, str] | None = None,
         show_genres: dict[str, list[str]] | None = None,
+        enable_real_action: bool = False,
     ) -> CustomItem | None:
         """将 Trakt 观看历史转换为 CustomItem"""
         try:
             if item.type == "movie":
                 return self._trakt_movie_history_to_custom_item(
-                    user_id, item, show_genres
+                    user_id, item, show_genres, enable_real_action
                 )
 
             if item.type != "episode" or not item.episode or not item.show:
@@ -1147,7 +1169,7 @@ class TraktSyncService:
                 "episode",
                 show_genres or {},
                 (show.get("ids") or {}).get("trakt"),
-                bool(config_manager.get("sync", "enable_real_action", fallback=False)),
+                enable_real_action,
             )
 
             # 构建 CustomItem
@@ -1188,6 +1210,7 @@ class TraktSyncService:
         user_id: str,
         item: TraktHistoryItem,
         show_genres: dict[str, list[str]] | None = None,
+        enable_real_action: bool = False,
     ) -> CustomItem | None:
         """将 Trakt 电影观看历史转为 CustomItem（剧场版 / 独立电影打格子）"""
         if not item.movie:
@@ -1245,7 +1268,7 @@ class TraktSyncService:
             "movie",
             show_genres or {},
             ids.get("trakt"),
-            bool(config_manager.get("sync", "enable_real_action", fallback=False)),
+            enable_real_action,
         )
 
         return CustomItem(
