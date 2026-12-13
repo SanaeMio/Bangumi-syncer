@@ -35,6 +35,15 @@ from app.utils.bangumi_constants import SUBJECT_TYPE_ANIME
 # 兜底搜索（无日期模式）拉取候选条目的上限
 FALLBACK_SEARCH_LIMIT = 15
 
+# 日期精确窗口：首播日前后各 2 天，覆盖深夜番跨日放送的日期差异
+DATE_WINDOW_DAYS = 2
+# 未命中时往前扩的天数：Bangumi 的放送/上映日可能早于 Trakt 的记录（地区
+# 上映次序、公映早于首映登记），常见差异在两周内；更大的差异交无日期兜底，
+# 避免窗口过宽把同期作品一并召回
+DATE_LEAD_DAYS = 15
+# 剧场版未命中时往后扩的天数：首映与院线公映常相隔数月
+MOVIE_TAIL_DAYS = 200
+
 
 class SearchResetStep(MatchStepBase):
     """bgm_search 阶段A：状态重置 + 预计算剥离后缀的标题变体
@@ -80,7 +89,8 @@ class DateExactSearchStep(MatchStepBase):
     """bgm_search 阶段B：带首播日期的精确搜索
 
     - premiere_date 有效时，air_date ± 2 天区间内依次尝试 ori_title → title → stripped_title → stripped_ori
-    - is_movie=True 且未命中时，扩展 end_date +200 天再试一次
+    - 未命中时往前扩 15 天再试一次（Bangumi 的日期可能早于 Trakt 的记录）
+    - is_movie=True 且仍未命中时，扩展 end_date +200 天再试一次
     - ValueError（日期格式）/httpx.HTTPError（网络）静默降级到阶段C
     """
 
@@ -99,8 +109,8 @@ class DateExactSearchStep(MatchStepBase):
         }
         try:
             air_date = datetime.datetime.fromisoformat(premiere_date[:10])
-            start_date = air_date - datetime.timedelta(days=2)
-            end_date = air_date + datetime.timedelta(days=2)
+            start_date = air_date - datetime.timedelta(days=DATE_WINDOW_DAYS)
+            end_date = air_date + datetime.timedelta(days=DATE_WINDOW_DAYS)
 
             ctx.start_date_str = start_date.strftime("%Y-%m-%d")
             ctx.end_date_str = end_date.strftime("%Y-%m-%d")
@@ -147,11 +157,25 @@ class DateExactSearchStep(MatchStepBase):
                     subject_types=subject_types,
                 )
 
+            # 精确窗口未命中时往前扩：Bangumi 的放送/上映日可能早于 Trakt 的
+            # 记录（地区上映次序、公映早于首映登记）。用局部变量，不改 ctx 的
+            # start_date_str，保持命中与未命中时对外暴露的窗口一致
+            if not ctx.bgm_data:
+                lead_start_str = (
+                    air_date - datetime.timedelta(days=DATE_LEAD_DAYS)
+                ).strftime("%Y-%m-%d")
+                ctx.bgm_data = ctx.bgm.search(
+                    title=ctx.item.ori_title or ctx.item.title,
+                    start_date=lead_start_str,
+                    end_date=ctx.end_date_str,
+                    subject_types=subject_types,
+                )
+
             # 剧场版未命中时扩展日期范围再试一次（与剧集首播窗口 ±2 天不同）
             # P2-4 修复：使用局部变量而非覆写 ctx.end_date_str，避免日志误导
             if not ctx.bgm_data and ctx.item.media_type == "movie":
                 movie_search_title = ctx.item.ori_title or ctx.item.title
-                movie_end_date = air_date + datetime.timedelta(days=200)
+                movie_end_date = air_date + datetime.timedelta(days=MOVIE_TAIL_DAYS)
                 movie_end_date_str = movie_end_date.strftime("%Y-%m-%d")
                 ctx.bgm_data = ctx.bgm.search(
                     title=movie_search_title,

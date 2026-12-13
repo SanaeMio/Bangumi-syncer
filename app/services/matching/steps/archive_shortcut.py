@@ -22,6 +22,7 @@ from app.services.matching.contracts import (
     candidates_from_rows,
 )
 from app.services.matching.gates import ARCHIVE_DISABLED, BGM_UNAVAILABLE
+from app.services.matching.steps.api_search import DATE_WINDOW_DAYS
 from app.services.matching.steps.base import (
     MatchStepBase,
     StepOutcome,
@@ -61,17 +62,21 @@ class ArchiveShortcutStep(MatchStepBase):
         # 计算搜索标题（与 APISearchStep 一致：优先归一化标题）
         search_title = ctx.normalized_title or item.title
 
-        # 构建日期窗口（与 DateExactSearchStep 一致：±2 天）
-        # archive 短路用 start_date 抽取年份做消歧，end_date 做区间过滤
+        # 构建日期窗口（精确 ±2 天）：archive 短路只覆盖与首播日邻近的条目，
+        # 求快求准；日期前扩与剧场版后扩由 API 搜索承担。start_date 同时用于
+        # 抽取年份做消歧、end_date 做区间过滤，故保持精确窗口，避免前扩跨年
+        # 时把年份抽成上一年
         start_date = ""
         end_date = ""
         if item.release_date and len(item.release_date) >= 8:
             try:
                 air_date = datetime.datetime.fromisoformat(item.release_date[:10])
-                start_date = (air_date - datetime.timedelta(days=2)).strftime(
-                    "%Y-%m-%d"
-                )
-                end_date = (air_date + datetime.timedelta(days=2)).strftime("%Y-%m-%d")
+                start_date = (
+                    air_date - datetime.timedelta(days=DATE_WINDOW_DAYS)
+                ).strftime("%Y-%m-%d")
+                end_date = (
+                    air_date + datetime.timedelta(days=DATE_WINDOW_DAYS)
+                ).strftime("%Y-%m-%d")
             except ValueError:
                 pass
 
