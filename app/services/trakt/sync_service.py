@@ -11,6 +11,7 @@ from app.utils.bangumi_data import bangumi_data
 from app.utils.bangumi_data.index import TmdbEpisodeMatch
 
 from ...core.background_tasks import register_background_task
+from ...core.config import config_manager
 from ...core.database import database_manager
 from ...core.logging import logger
 from ...models.sync import CustomItem
@@ -407,6 +408,35 @@ class TraktSyncService:
         return False
 
     @staticmethod
+    def _has_anime_genre(genres: list[str] | None) -> bool:
+        """genres 是否含动画类标签（Trakt 对动画剧集/动画电影使用这三种）。"""
+        return bool(genres) and any(
+            g in genres for g in ("anime", "donghua", "animation")
+        )
+
+    @staticmethod
+    def _resolve_media_type(
+        base: str,
+        show_genres: dict[str, list[str]],
+        trakt_id: Any,
+        enable_real_action: bool = False,
+    ) -> str:
+        """按 Trakt genres 决定同步项的媒体类型
+
+        非动画剧集/电影在启用三次元支持时按 ``real_action`` 同步，使匹配阶段
+        只检索日剧/电影条目：Trakt 的剧集与动画都属 ``episode``，若按动画
+        同步，日剧会命中同名动画条目（真实案例：Moon Knight 被匹配到
+        ölmondnacht）。genres 为空（详情未取到）或未启用三次元支持时保持
+        ``base``，沿用既有的类型推断。
+        """
+        if not enable_real_action:
+            return normalize_source_media_type(base) or base
+        genres = show_genres.get(str(trakt_id), []) if trakt_id else []
+        if genres and not TraktSyncService._has_anime_genre(genres):
+            return normalize_source_media_type("real_action") or "real_action"
+        return normalize_source_media_type(base) or base
+
+    @staticmethod
     def _is_genre_filtered_out(
         item: TraktHistoryItem,
         sync_filter_enabled: bool,
@@ -433,7 +463,7 @@ class TraktSyncService:
         genres = show_genres.get(tid, []) if tid else []
         ori_title = show_original_titles.get(tid, "") if tid else ""
         if genres and not (
-            any(g in genres for g in ("anime", "donghua", "animation"))
+            TraktSyncService._has_anime_genre(genres)
             or item_title in custom_mappings
             or ori_title in custom_mappings
         ):
@@ -718,7 +748,7 @@ class TraktSyncService:
 
                 # 转换为 CustomItem
                 custom_item = self._convert_trakt_history_to_custom_item(
-                    user_id, item, show_original_titles
+                    user_id, item, show_original_titles, show_genres
                 )
 
                 if not custom_item:
@@ -1028,11 +1058,14 @@ class TraktSyncService:
         user_id: str,
         item: TraktHistoryItem,
         show_original_titles: dict[str, str] | None = None,
+        show_genres: dict[str, list[str]] | None = None,
     ) -> CustomItem | None:
         """将 Trakt 观看历史转换为 CustomItem"""
         try:
             if item.type == "movie":
-                return self._trakt_movie_history_to_custom_item(user_id, item)
+                return self._trakt_movie_history_to_custom_item(
+                    user_id, item, show_genres
+                )
 
             if item.type != "episode" or not item.episode or not item.show:
                 logger.warning(f"非剧集类型或数据不完整: {item.type}")
@@ -1108,7 +1141,14 @@ class TraktSyncService:
                     release_date = ""
 
             # Trakt history kind=episode —— 直接采信（不再用标题关键词细化）
-            detected = normalize_source_media_type("episode") or "episode"
+            # 非动画剧集在启用三次元支持时按 real_action 同步，使匹配阶段
+            # 只检索日剧/电影条目
+            detected = TraktSyncService._resolve_media_type(
+                "episode",
+                show_genres or {},
+                (show.get("ids") or {}).get("trakt"),
+                bool(config_manager.get("sync", "enable_real_action", fallback=False)),
+            )
 
             # 构建 CustomItem
             return CustomItem(
@@ -1144,7 +1184,10 @@ class TraktSyncService:
             return None
 
     def _trakt_movie_history_to_custom_item(
-        self, user_id: str, item: TraktHistoryItem
+        self,
+        user_id: str,
+        item: TraktHistoryItem,
+        show_genres: dict[str, list[str]] | None = None,
     ) -> CustomItem | None:
         """将 Trakt 电影观看历史转为 CustomItem（剧场版 / 独立电影打格子）"""
         if not item.movie:
@@ -1196,7 +1239,14 @@ class TraktSyncService:
                 release_date = ""
 
         # Trakt history kind=movie —— 直接采信
-        detected = normalize_source_media_type("movie") or "movie"
+        # 非动画电影在启用三次元支持时按 real_action 同步，使匹配阶段只检索
+        # 三次元电影条目
+        detected = TraktSyncService._resolve_media_type(
+            "movie",
+            show_genres or {},
+            ids.get("trakt"),
+            bool(config_manager.get("sync", "enable_real_action", fallback=False)),
+        )
 
         return CustomItem(
             media_type=detected,

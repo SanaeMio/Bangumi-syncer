@@ -29,8 +29,11 @@ def _make_episode_item(
     show_first_aired=None,
     watched_at="2024-06-01T12:00:00.000Z",
     trakt_id=100,
+    show_trakt=None,
 ):
     show = {"ids": {"tmdb": show_tmdb}, "title": "Test Show"}
+    if show_trakt is not None:
+        show["ids"]["trakt"] = show_trakt
     episode = {"season": ep_season, "number": ep_number, "ids": {"trakt": trakt_id}}
     if ep_first_aired:
         episode["first_aired"] = ep_first_aired
@@ -599,6 +602,59 @@ class TestSyncWatchedHistory:
             await service._sync_watched_history("u", mock_client, MagicMock(), False)
 
 
+class TestResolveMediaType:
+    """_has_anime_genre / _resolve_media_type：按 genres 决定同步项媒体类型"""
+
+    @pytest.mark.parametrize("genre", ["anime", "donghua", "animation"])
+    def test_anime_genres_are_recognized(self, genre):
+        assert TraktSyncService._has_anime_genre([genre, "fantasy"]) is True
+
+    def test_non_anime_genre_is_rejected(self):
+        assert TraktSyncService._has_anime_genre(["drama", "action"]) is False
+
+    def test_missing_genres_is_rejected(self):
+        assert TraktSyncService._has_anime_genre([]) is False
+        assert TraktSyncService._has_anime_genre(None) is False
+
+    def test_live_action_episode_becomes_real_action(self):
+        """非动画剧集按 real_action 同步，匹配阶段只检索三次元条目。"""
+        result = TraktSyncService._resolve_media_type(
+            "episode", {"151840": ["action", "drama"]}, 151840, True
+        )
+        assert result == "real_action"
+
+    def test_anime_episode_stays_episode(self):
+        result = TraktSyncService._resolve_media_type(
+            "episode", {"151840": ["anime", "fantasy"]}, 151840, True
+        )
+        assert result == "episode"
+
+    def test_live_action_movie_becomes_real_action(self):
+        result = TraktSyncService._resolve_media_type(
+            "movie", {"1": ["drama"]}, 1, True
+        )
+        assert result == "real_action"
+
+    def test_anime_movie_stays_movie(self):
+        result = TraktSyncService._resolve_media_type(
+            "movie", {"1": ["anime"]}, 1, True
+        )
+        assert result == "movie"
+
+    def test_unknown_genres_keeps_base(self):
+        """详情未取到 genres 时沿用既有类型，不改变原有行为。"""
+        assert (
+            TraktSyncService._resolve_media_type("episode", {}, 151840, True)
+            == "episode"
+        )
+        assert TraktSyncService._resolve_media_type("movie", {}, 1, True) == "movie"
+
+    def test_absent_trakt_id_keeps_base(self):
+        assert (
+            TraktSyncService._resolve_media_type("episode", {}, None, True) == "episode"
+        )
+
+
 class TestConvertTraktHistoryToCustomItem:
     """_convert_trakt_history_to_custom_item 测试"""
 
@@ -626,6 +682,38 @@ class TestConvertTraktHistoryToCustomItem:
         )
         result = service._convert_trakt_history_to_custom_item("u", item)
         assert result is None
+
+    def test_live_action_episode_converts_to_real_action(self):
+        """启用三次元支持时，非动画剧集转出 real_action。"""
+        service = _make_service()
+        item = _make_episode_item(trakt_id=151840, show_trakt=151840)
+        with patch(
+            "app.services.trakt.sync_service.config_manager.get",
+            return_value=True,
+        ):
+            result = service._convert_trakt_history_to_custom_item(
+                "u", item, {"151840": ""}, {"151840": ["action", "drama"]}
+            )
+        assert result is not None
+        assert result.media_type == "real_action"
+
+    def test_anime_episode_converts_to_episode(self):
+        service = _make_service()
+        item = _make_episode_item(trakt_id=151840, show_trakt=151840)
+        result = service._convert_trakt_history_to_custom_item(
+            "u", item, {"151840": ""}, {"151840": ["anime"]}
+        )
+        assert result is not None
+        assert result.media_type == "episode"
+
+    def test_episode_without_genres_keeps_episode(self):
+        service = _make_service()
+        item = _make_episode_item(trakt_id=151840)
+        result = service._convert_trakt_history_to_custom_item(
+            "u", item, {"151840": ""}, {}
+        )
+        assert result is not None
+        assert result.media_type == "episode"
 
     def test_episode_no_show(self):
         """episode 没有 show 数据"""
@@ -782,6 +870,28 @@ class TestTraktMovieHistoryToCustomItem:
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
             assert result.title == "直接标题"
+
+    def test_live_action_movie_converts_to_real_action(self):
+        service = _make_service()
+        item = _make_movie_item(trakt_id=1)
+        with patch(
+            "app.services.trakt.sync_service.config_manager.get",
+            return_value=True,
+        ):
+            result = service._trakt_movie_history_to_custom_item(
+                "u", item, {"1": ["drama"]}
+            )
+        assert result is not None
+        assert result.media_type == "real_action"
+
+    def test_anime_movie_converts_to_movie(self):
+        service = _make_service()
+        item = _make_movie_item(trakt_id=1)
+        result = service._trakt_movie_history_to_custom_item(
+            "u", item, {"1": ["anime"]}
+        )
+        assert result is not None
+        assert result.media_type == "movie"
 
     def test_movie_no_title_at_all(self):
         """全无标题返回 None"""
