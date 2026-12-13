@@ -89,6 +89,49 @@ def _find_archive() -> str | None:
     return archives[0] if archives else None
 
 
+def _verify_multi_season(conn: sqlite3.Connection) -> bool:
+    """多季剧集：每季首集按集级起点定位到该季第一条常规话。
+
+    经 archive_store 读取（ep 由数据边界按 type=0 的 sort 升序合成），
+    确认每季的日期与章节归属一一对应。
+    """
+    from app.utils.bangumi_api import BangumiApi
+    from app.utils.bangumi_archive._store import archive_store
+
+    api = BangumiApi(username="u", access_token="t")
+    print("\n多季剧集每季首集定位:")
+    all_ok = True
+    for subject_id in MULTI_SEASON:
+        subject = archive_store.get_subject(subject_id)
+        episodes = archive_store.get_episodes(subject_id, episode_type=0)
+        if not subject or not episodes:
+            print(f"  subject/{subject_id} 未命中，跳过")
+            continue
+        rows = [
+            {
+                "sort": ep["sort"],
+                "id": ep["id"],
+                "ep": ep["ep"],
+                "type": 0,
+                "airdate": ep["airdate"],
+            }
+            for ep in episodes
+        ]
+        first_sort = api._first_normal_sort(rows)
+        hits = api._match_target_ep_rows(rows, 1)
+        located = hits[0] if hits else None
+        ok = bool(located) and located["airdate"] == subject["date"]
+        all_ok = all_ok and ok
+        print(
+            f"  subject/{subject_id} {subject['name'][:26]!r} "
+            f"放送日={subject['date']} first_sort={first_sort} "
+            f"季内第 1 话 sort={located['sort'] if located else None} "
+            f"airdate={located['airdate'] if located else None} "
+            f"{'一致' if ok else '不一致'}"
+        )
+    return all_ok
+
+
 def main() -> None:
     archive = _find_archive()
     if archive is None:
@@ -144,49 +187,6 @@ def main() -> None:
 
     season_ok = _verify_multi_season(conn)
     return 0 if not failures and season_ok else 1
-
-
-def _verify_multi_season(conn: sqlite3.Connection) -> bool:
-    """多季剧集：每季首集按集级起点定位到该季第一条常规话。
-
-    经 archive_store 读取（ep 由数据边界按 type=0 的 sort 升序合成），
-    确认每季的日期与章节归属一一对应。
-    """
-    from app.utils.bangumi_api import BangumiApi
-    from app.utils.bangumi_archive._store import archive_store
-
-    api = BangumiApi(username="u", access_token="t")
-    print("\n多季剧集每季首集定位:")
-    all_ok = True
-    for subject_id in MULTI_SEASON:
-        subject = archive_store.get_subject(subject_id)
-        episodes = archive_store.get_episodes(subject_id, episode_type=0)
-        if not subject or not episodes:
-            print(f"  subject/{subject_id} 未命中，跳过")
-            continue
-        rows = [
-            {
-                "sort": ep["sort"],
-                "id": ep["id"],
-                "ep": ep["ep"],
-                "type": 0,
-                "airdate": ep["airdate"],
-            }
-            for ep in episodes
-        ]
-        first_sort = api._first_normal_sort(rows)
-        hits = api._match_target_ep_rows(rows, 1)
-        located = hits[0] if hits else None
-        ok = bool(located) and located["airdate"] == subject["date"]
-        all_ok = all_ok and ok
-        print(
-            f"  subject/{subject_id} {subject['name'][:26]!r} "
-            f"放送日={subject['date']} first_sort={first_sort} "
-            f"季内第 1 话 sort={located['sort'] if located else None} "
-            f"airdate={located['airdate'] if located else None} "
-            f"{'一致' if ok else '不一致'}"
-        )
-    return all_ok
 
 
 if __name__ == "__main__":
