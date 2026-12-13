@@ -16,7 +16,7 @@ from sse_starlette.sse import EventSourceResponse
 from ..core.database import database_manager
 from ..core.logging import logger, new_retry_sync_run_id, sync_log_context
 from ..core.security import security_manager
-from ..models.sync import CustomItem
+from ..models.sync import SYNC_SOURCE_PATTERN, CustomItem, sanitize_sync_source
 from ..services.custom import custom_sync_service
 from ..services.sync_service import sync_service
 from ..utils.bgm_poster_service import get_poster_urls, normalize_subject_id
@@ -33,7 +33,7 @@ async def custom_sync(
     item: CustomItem,
     response: Response,
     webhook_key: str,
-    source: str = "custom",
+    source: str = Query("custom", pattern=SYNC_SOURCE_PATTERN),
     async_mode: bool = True,
 ):
     """自定义同步接口（带密钥）"""
@@ -44,7 +44,7 @@ async def custom_sync(
 async def custom_sync_no_key(
     item: CustomItem,
     response: Response,
-    source: str = "custom",
+    source: str = Query("custom", pattern=SYNC_SOURCE_PATTERN),
     async_mode: bool = True,
 ):
     """自定义同步接口（无密钥）"""
@@ -601,8 +601,8 @@ async def retry_sync_record(
         if record.get("status") in ("success", "retried"):
             raise HTTPException(status_code=400, detail="成功的记录无需重试")
 
-        # 获取原始来源并添加重试标记
-        original_source = record.get("source", "custom")
+        # 获取原始来源并添加重试标记；历史记录可能含非法字符，收敛后再拼接
+        original_source = sanitize_sync_source(record.get("source"))
         retry_source = (
             f"retry-{original_source}"  # 组合来源，如 "retry-plex", "retry-emby" 等
         )
@@ -748,7 +748,7 @@ async def retry_sync_record_stream(
     if record.get("status") in ("success", "retried"):
         raise HTTPException(status_code=400, detail="成功的记录无需重试")
 
-    original_source = record.get("source", "custom")
+    original_source = sanitize_sync_source(record.get("source"))
     original_status = record.get("status", "")
     retry_source = f"retry-{original_source}"
     retry_item = _build_retry_item(record, retry_source)

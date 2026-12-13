@@ -200,7 +200,7 @@ function displayRecords(records) {
             <td><span class="badge rounded-pill bg-${getSyncRecordStatusColor(record.status)}">${getSyncRecordStatusText(record.status)}</span>${renderSyncSubStatusBadge(record)}</td>
             <td class="col-hide-sm col-hide-md">${methodBadge}</td>
             <td class="col-hide-sm col-hide-md"><small>${scoreText}</small></td>
-            <td class="col-hide-sm"><span class="badge rounded-pill tl-source--${getSourceTlClass(record.source)}">${record.source}</span></td>
+            <td class="col-hide-sm"><span class="badge rounded-pill tl-source--${getSourceTlClass(record.source)}">${escapeHtml(record.source)}</span></td>
             <td class="col-hide-sm col-hide-md text-truncate text-truncate-cell" title="${escapeHtml(record.message)}">${escapeHtml(record.message)}</td>
             <td class="col-hide-sm text-nowrap records-table-actions">
                 <button class="btn btn-action btn-outline-primary" onclick="showRecordDetail(${record.id})" title="查看详情">

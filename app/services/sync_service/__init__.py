@@ -27,7 +27,7 @@ from ...core.logging import (
     new_retry_sync_run_id,
     sync_log_context,
 )
-from ...models.sync import CustomItem, SyncResponse
+from ...models.sync import CustomItem, SyncResponse, sanitize_sync_source
 from ...utils.bangumi_api import BangumiApi
 from ...utils.bangumi_api.collection import _PendingSyncQueued, is_replay_enabled
 from ...utils.bangumi_constants import (
@@ -341,10 +341,9 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             return ""
 
         # 构建重试 item（优先用 sync_record 的 match_trace 还原原始请求字段）
+        retry_source = f"retry-{sanitize_sync_source(record.get('source'))}"
         try:
-            retry_item = self._build_retry_item_from_record(
-                record, f"retry-{record.get('source', 'custom')}"
-            )
+            retry_item = self._build_retry_item_from_record(record, retry_source)
         except Exception as e:
             logger.warning(
                 f"候选确认后补发：构建重试 item 失败 (record={sync_record_id}): {e}"
@@ -359,7 +358,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             with sync_log_context(new_retry_sync_run_id(int(sync_record_id))):
                 result = self.sync_custom_item(
                     retry_item,
-                    source=f"retry-{record.get('source', 'custom')}",
+                    source=retry_source,
                 )
         except Exception as e:
             logger.warning(f"候选确认后补发异常 (record={sync_record_id}): {e}")
