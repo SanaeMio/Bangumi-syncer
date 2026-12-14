@@ -195,6 +195,78 @@ class TestDateExactSearchStep:
         assert "降级" in outcome.reason
 
 
+class TestDateLeadWindow:
+    """精确窗口未命中时往前扩：Bangumi 的日期可能早于 Trakt 的记录。"""
+
+    def test_lead_window_is_15_days_before(self):
+        """前扩窗口为 air_date - 15 天，end 保持 +2 天。"""
+        ctx = _build_ctx(title="Movie", ori_title="ori", premiere_date="2024-01-15")
+        SearchResetStep().execute(ctx)
+        windows = []
+
+        def fake_search(**kw):
+            windows.append((kw.get("start_date"), kw.get("end_date")))
+            return []
+
+        ctx.bgm.search = fake_search
+        DateExactSearchStep().execute(ctx)
+        assert ("2023-12-31", "2024-01-17") in windows
+
+    def test_lead_window_hit_stops_before_movie_tail(self):
+        """前扩命中后跳过剧场版 +200 天后扩。"""
+        ctx = _build_ctx(
+            title="Movie", ori_title="ori", premiere_date="2024-01-15", is_movie=True
+        )
+        SearchResetStep().execute(ctx)
+        end_dates = []
+
+        def fake_search(**kw):
+            end_dates.append(kw.get("end_date"))
+            # 仅前扩窗口（start 更早、end 仍为 +2 天）命中
+            return [{"id": 7}] if kw.get("start_date") == "2023-12-31" else []
+
+        ctx.bgm.search = fake_search
+        outcome = DateExactSearchStep().execute(ctx)
+        assert outcome.status == "hit"
+        assert ctx.bgm_data[0]["id"] == 7
+        assert "2024-08-02" not in end_dates
+
+    def test_episode_also_gets_lead_window(self):
+        """剧集与电影一致，未命中时同样往前扩。"""
+        ctx = _build_ctx(title="Show", premiere_date="2024-01-15")
+        SearchResetStep().execute(ctx)
+        windows = []
+
+        def fake_search(**kw):
+            windows.append(kw.get("start_date"))
+            return []
+
+        ctx.bgm.search = fake_search
+        DateExactSearchStep().execute(ctx)
+        assert "2023-12-31" in windows
+
+    def test_lead_window_does_not_overwrite_ctx_start_date(self):
+        """前扩不覆写 ctx.start_date_str，对外仍为精确窗口起点。"""
+        ctx = _build_ctx(title="Movie", premiere_date="2024-01-15")
+        ctx.bgm.search = lambda **kw: []
+        DateExactSearchStep().execute(ctx)
+        assert ctx.start_date_str == "2024-01-13"
+
+    def test_lead_window_crosses_year_boundary(self):
+        """前扩跨年时日期计算正确（1 月 3 日 - 15 天为上年 12 月 19 日）。"""
+        ctx = _build_ctx(title="Movie", premiere_date="2024-01-03")
+        SearchResetStep().execute(ctx)
+        windows = []
+
+        def fake_search(**kw):
+            windows.append(kw.get("start_date"))
+            return []
+
+        ctx.bgm.search = fake_search
+        DateExactSearchStep().execute(ctx)
+        assert "2023-12-19" in windows
+
+
 class TestVariantFallbackSearchStep:
     def test_skipped_when_exact_hit_high_confidence(self):
         ctx = _build_ctx(premiere_date="2024-01-15")

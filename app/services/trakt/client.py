@@ -487,6 +487,66 @@ class TraktClient:
             logger.error(f"获取剧集 {show_id} 第 {season} 季剧集列表失败: {e}")
             return []
 
+    async def get_translations(
+        self,
+        media: str,
+        trakt_id: int | str,
+        language: str | None = None,
+    ) -> dict[str, str]:
+        """获取电影或剧集的翻译标题，按语言代码索引
+
+        一次取回全部语言：原名与中文译名共用同一次请求，避免逐语言重复
+        请求。Trakt 观看记录只带英文标题，部分 Bangumi 条目没有英文别名，
+        按原名或中文译名搜索才能命中。
+
+        中文按地区择简体：Trakt 的 ``zh`` 同时给出 cn/sg（简体）与
+        tw/hk（繁体）多种译名，按 cn、sg、tw、hk 的顺序取首个可用者，
+        与 Bangumi 的中文条目名一致。
+
+        Args:
+            media: ``movies`` 或 ``shows``
+            trakt_id: Trakt ID 或 slug
+            language: 可选的两位语言代码；给出时只返回该语言，
+                缺省时返回全部语言
+
+        Returns:
+            ``{语言代码: 标题}``；请求失败或响应中无标题时返回空字典
+        """
+        try:
+            endpoint = f"/{media}/{trakt_id}/translations"
+            if language:
+                endpoint = f"{endpoint}/{language}"
+            data = await self._make_request("GET", endpoint)
+
+            titles: dict[str, str] = {}
+            zh_priority = {"cn": 0, "sg": 1, "tw": 2, "hk": 3}
+            zh_best: tuple[int, str] | None = None
+            if isinstance(data, list):
+                for entry in data:
+                    if not isinstance(entry, dict):
+                        continue
+                    title = entry.get("title")
+                    lang = entry.get("language")
+                    if not title or not lang:
+                        continue
+                    if str(lang) == "zh":
+                        country = str(entry.get("country") or "").lower()
+                        rank = zh_priority.get(country, 4)
+                        if zh_best is None or rank < zh_best[0]:
+                            zh_best = (rank, str(title))
+                        continue
+                    if str(lang) not in titles:
+                        titles[str(lang)] = str(title)
+            if zh_best is not None:
+                titles["zh"] = zh_best[1]
+            return titles
+
+        except TraktAuthError:
+            raise
+        except Exception as e:
+            logger.error(f"获取 {media}/{trakt_id} 的翻译标题失败: {e}")
+            return {}
+
     async def test_connection(self) -> bool:
         """测试连接是否正常"""
         try:
