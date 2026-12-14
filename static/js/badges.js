@@ -183,7 +183,7 @@ function getSourceTlClass(source) {
 }
 
 function renderSourceBadge(source) {
-    const label = source || '-';
+    const label = escapeHtml(source || '-');
     return `<span class="badge rounded-pill tl-source--${getSourceTlClass(source)}">${label}</span>`;
 }
 

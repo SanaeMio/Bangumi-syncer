@@ -8,9 +8,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 
 from app.api import deps, sync
-from app.models.sync import CustomItem, SyncResponse
+from app.models.sync import CustomItem, SyncResponse, sanitize_sync_source
 
 
 @pytest.fixture
@@ -186,6 +187,128 @@ async def test_custom_sync_with_key(mock_custom_sync_service, mock_database_mana
                 params={"async_mode": "true"},
             )
             assert response.status_code == 202
+
+
+@pytest.mark.asyncio
+async def test_custom_sync_rejects_unsafe_source(
+    app_with_auth, mock_custom_sync_service, mock_database_manager
+):
+    """source 会进入页面渲染，含 HTML 元字符的值在入口即被拒（422）"""
+    payload = {
+        "media_type": "episode",
+        "title": "Test Show",
+        "season": 1,
+        "episode": 1,
+        "release_date": "2024-01-01",
+        "user_name": "test_user",
+    }
+    xss = '<img src=x onerror="alert(1)">'
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        by_query = await client.post(
+            "/Custom", json=payload, params={"source": xss, "async_mode": "true"}
+        )
+        by_body = await client.post(
+            "/Custom", json={**payload, "source": xss}, params={"async_mode": "true"}
+        )
+        by_key_query = await client.post(
+            "/Custom/test_key", json=payload, params={"source": xss}
+        )
+
+    assert by_query.status_code == 422
+    assert by_body.status_code == 422
+    assert by_key_query.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_custom_sync_accepts_plain_source(
+    app_with_auth, mock_custom_sync_service, mock_database_manager
+):
+    """合法来源标识（字母/数字/_ . : -）照常受理"""
+    payload = {
+        "media_type": "episode",
+        "title": "Test Show",
+        "season": 1,
+        "episode": 1,
+        "release_date": "2024-01-01",
+        "user_name": "test_user",
+    }
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        by_query = await client.post(
+            "/Custom", json=payload, params={"source": "plex", "async_mode": "true"}
+        )
+        by_body = await client.post(
+            "/Custom",
+            json={**payload, "source": "fongmi-debug"},
+            params={"async_mode": "true"},
+        )
+
+    assert by_query.status_code == 202
+    assert by_body.status_code == 202
+
+
+@pytest.mark.asyncio
+async def test_retry_sanitizes_legacy_unsafe_source(
+    app_with_auth, mock_sync_service, mock_database_manager
+):
+    """历史脏数据（source 含 HTML 元字符）重试时收敛为 retry-custom，不回流到记录"""
+    mock_database_manager.get_sync_record_by_id.return_value = {
+        "id": 1,
+        "status": "error",
+        "title": "Test",
+        "season": 1,
+        "episode": 1,
+        "source": '<img src=x onerror="alert(1)">',
+        "user_name": "user",
+        "media_type": "episode",
+    }
+
+    mock_result = MagicMock()
+    mock_result.status = "error"
+    mock_result.model_dump.return_value = {"status": "error"}
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        await client.post("/api/records/1/retry")
+
+    assert (
+        mock_sync_service.sync_custom_item.call_args.kwargs["source"] == "retry-custom"
+    )
+
+
+def test_custom_item_source_pattern():
+    """CustomItem 直接拒绝含 HTML 元字符的 source；合法值原样保留"""
+    base = {
+        "title": "T",
+        "season": 1,
+        "episode": 1,
+        "release_date": "2024-01-01",
+        "user_name": "u",
+    }
+
+    with pytest.raises(ValidationError):
+        CustomItem(**base, source="<svg/onload=alert(1)>")
+
+    with pytest.raises(ValidationError):
+        CustomItem(**base, source="a" * 65)
+
+    assert CustomItem(**base, source="retry-plex").source == "retry-plex"
+    assert CustomItem(**base, source="scheduler:airing_today").source is not None
+
+
+def test_sanitize_sync_source():
+    """内部路径用的收敛函数：非法值退回默认，合法值原样返回"""
+    assert sanitize_sync_source(None) == "custom"
+    assert sanitize_sync_source("") == "custom"
+    assert sanitize_sync_source('<img src=x onerror="alert(1)">') == "custom"
+    assert sanitize_sync_source("plex") == "plex"
+    assert sanitize_sync_source("retry-emby") == "retry-emby"
 
 
 @pytest.mark.asyncio

@@ -2,9 +2,29 @@
 同步相关数据模型
 """
 
+from __future__ import annotations
+
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
+
+# 同步来源标识的字符集白名单：字母、数字与 ``_ . : -``，长度 1–64。
+# ``source`` 会参与页面渲染（同步记录 / 候选 / 详情）并作为记录分类键，
+# 因此只接受可安全嵌入 HTML 文本与 class 属性的字符，杜绝 HTML 元字符。
+SYNC_SOURCE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+
+
+def sanitize_sync_source(value: Any, default: str = "custom") -> str:
+    """把任意来源值收敛为符合 ``SYNC_SOURCE_PATTERN`` 的标识。
+
+    用于内部路径（旧记录重试、补发、由记录反序列化）——这些场景的既有数据
+    可能是历史脏值，直接抛校验错误会让重试/补发整体失败，故退回 ``default``。
+    """
+    text = str(value or "").strip()
+    if re.fullmatch(SYNC_SOURCE_PATTERN, text):
+        return text
+    return default
 
 
 class CustomItem(BaseModel):
@@ -20,7 +40,11 @@ class CustomItem(BaseModel):
     episode: int = Field(..., description="集数")
     release_date: str = Field(..., description="发行日期")
     user_name: str = Field(..., description="用户名")
-    source: str | None = Field(None, description="来源")
+    source: str | None = Field(
+        None,
+        pattern=SYNC_SOURCE_PATTERN,
+        description="来源标识，仅允许字母、数字与 _ . : -（1–64 字符）",
+    )
     sync_action: str | None = Field(
         None,
         description='可选：如 "mark_watching" 时仅将剧场版条目标为在看（用于 Tautulli 等 /Custom）',
