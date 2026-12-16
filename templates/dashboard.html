@@ -1,4 +1,11 @@
 ﻿{% extends "base.html" %}
+{% block page_css %}
+    <link href="{{ '/static/css/dashboard.css' | static_v }}" rel="stylesheet">
+    <link href="{{ '/static/css/version-banner.css' | static_v }}"
+          rel="stylesheet">
+    <link href="{{ '/static/css/records-detail.css' | static_v }}"
+          rel="stylesheet">
+{% endblock %}
 {% block title %}仪表板 - Bangumi Syncer{% endblock %}
 {% block page_title %}仪表板{% endblock %}
 {% block page_actions %}

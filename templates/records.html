@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
+{% block page_css %}
+    <link href="{{ '/static/css/records-detail.css' | static_v }}"
+          rel="stylesheet">
+{% endblock %}
 {% block title %}同步记录 - Bangumi Syncer{% endblock %}
 {% block page_title %}同步记录{% endblock %}
 {% block page_actions %}
