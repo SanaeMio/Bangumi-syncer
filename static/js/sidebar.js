@@ -179,7 +179,7 @@
             from = -1;
         }
         var origin = isNaN(from) ? null : links[from];
-        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var reduce = window.prefersReducedMotion();
 
         if (origin && active && origin !== active && !reduce) {
             placeSlider(origin, false);

@@ -1442,29 +1442,6 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .record-detail-waterfall__seg {
-        animation: none;
-    }
-
-    .record-detail-step--flash {
-        animation: none;
-    }
-
-    .record-detail-step,
-    .record-detail-step__index,
-    .record-detail-step__dot,
-    .record-detail-step__line,
-    .record-detail-hero,
-    .record-detail-step__card[open] .record-detail-step__content {
-        animation: none;
-    }
-
-    .record-detail-step__card {
-        transition: none;
-    }
-}
-
 /* ===== 记录列表页通用（表格动画 / 空状态 / 分页） ===== */
 .text-truncate-cell {
     max-width: 200px;

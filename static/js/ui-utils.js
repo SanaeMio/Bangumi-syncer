@@ -1,5 +1,13 @@
 // 通用 UI 工具 —— HTML 转义、按钮加载态、模态框、防抖节流、表单验证、本地存储、确认对话框
 
+/**
+ * 系统是否开启「减少动效」。全站唯一判定入口，别处直接用 matchMedia 判断。
+ * CSS 侧的降级规则统一在 static/css/motion.css 的一块媒体查询里。
+ */
+function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function escapeHtml(text) {
     if (text == null) return '';
     return String(text)
@@ -314,6 +322,7 @@ async function confirmAction(message, callback) {
 }
 
 window.escapeHtml = escapeHtml;
+window.prefersReducedMotion = prefersReducedMotion;
 window.setButtonLoading = setButtonLoading;
 window.getModal = getModal;
 window.showModal = showModal;

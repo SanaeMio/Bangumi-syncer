@@ -704,31 +704,3 @@
     color: var(--app-text-muted, #6c757d);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .app-version-banner__header-chip-track {
-        transition: border-color 0.2s ease, background-color 0.2s ease;
-    }
-
-    .app-version-banner__header-chip-track:hover {
-        transform: none;
-        box-shadow: none;
-    }
-
-    .app-version-banner__header-chip-icon--spinning i {
-        animation: none !important;
-    }
-
-    .app-version-banner__update {
-        transition: none !important;
-    }
-
-    .app-version-banner__update:hover,
-    .app-version-banner__update:active {
-        transform: none !important;
-        box-shadow: none !important;
-    }
-
-    .app-version-banner--loading .app-version-banner__update.app-version-banner__update--busy {
-        animation: none !important;
-    }
-}

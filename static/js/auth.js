@@ -334,10 +334,8 @@ async function handleLoginSubmit(e) {
         setLoginButtonState('success');
         if (loginStatus) loginStatus.textContent = '登录成功，正在跳转';
 
-        const prefersReducedMotion = window.matchMedia(
-            '(prefers-reduced-motion: reduce)'
-        ).matches;
-        runLoginSuccessExit(target, prefersReducedMotion);
+        const reduceMotion = window.prefersReducedMotion();
+        runLoginSuccessExit(target, reduceMotion);
     } catch (error) {
         renderLoginAlert(error.message || '登录失败');
         if (alertContainer) alertContainer.removeAttribute('aria-busy');

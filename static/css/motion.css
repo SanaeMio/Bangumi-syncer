@@ -1,0 +1,204 @@
+/* 动效降级：全站唯一的 prefers-reduced-motion 媒体查询块。
+ *
+ * 由 components / dashboard / effects / records-detail / version-banner
+ * 五处重复的降级块合并而来。必须最后加载（排在 effects.css 与
+ * version-banner.css 之后），否则 !important 之外的规则会被其他样式表覆盖。
+ * 新增动效时，把对应的降级规则直接补进下面这一块，不要再在别处写。
+ */
+
+@media (prefers-reduced-motion: reduce) {
+    /* 滚动定位改为瞬时（原 dashboard.css / effects.css 两份） */
+    html,
+    body,
+    .app-shell {
+        scroll-behavior: auto !important;
+    }
+
+    .config-sidebar {
+        position: static;
+    }
+
+    /* 全局降级：动画与过渡压到一帧内完成，错峰延迟归零 */
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+    }
+
+    .app-body::before {
+        animation: none;
+    }
+
+    /* 进度条条纹停止流动（原 components.css） */
+    .progress-bar {
+        transition: none;
+    }
+
+    .progress-bar-animated {
+        animation: none;
+    }
+
+    /* 登录页：入场、告警展开与按钮状态切换全部改为瞬时 */
+    .login-page__glow {
+        animation: none;
+    }
+
+    .login-card,
+    .login-brand,
+    .login-title,
+    .login-field:nth-of-type(1),
+    .login-field:nth-of-type(2),
+    .login-submit,
+    .login-alert,
+    .login-caps-hint {
+        animation: none !important;
+    }
+
+    .login-alert-slot,
+    .login-submit__layer,
+    .login-password-toggle__icon,
+    .login-page__inner,
+    .login-page__glow {
+        transition: none !important;
+    }
+
+    .login-body--exit-prep .login-head,
+    .login-body--exit-prep .login-field,
+    .login-body--exit-prep .login-alert-slot,
+    .login-body--leaving .login-page__inner {
+        filter: none;
+        opacity: 1;
+        transform: none;
+    }
+
+    .login-body--leaving .login-page::after {
+        animation: none;
+        opacity: 0;
+    }
+
+    .header-theme-colors {
+        transition: none;
+    }
+
+    /* 仪表盘与列表页：入场错峰、高亮、悬停位移全部关闭（原 dashboard.css） */
+    main.app-main>*,
+    .sidebar .text-center.mb-4 img,
+    .sidebar .nav.flex-column>.nav-item>.nav-link,
+    .navbar.navbar-expand-md.d-md-none .navbar-brand img,
+    .login-card,
+    .login-brand,
+    .heatmap-cell,
+    .tl-item,
+    .tl-dot,
+    .tl-msg,
+    .tl-track::before,
+    .stats-value--updated,
+    .tl-item--new::after,
+    .dashboard-edit-hint,
+    #records-table tbody tr.records-table-row--enter,
+    .records-table-wrap tbody tr.records-table-row--enter,
+    .records-table-wrap.records-table-wrap--enter .app-data-table,
+    .app-pagination.records-pagination--enter {
+        animation: none !important;
+    }
+
+    .card,
+    .stats-card,
+    .stats-icon,
+    .dashboard-grid__item,
+    .btn,
+    .btn-close,
+    .form-control,
+    .form-select,
+    .toast,
+    .modal.fade .modal-dialog,
+    .dropdown-menu,
+    .collapsing,
+    .list-group-item-action,
+    .nav-tabs .nav-link,
+    .nav-pills .nav-link,
+    .table-hover tbody tr,
+    .badge {
+        transition: none !important;
+    }
+
+    .card:not(.stats-card):hover,
+    .stats-card:hover,
+    .stats-card:hover .stats-icon,
+    .card:hover .stats-icon,
+    .badge:hover,
+    .navbar-nav .nav-link:hover,
+    .sidebar-brand__link:hover,
+    .tl-item:hover,
+    .tl-item:hover .timeline-poster {
+        transform: none !important;
+    }
+
+    .sidebar-brand__link {
+        transition: none !important;
+    }
+
+    .btn:active:not(:disabled):not(.disabled) {
+        transform: none !important;
+    }
+
+    /* 卡片悬停上浮与主按钮悬停位移（原 effects.css 尾部） */
+    .card:hover,
+    .stats-card:hover,
+    .btn-primary:hover {
+        transform: none;
+    }
+
+    /* 记录详情流水线入场（原 records-detail.css） */
+    .record-detail-waterfall__seg {
+        animation: none;
+    }
+
+    .record-detail-step--flash {
+        animation: none;
+    }
+
+    .record-detail-step,
+    .record-detail-step__index,
+    .record-detail-step__dot,
+    .record-detail-step__line,
+    .record-detail-hero,
+    .record-detail-step__card[open] .record-detail-step__content {
+        animation: none;
+    }
+
+    .record-detail-step__card {
+        transition: none;
+    }
+
+    /* 版本横幅与升级按钮（原 version-banner.css） */
+    .app-version-banner__header-chip-track {
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .app-version-banner__header-chip-track:hover {
+        transform: none;
+        box-shadow: none;
+    }
+
+    .app-version-banner__header-chip-icon--spinning i {
+        animation: none !important;
+    }
+
+    .app-version-banner__update {
+        transition: none !important;
+    }
+
+    .app-version-banner__update:hover,
+    .app-version-banner__update:active {
+        transform: none !important;
+        box-shadow: none !important;
+    }
+
+    .app-version-banner--loading .app-version-banner__update.app-version-banner__update--busy {
+        animation: none !important;
+    }
+}
