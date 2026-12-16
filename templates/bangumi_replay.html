@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
 {% block title %}待同步队列 - Bangumi Syncer{% endblock %}
 {% block page_title %}待同步队列（Replay 补发）{% endblock %}
 {% block page_actions %}
@@ -25,12 +26,7 @@
     </div>
     <!-- 状态卡片 -->
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-activity me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">调度器状态</h6>
-            </div>
-        </div>
+        {{ card_header('activity', '调度器状态') }}
         <div class="card-body">
             <div id="replay-status-bar" class="d-flex flex-wrap gap-3">
                 <span class="text-muted">加载中...</span>
@@ -38,47 +34,34 @@
         </div>
     </div>
     <!-- 筛选条件 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">筛选条件</h6>
+    {% call filter_card("筛选条件") %}
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filter-status" class="form-label">状态</label>
+                <select class="form-select" id="filter-status">
+                    <option value="" selected>全部</option>
+                    <option value="pending">待补发</option>
+                    <option value="synced">已同步</option>
+                    <option value="abandoned">已放弃</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="button"
+                        class="btn btn-outline-primary flex-fill"
+                        onclick="loadQueue(1)">
+                    <i class="bi bi-funnel me-1"></i>应用筛选
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary flex-fill"
+                        onclick="clearFilters()">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+                </button>
             </div>
         </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="filter-status" class="form-label">状态</label>
-                    <select class="form-select" id="filter-status">
-                        <option value="" selected>全部</option>
-                        <option value="pending">待补发</option>
-                        <option value="synced">已同步</option>
-                        <option value="abandoned">已放弃</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end gap-2">
-                    <button type="button"
-                            class="btn btn-outline-primary flex-fill"
-                            onclick="loadQueue(1)">
-                        <i class="bi bi-funnel me-1"></i>应用筛选
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary flex-fill"
-                            onclick="clearFilters()">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% endcall %}
     <!-- 队列列表 -->
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-clock-history me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">队列列表</h6>
-            </div>
-        </div>
+        {{ card_header('clock-history', '队列列表') }}
         <div class="card-body">
             <div id="replay-queue-table-wrap" class="records-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
@@ -101,21 +84,9 @@
                 </table>
             </div>
             <!-- 分页 -->
-            <nav class="app-pagination" id="pagination-nav" aria-label="分页导航">
-                <ul class="pagination app-pagination__list mb-0" id="pagination">
-                    <!-- 动态生成 -->
-                </ul>
-                <div class="app-pagination__summary text-muted" id="pagination-summary"></div>
-            </nav>
+            {{ pagination() }}
             <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="app-skeleton-stack" role="status" aria-live="polite">
-                    <span class="visually-hidden">加载中...</span>
-                    <div class="app-skeleton app-skeleton--title"></div>
-                    <div class="app-skeleton app-skeleton--line"></div>
-                    <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
-                </div>
-            </div>
+            {{ loading_state() }}
         </div>
     </div>
     <!-- 任务详情模态框 -->

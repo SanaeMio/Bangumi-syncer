@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, filter_card, stats_card %}
 {% block title %}日志管理 - Bangumi-Syncer{% endblock %}
 {% block page_title %}日志管理{% endblock %}
 {% block page_actions %}
@@ -15,135 +16,67 @@
 {% block content %}
     <!-- 日志统计 -->
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4 mb-4">
-        <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">日志大小</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-size">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-list-ol"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">日志行数</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-lines">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-clock"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">最后修改</div>
-                            <div class="h4 mb-0 fw-bold stats-value stats-value--compact"
-                                 id="log-modified">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-exclamation-triangle"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">错误数量</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-errors">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <div class="col">{{ stats_card('file-earmark-text', '日志大小', 'log-size', '-') }}</div>
+        <div class="col">{{ stats_card('list-ol', '日志行数', 'log-lines', '-') }}</div>
+        <div class="col">{{ stats_card("clock", "最后修改", "log-modified", "-", value_class="stats-value--compact") }}</div>
+        <div class="col">{{ stats_card('exclamation-triangle', '错误数量', 'log-errors', '-') }}</div>
     </div>
     <!-- 日志筛选 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">日志筛选</h6>
+    {% call filter_card("日志筛选") %}
+        <div id="debug-mode-hint" class="alert alert-info py-2 small d-none mb-3">
+            <i class="bi bi-bug me-1"></i>调试模式已开启，日志含 DEBUG 详情
+        </div>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="log-level" class="form-label">日志级别</label>
+                <select class="form-select" id="log-level">
+                    <option value="">全部</option>
+                    <option value="DEBUG">调试</option>
+                    <option value="INFO">信息</option>
+                    <option value="WARNING">警告</option>
+                    <option value="ERROR">错误</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="log-search" class="form-label">搜索关键词</label>
+                <input type="text"
+                       class="form-control"
+                       id="log-search"
+                       placeholder="输入关键词搜索">
+            </div>
+            <div class="col-md-3">
+                <label for="log-lines-limit" class="form-label">显示行数</label>
+                <select class="form-select" id="log-lines-limit">
+                    <option value="100">最新100行</option>
+                    <option value="500">最新500行</option>
+                    <option value="1000">最新1000行</option>
+                    <option value="all">全部</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="button"
+                        class="btn btn-outline-primary w-100"
+                        onclick="applyLogFilter()">
+                    <i class="bi bi-search me-1"></i>应用筛选
+                </button>
             </div>
         </div>
-        <div class="card-body">
-            <div id="debug-mode-hint" class="alert alert-info py-2 small d-none mb-3">
-                <i class="bi bi-bug me-1"></i>调试模式已开启，日志含 DEBUG 详情
-            </div>
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="log-level" class="form-label">日志级别</label>
-                    <select class="form-select" id="log-level">
-                        <option value="">全部</option>
-                        <option value="DEBUG">调试</option>
-                        <option value="INFO">信息</option>
-                        <option value="WARNING">警告</option>
-                        <option value="ERROR">错误</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="log-search" class="form-label">搜索关键词</label>
-                    <input type="text"
-                           class="form-control"
-                           id="log-search"
-                           placeholder="输入关键词搜索">
-                </div>
-                <div class="col-md-3">
-                    <label for="log-lines-limit" class="form-label">显示行数</label>
-                    <select class="form-select" id="log-lines-limit">
-                        <option value="100">最新100行</option>
-                        <option value="500">最新500行</option>
-                        <option value="1000">最新1000行</option>
-                        <option value="all">全部</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="button"
-                            class="btn btn-outline-primary w-100"
-                            onclick="applyLogFilter()">
-                        <i class="bi bi-search me-1"></i>应用筛选
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% endcall %}
     <!-- 日志内容 -->
-    <div class="card mb-4">
-        <div class="card-header py-3 d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-terminal me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">日志内容</h6>
+    {% set log_switches %}
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="grouped-view" checked>
+                <label class="form-check-label" for="grouped-view">智能分组</label>
             </div>
-            <div class="d-flex align-items-center flex-wrap gap-3">
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="grouped-view" checked>
-                    <label class="form-check-label" for="grouped-view">智能分组</label>
-                </div>
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="auto-refresh" checked>
-                    <label class="form-check-label" for="auto-refresh">自动刷新</label>
-                </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="auto-refresh" checked>
+                <label class="form-check-label" for="auto-refresh">自动刷新</label>
             </div>
         </div>
+    {% endset %}
+    <div class="card mb-4">
+        {{ card_header("terminal", "日志内容", extra_class="d-flex align-items-center justify-content-between", head_extra=log_switches) }}
         <div class="card-body p-0">
             <div id="log-content" class="log-viewer">
                 <div class="app-loading-state">

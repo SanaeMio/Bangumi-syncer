@@ -14,10 +14,11 @@ order: 12
 | 位置 | 职责 |
 | --- | --- |
 | `app/core/dashboard_registry.py` | `DashboardCard` 数据结构、内置卡片登记、默认摆放算法、插件登记入口 |
-| `templates/dashboard/cards/*.html` | 卡片本体的局部模板（一个 `.card` 元素） |
+| `templates/dashboard/cards/*.html` | 卡片本体的局部模板（一个 `.card` 元素）；卡片头与统计卡用 `templates/_macros/ui.html` 的 `card_header` / `stats_card` 宏拼出 |
 | `templates/dashboard.html` | 单一 `#dashboardGrid` 容器，循环 `dashboard_layout` |
 | `static/js/dashboard-cards.js` | 12 栏自由布局、编辑态拖动 / 拉伸、显隐弹窗、按内容长高、`localStorage` 偏好 |
 | `static/css/dashboard.css` | `.dashboard-grid*` / `.dashboard-card__*` / `.dashboard-customize__*` 样式 |
+| `templates/_macros/ui.html` | 通用宏：`card_header` / `filter_card` / `stats_card` / `pagination` / `loading_state` / `empty_state` / `icon` / `modal` |
 | `tests/api/test_dashboard_cards.py` | 注册表、默认布局与页面渲染的契约测试 |
 
 ## 布局语义
@@ -44,7 +45,9 @@ order: 12
 ## 新增内置卡片
 
 1. 新建局部模板 `templates/dashboard/cards/<名字>.html`，根元素写一个 `.card`
-   （卡片高度由栅格决定，内容区请自行处理溢出）。
+   （卡片高度由栅格决定，内容区请自行处理溢出）。卡片头用 `_macros/ui.html` 的
+   `card_header(icon, title)`，统计数字卡用 `stats_card(icon, label, value_id, value)`，
+   别手抄一份；宏输出的 id / class 与手写 HTML 等价，id 与尺寸仍以注册表为准。
 2. 在 `app/core/dashboard_registry.py` 的 `_register_builtin_cards()` 里登记：
 
 ```python
