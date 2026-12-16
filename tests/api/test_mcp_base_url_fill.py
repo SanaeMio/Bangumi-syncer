@@ -6,11 +6,13 @@
 
 参照项目既有模式：HTML partial（``templates/config/_advanced.html``）里放
 按钮与 ``onclick``，全局函数定义在 ``templates/config.html`` 的脚本区
-（同 ``showProxyHelper`` / ``testHostConnectivity``）。测试以页面渲染结果为
-准做静态校验（与 ``test_config_page_comments.py`` 同风格）。
+（同 ``showProxyHelper`` / ``testHostConnectivity``），现已外链到
+``static/js/config/oauth.js``。测试以页面渲染结果为准做静态校验
+（与 ``test_config_page_comments.py`` 同风格）。
 """
 
 import re
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -18,9 +20,20 @@ from fastapi.testclient import TestClient
 
 from app.api import pages
 
+_OAUTH_JS = (
+    Path(__file__).resolve().parents[2] / "static/js/config/oauth.js"
+).read_text(encoding="utf-8")
+_COMMON_JS = (
+    Path(__file__).resolve().parents[2] / "static/js/config/common.js"
+).read_text(encoding="utf-8")
+
 
 def _fetch_config_html():
-    """以已认证用户访问 /config，返回完整页面 HTML。"""
+    """以已认证用户访问 /config，返回完整页面 HTML（含外链的配置页脚本源码）。
+
+    配置页脚本已外链到 static/js/config/*；DOMContentLoaded 入口在 common.js，
+    OAuth / MCP 函数在 oauth.js，一并拼接供断言使用。
+    """
     app = FastAPI()
     app.include_router(pages.router)
     with patch.object(
@@ -29,7 +42,7 @@ def _fetch_config_html():
         client = TestClient(app)
         response = client.get("/config", follow_redirects=False)
     assert response.status_code == 200, f"期望 200，实际 {response.status_code}"
-    return response.text
+    return response.text + _COMMON_JS + _OAUTH_JS
 
 
 def _mcp_segment(text):
