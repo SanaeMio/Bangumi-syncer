@@ -740,9 +740,7 @@
     })
     if (fresh.length === 0) return
 
-    const reduceMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches
+    const reduceMotion = window.prefersReducedMotion()
 
     // 插队之前先记下每条旧记录的位置，插完用位移补间拉回视觉连续
     const beforeTops = new Map()
@@ -840,9 +838,7 @@
     const current = String(el.textContent || '').match(/-?\d+(?:\.\d+)?/)
     const from = current ? parseFloat(current[0]) : 0
 
-    const reduceMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches
+    const reduceMotion = window.prefersReducedMotion()
     if (reduceMotion || from === target) {
       el.textContent = nextText
       return
@@ -1254,9 +1250,7 @@
   }
 
   function chartAnimationDuration() {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 0
-      : 280
+    return window.prefersReducedMotion() ? 0 : 280
   }
 
   // 本地日期字符串 YYYY-MM-DD。不能直接用 toISOString()：

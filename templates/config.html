@@ -457,8 +457,7 @@
     if (!el) {
       return
     }
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)')
-      .matches
+    const smooth = !window.prefersReducedMotion()
     const behavior = smooth ? 'smooth' : 'auto'
     const offset = parseFloat(getComputedStyle(el).scrollMarginTop) || 16
     const shell = document.querySelector('.app-shell')

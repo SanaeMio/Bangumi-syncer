@@ -72,7 +72,7 @@ class ThemeManager {
 
     toggleTheme(triggerEl) {
         const newTheme = this.getTheme() === 'light' ? 'dark' : 'light';
-        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const prefersReduced = window.prefersReducedMotion();
         if (prefersReduced || !triggerEl) {
             this.setTheme(newTheme);
             return;
@@ -93,7 +93,7 @@ class ThemeManager {
             y = window.innerHeight / 2;
         }
 
-        var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var prefersReduced = window.prefersReducedMotion();
 
         // 优先使用 View Transitions API（Chrome 111+）
         if (!prefersReduced && 'startViewTransition' in document) {
@@ -158,7 +158,7 @@ class ThemeManager {
     setColorAnimated(color, triggerEl) {
         if (!this.COLORS[color]) return;
         if (this.getColor() === color) return;
-        var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var prefersReduced = window.prefersReducedMotion();
         if (prefersReduced || !triggerEl) { this.setColor(color); return; }
 
         var self = this;

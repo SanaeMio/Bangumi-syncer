@@ -467,7 +467,7 @@ function jumpToRecordStep(idx) {
         }
         parent = parent.parentElement;
     }
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = window.prefersReducedMotion();
     target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     target.classList.remove('record-detail-step--flash');
     if (reduceMotion) return;
@@ -1320,7 +1320,7 @@ async function showRecordDetail(recordId, options) {
         if (opts.scrollToMatch) {
             const pipelineSection = document.getElementById('record-pipeline-content');
             if (pipelineSection) {
-                const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const reduceMotion = window.prefersReducedMotion();
                 pipelineSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
             }
         }

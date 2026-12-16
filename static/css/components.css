@@ -338,16 +338,6 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .progress-bar {
-        transition: none;
-    }
-
-    .progress-bar-animated {
-        animation: none;
-    }
-}
-
 /* 统计卡片样式 */
 .stats-card {
     border: 1px solid var(--app-glass-border);

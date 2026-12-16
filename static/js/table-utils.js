@@ -62,7 +62,7 @@ function bindAppTableMobileRowClick(tableSelector, onRowClick) {
 function replayAppTableAnimation(wrapId) {
     const wrap = document.getElementById(wrapId);
     if (!wrap) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.prefersReducedMotion()) {
         wrap.classList.remove('records-table-wrap--enter');
         return;
     }
@@ -79,7 +79,7 @@ function replayAppTableAnimation(wrapId) {
  * 给行添加入场动画类与延迟
  */
 function applyAppTableRowEnter(row, index) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.prefersReducedMotion()) {
         row.classList.remove('records-table-row--enter');
         row.style.removeProperty('--app-stagger-i');
         return;
@@ -126,7 +126,7 @@ function createAppEllipsisItem() {
 function replayAppPaginationAnimation(navId) {
     const nav = document.getElementById(navId);
     if (!nav || nav.classList.contains('is-hidden')) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.prefersReducedMotion()) {
         nav.classList.remove('records-pagination--enter');
         return;
     }

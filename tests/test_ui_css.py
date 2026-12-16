@@ -264,7 +264,7 @@ class TestProgressBarAnimation:
     def test_reduced_motion_stops_animation(self):
         """系统开启减少动效时不再流动。"""
         block = _last_media_block(
-            _css("components.css"), "(prefers-reduced-motion: reduce)"
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
         assert ".progress-bar-animated" in block
         assert "animation: none" in block
@@ -341,7 +341,7 @@ class TestDashboardRealtime:
     def test_realtime_animations_respect_reduced_motion(self):
         """系统要求减少动效时不再跳动与高亮。"""
         block = _last_media_block(
-            _css("dashboard.css"), "(prefers-reduced-motion: reduce)"
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
         for selector in (
             ".stats-value--updated",
@@ -416,7 +416,9 @@ class TestDashboardEditMode:
         shown = _block(css, "body.is-dashboard-editing .dashboard-edit-hint")
         assert "display: block" in shown
         assert "animation: app-fade-in" in shown
-        reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
         assert ".dashboard-edit-hint" in reduced
 
     def test_mobile_toolbar_reserves_manage_chip_slot(self):
@@ -675,7 +677,9 @@ class TestRecordDetailHeaderLayout:
         for keyframe in ("record-step-in", "record-step-line-grow", "record-hero-in"):
             assert f"@keyframes {keyframe}" in css
 
-        reduced = css[css.index("@media (prefers-reduced-motion: reduce)") :]
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
         assert ".record-detail-step__line," in reduced
         assert (
             ".record-detail-step__card[open] .record-detail-step__content {" in reduced
@@ -766,7 +770,7 @@ class TestLoginPageDesignContract:
     def test_login_page_animation_disabled_for_reduced_motion(self):
         """入场、告警展开与按钮状态切换在减少动效时全部停止。"""
         reduced = _last_media_block(
-            _css("effects.css"), "(prefers-reduced-motion: reduce)"
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
         assert ".login-page__glow {" in reduced
         assert ".login-card," in reduced
