@@ -34,6 +34,19 @@
     --app-gradient-primary: linear-gradient(135deg, var(--app-primary), var(--app-primary-hover));
     --theme-dot-color: #f3a2a8;
 
+    /* 主题色语义：主色深色版作文字/图标色（对画布与卡片底均 ≥4.5:1），
+       主色背景上的前景（对 --app-primary 与 --app-primary-hover 均 ≥4.5:1），
+       以及交互状态层与 focus ring（14 组取值见 .plans/frontend-polish-plan.md §5，
+       校验脚本 tools/wcag_contrast.py）。 */
+    --app-primary-ink: #986569;
+    --app-on-primary: #503638;
+    --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
+    --app-state-focus: rgba(var(--app-primary-rgb), 0.12);
+    --app-state-pressed: rgba(var(--app-primary-rgb), 0.16);
+    --app-state-selected: rgba(var(--app-primary-rgb), 0.12);
+    --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45);
+    --app-border-focus: rgba(var(--app-primary-rgb), 0.55);
+
     /* 氛围光晕（同色系、低饱和，避免脏灰混色） */
     --app-ambient-a: rgba(243, 162, 168, 0.085);
     --app-ambient-b: rgba(243, 162, 168, 0.05);
@@ -173,6 +186,8 @@
     --app-primary-soft: rgba(243, 162, 168, 0.12);
     --app-primary-hover: #e89098;
     --theme-dot-color: #f3a2a8;
+    --app-primary-ink: #986569;
+    --app-on-primary: #503638;
     --app-ambient-a: rgba(243, 162, 168, 0.09);
     --app-ambient-b: rgba(243, 162, 168, 0.06);
     --app-ambient-c: rgba(243, 162, 168, 0.035);
@@ -184,6 +199,8 @@
     --app-primary-soft: rgba(247, 140, 80, 0.1);
     --app-primary-hover: #e67a40;
     --theme-dot-color: #f78c50;
+    --app-primary-ink: #a85f37;
+    --app-on-primary: #462717;
     --app-ambient-a: rgba(247, 140, 80, 0.09);
     --app-ambient-b: rgba(247, 140, 80, 0.05);
     --app-ambient-c: rgba(247, 140, 80, 0.03);
@@ -195,6 +212,8 @@
     --app-primary-soft: rgba(233, 72, 94, 0.1);
     --app-primary-hover: #d63d52;
     --theme-dot-color: #e9485e;
+    --app-primary-ink: #c83e51;
+    --app-on-primary: #040102;
     --app-ambient-a: rgba(233, 72, 94, 0.09);
     --app-ambient-b: rgba(233, 72, 94, 0.05);
     --app-ambient-c: rgba(233, 72, 94, 0.03);
@@ -206,6 +225,8 @@
     --app-primary-soft: rgba(140, 180, 140, 0.12);
     --app-primary-hover: #7aa37a;
     --theme-dot-color: #8cb48c;
+    --app-primary-ink: #5e795e;
+    --app-on-primary: #283328;
     --app-ambient-a: rgba(140, 180, 140, 0.09);
     --app-ambient-b: rgba(140, 180, 140, 0.05);
     --app-ambient-c: rgba(140, 180, 140, 0.03);
@@ -217,6 +238,8 @@
     --app-primary-soft: rgba(57, 197, 187, 0.1);
     --app-primary-hover: #2eb3a9;
     --theme-dot-color: #39c5bb;
+    --app-primary-ink: #257f79;
+    --app-on-primary: #123d3a;
     --app-ambient-a: rgba(57, 197, 187, 0.09);
     --app-ambient-b: rgba(57, 197, 187, 0.05);
     --app-ambient-c: rgba(57, 197, 187, 0.03);
@@ -228,6 +251,8 @@
     --app-primary-soft: rgba(0, 162, 255, 0.1);
     --app-primary-hover: #0090e8;
     --theme-dot-color: #00a2ff;
+    --app-primary-ink: #0076ba;
+    --app-on-primary: #00253b;
     --app-ambient-a: rgba(0, 162, 255, 0.09);
     --app-ambient-b: rgba(0, 162, 255, 0.05);
     --app-ambient-c: rgba(0, 162, 255, 0.03);
@@ -239,6 +264,8 @@
     --app-primary-soft: rgba(166, 130, 230, 0.1);
     --app-primary-hover: #9570d8;
     --theme-dot-color: #a682e6;
+    --app-primary-ink: #7f64b1;
+    --app-on-primary: #1e1729;
     --app-ambient-a: rgba(166, 130, 230, 0.09);
     --app-ambient-b: rgba(166, 130, 230, 0.05);
     --app-ambient-c: rgba(166, 130, 230, 0.03);
@@ -274,6 +301,14 @@
     --app-shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.28);
     --app-shadow-card-strong: 0 12px 36px rgba(0, 0, 0, 0.32);
     --app-shadow-elevated: 0 16px 48px rgba(0, 0, 0, 0.3);
+
+    /* 暗色交互状态层与 focus ring（基于暗色 --app-primary-rgb） */
+    --app-state-hover: rgba(var(--app-primary-rgb), 0.12);
+    --app-state-focus: rgba(var(--app-primary-rgb), 0.18);
+    --app-state-pressed: rgba(var(--app-primary-rgb), 0.22);
+    --app-state-selected: rgba(var(--app-primary-rgb), 0.18);
+    --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.55);
+    --app-border-focus: rgba(var(--app-primary-rgb), 0.65);
 
     /* 暗色语义色彩（降低亮度，减轻刺眼感） */
     --app-green: #2ea66e;
@@ -331,6 +366,8 @@
     --app-primary-hover: #b87884;
     --app-primary-soft: rgba(200, 134, 146, 0.12);
     --theme-dot-color: #c88692;
+    --app-primary-ink: #c88692;
+    --app-on-primary: #2c1e20;
     --app-ambient-a: rgba(200, 134, 146, 0.05);
     --app-ambient-b: rgba(200, 134, 146, 0.03);
     --app-ambient-c: rgba(200, 134, 146, 0.018);
@@ -342,6 +379,8 @@
     --app-primary-hover: #bf7a4c;
     --app-primary-soft: rgba(208, 136, 88, 0.12);
     --theme-dot-color: #d08858;
+    --app-primary-ink: #d08858;
+    --app-on-primary: #2f1e14;
     --app-ambient-a: rgba(208, 136, 88, 0.05);
     --app-ambient-b: rgba(208, 136, 88, 0.03);
     --app-ambient-c: rgba(208, 136, 88, 0.018);
@@ -353,6 +392,8 @@
     --app-primary-hover: #b44558;
     --app-primary-soft: rgba(197, 78, 98, 0.12);
     --theme-dot-color: #c54e62;
+    --app-primary-ink: #d17282;
+    --app-on-primary: #ffffff;
     --app-ambient-a: rgba(197, 78, 98, 0.05);
     --app-ambient-b: rgba(197, 78, 98, 0.03);
     --app-ambient-c: rgba(197, 78, 98, 0.018);
@@ -364,6 +405,8 @@
     --app-primary-hover: #6f966f;
     --app-primary-soft: rgba(125, 166, 125, 0.12);
     --theme-dot-color: #7da67d;
+    --app-primary-ink: #7da67d;
+    --app-on-primary: #1d271d;
     --app-ambient-a: rgba(125, 166, 125, 0.05);
     --app-ambient-b: rgba(125, 166, 125, 0.03);
     --app-ambient-c: rgba(125, 166, 125, 0.018);
@@ -375,6 +418,8 @@
     --app-primary-hover: #3da39c;
     --app-primary-soft: rgba(69, 181, 173, 0.12);
     --theme-dot-color: #45b5ad;
+    --app-primary-ink: #45b5ad;
+    --app-on-primary: #12302e;
     --app-ambient-a: rgba(69, 181, 173, 0.05);
     --app-ambient-b: rgba(69, 181, 173, 0.03);
     --app-ambient-c: rgba(69, 181, 173, 0.018);
@@ -386,6 +431,8 @@
     --app-primary-hover: #4f8eb8;
     --app-primary-soft: rgba(90, 158, 204, 0.12);
     --theme-dot-color: #5a9ecc;
+    --app-primary-ink: #5a9ecc;
+    --app-on-primary: #13212b;
     --app-ambient-a: rgba(90, 158, 204, 0.05);
     --app-ambient-b: rgba(90, 158, 204, 0.03);
     --app-ambient-c: rgba(90, 158, 204, 0.018);
@@ -397,6 +444,8 @@
     --app-primary-hover: #8a6eb2;
     --app-primary-soft: rgba(154, 124, 196, 0.12);
     --theme-dot-color: #9a7cc4;
+    --app-primary-ink: #9e81c6;
+    --app-on-primary: #0e0b12;
     --app-ambient-a: rgba(154, 124, 196, 0.05);
     --app-ambient-b: rgba(154, 124, 196, 0.03);
     --app-ambient-c: rgba(154, 124, 196, 0.018);
