@@ -1,0 +1,104 @@
+{# 通用 UI 宏库：卡片头 / 筛选卡 / 分页三件套 / 加载态 / 空态 / 图标 / 模态框。
+ * 用法：页面顶部 {% from "_macros/ui.html" import card_header, pagination, ... %}
+ * 约束：宏输出的 id / class 必须与现有手抄 HTML 逐字等价（JS 与测试锁定这些锚点），
+ * 迁移页面时只替换块本身，不要顺手改 id / class / 结构；语义化改动另开 commit。
+#}
+{# 卡片头：左侧图标 + 标题。替代 agent_runs.html:20-26、:72-78，bangumi_replay.html:28-34 / 42-48 / 76-82
+   以及 records / mappings / pending_candidates / logs 等列表页手抄的 card-header 块。
+   icon 传 Bootstrap Icons 名称去掉 bi- 前缀（如 "funnel"、"activity"）。
+   extra_class 追加到根 div（如 "bg-danger text-white"），icon_class / title_class 同理。 #}
+{% macro card_header(icon, title, extra_class="", icon_class="", title_class="") %}
+    <div class="card-header py-3{% if extra_class %} {{ extra_class }}{% endif %}">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
+               aria-hidden="true"></i>
+            <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
+        </div>
+    </div>
+{% endmacro %}
+{# 筛选卡：card mb-4 filter-card 外壳 + 漏斗图标卡片头 + card-body 内放调用方内容。
+   替代 agent_runs.html:19-25 起的筛选卡、bangumi_replay.html:41-47 等。caller() 写 card-body 内部。 #}
+{% macro filter_card(title, extra_class="") %}
+    <div class="card mb-4 filter-card{% if extra_class %} {{ extra_class }}{% endif %}">
+        {{ card_header("funnel", title) }}
+        <div class="card-body">{{ caller() }}</div>
+    </div>
+{% endmacro %}
+{# 分页三件套：nav + 页码 ul + 右侧统计。替代 agent_runs.html:97-101、bangumi_replay.html:104-108、
+   pending_candidates.html:82-86、records.html:95-99；trakt/config.html 的 sync-history 沿用默认 id。
+   JS renderAppPagination / replayAppPaginationAnimation 依赖这三个 id。 #}
+{% macro pagination(nav_id="pagination-nav", list_id="pagination", summary_id="pagination-summary") %}
+    <nav class="app-pagination" id="{{ nav_id }}" aria-label="分页导航">
+        <ul class="pagination app-pagination__list mb-0" id="{{ list_id }}">
+        </ul>
+        <div class="app-pagination__summary text-muted" id="{{ summary_id }}"></div>
+    </nav>
+{% endmacro %}
+{# 加载态：默认隐藏（is-hidden），由 setAppTableLoading 按 id 显隐。
+   替代 records.html:102-106、agent_runs.html:103-107、pending_candidates.html:89-93、
+   bangumi_replay.html:111-115、mappings.html:62-66。
+   id 与 class 必须逐字保留；skeleton=false 时只留空容器。 #}
+{% macro loading_state(id="loading", skeleton=true, label="加载中...") %}
+    <div id="{{ id }}" class="app-loading-state is-hidden">
+        {% if skeleton %}
+            <div class="app-skeleton-stack" role="status" aria-live="polite">
+                <span class="visually-hidden">{{ label }}</span>
+                <div class="app-skeleton app-skeleton--title"></div>
+                <div class="app-skeleton app-skeleton--line"></div>
+                <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
+            </div>
+        {% endif %}
+    </div>
+{% endmacro %}
+{# 空态：图标 + 标题 + 描述 + 动作区。替代 mappings.html:56-60 的 #empty-state 静态空态块；
+   config.html:3813 等 --sm 变体用 extra_class="app-empty-state--sm"。
+   icon 传 Bootstrap Icons 名称去掉 bi- 前缀；actions 可直接传 HTML 字符串，或用调用块写按钮。 #}
+{% macro empty_state(id="empty-state", icon="inbox", title="", description="", extra_class="", actions=none) %}
+    <div {% if id %}id="{{ id }}"{% endif %}
+         class="app-empty-state{% if extra_class %} {{ extra_class }}{% endif %}">
+        <i class="bi bi-{{ icon }} app-empty-state__icon" aria-hidden="true"></i>
+        {% if title %}<p class="app-empty-state__title">{{ title }}</p>{% endif %}
+        {% if description %}<p class="app-empty-state__description">{{ description }}</p>{% endif %}
+        {% if actions is not none and actions is not string %}
+            <div class="app-empty-state__actions">{{ actions }}</div>
+        {% elif actions is string and actions %}
+            <div class="app-empty-state__actions">{{ actions }}</div>
+        {% elif caller is defined %}
+            <div class="app-empty-state__actions">{{ caller() }}</div>
+        {% endif %}
+    </div>
+{% endmacro %}
+{# 图标：Bootstrap Icons，默认对读屏隐藏；有语义的按钮图标传 aria_hidden=false 并配 aria-label。
+   替代模板中大量装饰性 <i class="bi bi-xxx"></i>。 #}
+{% macro icon(name, aria_hidden=true) %}
+    <i class="bi bi-{{ name }}"
+       {% if aria_hidden %}aria-hidden="true"{% endif %}></i>
+{% endmacro %}
+{# 模态框：根节点带 aria-labelledby 指向标题 id 与 aria-modal。替代各页 .modal.fade 根骨架
+   （config.html 清空日志确认弹窗、mappings / pending_candidates 详情弹窗等）。
+   modal_size 传 modal-dialog 附加类（如 "modal-xl modal-dialog-scrollable"）；
+   调用块 caller() 写 modal-body 内容，footer 为 none 时不渲染 modal-footer。 #}
+{% macro modal(id, title_id, title, modal_size="", dialog_attrs="", title_icon="", close_label="关闭") %}
+    <div class="modal fade"
+         id="{{ id }}"
+         tabindex="-1"
+         aria-labelledby="{{ title_id }}"
+         aria-modal="true">
+        <div class="modal-dialog{% if modal_size %} {{ modal_size }}{% endif %}"
+             {% if dialog_attrs %}{{ dialog_attrs }}{% endif %}>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="{{ title_id }}">
+                        {% if title_icon %}<i class="bi bi-{{ title_icon }} me-2" aria-hidden="true"></i>{% endif %}
+                        {{ title }}
+                    </h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="{{ close_label }}"></button>
+                </div>
+                <div class="modal-body">{{ caller() }}</div>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
