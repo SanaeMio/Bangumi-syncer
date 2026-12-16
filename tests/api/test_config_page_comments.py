@@ -256,7 +256,9 @@ def test_summary_user_field_has_no_tooltip():
     text, _, _ = _fetch_config_html()
     # 切片为"用户名 label 起始"到"用户名 input id"之间的段落（用户名字段无图标）。
     seg = _slice_between(
-        text, '<label class="form-label">用户名', 'id="summary-job-user"'
+        text,
+        '<label for="summary-job-user" class="form-label">用户名',
+        'id="summary-job-user"',
     )
     assert 'data-bs-toggle="tooltip"' not in seg, "用户名字段不应新增悬浮注释图标"
 

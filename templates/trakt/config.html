@@ -14,8 +14,8 @@
         <div class="card-body">
             <form id="auth-mode-form">
                 <div class="row mb-3">
-                    <div class="col-md-8">
-                        <label class="form-label">选择凭证模式</label>
+                    <div class="col-md-8" role="radiogroup" aria-labelledby="auth-mode-label">
+                        <div id="auth-mode-label" class="form-label">选择凭证模式</div>
                         <div class="form-check">
                             <input class="form-check-input"
                                    type="radio"
@@ -260,7 +260,7 @@
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-6">
-                        <label class="form-label">同步数据类型</label>
+                        <div class="form-label">同步数据类型</div>
                         <div class="form-check form-switch">
                             <input class="form-check-input"
                                    type="checkbox"
@@ -271,12 +271,12 @@
                         </div>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">
+                        <div class="form-label">
                             同步数据过滤
                             <i class="bi bi-question-circle ms-1 text-muted"
                                data-bs-toggle="tooltip"
                                title="基于 Trakt 分类（anime / donghua / animation）过滤真人剧类型，自定义映射的条目不受此限制。"></i>
-                        </label>
+                        </div>
                         <div class="form-check form-switch">
                             <input class="form-check-input"
                                    type="checkbox"

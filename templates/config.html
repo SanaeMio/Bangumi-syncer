@@ -316,14 +316,14 @@
                     <input type="hidden" id="summary-job-old-name" />
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">名称</label>
+                            <label for="summary-job-name" class="form-label">名称</label>
                             <input class="form-control"
                                    id="summary-job-name"
                                    placeholder="每日追番总结"
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Cron 表达式</label>
+                            <label for="summary-job-cron" class="form-label">Cron 表达式</label>
                             <input class="form-control"
                                    id="summary-job-cron"
                                    placeholder="0 21 * * *"
@@ -331,7 +331,7 @@
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">回溯天数</label>
+                            <label for="summary-job-lookback" class="form-label">回溯天数</label>
                             <input type="number"
                                    class="form-control"
                                    id="summary-job-lookback"
@@ -341,14 +341,14 @@
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">用户名</label>
+                            <label for="summary-job-user" class="form-label">用户名</label>
                             <input class="form-control"
                                    id="summary-job-user"
                                    placeholder="留空=所有用户"
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">
+                            <label for="summary-job-max-records" class="form-label">
                                 最大记录数
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
@@ -364,7 +364,7 @@
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">
+                            <label for="summary-job-memory-limit" class="form-label">
                                 记忆条数
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
@@ -380,7 +380,7 @@
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">
+                            <label for="summary-job-related-limit" class="form-label">
                                 同剧关联条数
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
@@ -396,7 +396,7 @@
                                    autocomplete="off" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">
+                            <label for="summary-thinking-level" class="form-label">
                                 思考强度
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
@@ -424,7 +424,7 @@
                                title="不可恢复，清空后从零开始"></i>
                         </div>
                         <div class="col-12">
-                            <label class="form-label">
+                            <label for="summary-job-prompt" class="form-label">
                                 系统提示词
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
@@ -536,10 +536,12 @@
                                    autocomplete="off" />
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">
+                            <div id="notification-rule-types-label" class="form-label fw-semibold">
                                 <i class="bi bi-lightning me-1"></i>触发事件
-                            </label>
+                            </div>
                             <div id="notification-rule-types-container"
+                                 role="group"
+                                 aria-labelledby="notification-rule-types-label"
                                  class="border rounded p-3"
                                  style="max-height: 240px;
                                         overflow-y: auto"
@@ -549,10 +551,12 @@
                             <div class="form-text">勾选需要触发的事件，不勾选则匹配所有事件</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">
+                            <div id="notification-rule-channels-label" class="form-label fw-semibold">
                                 <i class="bi bi-sliders me-1"></i>通知渠道 <span class="text-danger">*</span>
-                            </label>
+                            </div>
                             <div id="notification-rule-channels-container"
+                                 role="group"
+                                 aria-labelledby="notification-rule-channels-label"
                                  class="border rounded p-3"
                                  style="max-height: 240px;
                                         overflow-y: auto">
@@ -692,9 +696,9 @@
                                     <input type="hidden" id="inline-webhook-id" />
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-2">
-                                            <label class="form-label fw-semibold">
+                                            <div class="form-label fw-semibold">
                                                 <i class="bi bi-toggle-on me-1 text-success"></i>启用
-                                            </label>
+                                            </div>
                                             <div class="form-check form-switch">
                                                 <input class="form-check-input"
                                                        type="checkbox"
@@ -944,7 +948,7 @@
                                     <div class="mb-3"
                                          id="inline-email-template-preview-wrap"
                                          style="display: none">
-                                        <label class="form-label fw-semibold">
+                                        <label for="inline-email-template-preview" class="form-label fw-semibold">
                                             <i class="bi bi-eye me-1"></i>模板预览
                                         </label>
                                         <iframe id="inline-email-template-preview"

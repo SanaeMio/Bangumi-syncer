@@ -11,7 +11,7 @@
     <div class="card-body">
         <div class="row g-3">
             <div class="col-md-6">
-                <label class="form-label">API 地址
+                <label for="llm-api-base" class="form-label">API 地址
                     <i class="bi bi-question-circle ms-1 text-muted"
                        data-bs-toggle="tooltip"
                        title="OpenAI 兼容接口请以 /v1 结尾填写完整地址, 具体以 Provider 文档为准"></i>
@@ -22,7 +22,7 @@
                        placeholder="https://api.openai.com/v1" autocomplete="off">
             </div>
             <div class="col-md-6">
-                <label class="form-label">API 密钥</label>
+                <label for="llm-api-key" class="form-label">API 密钥</label>
                 <input type="password"
                        class="form-control"
                        id="llm-api-key"
@@ -31,7 +31,7 @@
                        autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
             </div>
             <div class="col-md-6">
-                <label class="form-label">Provider</label>
+                <label for="llm-provider" class="form-label">Provider</label>
                 <select class="form-select" id="llm-provider" name="llm.provider" autocomplete="off">
                     <option value="openai_compat">openai_compat</option>
                     <option value="anthropic_compat">anthropic_compat</option>
@@ -39,14 +39,14 @@
                 </select>
             </div>
             <div class="col-md-6">
-                <label class="form-label">模型</label>
+                <label for="llm-model" class="form-label">模型</label>
                 <input class="form-control"
                        id="llm-model"
                        name="llm.model"
                        placeholder="gpt-4o-mini" autocomplete="off">
             </div>
             <div class="col-md-3">
-                <label class="form-label">最大 Token</label>
+                <label for="llm-max-tokens" class="form-label">最大 Token</label>
                 <input type="number"
                        class="form-control"
                        data-type="number"
@@ -55,7 +55,7 @@
                        value="2000" autocomplete="off">
             </div>
             <div class="col-md-3">
-                <label class="form-label">温度</label>
+                <label for="llm-temperature" class="form-label">温度</label>
                 <input type="number"
                        step="0.1"
                        class="form-control"
@@ -65,7 +65,7 @@
                        value="0.7" autocomplete="off">
             </div>
             <div class="col-md-3">
-                <label class="form-label">超时(秒)</label>
+                <label for="llm-timeout" class="form-label">超时(秒)</label>
                 <input type="number"
                        class="form-control"
                        data-type="number"

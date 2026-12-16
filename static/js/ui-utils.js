@@ -210,8 +210,20 @@ class FormValidator {
         // 清除之前的错误
         this.form.querySelectorAll('.is-invalid').forEach(el => {
             el.classList.remove('is-invalid');
+            el.removeAttribute('aria-invalid');
         });
-        this.form.querySelectorAll('.invalid-feedback').forEach(el => {
+        // 上一轮由本校验器生成的反馈（带 data-form-feedback），移除并清掉 aria-describedby
+        this.form.querySelectorAll('.invalid-feedback[data-form-feedback]').forEach(el => {
+            if (el.id) {
+                const owner = this.form.querySelector(`[aria-describedby~="${el.id}"]`);
+                if (owner) {
+                    const rest = (owner.getAttribute('aria-describedby') || '')
+                        .split(/\s+/)
+                        .filter(id => id && id !== el.id);
+                    if (rest.length) owner.setAttribute('aria-describedby', rest.join(' '));
+                    else owner.removeAttribute('aria-describedby');
+                }
+            }
             el.remove();
         });
 
@@ -220,10 +232,16 @@ class FormValidator {
             const field = this.form.querySelector(`[name="${fieldName}"]`);
             if (field) {
                 field.classList.add('is-invalid');
+                field.setAttribute('aria-invalid', 'true');
 
                 const feedback = document.createElement('div');
                 feedback.className = 'invalid-feedback';
+                feedback.setAttribute('data-form-feedback', '');
+                feedback.setAttribute('role', 'alert');
+                const feedbackId = `feedback-${fieldName}`;
+                feedback.id = feedbackId;
                 feedback.textContent = messages[0];
+                field.setAttribute('aria-describedby', feedbackId);
                 field.parentNode.appendChild(feedback);
             }
         }
