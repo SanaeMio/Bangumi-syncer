@@ -860,3 +860,34 @@ class TestAppSelectAndFlatControls:
         # 页面脚本常直接写 select.value = ''，不会触发 change，必须拦截 setter 才能同步按钮文案
         assert "interceptProgrammaticValue" in js
         assert 'HTMLSelectElement.prototype, "value"' in js
+
+
+class TestStaggerVariables:
+    """入场错峰由 --app-stagger-i 变量驱动，不再手写 nth-child 延迟表。"""
+
+    def test_dashboard_stagger_uses_variable_not_nth_child(self):
+        css = _css("dashboard.css")
+        assert "main.app-main>*:nth-child(" not in css
+        assert ".sidebar .nav.flex-column>.nav-item:nth-child(" not in css
+        assert ".tl-item:nth-child(" not in css
+        assert "var(--app-stagger-i, 0)" in css
+        assert "var(--app-stagger-step, 40ms)" in css
+
+    def test_sidebar_script_writes_stagger_index(self):
+        js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
+        assert "function markStagger()" in js
+        assert "setProperty('--app-stagger-i'" in js
+        assert "main.app-main" in js
+
+    def test_timeline_js_writes_stagger_index(self):
+        js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "style=\"--app-stagger-i:' + Math.min(index, 8)" in js
+        assert "animation-delay:' + index * 0.06" not in js
+
+    def test_table_row_enter_sets_stagger_variable(self):
+        js = (_REPO_ROOT / "static/js/table-utils.js").read_text(encoding="utf-8")
+        assert "setProperty('--app-stagger-i'" in js
+        assert "Math.min(index * 0.04" not in js
+        css = _css("records-detail.css")
+        block = _block(css, ".records-table-wrap tbody tr.records-table-row--enter")
+        assert "var(--app-stagger-i, 0)" in block

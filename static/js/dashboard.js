@@ -519,7 +519,7 @@
       : '<div class="tl-msg tl-msg--warn"><i class="bi bi-info-circle-fill me-1"></i>未调度</div>'
 
     return (
-      '<div class="tl-item" style="animation-delay:' + index * 0.06 + 's">' +
+      '<div class="tl-item" style="--app-stagger-i:' + Math.min(index, 8) + '">' +
       '<div class="tl-dot-wrap"><div class="tl-dot ' + dotClass + '" title="' + (isScheduled ? '已调度' : '未调度') + '"></div></div>' +
       '<div class="tl-body">' +
       '<div class="tl-title">' + name + '</div>' +
@@ -690,9 +690,8 @@
       return (
         '<div class="tl-item tl-item--clickable' +
         (extraClass ? ' ' + extraClass : '') +
-        '" style="animation-delay:' +
-        index * 0.06 +
-        's" data-record-id="' + record.id + '" onclick="showRecordDetail(' + record.id + ')">' +
+        '" style="--app-stagger-i:' + Math.min(index, 8) +
+        '" data-record-id="' + record.id + '" onclick="showRecordDetail(' + record.id + ')">' +
         '<div class="tl-dot-wrap"><div class="tl-dot tl-dot--' + status.class + '"></div></div>' +
         posterHtml +
         '<div class="tl-body">' +

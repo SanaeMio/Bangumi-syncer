@@ -1523,6 +1523,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 #records-table tbody tr.records-table-row--enter,
 .records-table-wrap tbody tr.records-table-row--enter {
     animation: app-records-row-in 0.36s var(--app-ease-smooth) backwards;
+    /* 表格行入场错峰：table-utils.js 的 applyAppTableRowEnter 写 --app-stagger-i，上限 8 档 */
+    animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
 .app-pagination.records-pagination--enter {
