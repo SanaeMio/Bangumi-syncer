@@ -5,6 +5,7 @@
 启用状态正确暴露给前端账号列表，且后端能力在前端可用。
 """
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -13,6 +14,8 @@ from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
 from app.api import bangumi_accounts, deps, pages
+
+_CONFIG_JS_DIR = Path(__file__).resolve().parents[2] / "static" / "js" / "config"
 
 
 @pytest.fixture
@@ -297,13 +300,25 @@ def _fetch_config_html() -> str:
     return response.text
 
 
+def _config_scripts() -> str:
+    """配置页脚本源码：模板 + 外链的 static/js/config/*.js
+
+    账号条目由前端脚本渲染，脚本已外链到独立文件，断言需同时覆盖两部分。
+    """
+    html = _fetch_config_html()
+    js = "".join(
+        p.read_text(encoding="utf-8") for p in sorted(_CONFIG_JS_DIR.glob("*.js"))
+    )
+    return html + js
+
+
 def test_config_page_wires_account_enabled_toggle():
     """配置页账号条目提供「停用 / 启用」入口并请求启用状态接口
 
     账号列表由前端脚本渲染，故校验页面脚本中的入口、请求路径与停用标记
     均存在，避免出现「后端有接口、前端无入口」的断链。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert "setBangumiAccountEnabled(" in html, (
         "账号条目应绑定 setBangumiAccountEnabled"
     )
@@ -322,7 +337,7 @@ def test_config_page_keeps_other_badges_when_marking_primary_account():
     首选徽章带 ``js-primary-badge`` 标记，停用徽章带 ``js-enabled-badge``；
     首选状态刷新只应移除前者的旧节点。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert "js-primary-badge" in html, "首选徽章应带 js-primary-badge 标记"
     assert "querySelectorAll('.js-primary-badge')" in html, (
         "刷新首选徽章时应只移除首选徽章节点，保留其余徽章"
@@ -393,7 +408,7 @@ def test_config_page_account_actions_wrap_on_mobile():
     在移动端会横向溢出。条目头部故拆成两个 flex 组：标题与徽标一组、按钮一组，
     两组内部靠 ``align-items-center`` 纵向居中，放不下时按钮整组折到下一行并靠右。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     start = html.index(
         '<div class="d-flex flex-wrap align-items-center justify-content-between'
     )
@@ -415,7 +430,7 @@ def test_config_page_account_toggle_shares_field_row():
     字段行是网格：三个输入 + 开关。开关自身也是「标签 + 控件」两行，
     控件高度与输入框一致，右侧文字随勾选在开启/关闭之间切换。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert '<div class="bangumi-account-fields">' in html, "字段行应使用网格容器"
     assert "bangumi-account-field--switch" in html, "开关应作为字段行的一员"
     assert ">观看记录仅自己可见</label>" in html, "开关上方应有字段标签"
@@ -429,7 +444,7 @@ def test_config_page_account_labels_stay_single_line():
     「访问令牌」原带「（由 OAuth 管理）」后缀，在 992px 卡片宽度下会折成两行，
     把同排第三个输入框往下挤；OAuth 身份已由头部徽标表达，标签保持单行即可。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert "（由 OAuth 管理）" not in html, "访问令牌标签不再附带 OAuth 后缀说明"
     assert 'title="OAuth 授权账号的访问令牌由系统自动管理"' in html, (
         "OAuth 账号的令牌标签应通过 title 保留说明"
@@ -566,7 +581,7 @@ def test_config_page_account_token_input_avoids_password_autofill():
     autocomplete="off" + 各密码管理器忽略属性，因此保留约定，
     改为在提交前按令牌形态挡一道，给出看得懂的提示。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert 'class="form-control pe-5 bangumi-account-token"' in html
     assert 'autocomplete="off"' in html, "令牌框仍按仓库约定声明 off"
     assert "访问令牌格式不对" in html, "提交前应校验令牌形态，拦住被自动填进来的密码"
@@ -763,7 +778,7 @@ def test_config_page_saves_accounts_with_config():
     账号存数据库、常规配置存 INI，界面上的「保存配置」需要同时收尾这两处，
     否则用户填完账号后会以为已经保存。
     """
-    html = _fetch_config_html()
+    html = _config_scripts()
     assert "collectBangumiAccounts(" in html, "保存配置应先收集页面上的账号条目"
     assert "saveBangumiAccounts(" in html, "保存配置应调用批量保存接口"
     assert "/api/bangumi/accounts/bulk" in html, "账号批量保存应请求 bulk 接口"

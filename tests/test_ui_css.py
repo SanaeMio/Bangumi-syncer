@@ -774,6 +774,43 @@ class TestPageScriptLoading:
             for name in names:
                 assert sum(name in src for _, src in scripts) == 1, (template, name)
 
+    def test_config_page_loads_external_modules_in_order(self):
+        """config.html 的内联脚本外链到 static/js/config/*.js，按附录 A 顺序 defer 加载。"""
+        html = self._template("config.html")
+        scripts = self._scripts(html)
+        srcs = [src for _, src in scripts]
+        cfg_modules = [
+            "common.js",
+            "oauth.js",
+            "accounts.js",
+            "proxy.js",
+            "webhook.js",
+            "llm.js",
+            "summary.js",
+            "notification.js",
+        ]
+        # 8 个模块都出现且只出现 1 次，全部 defer
+        for name in cfg_modules:
+            hits = [src for src in srcs if f"/static/js/config/{name}" in src]
+            assert len(hits) == 1, name
+            tag = next(
+                tag for tag, src in scripts if f"/static/js/config/{name}" in src
+            )
+            assert "defer" in tag, name
+        # 加载顺序：config-form → cron-desc → cron-preview → 8 模块
+        order = [
+            next(i for i, src in enumerate(srcs) if needle in src)
+            for needle in (
+                "/static/js/config-form.js",
+                "/static/js/cron-desc.js",
+                "/static/js/cron-preview.js",
+            )
+            + tuple(f"/static/js/config/{name}" for name in cfg_modules)
+        ]
+        assert order == sorted(order), order
+        # 配置页不再有内联脚本块（源码全部外链）
+        assert "<script>" not in html.replace("<script defer", "")
+
     def test_login_drops_unused_detail_and_table_scripts(self):
         scripts = self._scripts(self._template("login.html"))
         names = [src.rsplit("/", 1)[-1].split("'", 1)[0] for _, src in scripts]

@@ -518,6 +518,14 @@ class TestConfigConsoleErrors:
         ):
             return TestClient(app).get("/config", follow_redirects=False).text
 
+    @staticmethod
+    def _config_js() -> str:
+        """配置页外链脚本源码（static/js/config/*.js）拼接。"""
+        return "".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted((_REPO_ROOT / "static/js/config").glob("*.js"))
+        )
+
     def test_config_form_divs_balanced(self):
         """配置表单区域内的 div 必须配平。
 
@@ -563,12 +571,12 @@ class TestConfigConsoleErrors:
 
     def test_channel_toggles_refresh_channel_list(self):
         """渠道开关切换后刷新模态框内的列表。"""
-        config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
-        webhook = config.split("async function toggleWebhookEnabled", 1)[1]
-        webhook_body = webhook.split("\n  async function ", 1)[0]
+        js = self._config_js()
+        webhook = js.split("async function toggleWebhookEnabled", 1)[1]
+        webhook_body = webhook.split("\nasync function ", 1)[0]
         assert "loadWebhookListInChannelModal()" in webhook_body
-        email = config.split("async function toggleEmailEnabled", 1)[1]
-        email_body = email.split("\n  async function ", 1)[0]
+        email = js.split("async function toggleEmailEnabled", 1)[1]
+        email_body = email.split("\nasync function ", 1)[0]
         assert "loadEmailListInChannelModal()" in email_body
 
     def test_config_page_has_no_debug_console_log(self):
@@ -638,14 +646,16 @@ class TestConfigConsoleErrors:
     def test_config_identity_fields_disable_autofill(self):
         """Chrome 视为账号名的文本框声明 off：同表单存在 new-password 时会被提示补 username。"""
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
+        # 账号条目由 static/js/config/accounts.js 渲染，一并纳入检查
+        source = config + self._config_js()
         for marker in (
             'id="inline-email-smtp-username"',
             'id="inline-dingtalk-access-token"',
             "bangumi-account-username",
             "bangumi-account-media-username",
         ):
-            idx = config.index(marker)
-            tag = config[config.rindex("<input", 0, idx) : config.index(">", idx)]
+            idx = source.index(marker)
+            tag = source[source.rindex("<input", 0, idx) : source.index(">", idx)]
             assert 'autocomplete="off"' in tag, marker
             assert "data-1p-ignore" in tag and "data-bwignore" in tag, marker
 
