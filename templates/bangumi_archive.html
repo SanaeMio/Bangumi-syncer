@@ -4,20 +4,20 @@
 {% block page_actions %}
     <div class="btn-group app-action-capsule" role="group">
         <button type="button" class="btn btn-primary" onclick="loadArchiveStatus()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新状态
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新状态
         </button>
         <button type="button"
                 class="btn btn-outline-warning"
                 id="archiveTriggerBtn"
                 onclick="triggerArchiveUpdate(false)">
-            <i class="bi bi-cloud-download me-1"></i>手动触发更新
+            <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>手动触发更新
         </button>
         <button type="button"
                 class="btn btn-outline-danger"
                 id="archiveForceBtn"
                 onclick="triggerArchiveUpdate(true)"
                 title="忽略 dump_date 一致性检查强制更新">
-            <i class="bi bi-exclamation-triangle me-1"></i>强制更新
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>强制更新
         </button>
     </div>
 {% endblock %}
@@ -29,7 +29,7 @@
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center">
                         <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-toggle-on"></i>
+                            <i class="bi bi-toggle-on" aria-hidden="true"></i>
                         </div>
                         <div>
                             <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">启用状态</div>
@@ -44,7 +44,7 @@
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center">
                         <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-database"></i>
+                            <i class="bi bi-database" aria-hidden="true"></i>
                         </div>
                         <div>
                             <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">Active 库</div>
@@ -59,7 +59,7 @@
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center">
                         <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-hdd"></i>
+                            <i class="bi bi-hdd" aria-hidden="true"></i>
                         </div>
                         <div>
                             <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">库大小</div>
@@ -74,7 +74,7 @@
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center">
                         <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-calendar-event"></i>
+                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
                         </div>
                         <div>
                             <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">Dump 日期</div>
@@ -92,8 +92,8 @@
             <div class="card h-100">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-clock-history me-2"></i>
-                        <h6 class="m-0 fw-semibold">导入时间</h6>
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold">导入时间</h5>
                     </div>
                 </div>
                 <div class="card-body">
@@ -122,8 +122,8 @@
             <div class="card h-100">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-table me-2"></i>
-                        <h6 class="m-0 fw-semibold">各表行数</h6>
+                        <i class="bi bi-table me-2" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold">各表行数</h5>
                     </div>
                 </div>
                 <div class="card-body">
@@ -148,8 +148,8 @@
     <div class="card mb-4">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-folder2-open me-2"></i>
-                <h6 class="m-0 fw-semibold">数据源与路径</h6>
+                <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">数据源与路径</h5>
             </div>
         </div>
         <div class="card-body">
@@ -177,8 +177,8 @@
     <div class="card mb-4 d-none" id="archive-error-card">
         <div class="card-header py-3 bg-danger text-white">
             <div class="d-flex align-items-center">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                <h6 class="m-0 fw-semibold">上次错误</h6>
+                <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">上次错误</h5>
             </div>
         </div>
         <div class="card-body">
@@ -193,13 +193,13 @@
     <div class="card mb-4">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-upload me-2"></i>
-                <h6 class="m-0 fw-semibold">上传本地 dump zip 导入</h6>
+                <i class="bi bi-upload me-2" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">上传本地 dump zip 导入</h5>
             </div>
         </div>
         <div class="card-body">
             <div class="alert alert-info mb-3">
-                <i class="bi bi-info-circle me-1"></i>
+                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
                 <strong>使用场景：</strong>网络受限时，可手动从
                 <a href="https://github.com/bangumi/Archive/releases"
                    target="_blank"
@@ -221,7 +221,7 @@
                             type="button"
                             id="archive-upload-btn"
                             onclick="uploadLocalZip()">
-                        <i class="bi bi-upload me-1"></i>上传并导入
+                        <i class="bi bi-upload me-1" aria-hidden="true"></i>上传并导入
                     </button>
                 </div>
                 <div class="small text-muted" id="archive-upload-status"></div>
@@ -232,8 +232,8 @@
     <div class="card mb-4" id="archive-progress-card">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-arrow-repeat me-2"></i>
-                <h6 class="m-0 fw-semibold">导入进度</h6>
+                <i class="bi bi-arrow-repeat me-2" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">导入进度</h5>
                 <span class="ms-2 small text-muted" id="archive-progress-stage">空闲</span>
                 <span class="ms-auto small fw-bold" id="archive-progress-percent">0%</span>
             </div>

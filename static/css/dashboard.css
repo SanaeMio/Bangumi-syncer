@@ -1801,6 +1801,21 @@ body.is-dashboard-editing .dashboard-card__resize,
     opacity: 0.6;
 }
 
+/* 键盘聚焦：编辑态的把手与标题栏显示焦点环，键盘用户不用悬停也能看到当前落点 */
+body.is-dashboard-editing .dashboard-card__grip:focus-visible,
+body.is-dashboard-editing .dashboard-card__resize:focus-visible,
+body.is-dashboard-editing .dashboard-grid__item .card-header:focus-visible {
+    outline: 2px solid var(--app-border-focus, rgba(var(--app-primary-rgb), 0.55));
+    outline-offset: 2px;
+    border-radius: var(--app-radius-xs, 6px);
+}
+
+body.is-dashboard-editing .dashboard-card__grip:focus-visible,
+body.is-dashboard-editing .dashboard-card__resize:focus-visible {
+    opacity: 1;
+    box-shadow: var(--app-focus-ring, 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45));
+}
+
 /* 拖动时显示的目标占位框 */
 .dashboard-grid__placeholder {
     position: absolute;

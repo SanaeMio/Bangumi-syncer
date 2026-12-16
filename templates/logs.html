@@ -6,10 +6,10 @@
     <div class="btn-group app-action-capsule app-action-capsule--inline"
          role="group">
         <button type="button" class="btn btn-primary" onclick="loadLogs()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新日志
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新日志
         </button>
         <button type="button" class="btn btn-outline-warning" onclick="clearLogs()">
-            <i class="bi bi-trash me-1"></i>清空日志
+            <i class="bi bi-trash me-1" aria-hidden="true"></i>清空日志
         </button>
     </div>
 {% endblock %}
@@ -24,7 +24,7 @@
     <!-- 日志筛选 -->
     {% call filter_card("日志筛选") %}
         <div id="debug-mode-hint" class="alert alert-info py-2 small d-none mb-3">
-            <i class="bi bi-bug me-1"></i>调试模式已开启，日志含 DEBUG 详情
+            <i class="bi bi-bug me-1" aria-hidden="true"></i>调试模式已开启，日志含 DEBUG 详情
         </div>
         <div class="row g-3">
             <div class="col-md-3">
@@ -57,7 +57,7 @@
                 <button type="button"
                         class="btn btn-outline-primary w-100"
                         onclick="applyLogFilter()">
-                    <i class="bi bi-search me-1"></i>应用筛选
+                    <i class="bi bi-search me-1" aria-hidden="true"></i>应用筛选
                 </button>
             </div>
         </div>
@@ -91,16 +91,23 @@
         </div>
     </div>
     <!-- 清空日志确认模态框 -->
-    <div class="modal fade" id="clearLogsModal" tabindex="-1">
+    <div class="modal fade"
+         id="clearLogsModal"
+         tabindex="-1"
+         aria-labelledby="clearLogsModalLabel"
+         aria-modal="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">确认清空日志</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="clearLogsModalLabel">确认清空日志</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>警告：</strong>此操作将永久删除所有日志内容，无法恢复。
                     </div>
                     <p>确定要清空所有日志吗？</p>

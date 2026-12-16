@@ -14,8 +14,8 @@
                 <nav class="card mb-3 config-page-toc" aria-label="配置页目录">
                     <div class="card-header py-2 px-3">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-list-ul me-2 card-header-icon"></i>
-                            <h6 class="m-0 fw-semibold card-header-title small">本页跳转</h6>
+                            <i class="bi bi-list-ul me-2 card-header-icon" aria-hidden="true"></i>
+                            <h5 class="m-0 fw-semibold card-header-title small">本页跳转</h5>
                         </div>
                     </div>
                     <div class="card-body py-2 px-2">
@@ -25,29 +25,29 @@
                 <div id="config-section-actions" class="card mb-3">
                     <div class="card-header py-2 px-3">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-gear me-2 card-header-icon"></i>
-                            <h6 class="m-0 fw-semibold card-header-title small">配置操作</h6>
+                            <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
+                            <h5 class="m-0 fw-semibold card-header-title small">配置操作</h5>
                         </div>
                     </div>
                     <div class="card-body p-2">
                         <div class="d-grid gap-2">
                             <button type="button" class="btn btn-primary" onclick="saveConfig()">
-                                <i class="bi bi-save me-2"></i>保存配置
+                                <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
                             </button>
                             <button type="button"
                                     class="btn btn-outline-secondary"
                                     onclick="loadConfig(true)">
-                                <i class="bi bi-arrow-clockwise me-2"></i>重新加载
+                                <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
                             </button>
                             <button type="button"
                                     class="btn btn-outline-primary"
                                     onclick="backupConfig()">
-                                <i class="bi bi-download me-2"></i>备份配置
+                                <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
                             </button>
                             <button type="button"
                                     class="btn btn-outline-primary"
                                     onclick="showRestoreModal()">
-                                <i class="bi bi-upload me-2"></i>恢复配置
+                                <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
                             </button>
                         </div>
                     </div>
@@ -55,14 +55,14 @@
                 <div class="card mb-3 border-info border-opacity-25">
                     <div class="card-header py-2 px-3">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-bug me-2 text-info card-header-icon"></i>
-                            <h6 class="m-0 fw-semibold card-header-title small text-info">调试工具</h6>
+                            <i class="bi bi-bug me-2 text-info card-header-icon" aria-hidden="true"></i>
+                            <h5 class="m-0 fw-semibold card-header-title small text-info">调试工具</h5>
                         </div>
                     </div>
                     <div class="card-body p-2">
                         <p class="text-muted small mb-2">测试同步与网络诊断功能已移至专门页面。</p>
                         <a href="{{ '/debug' | p }}" class="btn btn-outline-info btn-sm w-100">
-                            <i class="bi bi-arrow-right-circle me-1"></i>前往调试工具
+                            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>前往调试工具
                         </a>
                     </div>
                 </div>
@@ -96,20 +96,20 @@
             <div class="card mb-4 d-lg-none">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-gear me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">配置操作</h6>
+                        <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title">配置操作</h5>
                     </div>
                 </div>
                 <div class="card-body d-flex flex-wrap align-items-center justify-content-center gap-3 py-4">
                     <div class="btn-group app-action-capsule app-action-capsule--fill"
                          role="group">
                         <button type="button" class="btn btn-primary px-4" onclick="saveConfig()">
-                            <i class="bi bi-save me-2"></i>保存配置
+                            <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
                         </button>
                         <button type="button"
                                 class="btn btn-outline-secondary px-4"
                                 onclick="loadConfig(true)">
-                            <i class="bi bi-arrow-clockwise me-2"></i>重新加载
+                            <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
                         </button>
                     </div>
                     <div class="btn-group app-action-capsule app-action-capsule--fill"
@@ -117,12 +117,12 @@
                         <button type="button"
                                 class="btn btn-outline-primary px-4"
                                 onclick="backupConfig()">
-                            <i class="bi bi-download me-2"></i>备份配置
+                            <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
                         </button>
                         <button type="button"
                                 class="btn btn-outline-primary px-4"
                                 onclick="showRestoreModal()">
-                            <i class="bi bi-upload me-2"></i>恢复配置
+                            <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
                         </button>
                     </div>
                 </div>
@@ -134,26 +134,30 @@
          id="restoreConfigModal"
          tabindex="-1"
          aria-labelledby="restoreConfigModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="restoreConfigModalLabel">
-                        <i class="bi bi-upload me-2"></i>恢复配置
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="restoreConfigModalLabel">
+                        <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
+                    </h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-semibold mb-0">
-                                    <i class="bi bi-clock-history me-1"></i>选择备份文件
-                                </h6>
+                                <h3 class="fw-semibold mb-0">
+                                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i>选择备份文件
+                                </h3>
                                 <button type="button"
                                         class="btn btn-outline-danger btn-sm"
                                         onclick="showCleanupModal()">
-                                    <i class="bi bi-trash me-1"></i>清理备份
+                                    <i class="bi bi-trash me-1" aria-hidden="true"></i>清理备份
                                 </button>
                             </div>
                             <div class="list-group" id="backup-files-list">
@@ -166,9 +170,9 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <h6 class="fw-semibold mb-3">
-                                <i class="bi bi-eye me-1"></i>配置预览
-                            </h6>
+                            <h3 class="fw-semibold mb-3">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>配置预览
+                            </h3>
                             <div id="config-preview"
                                  class="border rounded p-3"
                                  style="height: 300px;
@@ -179,7 +183,7 @@
                         </div>
                     </div>
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>注意：</strong>恢复配置将覆盖当前所有配置，请确保已备份当前配置。
                     </div>
                 </div>
@@ -190,7 +194,7 @@
                             id="restore-confirm-btn"
                             onclick="confirmRestore()"
                             disabled>
-                        <i class="bi bi-check-circle me-1"></i>确认恢复
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>确认恢复
                     </button>
                 </div>
             </div>
@@ -201,18 +205,22 @@
          id="cleanupBackupModal"
          tabindex="-1"
          aria-labelledby="cleanupBackupModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="cleanupBackupModalLabel">
-                        <i class="bi bi-trash me-2"></i>清理备份文件
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="cleanupBackupModalLabel">
+                        <i class="bi bi-trash me-2" aria-hidden="true"></i>清理备份文件
+                    </h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info">
-                        <i class="bi bi-info-circle me-2"></i>
+                        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
                         <strong>清理策略：</strong>
                     </div>
                     <div class="row g-3">
@@ -277,14 +285,14 @@
                         </div>
                     </div>
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>注意：</strong>此操作不可逆，请确保已经确认要删除的备份文件。
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
                     <button type="button" class="btn btn-danger" onclick="confirmCleanup()">
-                        <i class="bi bi-trash me-1"></i>确认清理
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>确认清理
                     </button>
                 </div>
             </div>
@@ -305,12 +313,19 @@
     <script defer src="{{ '/static/js/config/summary.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/config/notification.js' | static_v }}"></script>
     <!-- 追番总结任务模态框 -->
-    <div class="modal fade" id="summaryJobModal" tabindex="-1">
+    <div class="modal fade"
+         id="summaryJobModal"
+         tabindex="-1"
+         aria-labelledby="summaryJobModalTitle"
+         aria-modal="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="summaryJobModalTitle">新建追番总结任务</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="summaryJobModalTitle">新建追番总结任务</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="summary-job-old-name" />
@@ -353,7 +368,8 @@
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
                                    data-bs-container="body"
-                                   title="-1 表示不限制条数"></i>
+                                   title="-1 表示不限制条数"
+                                   aria-hidden="true"></i>
                             </label>
                             <input type="number"
                                    class="form-control"
@@ -369,7 +385,8 @@
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
                                    data-bs-container="body"
-                                   title="0 = 关闭记忆；> 0 = 注入最近 N 条摘要（含消费排除）"></i>
+                                   title="0 = 关闭记忆；> 0 = 注入最近 N 条摘要（含消费排除）"
+                                   aria-hidden="true"></i>
                             </label>
                             <input type="number"
                                    class="form-control"
@@ -385,7 +402,8 @@
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
                                    data-bs-container="body"
-                                   title="0 = 关闭；>0 = 按日期倒序关联最近 N 条同剧历史"></i>
+                                   title="0 = 关闭；>0 = 按日期倒序关联最近 N 条同剧历史"
+                                   aria-hidden="true"></i>
                             </label>
                             <input type="number"
                                    class="form-control"
@@ -401,7 +419,8 @@
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
                                    data-bs-container="body"
-                                   title="LLM 推理思考深度，off 为关闭"></i>
+                                   title="LLM 推理思考深度，off 为关闭"
+                                   aria-hidden="true"></i>
                             </label>
                             <select class="form-select" id="summary-thinking-level" autocomplete="off">
                                 <option value="off">off（关闭）</option>
@@ -416,12 +435,13 @@
                                     id="summary-job-clear-memory-btn"
                                     onclick="clearSummaryMemory()"
                                     disabled>
-                                <i class="bi bi-trash me-1"></i>清空记忆
+                                <i class="bi bi-trash me-1" aria-hidden="true"></i>清空记忆
                             </button>
                             <i class="bi bi-question-circle ms-2 text-muted"
                                data-bs-toggle="tooltip"
                                data-bs-container="body"
-                               title="不可恢复，清空后从零开始"></i>
+                               title="不可恢复，清空后从零开始"
+                               aria-hidden="true"></i>
                         </div>
                         <div class="col-12">
                             <label for="summary-job-prompt" class="form-label">
@@ -429,7 +449,8 @@
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
                                    data-bs-container="body"
-                                   title="告诉LLM如何总结"></i>
+                                   title="告诉LLM如何总结"
+                                   aria-hidden="true"></i>
                             </label>
                             <textarea class="form-control"
                                       id="summary-job-prompt"
@@ -446,12 +467,19 @@
         </div>
     </div>
     <!-- 删除追番总结确认模态框 -->
-    <div class="modal fade" id="deleteSummaryModal" tabindex="-1">
+    <div class="modal fade"
+         id="deleteSummaryModal"
+         tabindex="-1"
+         aria-labelledby="deleteSummaryModalLabel"
+         aria-modal="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">确认删除</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="deleteSummaryModalLabel">确认删除</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <p>
@@ -466,14 +494,21 @@
         </div>
     </div>
     <!-- 追番总结测试结果模态框 -->
-    <div class="modal fade" id="summaryTestResultModal" tabindex="-1">
+    <div class="modal fade"
+         id="summaryTestResultModal"
+         tabindex="-1"
+         aria-labelledby="summaryTestResultModalLabel"
+         aria-modal="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">
+                    <h4 class="modal-title" id="summaryTestResultModalLabel">
                         测试结果: <span id="summary-test-modal-job"></span>
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div id="summary-test-modal-info" class="small text-muted mb-3"></div>
@@ -496,18 +531,19 @@
     <div class="modal fade"
          id="notificationRuleModal"
          tabindex="-1"
-         aria-labelledby="notificationRuleModalLabel"
+         aria-labelledby="notification-rule-modal-title"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="notification-rule-modal-title">
-                        <i class="bi bi-bell me-2"></i>新建通知规则
-                    </h5>
+                    <h4 class="modal-title" id="notification-rule-modal-title">
+                        <i class="bi bi-bell me-2" aria-hidden="true"></i>新建通知规则
+                    </h4>
                     <button type="button"
                             class="btn-close"
                             data-bs-dismiss="modal"
-                            aria-label="Close"></button>
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <form id="notification-rule-form" autocomplete="off">
@@ -519,13 +555,13 @@
                                        id="notification-rule-enabled"
                                        checked />
                                 <label class="form-check-label fw-semibold" for="notification-rule-enabled">
-                                    <i class="bi bi-toggle-on me-1"></i>启用此规则
+                                    <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此规则
                                 </label>
                             </div>
                         </div>
                         <div class="mb-3">
                             <label for="notification-rule-name" class="form-label fw-semibold">
-                                <i class="bi bi-tag me-1"></i>规则名称
+                                <i class="bi bi-tag me-1" aria-hidden="true"></i>规则名称
                                 <span class="text-danger">*</span>
                             </label>
                             <input type="text"
@@ -537,7 +573,7 @@
                         </div>
                         <div class="mb-3">
                             <div id="notification-rule-types-label" class="form-label fw-semibold">
-                                <i class="bi bi-lightning me-1"></i>触发事件
+                                <i class="bi bi-lightning me-1" aria-hidden="true"></i>触发事件
                             </div>
                             <div id="notification-rule-types-container"
                                  role="group"
@@ -552,7 +588,7 @@
                         </div>
                         <div class="mb-3">
                             <div id="notification-rule-channels-label" class="form-label fw-semibold">
-                                <i class="bi bi-sliders me-1"></i>通知渠道 <span class="text-danger">*</span>
+                                <i class="bi bi-sliders me-1" aria-hidden="true"></i>通知渠道 <span class="text-danger">*</span>
                             </div>
                             <div id="notification-rule-channels-container"
                                  role="group"
@@ -563,7 +599,7 @@
                                 <!-- 动态加载 -->
                             </div>
                             <div class="form-text text-danger">
-                                <i class="bi bi-exclamation-circle me-1"></i>请至少选择一个通知渠道
+                                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>请至少选择一个通知渠道
                             </div>
                         </div>
                     </form>
@@ -573,7 +609,7 @@
                     <button type="button"
                             class="btn btn-primary"
                             onclick="saveNotificationRule()">
-                        <i class="bi bi-save me-1"></i>保存
+                        <i class="bi bi-save me-1" aria-hidden="true"></i>保存
                     </button>
                 </div>
             </div>
@@ -584,15 +620,16 @@
          id="deleteRuleModal"
          tabindex="-1"
          aria-labelledby="deleteRuleModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteRuleModalLabel">确认删除</h5>
+                    <h4 class="modal-title" id="deleteRuleModalLabel">确认删除</h4>
                     <button type="button"
                             class="btn-close"
                             data-bs-dismiss="modal"
-                            aria-label="Close"></button>
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <p>确定要删除这条通知规则吗？此操作不可逆。</p>
@@ -603,7 +640,7 @@
                     <button type="button"
                             class="btn btn-danger"
                             onclick="deleteNotificationRule()">
-                        <i class="bi bi-trash me-1"></i>删除
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>删除
                     </button>
                 </div>
             </div>
@@ -614,17 +651,18 @@
          id="channelConfigModal"
          tabindex="-1"
          aria-labelledby="channelConfigModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="channelConfigModalLabel">
-                        <i class="bi bi-sliders me-2"></i>渠道配置
-                    </h5>
+                    <h4 class="modal-title" id="channelConfigModalLabel">
+                        <i class="bi bi-sliders me-2" aria-hidden="true"></i>渠道配置
+                    </h4>
                     <button type="button"
                             class="btn-close"
                             data-bs-dismiss="modal"
-                            aria-label="Close"></button>
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <ul class="nav nav-tabs mb-3" id="channelConfigTabs" role="tablist">
@@ -635,7 +673,7 @@
                                     data-bs-target="#channel-webhook-pane"
                                     type="button"
                                     role="tab">
-                                <i class="bi bi-send me-1"></i>Webhook
+                                <i class="bi bi-send me-1" aria-hidden="true"></i>Webhook
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
@@ -645,7 +683,7 @@
                                     data-bs-target="#channel-email-pane"
                                     type="button"
                                     role="tab">
-                                <i class="bi bi-envelope me-1"></i>邮件
+                                <i class="bi bi-envelope me-1" aria-hidden="true"></i>邮件
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
@@ -655,7 +693,7 @@
                                     data-bs-target="#channel-wecom-pane"
                                     type="button"
                                     role="tab">
-                                <i class="bi bi-chat-dots me-1"></i>企业微信
+                                <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>企业微信
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
@@ -665,7 +703,7 @@
                                     data-bs-target="#channel-dingtalk-pane"
                                     type="button"
                                     role="tab">
-                                <i class="bi bi-chat-left-text me-1"></i>钉钉
+                                <i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>钉钉
                             </button>
                         </li>
                     </ul>
@@ -674,11 +712,11 @@
                              id="channel-webhook-pane"
                              role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-semibold mb-0">Webhook 配置列表</h6>
+                                <h3 class="fw-semibold mb-0">Webhook 配置列表</h3>
                                 <button type="button"
                                         class="btn btn-sm btn-primary"
                                         onclick="showAddWebhookEditor()">
-                                    <i class="bi bi-plus-lg me-1"></i>添加配置
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
                                 </button>
                             </div>
                             <div id="channel-webhook-list">
@@ -689,15 +727,15 @@
                             </div>
                             <div id="channel-webhook-editor" style="display: none">
                                 <hr class="my-3" />
-                                <h6 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1"></i><span id="inline-webhook-title">添加 Webhook 配置</span>
-                                </h6>
+                                <h3 class="fw-semibold mb-3">
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-webhook-title">添加 Webhook 配置</span>
+                                </h3>
                                 <form id="inline-webhook-form" autocomplete="off">
                                     <input type="hidden" id="inline-webhook-id" />
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-2">
                                             <div class="form-label fw-semibold">
-                                                <i class="bi bi-toggle-on me-1 text-success"></i>启用
+                                                <i class="bi bi-toggle-on me-1 text-success" aria-hidden="true"></i>启用
                                             </div>
                                             <div class="form-check form-switch">
                                                 <input class="form-check-input"
@@ -709,7 +747,7 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label for="inline-webhook-url" class="form-label fw-semibold">
-                                                <i class="bi bi-link me-1 text-info"></i>Webhook URL
+                                                <i class="bi bi-link me-1 text-info" aria-hidden="true"></i>Webhook URL
                                                 <span class="text-danger">*</span>
                                             </label>
                                             <input type="url"
@@ -721,7 +759,7 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label for="inline-webhook-method" class="form-label fw-semibold">
-                                                <i class="bi bi-arrow-right-circle me-1"></i>请求方法
+                                                <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>请求方法
                                             </label>
                                             <select class="form-select" id="inline-webhook-method" autocomplete="off">
                                                 <option value="POST">POST</option>
@@ -731,7 +769,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-webhook-headers" class="form-label fw-semibold">
-                                            <i class="bi bi-list-ul me-1"></i>自定义请求头（可选）
+                                            <i class="bi bi-list-ul me-1" aria-hidden="true"></i>自定义请求头（可选）
                                         </label>
                                         <textarea class="form-control"
                                                   id="inline-webhook-headers"
@@ -742,7 +780,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-webhook-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1"></i>消息模板（高阶，建议留空）
+                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>消息模板（高阶，建议留空）
                                         </label>
                                         <textarea class="form-control"
                                                   id="inline-webhook-template"
@@ -754,7 +792,7 @@
                                             只有需要自定义 JSON 结构时才填写 —— 自定义模板会<strong>完全替换</strong>内置结构，升级后新增的字段不会自动出现。
                                             <br>
                                             <span class="text-danger">
-                                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
                                                 若自定义模板，务必保留 <code>"extra": "__type_fields__"</code>，
                                                 否则追番总结等通知会<strong>丢失正文</strong>；也不要把它手抄成空值。
                                             </span>
@@ -769,12 +807,12 @@
                                         <button type="button"
                                                 class="btn btn-outline-secondary btn-sm mt-2"
                                                 onclick="fillDefaultTemplate(this, 'webhook', 'inline-webhook-template')">
-                                            <i class="bi bi-clipboard me-1"></i>填入内置模板作为起点
+                                            <i class="bi bi-clipboard me-1" aria-hidden="true"></i>填入内置模板作为起点
                                         </button>
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-primary" onclick="saveWebhookInline()">
-                                            <i class="bi bi-save me-1"></i>保存
+                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
                                         </button>
                                         <button type="button" class="btn btn-secondary" onclick="hideWebhookEditor()">取消</button>
                                     </div>
@@ -783,11 +821,11 @@
                         </div>
                         <div class="tab-pane fade" id="channel-email-pane" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-semibold mb-0">邮件配置列表</h6>
+                                <h3 class="fw-semibold mb-0">邮件配置列表</h3>
                                 <button type="button"
                                         class="btn btn-sm btn-primary"
                                         onclick="showAddEmailEditor()">
-                                    <i class="bi bi-plus-lg me-1"></i>添加配置
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
                                 </button>
                             </div>
                             <div id="channel-email-list">
@@ -798,9 +836,9 @@
                             </div>
                             <div id="channel-email-editor" style="display: none">
                                 <hr class="my-3" />
-                                <h6 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1"></i><span id="inline-email-title">添加邮件配置</span>
-                                </h6>
+                                <h3 class="fw-semibold mb-3">
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-email-title">添加邮件配置</span>
+                                </h3>
                                 <form id="inline-email-form" autocomplete="off">
                                     <input type="hidden" id="inline-email-id" />
                                     <div class="mb-3">
@@ -810,14 +848,14 @@
                                                    id="inline-email-enabled"
                                                    checked />
                                             <label class="form-check-label fw-semibold" for="inline-email-enabled">
-                                                <i class="bi bi-toggle-on me-1"></i>启用此配置
+                                                <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此配置
                                             </label>
                                         </div>
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-8">
                                             <label for="inline-email-smtp-server" class="form-label fw-semibold">
-                                                <i class="bi bi-server me-1"></i>SMTP 服务器
+                                                <i class="bi bi-server me-1" aria-hidden="true"></i>SMTP 服务器
                                                 <span class="text-danger">*</span>
                                             </label>
                                             <input type="text"
@@ -829,7 +867,7 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label for="inline-email-smtp-port" class="form-label fw-semibold">
-                                                <i class="bi bi-hdd-network me-1"></i>端口
+                                                <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>端口
                                                 <span class="text-danger">*</span>
                                             </label>
                                             <input type="number"
@@ -846,7 +884,7 @@
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-6">
                                             <label for="inline-email-smtp-username" class="form-label fw-semibold">
-                                                <i class="bi bi-person me-1"></i>SMTP 用户名
+                                                <i class="bi bi-person me-1" aria-hidden="true"></i>SMTP 用户名
                                                 <span class="text-danger">*</span>
                                             </label>
                                             <input type="email"
@@ -863,7 +901,7 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label for="inline-email-smtp-password" class="form-label fw-semibold">
-                                                <i class="bi bi-key me-1"></i>SMTP 密码/授权码
+                                                <i class="bi bi-key me-1" aria-hidden="true"></i>SMTP 密码/授权码
                                                 <span class="text-danger" id="inline-email-password-required">*</span>
                                             </label>
                                             <input type="password"
@@ -881,7 +919,7 @@
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-6">
                                             <label for="inline-email-from" class="form-label fw-semibold">
-                                                <i class="bi bi-envelope-at me-1"></i>发件人地址（可选）
+                                                <i class="bi bi-envelope-at me-1" aria-hidden="true"></i>发件人地址（可选）
                                             </label>
                                             <input type="email"
                                                    class="form-control"
@@ -891,7 +929,7 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label for="inline-email-to" class="form-label fw-semibold">
-                                                <i class="bi bi-envelope-check me-1"></i>收件人地址
+                                                <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>收件人地址
                                                 <span class="text-danger">*</span>
                                             </label>
                                             <input type="email"
@@ -909,13 +947,13 @@
                                                    id="inline-email-smtp-use-tls"
                                                    checked />
                                             <label class="form-check-label fw-semibold" for="inline-email-smtp-use-tls">
-                                                <i class="bi bi-shield-lock me-1"></i>使用 TLS 加密
+                                                <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>使用 TLS 加密
                                             </label>
                                         </div>
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-email-subject" class="form-label fw-semibold">
-                                            <i class="bi bi-chat-square-text me-1"></i>邮件标题模板（可选）
+                                            <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>邮件标题模板（可选）
                                         </label>
                                         <input type="text"
                                                class="form-control"
@@ -934,7 +972,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-email-template-select" class="form-label fw-semibold">
-                                            <i class="bi bi-file-earmark-text me-1"></i>邮件模板
+                                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>邮件模板
                                         </label>
                                         <select class="form-select"
                                                 id="inline-email-template-select"
@@ -949,7 +987,7 @@
                                          id="inline-email-template-preview-wrap"
                                          style="display: none">
                                         <label for="inline-email-template-preview" class="form-label fw-semibold">
-                                            <i class="bi bi-eye me-1"></i>模板预览
+                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>模板预览
                                         </label>
                                         <iframe id="inline-email-template-preview"
                                                 class="w-100 border rounded"
@@ -959,7 +997,7 @@
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-primary" onclick="saveEmailInline()">
-                                            <i class="bi bi-save me-1"></i>保存
+                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
                                         </button>
                                         <button type="button" class="btn btn-secondary" onclick="hideEmailEditor()">取消</button>
                                     </div>
@@ -968,11 +1006,11 @@
                         </div>
                         <div class="tab-pane fade" id="channel-wecom-pane" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-semibold mb-0">企业微信配置列表</h6>
+                                <h3 class="fw-semibold mb-0">企业微信配置列表</h3>
                                 <button type="button"
                                         class="btn btn-sm btn-primary"
                                         onclick="showAddWeComEditor()">
-                                    <i class="bi bi-plus-lg me-1"></i>添加配置
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
                                 </button>
                             </div>
                             <div id="channel-wecom-list">
@@ -983,9 +1021,9 @@
                             </div>
                             <div id="channel-wecom-editor" style="display: none">
                                 <hr class="my-3" />
-                                <h6 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1"></i><span id="inline-wecom-title">添加企业微信配置</span>
-                                </h6>
+                                <h3 class="fw-semibold mb-3">
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-wecom-title">添加企业微信配置</span>
+                                </h3>
                                 <form id="inline-wecom-form" autocomplete="off">
                                     <input type="hidden" id="inline-wecom-id" />
                                     <div class="mb-3">
@@ -1023,7 +1061,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-wecom-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1"></i>请求内容模板（高阶，建议留空）
+                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
                                         </label>
                                         <textarea class="form-control"
                                                   id="inline-wecom-template"
@@ -1034,7 +1072,7 @@
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-primary" onclick="saveWeComInline()">
-                                            <i class="bi bi-save me-1"></i>保存
+                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
                                         </button>
                                         <button type="button" class="btn btn-secondary" onclick="hideWeComEditor()">取消</button>
                                     </div>
@@ -1043,11 +1081,11 @@
                         </div>
                         <div class="tab-pane fade" id="channel-dingtalk-pane" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-semibold mb-0">钉钉配置列表</h6>
+                                <h3 class="fw-semibold mb-0">钉钉配置列表</h3>
                                 <button type="button"
                                         class="btn btn-sm btn-primary"
                                         onclick="showAddDingTalkEditor()">
-                                    <i class="bi bi-plus-lg me-1"></i>添加配置
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
                                 </button>
                             </div>
                             <div id="channel-dingtalk-list">
@@ -1058,9 +1096,9 @@
                             </div>
                             <div id="channel-dingtalk-editor" style="display: none">
                                 <hr class="my-3" />
-                                <h6 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1"></i><span id="inline-dingtalk-title">添加钉钉配置</span>
-                                </h6>
+                                <h3 class="fw-semibold mb-3">
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-dingtalk-title">添加钉钉配置</span>
+                                </h3>
                                 <form id="inline-dingtalk-form" autocomplete="off">
                                     <input type="hidden" id="inline-dingtalk-id" />
                                     <div class="mb-3">
@@ -1111,7 +1149,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="inline-dingtalk-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1"></i>请求内容模板（高阶，建议留空）
+                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
                                         </label>
                                         <textarea class="form-control"
                                                   id="inline-dingtalk-template"
@@ -1122,7 +1160,7 @@
                                     </div>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-primary" onclick="saveDingTalkInline()">
-                                            <i class="bi bi-save me-1"></i>保存
+                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
                                         </button>
                                         <button type="button"
                                                 class="btn btn-secondary"

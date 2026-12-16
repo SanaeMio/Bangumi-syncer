@@ -16,7 +16,7 @@
             aria-haspopup="dialog">
         <span class="inbox-header-chip__track">
             <span class="inbox-header-chip__icon" aria-hidden="true">
-                <i class="bi bi-sliders"></i>
+                <i class="bi bi-sliders" aria-hidden="true"></i>
             </span>
             <span class="inbox-header-chip__label d-none d-md-inline">自定义</span>
         </span>
@@ -28,7 +28,7 @@
             aria-haspopup="dialog">
         <span class="inbox-header-chip__track">
             <span class="inbox-header-chip__icon" aria-hidden="true">
-                <i class="bi bi-grid-3x3-gap"></i>
+                <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
             </span>
             <span class="inbox-header-chip__label d-none d-md-inline">管理卡片</span>
         </span>
@@ -44,7 +44,7 @@
                 title="公告与通知">
             <span class="inbox-header-chip__track">
                 <span class="inbox-header-chip__icon" aria-hidden="true">
-                    <i class="bi bi-bell"></i>
+                    <i class="bi bi-bell" aria-hidden="true"></i>
                 </span>
                 <span class="inbox-header-chip__label d-none d-md-inline">收件箱</span>
                 <span class="inbox-header-chip__badge badge rounded-pill bg-danger d-none"
@@ -109,7 +109,7 @@
         <div class="app-version-banner__header-chip-track">
             <span class="app-version-banner__header-chip-icon app-version-banner__header-chip-icon--loading app-version-banner__header-chip-icon--spinning"
                   aria-hidden="true">
-                <i class="bi bi-arrow-repeat"></i>
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
             </span>
             <span class="app-version-banner__header-chip-label">应用版本</span>
             <span class="app-version-banner__header-chip-version text-truncate js-app-version-pill-label"
@@ -130,6 +130,8 @@
     <div class="dashboard-edit-hint" role="status">
         <p class="dashboard-edit-hint__desktop mb-0">
             拖动换位：指针落在哪张卡上，其它卡片就让开；拉右下角只改这一张的大小，松手后被挡住的卡片才会下移。点「管理卡片」显示或隐藏；Esc 或「完成」退出。
+            <br>
+            键盘操作：Tab 聚焦卡片标题或右下角把手，方向键移动或调整高度，Home / End 到边界，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。
         </p>
         <p class="dashboard-edit-hint__mobile mb-0">窄屏只能通过「管理卡片」显示或隐藏卡片，排版请在电脑上拖动调整。</p>
     </div>
@@ -192,13 +194,14 @@
          id="inboxAnnouncementModal"
          tabindex="-1"
          aria-labelledby="inboxAnnouncementModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header inbox-announcement-modal__header">
                     <div class="inbox-announcement-modal__head">
-                        <h5 class="modal-title inbox-announcement-modal__title"
-                            id="inboxAnnouncementModalLabel">公告</h5>
+                        <h4 class="modal-title inbox-announcement-modal__title"
+                            id="inboxAnnouncementModalLabel">公告</h4>
                         <div class="inbox-announcement-modal__meta">
                             <span class="badge rounded-pill inbox-level-badge"
                                   id="inboxAnnouncementLevel">info</span>

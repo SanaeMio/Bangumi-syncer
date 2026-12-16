@@ -350,6 +350,41 @@ if (!window.__lazyTipsBound) {
     document.addEventListener('click', _onLazyTipIntent, true);
 }
 
+// ── modal 焦点还原 ───────────────────────────────────────────────────
+// Bootstrap 5 的 Modal 打开时把焦点交给对话框里的第一个可聚焦元素，关闭后
+// 只在未设置 focus 选项时尝试还原到 trigger；通过 `new bootstrap.Modal(el).show()`
+// 或从 JS 主动打开的弹窗（行点击、确认框）没有 trigger，焦点会落回 body。
+// 这里在每次 show 前记下触发焦点，hide 后再送回去；还原失败则退回 mainContent。
+if (!window.__modalFocusBound) {
+    window.__modalFocusBound = true;
+    var _lastModalFocus = null;
+
+    document.addEventListener('show.bs.modal', function (event) {
+        var modal = event.target;
+        if (!modal || modal._focusRestoreBound) return;
+        modal._focusRestoreBound = true;
+        var active = document.activeElement;
+        _lastModalFocus = active && active !== document.body ? active : null;
+
+        modal.addEventListener('hide.bs.modal', function () {
+            var inner = document.activeElement;
+            if (inner && modal.contains(inner) && inner.blur) inner.blur();
+        });
+
+        modal.addEventListener('hidden.bs.modal', function () {
+            var target = _lastModalFocus;
+            _lastModalFocus = null;
+            if (target && target.isConnected && target.focus) {
+                target.focus({ preventScroll: true });
+            }
+            var main = document.getElementById('mainContent');
+            if (main && document.activeElement === document.body) {
+                main.focus({ preventScroll: true });
+            }
+        });
+    });
+}
+
 // 页面初始化
 document.addEventListener('DOMContentLoaded', function() {
     // 自动关闭提示消息

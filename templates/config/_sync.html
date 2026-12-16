@@ -4,18 +4,18 @@
                 <div id="config-section-sync" class="card mb-4 config-card">
                     <div class="card-header py-3">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-arrow-repeat me-2 card-header-icon"></i>
-                            <h6 class="m-0 fw-semibold card-header-title">同步配置</h6>
+                            <i class="bi bi-arrow-repeat me-2 card-header-icon" aria-hidden="true"></i>
+                            <h5 class="m-0 fw-semibold card-header-title">同步配置</h5>
                         </div>
                     </div>
                     <div class="card-body">
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <div class="form-label fw-semibold">
-                                    <i class="bi bi-shield-lock me-1 text-warning"></i>启用Webhook认证
+                                    <i class="bi bi-shield-lock me-1 text-warning" aria-hidden="true"></i>启用Webhook认证
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="开启后需要提供密钥才能访问webhook接口，关闭后可直接访问无需密钥"></i>
+                                       title="开启后需要提供密钥才能访问webhook接口，关闭后可直接访问无需密钥" aria-hidden="true"></i>
                                 </div>
                                 <div class="form-check form-switch d-flex align-items-center mb-0">
                                     <input class="form-check-input me-2"
@@ -28,10 +28,10 @@
                             </div>
                             <div class="col-12" id="webhook-key-section">
                                 <label for="webhook-key" class="form-label fw-semibold">
-                                    <i class="bi bi-link-45deg me-1 text-primary"></i>Webhook认证密钥
+                                    <i class="bi bi-link-45deg me-1 text-primary" aria-hidden="true"></i>Webhook认证密钥
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="用于Plex/Emby/Jellyfin webhook的认证密钥。刷新后需要更新媒体服务器的webhook配置"></i>
+                                       title="用于Plex/Emby/Jellyfin webhook的认证密钥。刷新后需要更新媒体服务器的webhook配置" aria-hidden="true"></i>
                                 </label>
                                 <div class="input-group">
                                     <input type="text"
@@ -42,16 +42,16 @@
                                     <button class="btn btn-outline-primary"
                                             type="button"
                                             onclick="copyWebhookKey()">
-                                        <i class="bi bi-clipboard me-1"></i>复制
+                                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>复制
                                     </button>
                                     <button class="btn btn-outline-secondary"
                                             type="button"
                                             onclick="refreshWebhookKey()">
-                                        <i class="bi bi-arrow-clockwise me-1"></i>刷新
+                                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
                                     </button>
                                 </div>
                                 <div class="alert alert-info mt-2 mb-0">
-                                    <i class="bi bi-info-circle me-2"></i>
+                                    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
                                     <strong>Webhook 配置提示：</strong>
                                     <div class="mt-2">
                                         <div id="webhook-auth-enabled-tip">
@@ -80,7 +80,7 @@
                                     模糊匹配置信度阈值
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="0~1 之间的小数。Bangumi API 模糊匹配得到的最佳候选相似度低于该阈值时，不会自动采用，而是沉淀到「待审队列」由人工确认。调高可避免误同步，调低则更激进地自动采用。"></i>
+                                       title="0~1 之间的小数。Bangumi API 模糊匹配得到的最佳候选相似度低于该阈值时，不会自动采用，而是沉淀到「待审队列」由人工确认。调高可避免误同步，调低则更激进地自动采用。" aria-hidden="true"></i>
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -104,7 +104,7 @@
                                                 剧场版播放开始时将条目标为在看
                                                 <i class="bi bi-question-circle ms-1 text-muted"
                                                    data-bs-toggle="tooltip"
-                                                   title="开启后开始播放剧场版会自动将 Bangumi 条目收藏标为在看。关闭则不会标记在看。"></i>
+                                                   title="开启后开始播放剧场版会自动将 Bangumi 条目收藏标为在看。关闭则不会标记在看。" aria-hidden="true"></i>
                                             </label>
                                         </div>
                                     </div>
@@ -118,7 +118,7 @@
                                                 剧场版同步后自动将条目也标为看过
                                                 <i class="bi bi-question-circle ms-1 text-muted"
                                                    data-bs-toggle="tooltip"
-                                                   title="仅当同步类型为剧场版时生效：单集打格子后，将条目收藏状态标为「看过」。关闭则只更新单集进度（方便手动标记完成写评论）。"></i>
+                                                   title="仅当同步类型为剧场版时生效：单集打格子后，将条目收藏状态标为「看过」。关闭则只更新单集进度（方便手动标记完成写评论）。" aria-hidden="true"></i>
                                             </label>
                                         </div>
                                     </div>
@@ -132,7 +132,7 @@
                                                 TV系列同步后自动将整部番标为看过
                                                 <i class="bi bi-question-circle ms-1 text-muted"
                                                    data-bs-toggle="tooltip"
-                                                   title="当同步类型为TV系列，并且你已经看完该番剧下的所有正片格子时：将条目收藏状态自动标记为「看过」。关闭则不自动处理。"></i>
+                                                   title="当同步类型为TV系列，并且你已经看完该番剧下的所有正片格子时：将条目收藏状态自动标记为「看过」。关闭则不自动处理。" aria-hidden="true"></i>
                                             </label>
                                         </div>
                                     </div>
@@ -146,7 +146,7 @@
                                                 启用三次元（日剧/电影）支持
                                                 <i class="bi bi-question-circle ms-1 text-muted"
                                                    data-bs-toggle="tooltip"
-                                                   title="开启后 Bangumi API 搜索将同时匹配动画（type=2）与三次元（type=6，含日剧/真人电影）。默认关闭以保持原有动画-only 行为。"></i>
+                                                   title="开启后 Bangumi API 搜索将同时匹配动画（type=2）与三次元（type=6，含日剧/真人电影）。默认关闭以保持原有动画-only 行为。" aria-hidden="true"></i>
                                             </label>
                                         </div>
                                     </div>
@@ -160,15 +160,15 @@
                                                 测试同步跳过用户名校验
                                                 <i class="bi bi-question-circle ms-1 text-muted"
                                                    data-bs-toggle="tooltip"
-                                                   title="开启后 /api/test-sync 与 /api/fongmi/debug/sync 等测试接口不再校验 media_server_username / 用户映射，方便未配置用户名时验证匹配与标记。仅对测试来源生效，生产 webhook 路径不受影响。"></i>
+                                                   title="开启后 /api/test-sync 与 /api/fongmi/debug/sync 等测试接口不再校验 media_server_username / 用户映射，方便未配置用户名时验证匹配与标记。仅对测试来源生效，生产 webhook 路径不受影响。" aria-hidden="true"></i>
                                              </label>
                                          </div>
                                      </div>
                                 <!-- 匹配增强（LLM）：开关显隐由 config.html 的 loadLLMMatchAssist() 依据 llm_available 控制 -->
                                 <div class="col-12 mt-2 pt-3 border-top">
                                     <div class="d-flex align-items-center mb-2">
-                                        <i class="bi bi-robot me-2 text-primary"></i>
-                                        <h6 class="m-0 fw-semibold">匹配增强（LLM）</h6>
+                                        <i class="bi bi-robot me-2 text-primary" aria-hidden="true"></i>
+                                        <h3 class="m-0 fw-semibold">匹配增强（LLM）</h3>
                                     </div>
                                     <div id="llm-match-assist-switch"
                                          class="form-check form-switch d-flex align-items-center mb-0 d-none">
@@ -180,19 +180,19 @@
                                             启用 LLM 匹配增强
                                             <i class="bi bi-question-circle ms-1 text-muted"
                                                data-bs-toggle="tooltip"
-                                               title="开启后，匹配失败时由 LLM Agent 提供候选建议，沉淀到待审队列由人工确认，原失败逻辑不受影响。需先在「LLM 配置」中配置 API 地址与密钥。"></i>
+                                               title="开启后，匹配失败时由 LLM Agent 提供候选建议，沉淀到待审队列由人工确认，原失败逻辑不受影响。需先在「LLM 配置」中配置 API 地址与密钥。" aria-hidden="true"></i>
                                         </label>
                                     </div>
                                     <div id="llm-match-assist-tip"
                                          class="alert alert-warning py-2 mb-0 d-none">
-                                        <i class="bi bi-exclamation-triangle me-1"></i>
+                                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
                                         需先配置 LLM（在「LLM 配置」卡片填写 API 地址与密钥）才能启用「匹配增强」。
                                     </div>
                                     <!-- Bangumi API 限速（令牌桶） -->
                                     <div class="col-12 mt-2 pt-3 border-top">
                                         <div class="d-flex align-items-center mb-2">
-                                            <i class="bi bi-speedometer2 me-2 text-primary"></i>
-                                            <h6 class="m-0 fw-semibold">Bangumi API 限速</h6>
+                                            <i class="bi bi-speedometer2 me-2 text-primary" aria-hidden="true"></i>
+                                            <h3 class="m-0 fw-semibold">Bangumi API 限速</h3>
                                         </div>
                                         <div class="row g-3">
                                             <div class="col-12 col-md-6">
@@ -200,7 +200,7 @@
                                                     每秒请求数
                                                     <i class="bi bi-question-circle ms-1 text-muted"
                                                        data-bs-toggle="tooltip"
-                                                       title="令牌桶每秒补充的令牌数，默认 1（即 1 请求/秒）。上限 10。"></i>
+                                                       title="令牌桶每秒补充的令牌数，默认 1（即 1 请求/秒）。上限 10。" aria-hidden="true"></i>
                                                 </label>
                                                 <input type="number"
                                                        class="form-control"
@@ -217,7 +217,7 @@
                                                     突发请求数
                                                     <i class="bi bi-question-circle ms-1 text-muted"
                                                        data-bs-toggle="tooltip"
-                                                       title="令牌桶容量，允许短时间内的突发请求数，默认 3。"></i>
+                                                       title="令牌桶容量，允许短时间内的突发请求数，默认 3。" aria-hidden="true"></i>
                                                 </label>
                                                 <input type="number"
                                                        class="form-control"

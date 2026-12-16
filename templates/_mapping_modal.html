@@ -1,10 +1,17 @@
 <!-- 公共映射弹窗：被 mappings.html / pending_candidates.html 等页面 include -->
-<div class="modal fade" id="mappingModal" tabindex="-1">
+<div class="modal fade"
+     id="mappingModal"
+     tabindex="-1"
+     aria-labelledby="mappingModalTitle"
+     aria-modal="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="mappingModalTitle">添加映射</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h4 class="modal-title" id="mappingModalTitle">添加映射</h4>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="关闭"></button>
             </div>
             <div class="modal-body">
                 <form id="mapping-form">
@@ -23,7 +30,7 @@
                                    checked
                                    onchange="MappingModal.setMappingType('exact')">
                             <label class="btn btn-outline-primary" for="type-exact">
-                                <i class="bi bi-diagram-3 me-1"></i>精确映射
+                                <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>精确映射
                             </label>
                             <input type="radio"
                                    class="btn-check"
@@ -32,7 +39,7 @@
                                    value="regex"
                                    onchange="MappingModal.setMappingType('regex')">
                             <label class="btn btn-outline-info" for="type-regex">
-                                <i class="bi bi-regex me-1"></i>正则规则
+                                <i class="bi bi-regex me-1" aria-hidden="true"></i>正则规则
                             </label>
                         </div>
                     </div>
@@ -63,7 +70,7 @@
                         <div class="mb-3 border rounded p-3 bg-body-tertiary">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <div class="form-label mb-0">
-                                    <i class="bi bi-shuffle me-1"></i>集数分段
+                                    <i class="bi bi-shuffle me-1" aria-hidden="true"></i>集数分段
                                     <small class="text-muted fw-normal">(高级，可选)</small>
                                 </div>
                                 <div class="form-check form-switch mb-0">
@@ -120,7 +127,7 @@
                                             <button class="btn btn-outline-secondary"
                                                     type="button"
                                                     onclick="MappingModal.prefillOffset()">
-                                                <i class="bi bi-magic me-1"></i>自动推算
+                                                <i class="bi bi-magic me-1" aria-hidden="true"></i>自动推算
                                             </button>
                                         </div>
                                     </div>

@@ -8,20 +8,20 @@
                 class="btn btn-outline-info"
                 onclick="probeApi()"
                 title="手动探测 Bangumi API 可达性">
-            <i class="bi bi-wifi me-1"></i>探测 API
+            <i class="bi bi-wifi me-1" aria-hidden="true"></i>探测 API
         </button>
         <button type="button" class="btn btn-primary" onclick="replayBatch()">
-            <i class="bi bi-play-fill me-1"></i>批量补发
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>批量补发
         </button>
         <button type="button" class="btn btn-outline-primary" onclick="loadQueue()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
     <!-- 说明信息 -->
     <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <strong>待同步队列说明：</strong>Bangumi API 不可达（5xx/连接错误/超时/429）时，已匹配的同步任务会持久化到此队列，API 恢复后由补发调度器自动重放。也可点击「批量补发」手动触发。
     </div>
     <!-- 状态卡片 -->
@@ -49,12 +49,12 @@
                 <button type="button"
                         class="btn btn-outline-primary flex-fill"
                         onclick="loadQueue(1)">
-                    <i class="bi bi-funnel me-1"></i>应用筛选
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
                 </button>
                 <button type="button"
                         class="btn btn-outline-secondary flex-fill"
                         onclick="clearReplayFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置
                 </button>
             </div>
         </div>
@@ -93,13 +93,14 @@
     <div class="modal fade"
          id="replayDetailModal"
          tabindex="-1"
-         aria-labelledby="replayDetailModalLabel">
+         aria-labelledby="replayDetailModalLabel"
+         aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="replayDetailModalLabel">
-                        <i class="bi bi-clock-history me-2"></i>任务详情
-                    </h5>
+                    <h4 class="modal-title" id="replayDetailModalLabel">
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>任务详情
+                    </h4>
                     <button type="button"
                             class="btn-close"
                             data-bs-dismiss="modal"

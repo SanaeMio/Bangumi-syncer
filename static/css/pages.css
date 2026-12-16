@@ -1778,7 +1778,6 @@ body.app-body.login-body {
 
 .login-password-toggle:focus-visible {
     box-shadow: var(--app-ring);
-    outline: none;
 }
 
 .login-password-toggle:disabled {
