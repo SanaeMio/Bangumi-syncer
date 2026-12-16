@@ -111,9 +111,12 @@
     /* 映射到 Bootstrap 变量 */
     --bs-primary: var(--app-primary);
     --bs-primary-rgb: var(--app-primary-rgb);
-    --bs-link-color: var(--app-primary);
+    /* 链接文字用主题色深色版：浅色主色压在白/卡底上对比度不足 AA。
+       hover 无独立深色档，与常态同色，靠下划线反馈；--bs-link-color-rgb
+       保持主题色分量，rgba(--bs-link-color-rgb, a) 的弱化链接仍随主题着色。 */
+    --bs-link-color: var(--app-primary-ink);
     --bs-link-color-rgb: var(--app-primary-rgb);
-    --bs-link-hover-color: var(--app-primary-hover);
+    --bs-link-hover-color: var(--app-primary-ink);
     --bs-progress-bar-bg: var(--app-primary);
     --bs-progress-bg: var(--app-bg-hover);
     --bs-pagination-active-bg: var(--app-primary);
@@ -126,6 +129,12 @@
 
 /* btn-primary 跟随主题色：扁平纯色，无投影 */
 .btn-primary {
+    /* 主色背景上的前景用 --app-on-primary（对 --app-primary / -hover 均 ≥4.5:1），
+       color / hover / active / disabled 四态同步，避免回到 Bootstrap 默认白字。 */
+    --bs-btn-color: var(--app-on-primary);
+    --bs-btn-hover-color: var(--app-on-primary);
+    --bs-btn-active-color: var(--app-on-primary);
+    --bs-btn-disabled-color: var(--app-on-primary);
     --bs-btn-bg: transparent;
     --bs-btn-border-color: transparent;
     --bs-btn-hover-bg: transparent;
@@ -681,7 +690,7 @@ html[data-nav="quiet"] .sidebar-brand__wordmark {
 }
 
 .sidebar-brand__toggle:hover {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     border-color: var(--app-primary);
 }
 
@@ -752,7 +761,7 @@ body {
 }
 
 .sidebar .nav-link.active {
-    color: var(--app-primary) !important;
+    color: var(--app-primary-ink) !important;
     background: var(--app-gradient-primary);
     background-size: 100%;
     box-shadow: 0 2px 10px rgba(var(--app-primary-rgb), 0.18);
@@ -762,7 +771,7 @@ body {
 
 .sidebar .nav-link.active,
 .sidebar .nav-link.active i {
-    color: #fff !important;
+    color: var(--app-on-primary) !important;
 }
 
 /* 侧栏选中滑块：切换页面时从旧条目滑到新条目 */
@@ -808,7 +817,7 @@ html.js-nav-slider .sidebar-nav .nav-link.active {
    否则新条目会提前变白、压在浅色底上看不清 */
 html.js-nav-arriving .sidebar .nav-link.is-slider-origin,
 html.js-nav-arriving .sidebar .nav-link.is-slider-origin i {
-    color: #fff !important;
+    color: var(--app-on-primary) !important;
 }
 
 html.js-nav-arriving .sidebar .nav-link.active,
@@ -1079,7 +1088,7 @@ main.app-main>.d-flex:first-child {
 }
 
 .card-header-icon {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .card-header-title {

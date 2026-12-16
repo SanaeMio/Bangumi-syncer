@@ -130,7 +130,7 @@
 
 .record-detail-modal__chip--match-primary {
     background: var(--app-primary-soft);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .record-detail-modal__chip--match-success {
@@ -173,7 +173,7 @@
 
 .record-detail-modal__chip--type {
     background: var(--app-primary-soft);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     border-color: transparent;
 }
 
@@ -452,7 +452,7 @@
 }
 
 .record-detail-waterfall__title .bi {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .record-detail-waterfall__total {
@@ -461,7 +461,7 @@
 }
 
 .record-detail-waterfall__total strong {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
     font-weight: 700;
     margin-left: 0.25rem;
