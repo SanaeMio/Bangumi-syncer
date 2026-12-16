@@ -1,20 +1,18 @@
+{% from "_macros/ui.html" import card_header %}
+{% set scheduler_summary %}
+    <span id="scheduler-status-summary"
+          class="badge rounded-pill bg-secondary ms-2 d-none small fw-normal"></span>
+{% endset %}
+{% set scheduler_refresh %}
+    <button type="button"
+            class="btn btn-sm btn-outline-secondary py-0 px-1"
+            id="scheduler-status-refresh"
+            title="刷新状态">
+        <i class="bi bi-arrow-clockwise small"></i>
+    </button>
+{% endset %}
 <div class="card flex-fill">
-    <div class="card-header py-3">
-        <div class="d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-clock-history me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">调度器状态</h6>
-                <span id="scheduler-status-summary"
-                      class="badge rounded-pill bg-secondary ms-2 d-none small fw-normal"></span>
-            </div>
-            <button type="button"
-                    class="btn btn-sm btn-outline-secondary py-0 px-1"
-                    id="scheduler-status-refresh"
-                    title="刷新状态">
-                <i class="bi bi-arrow-clockwise small"></i>
-            </button>
-        </div>
-    </div>
+    {{ card_header("clock-history", "调度器状态", head_wrapper_class="d-flex align-items-center justify-content-between", actions=scheduler_summary, head_extra=scheduler_refresh) }}
     <div id="scheduler-status-body" class="card-body p-3">
         <div class="sync-timeline" id="scheduler-timeline">
             <div class="text-center py-4 app-text-muted-block">

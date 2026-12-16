@@ -6,13 +6,51 @@
 {# 卡片头：左侧图标 + 标题。替代 agent_runs.html:20-26、:72-78，bangumi_replay.html:28-34 / 42-48 / 76-82
    以及 records / mappings / pending_candidates / logs 等列表页手抄的 card-header 块。
    icon 传 Bootstrap Icons 名称去掉 bi- 前缀（如 "funnel"、"activity"）。
-   extra_class 追加到根 div（如 "bg-danger text-white"），icon_class / title_class 同理。 #}
-{% macro card_header(icon, title, extra_class="", icon_class="", title_class="") %}
+   extra_class 追加到根 div（如 "bg-danger text-white"），icon_class / title_class 同理。
+   actions 传 HTML 字符串（如 mappings 的计数徽章、调度器摘要）时排在标题后；
+   head_extra 放在标题行右侧（日志开关组 / 热力图图例 / 放送胶囊），两者默认空。
+   head_wrapper_class 非空时，标题行与 head_extra 包在同一层 flex 容器里（对应原手写的
+   card-header py-3 d-flex ... justify-content-between > 内层 d-flex align-items-center）。 #}
+{% macro card_header(icon, title, extra_class="", icon_class="", title_class="", actions="", head_extra="", head_wrapper_class="") %}
     <div class="card-header py-3{% if extra_class %} {{ extra_class }}{% endif %}">
-        <div class="d-flex align-items-center">
-            <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
-               aria-hidden="true"></i>
-            <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
+        {% if head_wrapper_class %}
+            <div class="{{ head_wrapper_class }}">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
+                       aria-hidden="true"></i>
+                    <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
+                    {% if actions %}{{ actions }}{% endif %}
+                </div>
+                {% if head_extra %}{{ head_extra }}{% endif %}
+            </div>
+        {% else %}
+            <div class="d-flex align-items-center">
+                <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
+                   aria-hidden="true"></i>
+                <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
+                {% if actions %}{{ actions }}{% endif %}
+            </div>
+            {% if head_extra %}{{ head_extra }}{% endif %}
+        {% endif %}
+    </div>
+{% endmacro %}
+{# 统计卡：card stats-card h-100 + 图标 + 标签 + 数值。替代 dashboard/cards/stats_*.html、llm_latency /
+   llm_tokens / llm_errors 三张统计卡，以及 logs.html 的 4 张统计卡。id / group / 尺寸由注册表决定，不动。
+   extra_head 插在 card-body 之前（llm_calls 的详情角标）；body_class 默认 p-4。 #}
+{% macro stats_card(icon, label, value_id, value="--", icon_class="bg-primary-soft", body_class="p-4", extra_head="", value_class="", root_class="card stats-card h-100") %}
+    <div class="{{ root_class }}">
+        {% if extra_head %}{{ extra_head }}{% endif %}
+        <div class="card-body {{ body_class }}">
+            <div class="d-flex align-items-center">
+                <div class="stats-icon me-3 {{ icon_class }}">
+                    <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">{{ label }}</div>
+                    <div class="h4 mb-0 fw-bold stats-value{% if value_class %} {{ value_class }}{% endif %}"
+                         id="{{ value_id }}">{{ value }}</div>
+                </div>
+            </div>
         </div>
     </div>
 {% endmacro %}

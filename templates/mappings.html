@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, loading_state %}
 {% block title %}映射管理 - Bangumi Syncer{% endblock %}
 {% block page_title %}映射管理{% endblock %}
 {% block page_actions %}
@@ -25,14 +26,11 @@
         <strong>正则规则：</strong>添加映射时类型选择"正则规则"，用正则表达式匹配标题，适合续作/特殊命名。匹配顺序：季度感知 → 简单格式 → 正则规则。
     </div>
     <!-- 映射列表 -->
+    {% set mappings_count %}
+        <span id="mappings-count" class="badge bg-secondary ms-2">0</span>
+    {% endset %}
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-diagram-3 me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">自定义映射列表</h6>
-                <span id="mappings-count" class="badge bg-secondary ms-2">0</span>
-            </div>
-        </div>
+        {{ card_header("diagram-3", "自定义映射列表", actions=mappings_count) }}
         <div class="card-body">
             <div id="mappings-table-wrap" class="table-responsive">
                 <table class="table table-hover align-middle app-data-table"
@@ -59,14 +57,7 @@
                 <p class="text-muted mb-0">点击上方"添加映射"按钮来创建第一个映射</p>
             </div>
             <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="app-skeleton-stack" role="status" aria-live="polite">
-                    <span class="visually-hidden">加载中...</span>
-                    <div class="app-skeleton app-skeleton--title"></div>
-                    <div class="app-skeleton app-skeleton--line"></div>
-                    <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
-                </div>
-            </div>
+            {{ loading_state() }}
         </div>
     </div>
     <!-- 添加/编辑映射模态框（公共组件） -->

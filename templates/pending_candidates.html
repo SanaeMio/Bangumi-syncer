@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
 {% block title %}候选确认 - Bangumi Syncer{% endblock %}
 {% block page_title %}候选确认{% endblock %}
 {% block page_actions %}
@@ -17,47 +18,34 @@
         <strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面供手动确认。点击「查看候选」可查看所有候选条目，确认后会写入自定义映射，后续相同标题的同步将直接命中。
     </div>
     <!-- 筛选条件 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">筛选条件</h6>
+    {% call filter_card("筛选条件") %}
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filter-status" class="form-label">状态</label>
+                <select class="form-select" id="filter-status">
+                    <option value="">全部</option>
+                    <option value="pending" selected>待确认</option>
+                    <option value="confirmed">已确认</option>
+                    <option value="rejected">已忽略</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="button"
+                        class="btn btn-outline-primary flex-fill"
+                        onclick="loadPendingCandidates(1)">
+                    <i class="bi bi-funnel me-1"></i>应用筛选
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary flex-fill"
+                        onclick="clearPendingFilters()">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
+                </button>
             </div>
         </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="filter-status" class="form-label">状态</label>
-                    <select class="form-select" id="filter-status">
-                        <option value="">全部</option>
-                        <option value="pending" selected>待确认</option>
-                        <option value="confirmed">已确认</option>
-                        <option value="rejected">已忽略</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end gap-2">
-                    <button type="button"
-                            class="btn btn-outline-primary flex-fill"
-                            onclick="loadPendingCandidates(1)">
-                        <i class="bi bi-funnel me-1"></i>应用筛选
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary flex-fill"
-                            onclick="clearPendingFilters()">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% endcall %}
     <!-- 候选列表 -->
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-list-check me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">候选列表</h6>
-            </div>
-        </div>
+        {{ card_header('list-check', '候选列表') }}
         <div class="card-body">
             <div id="pending-candidates-table-wrap" class="records-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
@@ -79,21 +67,9 @@
                 </table>
             </div>
             <!-- 分页 -->
-            <nav class="app-pagination" id="pagination-nav" aria-label="分页导航">
-                <ul class="pagination app-pagination__list mb-0" id="pagination">
-                    <!-- 动态生成 -->
-                </ul>
-                <div class="app-pagination__summary text-muted" id="pagination-summary"></div>
-            </nav>
+            {{ pagination() }}
             <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="app-skeleton-stack" role="status" aria-live="polite">
-                    <span class="visually-hidden">加载中...</span>
-                    <div class="app-skeleton app-skeleton--title"></div>
-                    <div class="app-skeleton app-skeleton--line"></div>
-                    <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
-                </div>
-            </div>
+            {{ loading_state() }}
         </div>
     </div>
     <!-- 候选详情模态框 -->
