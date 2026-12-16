@@ -338,3 +338,58 @@ class TestCspHeader:
             header = _build_csp_header()
         with patch("app.main.config_manager.get", return_value=""):
             assert header == _build_csp_header()
+
+
+class TestStaticServing:
+    """静态资源挂载：缓存头分档 + GZip 压缩。"""
+
+    @staticmethod
+    def _client() -> TestClient:
+        from app.main import app
+
+        return TestClient(app)
+
+    def test_static_mount_is_cached_static_files(self):
+        """挂载点用 CachedStaticFiles，而不是裸 StaticFiles。"""
+        from starlette.routing import Mount
+
+        from app.core.cached_static import CachedStaticFiles
+        from app.main import app
+
+        mounts = [r for r in app.routes if isinstance(r, Mount) and r.path == "/static"]
+        assert len(mounts) == 1
+        assert isinstance(mounts[0].app, CachedStaticFiles)
+
+    def test_gzip_middleware_installed(self):
+        """GZipMiddleware 已注册，CSS/JS/HTML 走压缩。"""
+        from starlette.middleware.gzip import GZipMiddleware
+
+        from app.main import app
+
+        middlewares = [m.cls for m in app.user_middleware]
+        assert GZipMiddleware in middlewares
+
+    def test_versioned_static_has_immutable_cache_and_gzip(self):
+        client = self._client()
+        resp = client.get(
+            "/static/css/theme-base.css?v=1.2.3",
+            headers={"Accept-Encoding": "gzip"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert resp.headers.get("content-encoding") == "gzip"
+
+    def test_bare_static_has_one_hour_cache(self):
+        client = self._client()
+        resp = client.get("/static/css/theme-base.css")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "public, max-age=3600"
+
+    def test_gzip_skipped_for_tiny_files(self):
+        """低于 minimum_size(1000) 的响应不压缩，避免为小文件白花 CPU。"""
+        from starlette.middleware.gzip import GZipMiddleware
+
+        from app.main import app
+
+        gz = next(m for m in app.user_middleware if m.cls is GZipMiddleware)
+        assert gz.kwargs.get("minimum_size") == 1000

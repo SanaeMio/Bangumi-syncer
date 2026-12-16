@@ -287,20 +287,53 @@ class StorageManager {
     }
 }
 
+// ── tooltip / popover：惰性初始化 ─────────────────────────────────────
+// 不再在 DOMContentLoaded 时把整页 [data-bs-toggle="tooltip"] 全扫一遍：
+// 配置页有上百个悬浮注释图标，用户未必会悬停，提前构造实例白花内存与启动时间。
+// Bootstrap 5.3 的 tooltip/popover 默认不提供 data-api（需手动初始化），所以
+// 这里挂一组事件委托：首次 hover/focus/click 时再 new bootstrap.Tooltip/Popover。
+// 初始化后再把同一个事件重新派发一次，让刚挂上的 Bootstrap 自身监听器收到它，
+// 效果与「页面加载时已初始化好」一致。
+var _LAZY_TIP_SELECTOR = '[data-bs-toggle="tooltip"], [data-bs-toggle="popover"]';
+
+function _lazyTipInstance(el) {
+    var kind = el.getAttribute('data-bs-toggle');
+    var Ctor = kind === 'popover' ? bootstrap.Popover : bootstrap.Tooltip;
+    if (!Ctor) return null;
+    return Ctor.getInstance(el) || new Ctor(el);
+}
+
+function _onLazyTipIntent(event) {
+    var target = event.target instanceof Element ? event.target.closest(_LAZY_TIP_SELECTOR) : null;
+    if (!target) return;
+    if (bootstrap.Tooltip.getInstance(target) || bootstrap.Popover.getInstance(target)) return;
+    var inst = _lazyTipInstance(target);
+    // 重新派发一次：Bootstrap 是实例化时才把自身监听器挂到元素上的，
+    // 本轮事件的监听阶段已经错过（capture 阶段先于冒泡），补发一次才能触发。
+    // 重发的事件冒泡到 document 时，上面的 getInstance 检查会直接返回，不会递归。
+    // Bootstrap 把 mouseenter/mouseleave 映射成 mouseover/mouseout，这里沿用其映射。
+    if (inst) {
+        var type = event.type === 'mouseenter' ? 'mouseover'
+            : event.type === 'mouseleave' ? 'mouseout' : event.type;
+        var Ctor = event.type === 'focusin' || event.type === 'focusout' ? FocusEvent : MouseEvent;
+        target.dispatchEvent(new Ctor(type, {
+            bubbles: true,
+            cancelable: true,
+            relatedTarget: event.relatedTarget,
+        }));
+    }
+}
+
+// 只挂一次委托监听；capture 阶段先于 Bootstrap 在元素上挂的冒泡监听器。
+if (!window.__lazyTipsBound) {
+    window.__lazyTipsBound = true;
+    document.addEventListener('mouseenter', _onLazyTipIntent, true);
+    document.addEventListener('focusin', _onLazyTipIntent, true);
+    document.addEventListener('click', _onLazyTipIntent, true);
+}
+
 // 页面初始化
 document.addEventListener('DOMContentLoaded', function() {
-    // 初始化所有提示工具
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-
-    // 初始化所有弹出框
-    const popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
-    popoverTriggerList.map(function (popoverTriggerEl) {
-        return new bootstrap.Popover(popoverTriggerEl);
-    });
-
     // 自动关闭提示消息
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(alert => {

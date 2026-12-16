@@ -15,7 +15,7 @@ from app.api import pages
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # 带字标的整张 logo.png 曾被当作 rel="icon"，浏览器压成 16px 后只剩一条模糊横线。
-# 这里只断言"图标链接"不再指向它；侧边栏/登录页的 <img> 仍用整张 logo 是正常的。
+# 这里只断言"图标链接"不再指向它（logo.png 现已删除，页面用方形图标 + 字标组合）。
 _LOGO_LINK_AS_ICON = """/static/logo.png' | static_v }}"
               rel="icon\""""
 
