@@ -591,13 +591,8 @@ document.addEventListener('DOMContentLoaded', function () {
   refreshConfigPageToc()
   // 展示当前访问地址，供「MCP 服务公共 URL」一键填入
   initMcpDetectedOrigin()
-  // 初始化工具提示
-  var tooltipTriggerList = [].slice.call(
-    document.querySelectorAll('[data-bs-toggle="tooltip"]'),
-  )
-  var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-    return new bootstrap.Tooltip(tooltipTriggerEl)
-  })
+  // 工具提示改为 ui-utils.js 的事件委托惰性初始化（首次 hover/focus 才建实例），
+  // 配置页上百个问号图标不再在加载时全量构造。
 
   // 初始化令牌显示/隐藏功能（多账户迁移后该元素可能已不存在，需 null 保护避免中断后续绑定）
   document

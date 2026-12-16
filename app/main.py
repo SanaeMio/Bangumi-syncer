@@ -11,8 +11,8 @@ from uuid import uuid4
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
 from fastmcp.utilities.lifespan import combine_lifespans
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 
 from .api.agent_runs import router as agent_runs_router
@@ -45,6 +45,7 @@ from .core.background_tasks import (
     register_background_task,
     wait_all as wait_background_tasks,
 )
+from .core.cached_static import CachedStaticFiles
 from .core.config import config_manager
 from .core.database import database_manager
 from .core.logging import log_request_id, logger
@@ -229,8 +230,11 @@ app.middleware("http")(request_context_middleware)
 os.makedirs("static", exist_ok=True)
 os.makedirs("templates", exist_ok=True)
 
-# 挂载静态文件
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# 挂载静态文件：带 ?v= 的请求长缓存 + immutable，裸地址 1 小时（见 CachedStaticFiles）
+app.mount("/static", CachedStaticFiles(directory="static"), name="static")
+
+# 压缩响应体（CSS / JS / HTML 均受益）；阈值 1000 字节，小文件（favicon 等）不压缩
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # 注册路由
 app.include_router(sync_router)
