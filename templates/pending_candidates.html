@@ -7,14 +7,14 @@
         <button type="button"
                 class="btn btn-primary"
                 onclick="loadPendingCandidates()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
     <!-- 说明信息 -->
     <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面供手动确认。点击「查看候选」可查看所有候选条目，确认后会写入自定义映射，后续相同标题的同步将直接命中。
     </div>
     <!-- 筛选条件 -->
@@ -33,12 +33,12 @@
                 <button type="button"
                         class="btn btn-outline-primary flex-fill"
                         onclick="loadPendingCandidates(1)">
-                    <i class="bi bi-funnel me-1"></i>应用筛选
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
                 </button>
                 <button type="button"
                         class="btn btn-outline-secondary flex-fill"
                         onclick="clearPendingFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
+                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置筛选
                 </button>
             </div>
         </div>
@@ -73,15 +73,22 @@
         </div>
     </div>
     <!-- 候选详情模态框 -->
-    <div class="modal fade" id="candidateDetailModal" tabindex="-1">
+    <div class="modal fade"
+         id="candidateDetailModal"
+         tabindex="-1"
+         aria-labelledby="candidateDetailModalLabel"
+         aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable"
              style="max-width: 70em">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">
-                        <i class="bi bi-list-check me-2"></i>候选详情
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="candidateDetailModalLabel">
+                        <i class="bi bi-list-check me-2" aria-hidden="true"></i>候选详情
+                    </h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div id="candidate-detail-content">

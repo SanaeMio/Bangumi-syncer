@@ -66,6 +66,14 @@
         return el.getAttribute('data-dashboard-card') || ''
     }
 
+    /** 卡片标题：优先注册表写在 DOM 上的 data-card-title，供播报与 aria-label 使用 */
+    function cardTitle(el) {
+        var title = el && el.getAttribute('data-card-title')
+        if (title) return title
+        var header = el && el.querySelector('.card-header-title')
+        return (header && header.textContent.trim()) || cardId(el)
+    }
+
     function numberAttr(el, name, fallback) {
         var value = parseInt(el.getAttribute(name), 10)
         return isNaN(value) ? fallback : value
@@ -729,6 +737,46 @@
         apply()
     }
 
+    // ========== 键盘等价：不用指针也能换位 / 拉伸 ==========
+
+    /** 卡片标题（用于播报）；取不到时退回注册表里的 id */
+    function cardTitle(el) {
+        var title = el && el.getAttribute('data-card-title')
+        if (title) return title
+        var header = el && el.querySelector('.card-header-title')
+        return (header && header.textContent.trim()) || cardId(el)
+    }
+
+    /** aria-live 播报区：懒建一个，读屏用它播报换位 / 拉伸结果 */
+    function announce(text) {
+        var region = document.getElementById('dashboardCardLiveRegion')
+        if (!region) {
+            region = document.createElement('div')
+            region.id = 'dashboardCardLiveRegion'
+            region.className = 'visually-hidden'
+            region.setAttribute('role', 'status')
+            region.setAttribute('aria-live', 'polite')
+            document.body.appendChild(region)
+            document.body.appendChild(buildCardHotkeys())
+        }
+        // 连续播报同一句话时清一下再写入，避免读屏认为内容没变而跳过
+        region.textContent = ''
+        window.setTimeout(function () {
+            region.textContent = text
+        }, 0)
+    }
+
+    /** 编辑态的键盘快捷键提示条（只在有键盘用户操作时才出现） */
+    function buildCardHotkeys() {
+        var box = document.createElement('div')
+        box.id = 'dashboardCardHotkeys'
+        box.className = 'visually-hidden'
+        box.innerHTML =
+            '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键移动 / 调整高度，' +
+            'Home / End 到边界，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。'
+        return box
+    }
+
     // ========== 拖动 / 拉伸 ==========
 
     function ensurePlaceholder() {
@@ -901,6 +949,260 @@
         if (!grip && !header) return
         if (event.target.closest('a, button, input, select, textarea') && !grip) return
         startInteraction(event, el, 'move')
+    }
+
+    // ========== 编辑态键盘操作 ==========
+    //
+    // 指针拖拽走 startInteraction / onPointerMove / previewDrag / onPointerUp 那一套；
+    // 键盘走下面几个函数。落布局时同样复用 layoutDragMove / pushDown / persist / apply
+    // 这批函数，换位语义（按阅读顺序插到第几个槽位）与指针一致，避免两套重排逻辑分叉。
+
+    function cardElementById(id) {
+        var items = getItems()
+        for (var i = 0; i < items.length; i += 1) {
+            if (cardId(items[i]) === id) return items[i]
+        }
+        return null
+    }
+
+    /** aria-live 播报区：首次需要时建一个读屏专用的 role="status" 区域 */
+    function announce(text) {
+        var region = document.getElementById('dashboardCardLiveRegion')
+        if (!region) {
+            region = document.createElement('div')
+            region.id = 'dashboardCardLiveRegion'
+            region.className = 'visually-hidden'
+            region.setAttribute('role', 'status')
+            region.setAttribute('aria-live', 'polite')
+            document.body.appendChild(region)
+        }
+        // 同一句话连播两次时先清空再写入，否则读屏认为内容没变会跳过
+        region.textContent = ''
+        window.setTimeout(function () {
+            region.textContent = text
+        }, 0)
+    }
+
+    /** 按阅读顺序（行 → 列）列出卡片 id；只读，空位不影响 */
+    function readingCardIds(gap) {
+        var columns = metrics().columns
+        var clusters = readingOrder(allClusters(state.layout, gap))
+        var slots = measurePack(clusters, gap, columns)
+        var order = []
+        slots.forEach(function (slot) {
+            slot.cluster.ids.forEach(function (id) {
+                order.push(id)
+            })
+        })
+        return order
+    }
+
+    /** 播报用：卡片落在第几行、第几列（按当前布局里 y / x 的相对位置算） */
+    function describeCard(id) {
+        var item = state.layout[id]
+        if (!item) return ''
+        var row = 1
+        var col = 1
+        Object.keys(state.layout).forEach(function (otherId) {
+            if (otherId === id || state.hidden.indexOf(otherId) !== -1) return
+            var other = state.layout[otherId]
+            if (other.y + other.h <= item.y) row += 1
+            if (other.y < item.y + item.h && item.y < other.y + other.h && other.x < item.x) {
+                col += 1
+            }
+        })
+        return '第 ' + row + ' 行第 ' + col + ' 列'
+    }
+
+    var keyboardMove = null
+
+    /** 把卡片排到阅读顺序的第 next 个槽位：复用指针拖拽那套 layoutDragMove 重排 */
+    function keyboardOrderMove(delta, edge) {
+        if (!keyboardMove) return false
+        var id = keyboardMove.id
+        var gap = metrics().gap
+        var order = readingCardIds(gap)
+        var index = order.indexOf(id)
+        if (index === -1) return false
+        var next = index
+        if (edge === 'first') next = 0
+        else if (edge === 'last') next = order.length - 1
+        else next = clamp(index + delta, 0, order.length - 1)
+        if (next === index) return false
+
+        // 目标槽位：把当前集群按目标顺序重排后，取第 next 个槽位的中心当指针落点
+        var clusters = readingOrder(allClusters(state.layout, gap))
+        var dragged = clusters.filter(function (item) {
+            return item.ids.indexOf(id) !== -1
+        })[0]
+        if (!dragged) return false
+        var reordered = clusters.filter(function (item) {
+            return item !== dragged
+        })
+        reordered.splice(clamp(next, 0, reordered.length), 0, dragged)
+        var slot = measurePack(reordered, gap, metrics().columns)[next]
+        if (!slot) return false
+
+        var item = state.layout[id]
+        var base = cloneLayout(state.layout)
+        // 拖动中的卡片先从原集群里摘出来，与指针拖拽时「拖动项不在 others 里」一致
+        if (dragged.ids.length > 1) {
+            dragged.ids.forEach(function (member) {
+                if (member === id) return
+                var other = base[member]
+                if (other.y >= item.y) other.y = Math.max(0, other.y - (item.h + gap))
+            })
+        }
+        // 指针拖拽按集群整体的 target 做落点补偿，这里沿用同一份目标（取 state 实时值）
+        var target = { x: slot.x, y: slot.y, w: slot.w, h: item.h }
+        dragState = {
+            id: id,
+            el: cardElementById(id),
+            mode: 'move',
+            target: target,
+            baseLayout: base,
+            insertIndex: next,
+            pointer: { col: slot.x + slot.w / 2, y: slot.y + slot.h / 2 },
+            moved: true
+        }
+        assignLayout(base)
+        layoutDragMove(target, gap)
+        dragState = null
+        return true
+    }
+
+    function startKeyboardMove(id) {
+        var item = state.layout[id]
+        var el = cardElementById(id)
+        if (!item || isMobile()) return
+        keyboardMove = { id: id, snapshot: cloneLayout(state.layout) }
+        if (el) el.classList.add('is-dragging')
+        getGrid().classList.add('is-interacting')
+        movePlaceholder(item)
+        announce('已抓取 ' + cardTitle(el) + '，方向键移动，Enter 放下，Esc 取消')
+    }
+
+    function commitKeyboardMove() {
+        if (!keyboardMove) return
+        var id = keyboardMove.id
+        keyboardMove = null
+        var el = cardElementById(id)
+        if (el) el.classList.remove('is-dragging')
+        getGrid().classList.remove('is-interacting')
+        removePlaceholder()
+        persist()
+        announce('已放下 ' + cardTitle(el) + '（' + describeCard(id) + '）')
+    }
+
+    function cancelKeyboardMove() {
+        if (!keyboardMove) return
+        var id = keyboardMove.id
+        var snapshot = keyboardMove.snapshot
+        keyboardMove = null
+        assignLayout(snapshot)
+        var el = cardElementById(id)
+        if (el) el.classList.remove('is-dragging')
+        getGrid().classList.remove('is-interacting')
+        removePlaceholder()
+        apply()
+        announce('已取消移动，' + cardTitle(el) + '回到原位')
+    }
+
+    function keyboardResizeCard(id, delta) {
+        var item = state.layout[id]
+        if (!item || !cardElementById(id)) return false
+        var next = snapHeight(item.h + delta)
+        if (next === item.h) return false
+        item.h = next
+        pushDown(id, metrics().gap)
+        return true
+    }
+
+    function onGripKeydown(event, card, id) {
+        var key = event.key
+        if (key === 'Enter' || key === ' ') {
+            event.preventDefault()
+            if (keyboardMove && keyboardMove.id === id) commitKeyboardMove()
+            else if (!keyboardMove) startKeyboardMove(id)
+            return
+        }
+        if (key === 'Escape') {
+            if (keyboardMove && keyboardMove.id === id) {
+                event.preventDefault()
+                event.stopPropagation()
+                cancelKeyboardMove()
+            }
+            return
+        }
+        if (!keyboardMove || keyboardMove.id !== id) return
+        var moved = false
+        if (key === 'ArrowLeft' || key === 'ArrowUp') {
+            event.preventDefault()
+            moved = keyboardOrderMove(-1)
+        } else if (key === 'ArrowRight' || key === 'ArrowDown') {
+            event.preventDefault()
+            moved = keyboardOrderMove(1)
+        } else if (key === 'Home') {
+            event.preventDefault()
+            moved = keyboardOrderMove(0, 'first')
+        } else if (key === 'End') {
+            event.preventDefault()
+            moved = keyboardOrderMove(0, 'last')
+        }
+        if (moved) announce(cardTitle(card) + ' 移到 ' + describeCard(id))
+    }
+
+    function onResizeKeydown(event, card, id) {
+        var key = event.key
+        if (key !== 'ArrowUp' && key !== 'ArrowDown') return
+        event.preventDefault()
+        // 上箭头 = 变高，与指针拖拽「往下拉 = 变高」相反方向（键盘没有「往下拖」的概念）
+        var delta = key === 'ArrowUp' ? HEIGHT_STEP : -HEIGHT_STEP
+        if (!keyboardResizeCard(id, delta)) return
+        persist()
+        announce(cardTitle(card) + ' 高度调整为 ' + state.layout[id].h + ' 像素')
+    }
+
+    function onCardKeydown(event) {
+        if (!editing) return
+        var target = event.target
+        if (!(target instanceof Element)) return
+        var card = target.closest('.dashboard-grid__item')
+        if (!card || card.classList.contains('dashboard-grid__placeholder')) return
+        var id = cardId(card)
+        if (!id || !state.layout[id]) return
+        // 卡片内容里的链接 / 输入框保持原生键盘行为
+        if (target.closest('a, input, select, textarea')) return
+        if (target.closest('[data-card-drag]')) {
+            onGripKeydown(event, card, id)
+            return
+        }
+        if (target.closest('[data-card-resize]')) {
+            onResizeKeydown(event, card, id)
+        }
+    }
+
+    function syncKeyboardHandles() {
+        getItems().forEach(function (el) {
+            var grip = el.querySelector('[data-card-drag]')
+            var resize = el.querySelector('[data-card-resize]')
+            if (grip) {
+                if (editing) {
+                    grip.setAttribute('tabindex', '0')
+                    grip.setAttribute('aria-label', cardTitle(el) + '：拖动调整位置')
+                } else {
+                    grip.removeAttribute('tabindex')
+                }
+            }
+            if (resize) {
+                if (editing) {
+                    resize.setAttribute('tabindex', '0')
+                    resize.setAttribute('aria-label', cardTitle(el) + '：调整大小')
+                } else {
+                    resize.removeAttribute('tabindex')
+                }
+            }
+        })
     }
 
     // ========== 自定义弹窗 ==========
@@ -1107,6 +1409,11 @@
         if (manage) manage.classList.toggle('d-none', !editing)
 
         if (!editing) {
+            if (keyboardMove) cancelKeyboardMove()
+        }
+        syncKeyboardHandles()
+
+        if (!editing) {
             if (dragState) {
                 dragState = null
                 removePlaceholder()
@@ -1169,6 +1476,7 @@
         })
 
         getGrid().addEventListener('pointerdown', onPointerDown)
+        document.addEventListener('keydown', onCardKeydown)
         window.addEventListener('resize', onResize)
         document.addEventListener('dashboard:content-changed', scheduleFit)
         window.requestAnimationFrame(fitHeights)

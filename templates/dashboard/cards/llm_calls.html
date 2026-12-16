@@ -8,7 +8,7 @@
                  right: 10px;
                  opacity: 0.55"
           class="hover-opacity">
-        <i class="bi bi-info-circle"></i>
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
     </span>
 {% endset %}
 {{ stats_card("robot", "近 30 天 LLM 调用", "llm-total-calls", "--", root_class="card stats-card h-100 position-relative", extra_head=llm_detail_trigger) }}

@@ -8,8 +8,8 @@
             <div class="card mb-4">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center flex-wrap gap-1">
-                        <i class="bi bi-film me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">番剧测试</h6>
+                        <i class="bi bi-film me-2 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title">番剧测试</h5>
                     </div>
                 </div>
                 <div class="card-body">
@@ -17,7 +17,7 @@
                         <div class="row g-3">
                             <div class="col-md-3">
                                 <label for="bangumi-test-media-type" class="form-label fw-semibold">
-                                    <i class="bi bi-badge-hd me-1 text-warning"></i>媒体类型
+                                    <i class="bi bi-badge-hd me-1 text-warning" aria-hidden="true"></i>媒体类型
                                 </label>
                                 <select class="form-select" id="bangumi-test-media-type">
                                     <option value="episode" selected>剧集</option>
@@ -29,7 +29,7 @@
                             </div>
                             <div class="col-md-5">
                                 <label for="bangumi-test-title" class="form-label fw-semibold">
-                                    <i class="bi bi-film me-1 text-warning"></i>标题
+                                    <i class="bi bi-film me-1 text-warning" aria-hidden="true"></i>标题
                                 </label>
                                 <input type="text"
                                        class="form-control"
@@ -39,7 +39,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="bangumi-test-ori-title" class="form-label fw-semibold">
-                                    <i class="bi bi-tag me-1 text-warning"></i>原始标题 <small class="text-muted fw-normal">(可选)</small>
+                                    <i class="bi bi-tag me-1 text-warning" aria-hidden="true"></i>原始标题 <small class="text-muted fw-normal">(可选)</small>
                                 </label>
                                 <input type="text"
                                        class="form-control"
@@ -48,7 +48,7 @@
                             </div>
                             <div class="col-6 col-md-2">
                                 <label for="bangumi-test-season" class="form-label fw-semibold">
-                                    <i class="bi bi-calendar3 me-1 text-warning"></i>季度
+                                    <i class="bi bi-calendar3 me-1 text-warning" aria-hidden="true"></i>季度
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -60,7 +60,7 @@
                             </div>
                             <div class="col-6 col-md-2">
                                 <label for="bangumi-test-episode" class="form-label fw-semibold">
-                                    <i class="bi bi-collection-play me-1 text-warning"></i>集数
+                                    <i class="bi bi-collection-play me-1 text-warning" aria-hidden="true"></i>集数
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -72,7 +72,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="bangumi-test-release-date" class="form-label fw-semibold">
-                                    <i class="bi bi-calendar-event me-1 text-warning"></i>发布日期 <small class="text-muted fw-normal">(可选)</small>
+                                    <i class="bi bi-calendar-event me-1 text-warning" aria-hidden="true"></i>发布日期 <small class="text-muted fw-normal">(可选)</small>
                                 </label>
                                 <input type="date"
                                        class="form-control"
@@ -81,7 +81,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="bangumi-test-user" class="form-label fw-semibold">
-                                    <i class="bi bi-person me-1 text-warning"></i>用户名
+                                    <i class="bi bi-person me-1 text-warning" aria-hidden="true"></i>用户名
                                 </label>
                                 <input type="text"
                                        class="form-control"
@@ -97,13 +97,13 @@
                                                 class="btn btn-primary px-3"
                                                 id="test-match-btn"
                                                 onclick="testMatch()">
-                                            <i class="bi bi-search me-2"></i>开始匹配测试
+                                            <i class="bi bi-search me-2" aria-hidden="true"></i>开始匹配测试
                                         </button>
                                         <button type="button"
                                                 class="btn btn-primary px-3"
                                                 id="test-sync-btn"
                                                 onclick="testSync()">
-                                            <i class="bi bi-play-circle me-2"></i>开始同步测试
+                                            <i class="bi bi-play-circle me-2" aria-hidden="true"></i>开始同步测试
                                         </button>
                                     </div>
                                     <div class="form-text mb-0">
@@ -134,8 +134,8 @@
             <div class="card h-100 mb-0">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-hdd-network me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">飞牛同步测试</h6>
+                        <i class="bi bi-hdd-network me-2 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title">飞牛同步测试</h5>
                     </div>
                 </div>
                 <div class="card-body">
@@ -152,7 +152,7 @@
                                     class="btn btn-primary w-100"
                                     id="feiniu-manual-sync-btn"
                                     onclick="triggerFeiniuManualSync()">
-                                <i class="bi bi-arrow-repeat me-1"></i>立即触发飞牛同步
+                                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>立即触发飞牛同步
                             </button>
                         </div>
                     </div>
@@ -164,8 +164,8 @@
             <div class="card h-100 mb-0">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-tv me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">fongmi 同步测试</h6>
+                        <i class="bi bi-tv me-2 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title">fongmi 同步测试</h5>
                     </div>
                 </div>
                 <div class="card-body">
@@ -182,7 +182,7 @@
                                     class="btn btn-primary w-100"
                                     id="fongmi-debug-scan-btn"
                                     onclick="triggerFongmiDebugScan()">
-                                <i class="bi bi-search me-1"></i>搜寻设备并拉取状态
+                                <i class="bi bi-search me-1" aria-hidden="true"></i>搜寻设备并拉取状态
                             </button>
                         </div>
                     </div>
@@ -197,17 +197,17 @@
             <div class="card mb-4">
                 <div class="card-header py-3">
                     <div class="d-flex align-items-center">
-                        <i class="bi bi-wifi me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">网络诊断工具</h6>
+                        <i class="bi bi-wifi me-2 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title">网络诊断工具</h5>
                     </div>
                 </div>
                 <div class="card-body">
                     <!-- Bangumi网络诊断 -->
                     <div class="card app-subcard mb-4">
                         <div class="card-header py-2">
-                            <h6 class="mb-0 fw-semibold">
-                                <i class="bi bi-search me-2 text-info"></i>Bangumi API诊断
-                            </h6>
+                            <h5 class="mb-0 fw-semibold">
+                                <i class="bi bi-search me-2 text-info" aria-hidden="true"></i>Bangumi API诊断
+                            </h5>
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
@@ -222,7 +222,7 @@
                                     class="btn btn-primary"
                                     onclick="diagnoseBangumiNetwork()"
                                     id="diagnose-bangumi-btn">
-                                <i class="bi bi-search me-1"></i>开始诊断
+                                <i class="bi bi-search me-1" aria-hidden="true"></i>开始诊断
                             </button>
                             <div id="bangumi-diagnosis-result" class="mt-3" style="display: none;">
                                 <!-- 诊断结果将显示在这里 -->
@@ -232,9 +232,9 @@
                     <!-- 自定义主机连通性测试 -->
                     <div class="card app-subcard">
                         <div class="card-header py-2">
-                            <h6 class="mb-0 fw-semibold">
-                                <i class="bi bi-hdd-network me-2 text-success"></i>主机连通性测试
-                            </h6>
+                            <h5 class="mb-0 fw-semibold">
+                                <i class="bi bi-hdd-network me-2 text-success" aria-hidden="true"></i>主机连通性测试
+                            </h5>
                         </div>
                         <div class="card-body">
                             <div class="row g-3 align-items-end mb-3">
@@ -270,7 +270,7 @@
                                                 class="btn btn-primary"
                                                 onclick="testHostConnectivity()"
                                                 id="test-host-btn">
-                                            <i class="bi bi-play-circle me-1"></i>测试
+                                            <i class="bi bi-play-circle me-1" aria-hidden="true"></i>测试
                                         </button>
                                     </div>
                                 </div>
@@ -279,8 +279,9 @@
                                 <button type="button"
                                         class="btn btn-outline-secondary btn-sm"
                                         onclick="autoFillHostAddress()"
+                                        aria-label="自动填充常用主机地址"
                                         title="自动填充常用主机地址">
-                                    <i class="bi bi-magic"></i>
+                                    <i class="bi bi-magic" aria-hidden="true"></i>
                                 </button>
                             </div>
                             <div id="host-test-result" class="mt-3" style="display: none;">

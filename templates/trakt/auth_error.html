@@ -31,7 +31,7 @@
         <div class="container px-3">
             <div class="auth-standalone-card">
                 <div class="auth-standalone-icon auth-standalone-icon--error">
-                    <i class="bi bi-x-circle-fill"></i>
+                    <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
                 </div>
                 <h2>授权失败</h2>
                 {% if message %}
@@ -41,10 +41,10 @@
                 {% endif %}
                 <div class="mt-4">
                     <button id="close-button" class="btn btn-secondary">
-                        <i class="bi bi-x-circle me-2"></i>关闭窗口
+                        <i class="bi bi-x-circle me-2" aria-hidden="true"></i>关闭窗口
                     </button>
                     <button id="retry-button" class="btn btn-primary ms-2">
-                        <i class="bi bi-arrow-clockwise me-2"></i>重试授权
+                        <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重试授权
                     </button>
                 </div>
             </div>

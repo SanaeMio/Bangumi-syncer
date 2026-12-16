@@ -10,6 +10,7 @@
     padding: var(--app-space-4) var(--app-space-5);
 }
 
+.card>.card-header h4,
 .card>.card-header h5,
 .card>.card-header h6,
 .card-header-title {
@@ -60,7 +61,11 @@
     border-bottom: 1px solid var(--app-divider);
 }
 
+.app-subcard>.card-header h4,
+.app-subcard>.card-header h5,
 .app-subcard>.card-header h6,
+.card.border-light>.card-header h4,
+.card.border-light>.card-header h5,
 .card.border-light>.card-header h6 {
     font-size: var(--app-fs-base);
 }
@@ -149,7 +154,6 @@
 .form-switch .form-check-input:focus:checked {
     background-image: var(--app-switch-thumb) !important;
     box-shadow: var(--app-ring);
-    outline: none;
 }
 
 .form-switch .form-check-label {
@@ -769,6 +773,7 @@ textarea.form-control:focus {
 
 .dropdown-item:hover,
 .dropdown-item:focus,
+.dropdown-item.is-active,
 .dropdown-item.active {
     background: var(--app-primary-soft);
     color: var(--app-primary-hover);
@@ -820,7 +825,6 @@ textarea.form-control:focus {
 .app-select[aria-expanded="true"] {
     border-color: rgba(var(--app-primary-rgb), 0.55);
     box-shadow: var(--app-ring);
-    outline: none;
 }
 
 .app-select i {
@@ -828,6 +832,12 @@ textarea.form-control:focus {
     color: var(--app-text-muted);
     transition: transform var(--app-duration) var(--app-ease-smooth),
         color var(--app-duration) var(--app-ease-smooth);
+}
+
+/* 键盘高亮项（aria-activedescendant）与 hover/选中同色，但独立于 .active */
+.app-select-host .dropdown-item.is-active {
+    background: var(--app-primary-soft);
+    color: var(--app-primary-hover);
 }
 
 .app-select[aria-expanded="true"] i {

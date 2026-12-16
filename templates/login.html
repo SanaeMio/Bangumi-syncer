@@ -33,9 +33,10 @@
         <link href="{{ '/static/css/motion.css' | static_v }}" rel="stylesheet">
     </head>
     <body class="app-body login-body">
+        <a class="visually-hidden-focusable skip-link" href="#mainContent">跳到主内容</a>
         <div class="login-page">
             <div class="login-page__glow" aria-hidden="true"></div>
-            <main class="login-page__inner">
+            <main id="mainContent" tabindex="-1" class="login-page__inner">
                 <div class="card login-card" aria-labelledby="loginTitle">
                     <div class="card-body login-card__body">
                         <div class="login-head">

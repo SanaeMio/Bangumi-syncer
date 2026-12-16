@@ -6,19 +6,19 @@
     <div class="btn-group app-action-capsule app-action-capsule--inline"
          role="group">
         <button type="button" class="btn btn-primary" onclick="showAddMappingModal()">
-            <i class="bi bi-plus-circle me-1"></i>添加映射
+            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>添加映射
         </button>
         <button type="button"
                 class="btn btn-outline-secondary"
                 onclick="loadMappings()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
     <!-- 说明信息 -->
     <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <strong>自定义映射说明：</strong>当程序无法自动匹配番剧时，可以手动添加映射关系。映射格式为"番剧名 → Bangumi ID"，其中Bangumi ID可以从番剧页面URL中获取。
         <hr class="my-2">
         <strong>季度感知映射：</strong>填写季度后仅在该季度匹配时命中，适合同一标题不同季度对应不同条目。留空则所有季度共用。
@@ -52,8 +52,8 @@
             </div>
             <!-- 空状态 -->
             <div id="empty-state" class="app-empty-state is-hidden">
-                <i class="bi bi-inbox app-empty-state__icon"></i>
-                <h5 class="text-muted mt-3">暂无自定义映射</h5>
+                <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+                <h3 class="text-muted mt-3">暂无自定义映射</h3>
                 <p class="text-muted mb-0">点击上方"添加映射"按钮来创建第一个映射</p>
             </div>
             <!-- 加载状态 -->
@@ -63,12 +63,19 @@
     <!-- 添加/编辑映射模态框（公共组件） -->
     {% include "_mapping_modal.html" %}
     <!-- 删除确认模态框 -->
-    <div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal fade"
+         id="deleteModal"
+         tabindex="-1"
+         aria-labelledby="deleteModalLabel"
+         aria-modal="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">确认删除</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="deleteModalLabel">确认删除</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <p>
@@ -84,12 +91,19 @@
         </div>
     </div>
     <!-- 批量导入模态框 -->
-    <div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal fade"
+         id="importModal"
+         tabindex="-1"
+         aria-labelledby="importModalLabel"
+         aria-modal="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">批量导入映射</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="importModalLabel">批量导入映射</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
@@ -132,8 +146,8 @@
     <div class="card">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-tools me-2 text-warning"></i>
-                <h6 class="m-0 fw-semibold">批量操作</h6>
+                <i class="bi bi-tools me-2 text-warning" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">批量操作</h5>
             </div>
         </div>
         <div class="card-body">
@@ -143,17 +157,17 @@
                     <button type="button"
                             class="btn btn-outline-primary"
                             onclick="showImportModal()">
-                        <i class="bi bi-upload me-1"></i>批量导入
+                        <i class="bi bi-upload me-1" aria-hidden="true"></i>批量导入
                     </button>
                     <button type="button"
                             class="btn btn-outline-success"
                             onclick="exportMappings()">
-                        <i class="bi bi-download me-1"></i>导出映射
+                        <i class="bi bi-download me-1" aria-hidden="true"></i>导出映射
                     </button>
                     <button type="button"
                             class="btn btn-outline-warning"
                             onclick="clearAllMappings()">
-                        <i class="bi bi-trash me-1"></i>清空所有
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>清空所有
                     </button>
                 </div>
             </div>
@@ -163,8 +177,8 @@
     <div class="card mt-4">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-lightning me-2 text-warning"></i>
-                <h6 class="m-0 fw-semibold">正则匹配测试</h6>
+                <i class="bi bi-lightning me-2 text-warning" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">正则匹配测试</h5>
                 <small class="text-muted ms-2">输入正则表达式和标题，测试正则是否能匹配标题</small>
             </div>
         </div>
@@ -188,7 +202,7 @@
                 </div>
                 <div class="col-md-2">
                     <button type="button" class="btn btn-primary w-100" onclick="testMatch()">
-                        <i class="bi bi-lightning me-1"></i>测试
+                        <i class="bi bi-lightning me-1" aria-hidden="true"></i>测试
                     </button>
                 </div>
             </div>
@@ -253,7 +267,7 @@
                             </tbody>
                         </table>
                         <div class="form-text mt-2">
-                            <i class="bi bi-info-circle me-1"></i>
+                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
                             正则使用 Python 语法（<code>re.search</code>）。点击示例可填入测试框。
                         </div>
                     </div>

@@ -107,3 +107,58 @@
     50% { opacity: 1; }
     to { opacity: 0; }
 }
+
+/* ── 键盘焦点统一 ──────────────────────────────────────────────────────
+ * 键盘导航（:focus-visible）统一用主题色焦点环，并显式兜底去掉浏览器默认轮廓；
+ * 鼠标点击（:focus:not(:focus-visible)）不画环。各组件原有的 :focus 样式保留，
+ * 这里只补「还没单独写 focus 规则」的通用目标。 */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+input[type="file"]:focus-visible,
+.btn:focus-visible,
+.app-select:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.dropdown-item:focus-visible,
+.nav-link:focus-visible,
+.pagination .page-link:focus-visible,
+.list-group-item:focus-visible,
+.skip-link:focus-visible {
+    outline: 2px solid var(--app-border-focus, rgba(var(--app-primary-rgb, 243, 162, 168), 0.55));
+    outline-offset: 2px;
+}
+
+/* 跳过导航链接（skip-link）───────────────────────────────────────────
+ * 位于 body 首位，平时被 .visually-hidden-focusable（Bootstrap 提供）裁成 1px，
+ * 键盘 Tab 到它时浮到左上角。base.html 与 login.html 共用（两页都引本文件）。 */
+.skip-link {
+    position: fixed;
+    top: var(--app-space-2, 0.5rem);
+    left: var(--app-space-2, 0.5rem);
+    z-index: var(--app-z-toast, 1080);
+    padding: var(--app-space-2, 0.5rem) var(--app-space-4, 1rem);
+    border-radius: var(--app-radius-pill, 999px);
+    background: var(--app-bg-card, #fff);
+    color: var(--app-primary-ink, #986569);
+    box-shadow: var(--app-shadow-elevated, 0 8px 24px rgba(15, 23, 42, 0.08));
+    font-size: var(--app-fs-base, 0.875rem);
+    font-weight: var(--app-fw-semibold, 600);
+    text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+    box-shadow: var(--app-focus-ring, 0 0 0 2px var(--app-bg-card, #fff), 0 0 0 4px rgba(var(--app-primary-rgb, 243, 162, 168), 0.45));
+    text-decoration: underline;
+}
+
+/* 主内容区被 skip-link 或脚本聚焦时不画焦点框；键盘 Tab 进去的交互元素照常显示 */
+main:focus,
+main:focus-visible,
+#mainContent:focus {
+    outline: none;
+}

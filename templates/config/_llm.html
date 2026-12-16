@@ -1,11 +1,11 @@
 <div id="config-section-llm" class="card shadow-sm config-card mb-4">
     <div class="card-header py-3">
         <div class="d-flex align-items-center">
-            <i class="bi bi-robot me-2 card-header-icon"></i>
-            <h6 class="m-0 fw-semibold card-header-title">LLM 配置</h6>
+            <i class="bi bi-robot me-2 card-header-icon" aria-hidden="true"></i>
+            <h5 class="m-0 fw-semibold card-header-title">LLM 配置</h5>
             <i class="bi bi-question-circle ms-1 text-muted"
                data-bs-toggle="tooltip"
-               title="请使用您信任的 LLM 服务提供商。API 密钥将加密存储，测试连接会产生少量 Token 消耗。"></i>
+               title="请使用您信任的 LLM 服务提供商。API 密钥将加密存储，测试连接会产生少量 Token 消耗。" aria-hidden="true"></i>
         </div>
     </div>
     <div class="card-body">
@@ -14,7 +14,7 @@
                 <label for="llm-api-base" class="form-label">API 地址
                     <i class="bi bi-question-circle ms-1 text-muted"
                        data-bs-toggle="tooltip"
-                       title="OpenAI 兼容接口请以 /v1 结尾填写完整地址, 具体以 Provider 文档为准"></i>
+                       title="OpenAI 兼容接口请以 /v1 结尾填写完整地址, 具体以 Provider 文档为准" aria-hidden="true"></i>
                 </label>
                 <input class="form-control"
                        id="llm-api-base"
@@ -75,7 +75,7 @@
             </div>
             <div class="col-md-3 d-flex align-items-end">
                 <button type="button" class="btn btn-primary" onclick="saveLLMAndTest()">
-                    <i class="bi bi-lightning-charge me-1"></i>保存并测试
+                    <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>保存并测试
                 </button>
             </div>
         </div>

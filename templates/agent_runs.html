@@ -5,14 +5,14 @@
 {% block page_actions %}
     <div class="btn-group" role="group">
         <button type="button" class="btn btn-primary" onclick="loadAgentRuns(1)">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
     <!-- 说明信息 -->
     <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <strong>运行观测说明：</strong>展示 Agent 会话（匹配 / 摘要等任务）的最近运行，创建时间倒序，默认统计最近 30 天。
         点击任意行查看完整执行过程（LLM 调用 / 工具执行 / 预算消息）；失败原因见「结束原因 / 最近错误」列。
     </div>
@@ -50,12 +50,12 @@
                 <button type="button"
                         class="btn btn-outline-primary flex-fill"
                         onclick="loadAgentRuns(1)">
-                    <i class="bi bi-funnel me-1"></i>应用筛选
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
                 </button>
                 <button type="button"
                         class="btn btn-outline-secondary flex-fill"
                         onclick="clearAgentRunFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
+                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置筛选
                 </button>
             </div>
         </div>
@@ -91,14 +91,16 @@
     <div class="modal fade"
          id="agentRunDetailModal"
          tabindex="-1"
+         aria-labelledby="agentRunDetailModalLabel"
+         aria-modal="true"
          aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">
-                        <i class="bi bi-activity me-2"></i>运行详情
+                    <h4 class="modal-title" id="agentRunDetailModalLabel">
+                        <i class="bi bi-activity me-2" aria-hidden="true"></i>运行详情
                         <span class="text-muted small ms-1" id="agent-run-detail-id"></span>
-                    </h5>
+                    </h4>
                     <button type="button"
                             class="btn-close"
                             data-bs-dismiss="modal"
