@@ -416,6 +416,7 @@ class TestDashboardEditMode:
         shown = _block(css, "body.is-dashboard-editing .dashboard-edit-hint")
         assert "display: block" in shown
         assert "animation: app-fade-in" in shown
+        assert "@keyframes app-fade-in {" in _css("app-anim.css")
         reduced = _last_media_block(
             _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
@@ -922,6 +923,113 @@ class TestStaggerVariables:
         js = (_REPO_ROOT / "static/js/table-utils.js").read_text(encoding="utf-8")
         assert "setProperty('--app-stagger-i'" in js
         assert "Math.min(index * 0.04" not in js
-        css = _css("records-detail.css")
+        css = _css("records-list.css")
         block = _block(css, ".records-table-wrap tbody tr.records-table-row--enter")
         assert "var(--app-stagger-i, 0)" in block
+
+
+class TestPageCssScoping:
+    """按页裁剪 CSS：共享样式常驻，仪表板 / 详情弹窗样式只在实际使用页加载。"""
+
+    BASE_COMMON = {
+        "tokens.css",
+        "bootstrap.min.css",
+        "bootstrap-icons.css",
+        "theme-base.css",
+        "states.css",
+        "components.css",
+        "pages.css",
+        "app-anim.css",
+        "effects.css",
+        "records-list.css",
+        "motion.css",
+    }
+    AUTH_PAGES = ("login.html", "trakt/auth_error.html", "trakt/auth_success.html")
+    AUTH_CSS = {
+        "tokens.css",
+        "bootstrap.min.css",
+        "bootstrap-icons.css",
+        "theme-base.css",
+        "components.css",
+        "pages.css",
+        "effects.css",
+        "motion.css",
+    }
+
+    @staticmethod
+    def _template(name: str) -> str:
+        return (_REPO_ROOT / "templates" / name).read_text(encoding="utf-8")
+
+    @staticmethod
+    def _css_links(html: str) -> list[str]:
+        """按出现顺序取 <link rel="stylesheet"> 引用的 CSS 文件名。"""
+        links = re.findall(r"<link\b[^>]*\brel=\"stylesheet\"[^>]*>", html)
+        hrefs = re.findall(r'href="([^"]+)"', " ".join(links))
+        return [re.search(r"([\w.-]+\.css)", href).group(1) for href in hrefs]
+
+    def test_base_common_css_is_fixed(self):
+        """base.html 常驻 11 个文件，且不再无条件引仪表板 / 详情弹窗样式。"""
+        base = self._template("base.html")
+        assert set(self._css_links(base)) == self.BASE_COMMON
+        for name in ("dashboard.css", "version-banner.css", "records-detail.css"):
+            assert f"/static/css/{name}" not in base
+
+    def test_base_exposes_page_css_block(self):
+        base = self._template("base.html")
+        assert base.count("{% block page_css %}{% endblock %}") == 1
+
+    def test_dashboard_page_adds_dashboard_only_css(self):
+        """仪表板追加 dashboard / version-banner / records-detail。"""
+        html = self._template("dashboard.html")
+        block = html.split("{% block page_css %}", 1)[1].split("{% endblock %}", 1)[0]
+        assert set(self._css_links(block)) == {
+            "dashboard.css",
+            "version-banner.css",
+            "records-detail.css",
+        }
+
+    def test_records_page_adds_only_detail_modal_css(self):
+        html = self._template("records.html")
+        block = html.split("{% block page_css %}", 1)[1].split("{% endblock %}", 1)[0]
+        assert set(self._css_links(block)) == {"records-detail.css"}
+
+    def test_other_base_pages_fill_no_page_css(self):
+        """其余继承 base 的页面不填 page_css，常驻样式已覆盖。"""
+        for path in sorted((_REPO_ROOT / "templates").rglob("*.html")):
+            name = path.relative_to(_REPO_ROOT / "templates").as_posix()
+            if name in ("base.html", "dashboard.html", "records.html", "login.html"):
+                continue
+            html = path.read_text(encoding="utf-8")
+            if '{% extends "base.html" %}' not in html and not html.startswith(
+                '\ufeff{% extends "base.html" %}'
+            ):
+                continue
+            assert "block page_css" not in html, name
+
+    def test_auth_pages_drop_dashboard_and_detail_css(self):
+        """登录页与 trakt 授权页不引 dashboard.css / records-detail.css，也不引 app-anim。"""
+        for name in self.AUTH_PAGES:
+            html = self._template(name)
+            assert set(self._css_links(html)) == self.AUTH_CSS, name
+            assert "app-anim.css" not in html, name
+            assert "records-list.css" not in html, name
+
+    def test_shared_keyframes_live_in_app_anim(self):
+        """跨文件引用的入场 keyframes 只在 app-anim.css 定义。"""
+        anim = _css("app-anim.css")
+        for keyframe in ("app-fade-up", "app-fade-in", "app-scale-in-soft"):
+            assert f"@keyframes {keyframe} {{" in anim
+            assert f"@keyframes {keyframe} {{" not in _css("dashboard.css")
+        # 错峰仍然由变量驱动，不回退 nth-child
+        assert "main.app-main>*:nth-child(" not in anim
+        assert "var(--app-stagger-i, 0)" in anim
+        assert "var(--app-stagger-step, 40ms)" in anim
+
+    def test_records_list_css_keeps_functional_is_hidden(self):
+        """records-list.css 常驻：.is-hidden 是加载态 / 空态显隐的功能性依赖。"""
+        assert ".is-hidden {\n    display: none !important;\n}" in _css(
+            "records-list.css"
+        )
+        detail = _css("records-detail.css")
+        assert ".is-hidden {" not in detail
+        assert "@keyframes app-records-row-in" not in detail

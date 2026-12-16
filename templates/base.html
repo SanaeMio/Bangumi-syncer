@@ -42,16 +42,17 @@
         <link href="{{ '/static/css/bootstrap-icons.css' | static_v }}"
               rel="stylesheet">
         <link href="{{ '/static/css/theme-base.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/records-detail.css' | static_v }}"
-              rel="stylesheet">
         <link href="{{ '/static/css/states.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/components.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/pages.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/dashboard.css' | static_v }}" rel="stylesheet">
+        <link href="{{ '/static/css/app-anim.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/effects.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/version-banner.css' | static_v }}"
+        <link href="{{ '/static/css/records-list.css' | static_v }}"
               rel="stylesheet">
         <link href="{{ '/static/css/motion.css' | static_v }}" rel="stylesheet">
+        {# 页面专属样式：dashboard 引 dashboard / version-banner / records-detail，
+           records 引 records-detail，其余页面留空。 #}
+        {% block page_css %}{% endblock %}
         {% block head %}{% endblock %}
     </head>
     <body class="app-body">
