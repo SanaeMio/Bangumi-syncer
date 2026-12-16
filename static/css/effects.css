@@ -52,14 +52,14 @@
 
 .modal-content {
     border: 1px solid var(--app-glass-border);
-    border-radius: 24px;
+    border-radius: var(--app-radius-card);
     background: var(--app-bg-card);
     box-shadow: var(--app-shadow-elevated);
 }
 
 .dropdown-menu {
     border: 1px solid var(--app-glass-border);
-    border-radius: 14px;
+    border-radius: var(--app-radius-md);
     background: var(--app-bg-card);
     box-shadow: var(--app-shadow-card-hover);
 }
@@ -142,7 +142,7 @@
 }
 
 .nav-tabs .nav-link {
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--app-radius-md) var(--app-radius-md) 0 0;
     transition: color 0.22s var(--app-ease-smooth), background-color 0.22s var(--app-ease-smooth);
 }
 
@@ -230,7 +230,7 @@
     padding: 30px;
     text-align: center;
     border: 1px solid var(--app-glass-border);
-    border-radius: 24px;
+    border-radius: var(--app-radius-card);
     background: var(--app-bg-card);
     box-shadow: var(--app-shadow-elevated);
 }
@@ -288,23 +288,6 @@
     }
 }
 
-/* 自定义滚动条 */
-::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-}
-
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-    border-radius: var(--app-radius-pill);
-    background: linear-gradient(180deg, var(--app-primary), var(--app-primary-hover));
-    border: 2px solid transparent;
-    background-clip: padding-box;
-}
-
 /* 玻璃降级 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 
@@ -330,15 +313,13 @@
         animation: none;
     }
 
-    .card,
-    .stats-card {
+    .card {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
         background: var(--app-bg-card);
     }
 
-    .card:hover,
-    .stats-card:hover {
+    .card:hover {
         transform: none;
     }
 
@@ -437,9 +418,9 @@
     max-width: calc(100vw - 32px);
     background-color: var(--app-bg-card);
     border: 1px solid var(--app-glass-border);
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    padding: 0.6rem 0.75rem;
+    border-radius: var(--app-radius-md);
+    box-shadow: var(--app-shadow-lg);
+    padding: 0.6rem var(--app-space-3);
     font-size: 0.78rem;
     line-height: 1.5;
     opacity: 0;
@@ -458,7 +439,7 @@
 
 .cron-preview {
     border: 1px solid var(--app-glass-border);
-    border-radius: 10px;
+    border-radius: var(--app-radius-sm);
     background-color: var(--app-bg-card-header);
     padding: 0.55rem 0.7rem;
     font-size: 0.78rem;
@@ -474,7 +455,7 @@
 .cron-preview__desc {
     font-weight: 600;
     color: var(--app-text);
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--app-space-2);
     padding-bottom: 0.45rem;
     border-bottom: 1px dashed var(--app-glass-border);
     word-break: break-all;
@@ -484,7 +465,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 0.35rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--app-space-2);
 }
 
 @media (max-width: 575.98px) {
@@ -495,7 +476,7 @@
 
 .cron-field {
     border: 1px solid var(--app-glass-border);
-    border-radius: 6px;
+    border-radius: var(--app-radius-xs);
     background-color: var(--app-bg-card);
     padding: 0.3rem 0.4rem;
     display: flex;
@@ -534,10 +515,10 @@
 
 /* 预设按钮组 */
 .cron-presets {
-    margin-bottom: 0.5rem;
-    padding: 0.5rem;
+    margin-bottom: var(--app-space-2);
+    padding: var(--app-space-2);
     border: 1px solid rgba(var(--app-primary-rgb), 0.2);
-    border-radius: 8px;
+    border-radius: var(--app-radius-sm);
     background-color: rgba(var(--app-primary-rgb), 0.04);
 }
 
@@ -561,7 +542,7 @@
     gap: 0.1rem;
     padding: 0.3rem 0.55rem;
     border: 1px solid var(--app-glass-border);
-    border-radius: 6px;
+    border-radius: var(--app-radius-xs);
     background-color: var(--app-bg-card);
     color: var(--app-text);
     font-size: 0.72rem;
@@ -670,7 +651,7 @@
     color: var(--app-primary-ink);
     font-size: 0.7rem;
     padding: 0.02rem 0.35rem;
-    border-radius: 4px;
+    border-radius: var(--app-radius-xs);
     background-color: var(--app-primary-soft);
 }
 

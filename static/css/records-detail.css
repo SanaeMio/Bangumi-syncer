@@ -14,7 +14,7 @@
 .record-detail-modal__header {
     align-items: flex-start;
     gap: 0.9rem;
-    padding: 1rem 1.15rem 0.9rem;
+    padding: var(--app-space-4) 1.15rem 0.9rem;
     border-bottom: 1px solid var(--app-border);
 }
 
@@ -34,7 +34,7 @@
     flex: 0 0 auto;
     align-self: stretch;
     width: 4.4rem;
-    border-radius: 0.625rem;
+    border-radius: var(--app-radius-sm);
     overflow: hidden;
     background: var(--app-bg-input);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), inset 0 0 0 1px var(--app-border);
@@ -68,7 +68,7 @@
 }
 
 .record-detail-modal__title .text-muted {
-    font-size: 0.875rem;
+    font-size: var(--app-fs-base);
     font-weight: 400;
 }
 
@@ -76,15 +76,15 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.55rem;
-    font-size: 0.75rem;
+    gap: var(--app-space-1) 0.55rem;
+    font-size: var(--app-fs-xs);
     color: var(--app-text-muted);
 }
 
 /* head 内的运行日志链接：与其他 meta 文本齐平居中 */
 .record-detail-modal__subtitle .record-detail-modal__chip--link {
-    padding: 0.05rem 0.5rem;
-    font-size: 0.75rem;
+    padding: 0.05rem var(--app-space-2);
+    font-size: var(--app-fs-xs);
     line-height: 1.4;
 }
 
@@ -111,7 +111,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    padding: 0.15rem 0.5rem;
+    padding: 0.15rem var(--app-space-2);
     border-radius: var(--app-radius-pill);
     font-size: 0.7rem;
     line-height: 1.4;
@@ -210,14 +210,14 @@
 }
 
 .record-detail-modal__body {
-    padding: 0.75rem 0.85rem 0.9rem;
+    padding: var(--app-space-3) 0.85rem 0.9rem;
     background: color-mix(in srgb, var(--app-bg) 55%, var(--app-bg-card));
 }
 
 .record-detail-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--app-space-2);
     border: none;
     border-radius: 0;
     background: transparent;
@@ -228,7 +228,7 @@
 #record-pipeline-content {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--app-space-3);
 }
 
 /* ===== 总览卡：结果 + 耗时表现 ===== */
@@ -260,7 +260,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
+    gap: var(--app-space-2) var(--app-space-4);
 }
 
 .record-detail-hero__main {
@@ -318,7 +318,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem 1rem;
+    gap: 0.4rem var(--app-space-4);
 }
 
 .record-detail-hero__stat {
@@ -334,13 +334,13 @@
 
 .record-detail-hero__stat-value {
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
-    font-size: 1rem;
+    font-size: var(--app-fs-md);
     font-weight: 700;
     color: var(--app-text);
 }
 
 .record-detail-hero__pace {
-    padding: 0.08rem 0.5rem;
+    padding: 0.08rem var(--app-space-2);
     border-radius: var(--app-radius-pill);
     font-size: 0.66rem;
     font-weight: 600;
@@ -367,13 +367,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem 0.5rem;
+    gap: 0.4rem var(--app-space-2);
     margin-top: 0.6rem;
     padding: 0.4rem 0.6rem;
-    border-radius: 10px;
+    border-radius: var(--app-radius-sm);
     background: var(--app-orange-soft);
     border: 1px solid color-mix(in srgb, var(--app-orange) 22%, transparent);
-    font-size: 0.75rem;
+    font-size: var(--app-fs-xs);
     line-height: 1.4;
     color: var(--app-text);
 }
@@ -411,10 +411,10 @@
     gap: 0.45rem;
     margin-top: 0.6rem;
     padding: 0.4rem 0.6rem;
-    border-radius: 10px;
+    border-radius: var(--app-radius-sm);
     background: var(--app-cyan-soft);
     border: 1px solid color-mix(in srgb, var(--app-cyan) 20%, transparent);
-    font-size: 0.75rem;
+    font-size: var(--app-fs-xs);
     line-height: 1.4;
     color: var(--app-text);
 }
@@ -437,8 +437,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.25rem 0.5rem;
-    margin-bottom: 0.5rem;
+    gap: var(--app-space-1) var(--app-space-2);
+    margin-bottom: var(--app-space-2);
 }
 
 .record-detail-waterfall__title {
@@ -464,12 +464,12 @@
     color: var(--app-primary-ink);
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
     font-weight: 700;
-    margin-left: 0.25rem;
+    margin-left: var(--app-space-1);
 }
 
 .record-detail-waterfall__bar {
     display: flex;
-    gap: 2px;
+    gap: var(--app-space-1);
     height: 0.6rem;
     border-radius: var(--app-radius-pill);
     overflow: hidden;
@@ -481,7 +481,7 @@
     min-width: 3px;
     padding: 0;
     border: none;
-    border-radius: 2px;
+    border-radius: var(--app-radius-xs);
     cursor: pointer;
     transform-origin: left center;
     animation: record-detail-waterfall-in 0.5s var(--app-ease-smooth) backwards;
@@ -527,7 +527,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem;
-    margin-top: 0.5rem;
+    margin-top: var(--app-space-2);
 }
 
 .record-detail-waterfall__slow-chip {
@@ -574,7 +574,7 @@
 .record-detail-step {
     display: grid;
     grid-template-columns: 1.75rem minmax(0, 1fr);
-    gap: 0.5rem;
+    gap: var(--app-space-2);
     align-items: start;
     overflow: visible;
 }
@@ -631,7 +631,7 @@
 .record-detail-step__line {
     flex: 1 1 auto;
     width: 2px;
-    margin-top: 0.25rem;
+    margin-top: var(--app-space-1);
     min-height: 0.35rem;
     margin-bottom: calc(-0.4rem - 0.35rem);
     padding-bottom: calc(0.4rem + 0.35rem);
@@ -642,7 +642,7 @@
 
 /* 步骤卡片：可折叠（details）与纯展示（plain）两种形态 */
 .record-detail-step__card {
-    border-radius: 12px;
+    border-radius: var(--app-radius-md);
     border: 1px solid var(--app-border);
     background: var(--app-bg-card);
     box-shadow: var(--app-shadow-card);
@@ -705,7 +705,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .record-detail-step__name {
-    font-size: 0.8125rem;
+    font-size: var(--app-fs-sm);
     font-weight: 600;
     color: var(--app-text);
     transition: color 0.15s ease;
@@ -761,8 +761,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 .record-detail-step__subject {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.08rem 0.5rem;
+    gap: var(--app-space-1);
+    padding: 0.08rem var(--app-space-2);
     border-radius: var(--app-radius-pill);
     font-size: 0.7rem;
     font-weight: 500;
@@ -784,8 +784,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 .record-detail-step__ep-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.08rem 0.5rem;
+    gap: var(--app-space-1);
+    padding: 0.08rem var(--app-space-2);
     border-radius: var(--app-radius-pill);
     font-size: 0.7rem;
     font-weight: 500;
@@ -828,7 +828,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     justify-content: center;
     min-width: 4.3rem;
     font-variant-numeric: tabular-nums;
-    gap: 0.25rem;
+    gap: var(--app-space-1);
     padding: 0.08rem 0.45rem;
     border-radius: var(--app-radius-pill);
     font-size: 0.6875rem;
@@ -875,7 +875,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     gap: 0.35rem;
     margin: 0.15rem 0 0.35rem;
     padding: 0.3rem 0.55rem;
-    border-radius: 8px;
+    border-radius: var(--app-radius-sm);
     font-size: 0.72rem;
     line-height: 1.45;
 }
@@ -899,7 +899,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    margin: 0.45rem 0 0.25rem;
+    margin: 0.45rem 0 var(--app-space-1);
     font-size: 0.6875rem;
     font-weight: 600;
     color: var(--app-text-muted);
@@ -950,7 +950,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .record-detail-subgroup {
-    border-radius: 12px;
+    border-radius: var(--app-radius-md);
     border: 1px dashed color-mix(in srgb, var(--app-border-strong) 80%, transparent);
     background: color-mix(in srgb, var(--app-bg-card) 62%, transparent);
     overflow: hidden;
@@ -965,7 +965,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     cursor: pointer;
     user-select: none;
     list-style: none;
-    font-size: 0.75rem;
+    font-size: var(--app-fs-xs);
     color: var(--app-text-muted);
 }
 
@@ -1024,7 +1024,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    padding: 0.15rem 0.5rem 0.5rem;
+    padding: 0.15rem var(--app-space-2) var(--app-space-2);
     border-top: 1px dashed color-mix(in srgb, var(--app-border) 80%, transparent);
 }
 
@@ -1037,13 +1037,13 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     0% {
         box-shadow: 0 0 0 2px var(--app-primary);
         background: color-mix(in srgb, var(--app-primary) 18%, transparent);
-        border-radius: 12px;
+        border-radius: var(--app-radius-md);
     }
 
     60% {
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-primary) 40%, transparent);
         background: color-mix(in srgb, var(--app-primary) 8%, transparent);
-        border-radius: 12px;
+        border-radius: var(--app-radius-md);
     }
 
     100% {
@@ -1056,7 +1056,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 .record-detail-subpanel {
     background: color-mix(in srgb, var(--app-bg-card) 80%, var(--app-bg));
     border: 1px solid var(--app-border);
-    border-radius: 0.45rem;
+    border-radius: var(--app-radius-xs);
     padding: 0.35rem 0.6rem;
 }
 
@@ -1101,8 +1101,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .record-detail-traceback {
-    padding: 0.5rem 0.65rem;
-    border-radius: 0.4rem;
+    padding: var(--app-space-2) 0.65rem;
+    border-radius: var(--app-radius-xs);
     background: #1e1e28;
     color: #d8d1ee;
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
@@ -1116,7 +1116,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 .record-detail-step__kv-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.35rem 0.75rem;
+    gap: 0.35rem var(--app-space-3);
     margin-top: 0.4rem;
 }
 
@@ -1136,7 +1136,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     color: var(--app-text-muted);
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--app-space-1);
 }
 
 .record-detail-step__kv-value {
@@ -1161,7 +1161,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 .record-detail-step__pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--app-space-1);
     padding: 0.15rem 0.55rem;
     border-radius: var(--app-radius-pill);
     font-size: 0.7rem;
@@ -1214,8 +1214,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     flex-direction: column;
     gap: 0.06rem;
     min-width: 0;
-    padding: 0.28rem 0.5rem;
-    border-radius: 8px;
+    padding: 0.28rem var(--app-space-2);
+    border-radius: var(--app-radius-sm);
     background: color-mix(in srgb, var(--app-bg-card-header) 68%, transparent);
 }
 
@@ -1249,8 +1249,8 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .record-detail-raw-payload {
-    padding: 0.5rem 0.65rem;
-    border-radius: 0.4rem;
+    padding: var(--app-space-2) 0.65rem;
+    border-radius: var(--app-radius-xs);
     background: #1e1e28;
     color: #d8d1ee;
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
@@ -1268,9 +1268,9 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 
 .record-detail-candidates summary {
     cursor: pointer;
-    font-size: 0.8125rem;
+    font-size: var(--app-fs-sm);
     color: var(--app-text-muted);
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--app-space-2);
 }
 
 .record-detail-candidates summary:hover {
@@ -1282,10 +1282,10 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem 0.5rem;
+    gap: 0.35rem var(--app-space-2);
     padding: 0.45rem 0.65rem;
-    border-radius: 10px;
-    font-size: 0.75rem;
+    border-radius: var(--app-radius-sm);
+    font-size: var(--app-fs-xs);
     line-height: 1.35;
 }
 
@@ -1297,7 +1297,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 
 .record-detail-banner__action {
     margin-left: auto;
-    font-size: 0.75rem;
+    font-size: var(--app-fs-xs);
     font-weight: 600;
     color: var(--app-orange-hover);
     text-decoration: none;
@@ -1310,11 +1310,11 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .record-detail-empty-hint {
-    padding: 0.75rem 0.875rem;
+    padding: var(--app-space-3) 0.875rem;
     border-radius: var(--app-radius-card-sm);
     border: 1px dashed var(--app-border);
     background: var(--app-bg-card);
-    font-size: 0.8125rem;
+    font-size: var(--app-fs-sm);
     color: var(--app-text-muted);
     line-height: 1.45;
 }
@@ -1329,9 +1329,9 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    padding: 1.5rem 0.85rem;
+    padding: var(--app-space-6) 0.85rem;
     color: var(--app-text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--app-fs-sm);
 }
 
 /* ===== 响应式 ===== */
@@ -1344,7 +1344,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 
     .record-detail-modal__poster {
         width: 3.4rem;
-        border-radius: 0.5rem;
+        border-radius: var(--app-radius-xs);
     }
 
     .record-detail-modal__title {
@@ -1475,14 +1475,14 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .app-empty-state {
-    padding: 2.5rem 1rem;
+    padding: var(--app-space-10) var(--app-space-4);
     text-align: center;
     color: var(--app-text-muted);
 }
 
 .app-empty-state__icon {
     display: block;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--app-space-3);
     font-size: 3rem;
     opacity: 0.65;
 }
@@ -1492,7 +1492,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .app-loading-state {
-    padding: 1.5rem;
+    padding: var(--app-space-6);
     text-align: center;
     color: var(--app-text-muted);
 }
@@ -1530,6 +1530,6 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 }
 
 .filter-card .card-header {
-    padding-top: 1rem;
-    padding-bottom: 1rem;
+    padding-top: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
 }
