@@ -494,94 +494,97 @@
                 </div>
             </div>
         </div>
-        <div class="modal fade release-notes-modal"
-             id="releaseNotesModal"
-             tabindex="-1"
-             aria-labelledby="releaseNotesModalLabel"
-             aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="releaseNotesModalLabel">发行说明</h5>
-                        <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="modal"
-                                aria-label="关闭"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="release-notes-current">
-                            <div class="release-notes-current__line">
-                                <span class="release-notes-tag release-notes-tag--running">当前运行</span>
-                                <strong id="releaseNotesCurrentVersion"
-                                        class="release-notes-current__version">—</strong>
-                                <span id="releaseNotesBehindPill"
-                                      class="release-notes-tag release-notes-tag--behind d-none"></span>
-                                <!-- 一键升级按钮 -->
-                                <button type="button"
-                                        id="upgradeBtn"
-                                        class="release-notes-upgrade-btn d-none"
-                                        onclick="startUpgrade()">
-                                    <i class="bi bi-arrow-up-circle"></i>
-                                    <span id="upgradeBtnText">一键升级</span>
-                                </button>
-                                <!-- 重启按钮 -->
-                                <button type="button"
-                                        id="upgradeRestartBtn"
-                                        class="release-notes-upgrade-btn release-notes-upgrade-btn--restart d-none"
-                                        onclick="triggerRestart()">
-                                    <i class="bi bi-arrow-clockwise"></i>
-                                    <span>立即重启</span>
-                                </button>
-                            </div>
-                            <!-- Docker 模式提示 -->
-                            <div id="upgradeDockerHint" class="d-none mt-2">
-                                <div class="alert alert-info small py-2 mb-0">
-                                    <i class="bi bi-info-circle me-1"></i>
-                                    Docker 用户请手动升级：
-                                    <code>docker pull sanaemio/bangumi-syncer && docker compose up -d</code>
-                                </div>
-                            </div>
-                            <!-- 升级进度 -->
-                            <div id="upgradeProgress" class="d-none mt-2">
-                                <div class="d-flex align-items-center gap-2 mb-1">
-                                    <span id="upgradeSpinner"
-                                          class="spinner-border spinner-border-sm text-primary"></span>
-                                    <span id="upgradeStatusText" class="small">准备中...</span>
-                                    <span id="upgradePercentText" class="small text-muted ms-auto">0%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div id="upgradeProgressBar"
-                                         class="progress-bar"
-                                         role="progressbar"
-                                         aria-valuemin="0"
-                                         aria-valuemax="100"
-                                         aria-valuenow="0"
-                                         style="width: 0%"></div>
-                                </div>
-                            </div>
-                            <!-- 升级错误 -->
-                            <div id="upgradeError" class="d-none mt-2">
-                                <div class="alert alert-danger small py-2 mb-0">
-                                    <i class="bi bi-exclamation-triangle me-1"></i>
-                                    <span id="upgradeErrorMessage"></span>
-                                </div>
-                            </div>
+        {% set _is_dashboard = request.url.path.endswith('/dashboard') %}
+        {% if _is_dashboard %}
+            <div class="modal fade release-notes-modal"
+                 id="releaseNotesModal"
+                 tabindex="-1"
+                 aria-labelledby="releaseNotesModalLabel"
+                 aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="releaseNotesModalLabel">发行说明</h5>
+                            <button type="button"
+                                    class="btn-close"
+                                    data-bs-dismiss="modal"
+                                    aria-label="关闭"></button>
                         </div>
-                        <div class="alert alert-warning small py-2 d-none mb-3"
-                             id="releaseNotesFetchWarn"
-                             role="status"></div>
-                        <div id="releaseNotesStack" class="release-notes-stack">
-                            <div class="release-notes-stack__loading text-muted small d-flex align-items-center gap-2 py-1">
-                                <span class="spinner-border spinner-border-sm text-secondary"
-                                      role="status"
-                                      aria-hidden="true"></span>
-                                <span>加载中…</span>
+                        <div class="modal-body">
+                            <div class="release-notes-current">
+                                <div class="release-notes-current__line">
+                                    <span class="release-notes-tag release-notes-tag--running">当前运行</span>
+                                    <strong id="releaseNotesCurrentVersion"
+                                            class="release-notes-current__version">—</strong>
+                                    <span id="releaseNotesBehindPill"
+                                          class="release-notes-tag release-notes-tag--behind d-none"></span>
+                                    <!-- 一键升级按钮 -->
+                                    <button type="button"
+                                            id="upgradeBtn"
+                                            class="release-notes-upgrade-btn d-none"
+                                            onclick="startUpgrade()">
+                                        <i class="bi bi-arrow-up-circle"></i>
+                                        <span id="upgradeBtnText">一键升级</span>
+                                    </button>
+                                    <!-- 重启按钮 -->
+                                    <button type="button"
+                                            id="upgradeRestartBtn"
+                                            class="release-notes-upgrade-btn release-notes-upgrade-btn--restart d-none"
+                                            onclick="triggerRestart()">
+                                        <i class="bi bi-arrow-clockwise"></i>
+                                        <span>立即重启</span>
+                                    </button>
+                                </div>
+                                <!-- Docker 模式提示 -->
+                                <div id="upgradeDockerHint" class="d-none mt-2">
+                                    <div class="alert alert-info small py-2 mb-0">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        Docker 用户请手动升级：
+                                        <code>docker pull sanaemio/bangumi-syncer && docker compose up -d</code>
+                                    </div>
+                                </div>
+                                <!-- 升级进度 -->
+                                <div id="upgradeProgress" class="d-none mt-2">
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <span id="upgradeSpinner"
+                                              class="spinner-border spinner-border-sm text-primary"></span>
+                                        <span id="upgradeStatusText" class="small">准备中...</span>
+                                        <span id="upgradePercentText" class="small text-muted ms-auto">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div id="upgradeProgressBar"
+                                             class="progress-bar"
+                                             role="progressbar"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100"
+                                             aria-valuenow="0"
+                                             style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                <!-- 升级错误 -->
+                                <div id="upgradeError" class="d-none mt-2">
+                                    <div class="alert alert-danger small py-2 mb-0">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>
+                                        <span id="upgradeErrorMessage"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="alert alert-warning small py-2 d-none mb-3"
+                                 id="releaseNotesFetchWarn"
+                                 role="status"></div>
+                            <div id="releaseNotesStack" class="release-notes-stack">
+                                <div class="release-notes-stack__loading text-muted small d-flex align-items-center gap-2 py-1">
+                                    <span class="spinner-border spinner-border-sm text-secondary"
+                                          role="status"
+                                          aria-hidden="true"></span>
+                                    <span>加载中…</span>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        {% endif %}
         <script defer src="{{ '/static/js/bootstrap.bundle.min.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/app-select.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/format.js' | static_v }}"></script>
@@ -596,9 +599,9 @@
             <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
             <script defer src="{{ '/static/js/records-detail.js' | static_v }}"></script>
             <script defer src="{{ '/static/js/sync-retry.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/version-release.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/upgrade.js' | static_v }}"></script>
         {% endif %}
-        <script defer src="{{ '/static/js/version-release.js' | static_v }}"></script>
-        <script defer src="{{ '/static/js/upgrade.js' | static_v }}"></script>
         <script>
         function updateThemeToggleUI() {
             var theme = themeManager.getTheme();

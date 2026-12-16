@@ -23,6 +23,26 @@ _LOGO_LINK_AS_ICON = """/static/logo.png' | static_v }}"
 class TestPages:
     """测试页面路由"""
 
+    @staticmethod
+    def _non_dashboard_html() -> dict:
+        app = FastAPI()
+        app.include_router(pages.router)
+        client = TestClient(app)
+        with patch.object(
+            pages, "get_current_user_from_cookie", return_value={"username": "u"}
+        ):
+            return {
+                path: client.get(path, follow_redirects=False).text
+                for path in ("/records", "/config", "/bangumi-replay", "/logs")
+            }
+
+    def test_release_notes_modal_not_rendered_off_dashboard(self):
+        """发行说明弹窗与版本/升级脚本只在仪表板输出。"""
+        for path, html in self._non_dashboard_html().items():
+            assert 'id="releaseNotesModal"' not in html, path
+            assert "version-release.js" not in html, path
+            assert "upgrade.js" not in html, path
+
     def test_index_page(self):
         """测试首页"""
         app = FastAPI()

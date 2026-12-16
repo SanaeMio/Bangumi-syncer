@@ -293,9 +293,9 @@
 {% endblock %}
 {% block scripts %}
     <script defer src="{{ '/static/js/blocked-keywords.js' | static_v }}"></script>
-    <script src="{{ '/static/js/config-form.js' | static_v }}"></script>
-    <script src="{{ '/static/js/cron-desc.js' | static_v }}"></script>
-    <script src="{{ '/static/js/cron-preview.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/config-form.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/cron-desc.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/cron-preview.js' | static_v }}"></script>
     <script>
   // ========== 配置 Schema（从 /api/config/schema 动态加载） ==========
   // 替代原散落的 CONFIG_DEFAULTS / DEFAULT_TRUE_FIELDS / STRING_TRUE_FIELDS 硬编码字典，
