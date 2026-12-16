@@ -87,8 +87,11 @@
             </nav>
             <!-- 加载状态 -->
             <div id="loading" class="app-loading-state is-hidden">
-                <div class="spinner-border" role="status">
+                <div class="app-skeleton-stack" role="status" aria-live="polite">
                     <span class="visually-hidden">加载中...</span>
+                    <div class="app-skeleton app-skeleton--title"></div>
+                    <div class="app-skeleton app-skeleton--line"></div>
+                    <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
                 </div>
             </div>
         </div>
