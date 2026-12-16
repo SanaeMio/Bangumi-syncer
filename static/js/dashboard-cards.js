@@ -75,7 +75,9 @@
         return Math.min(max, Math.max(min, value))
     }
 
+    // HTML 转义统一用 ui-utils.js 的 window.escapeHtml（base.html 先于本文件加载）
     function escapeHtml(text) {
+        if (typeof window.escapeHtml === 'function') return window.escapeHtml(text)
         return String(text)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')

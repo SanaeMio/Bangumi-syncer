@@ -97,11 +97,20 @@ class TestActionCapsule:
     def _template(name: str) -> str:
         return (_REPO_ROOT / "templates" / name).read_text(encoding="utf-8")
 
+    @staticmethod
+    def _page_source(name: str) -> str:
+        """页面模板 + 同页外链脚本（表格行动作胶囊在 static/js/mappings.js 里生成）。"""
+        source = (_REPO_ROOT / "templates" / name).read_text(encoding="utf-8")
+        js = _REPO_ROOT / "static/js" / name.replace(".html", ".js")
+        if js.exists():
+            source += "\n" + js.read_text(encoding="utf-8")
+        return source
+
     def test_capsules_marked_in_templates(self):
         """各操作胶囊在模板中带统一类名（含 btn-group-sm 与修饰类）。"""
         for name, count in self.TEMPLATES.items():
             found = re.findall(
-                r'class="btn-group[^"]*app-action-capsule', self._template(name)
+                r'class="btn-group[^"]*app-action-capsule', self._page_source(name)
             )
             assert len(found) == count, name
 
@@ -112,7 +121,7 @@ class TestActionCapsule:
 
     def test_row_action_capsules_marked(self):
         """映射列表的行内操作按钮同样使用胶囊类，保持单行。"""
-        mappings = self._template("mappings.html")
+        mappings = self._page_source("mappings.html")
         assert mappings.count("btn-group btn-group-sm app-action-capsule") == 2
 
     def test_fill_and_inline_modifiers_marked(self):
@@ -274,10 +283,11 @@ class TestProgressBarAnimation:
         html = (_REPO_ROOT / "templates/bangumi_archive.html").read_text(
             encoding="utf-8"
         )
+        js = (_REPO_ROOT / "static/js/bangumi_archive.js").read_text(encoding="utf-8")
         assert 'class="progress-bar"' in html
         assert "progress-bar-animated progress-bar-striped" not in html
-        assert "bar.classList.toggle('progress-bar-animated', busy)" in html
-        assert "['idle', 'done', 'error', 'skipped'].includes(stage)" in html
+        assert "bar.classList.toggle('progress-bar-animated', busy)" in js
+        assert "['idle', 'done', 'error', 'skipped'].includes(stage)" in js
 
     def test_upgrade_progress_bar_stops_at_completion(self):
         """一键升级进度条在完成后摘下动画，避免 100% 还在流动。"""
@@ -753,15 +763,19 @@ class TestPageScriptLoading:
                 "blocked-keywords.js",
                 "records-detail.js",
                 "sync-retry.js",
+                "records.js",
             ),
             "config.html": ("blocked-keywords.js",),
-            "mappings.html": ("table-utils.js", "mapping-modal.js"),
+            "mappings.html": ("table-utils.js", "mapping-modal.js", "mappings.js"),
             "pending_candidates.html": (
                 "table-utils.js",
                 "mapping-modal.js",
                 "agent-run-steps.js",
+                "pending_candidates.js",
             ),
-            "bangumi_replay.html": ("table-utils.js",),
+            "bangumi_replay.html": ("table-utils.js", "bangumi_replay.js"),
+            "bangumi_archive.html": ("bangumi_archive.js",),
+            "debug.html": ("debug.js",),
             "agent_runs.html": (
                 "table-utils.js",
                 "agent-run-steps.js",
@@ -810,6 +824,77 @@ class TestPageScriptLoading:
         assert order == sorted(order), order
         # 配置页不再有内联脚本块（源码全部外链）
         assert "<script>" not in html.replace("<script defer", "")
+
+    def test_remaining_pages_inline_scripts_are_externalized(self):
+        """commit 15 外链化后，其余页面不再有内联 <script> 块，新脚本全部 defer。"""
+        pages = {
+            "debug.html": "debug.js",
+            "mappings.html": "mappings.js",
+            "pending_candidates.html": "pending_candidates.js",
+            "bangumi_archive.html": "bangumi_archive.js",
+            "bangumi_replay.html": "bangumi_replay.js",
+            "records.html": "records.js",
+            "agent_runs.html": "agent_runs.js",
+        }
+        for template, script in pages.items():
+            html = self._template(template)
+            assert "<script>" not in html, template
+            scripts = self._scripts(html)
+            hits = [tag for tag, src in scripts if f"/static/js/{script}" in src]
+            assert len(hits) == 1, (template, script)
+            assert "defer" in hits[0], (template, script)
+
+    def test_bangumi_replay_detail_modal_id_is_unique(self):
+        """replay 页的详情弹窗改名为 #replayDetailModal，不再与 base 的 #recordDetailModal 撞 id。"""
+        replay = self._template("bangumi_replay.html")
+        assert replay.count('id="replayDetailModal"') == 1
+        assert 'id="recordDetailModal"' not in replay
+        assert 'id="replay-detail-content"' in replay
+        assert 'id="record-detail-content"' not in replay
+        assert 'aria-labelledby="replayDetailModalLabel"' in replay
+        assert 'id="replayDetailModalLabel"' in replay
+        assert "showRecordDetail" not in replay
+        js = (_REPO_ROOT / "static/js/bangumi_replay.js").read_text(encoding="utf-8")
+        assert "async function showReplayDetail(recordId)" in js
+        assert "showModal('replayDetailModal')" in js
+        assert "function showRecordDetail" not in js
+        # base.html 仍只定义一份 #recordDetailModal
+        assert self._template("base.html").count('id="recordDetailModal"') == 1
+
+    def test_duplicate_helpers_are_converged(self):
+        """showAlert / copyToClipboard / showLoading / clearFilters / escapeHtml / formatDate 只保留一份实现。"""
+        templates = "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in (_REPO_ROOT / "templates").rglob("*.html")
+        )
+        for name in (
+            "function showAlert",
+            "function copyToClipboard",
+            "function showLoading",
+            "function clearFilters",
+            "function showRecordDetail",
+            "function showReplayDetail",
+        ):
+            assert name not in templates, name
+
+        ui_utils = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
+        assert "function showLoading(show, wrapId)" in ui_utils
+        assert "function clearFilters(fields, onReset)" in ui_utils
+        assert "window.showLoading = showLoading;" in ui_utils
+        assert "window.clearFilters = clearFilters;" in ui_utils
+
+        toast = (_REPO_ROOT / "static/js/toast-ui.js").read_text(encoding="utf-8")
+        assert toast.count("function showAlert(") == 1
+        assert toast.count("function copyToClipboard(") == 1
+
+        for name in ("cron-desc.js", "dashboard-cards.js"):
+            js = (_REPO_ROOT / "static/js" / name).read_text(encoding="utf-8")
+            assert "window.escapeHtml" in js, name
+        cron_desc = (_REPO_ROOT / "static/js/cron-desc.js").read_text(encoding="utf-8")
+        assert "window.formatShortDateTime" in cron_desc
+        fmt = (_REPO_ROOT / "static/js/format.js").read_text(encoding="utf-8")
+        assert "function formatShortDateTime(d)" in fmt
+        assert "window.formatShortDateTime = formatShortDateTime;" in fmt
 
     def test_login_drops_unused_detail_and_table_scripts(self):
         scripts = self._scripts(self._template("login.html"))

@@ -85,6 +85,33 @@ function hideModal(modalId) {
     return modal;
 }
 
+/**
+ * 列表页加载态：把表格容器切到 loading 态，由 table-utils.js 的 setAppTableLoading 实现。
+ * 各列表页的 showLoading 曾各自内联一份，只差表格容器 id；这里统一接收 wrapId。
+ * @param {boolean} show 是否显示加载态
+ * @param {string} wrapId 表格容器 id
+ */
+function showLoading(show, wrapId) {
+    if (typeof setAppTableLoading === 'function') {
+        setAppTableLoading(show, wrapId);
+    }
+}
+
+/**
+ * 重置筛选控件并触发一次重新加载。
+ * @param {Array<string|{id: string, value: string}>} fields 要重置的控件 id，或 id + 重置值
+ * @param {Function} [onReset] 重置完成后的回调（通常是加载第一页）
+ */
+function clearFilters(fields, onReset) {
+    (fields || []).forEach(function (field) {
+        var id = typeof field === 'string' ? field : field.id;
+        var value = typeof field === 'string' ? '' : (field.value || '');
+        var el = document.getElementById(id);
+        if (el) el.value = value;
+    });
+    if (typeof onReset === 'function') onReset();
+}
+
 // 防抖函数
 function debounce(func, wait, immediate) {
     let timeout;
@@ -327,6 +354,8 @@ window.setButtonLoading = setButtonLoading;
 window.getModal = getModal;
 window.showModal = showModal;
 window.hideModal = hideModal;
+window.showLoading = showLoading;
+window.clearFilters = clearFilters;
 window.confirmAction = confirmAction;
 window.debounce = debounce;
 window.throttle = throttle;

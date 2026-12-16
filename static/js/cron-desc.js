@@ -315,7 +315,12 @@
     return n < 10 ? '0' + n : '' + n
   }
 
+  // 短格式日期（月-日 周X 时:分）由 format.js 的 formatShortDateTime 提供，
+  // 本模块不再重复实现；加载顺序上 format.js 先于 cron-desc.js。
   function formatDate(d) {
+    if (typeof window.formatShortDateTime === 'function') {
+      return window.formatShortDateTime(d)
+    }
     return d.toLocaleString('zh-CN', {
       month: '2-digit',
       day: '2-digit',
@@ -362,9 +367,10 @@
   }
 
   /**
-   * HTML 转义（防止 cron 字段值注入）。
+   * HTML 转义（防止 cron 字段值注入）。实现统一用 ui-utils.js 的 window.escapeHtml。
    */
   function escapeHtml(s) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(s)
     if (s === null || s === undefined) return ''
     return String(s)
       .replace(/&/g, '&amp;')

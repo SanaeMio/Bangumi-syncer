@@ -426,6 +426,18 @@ class TestSharedModals:
         assert match, "toast-container 未声明 z-index"
         assert int(match.group(1)) > 1055
 
+    def test_bangumi_replay_detail_modal_does_not_collide_with_base(self):
+        """replay 页自带的详情弹窗用 #replayDetailModal，base 的 #recordDetailModal 仍只有一份。"""
+        client = self._client()
+        with patch.object(
+            pages, "get_current_user_from_cookie", return_value={"username": "u"}
+        ):
+            html = client.get("/bangumi-replay").text
+        assert html.count('id="recordDetailModal"') == 1
+        assert html.count('id="replayDetailModal"') == 1
+        assert html.count('id="replay-detail-content"') == 1
+        assert "bangumi_replay.js" in html
+
     def test_retry_sync_closes_detail_modal_first(self):
         """重试入口先关闭同步详情弹窗，避免日志弹窗被其遮挡。"""
         js = (
