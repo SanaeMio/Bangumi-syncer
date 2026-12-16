@@ -166,15 +166,15 @@ View Transition 只用于主题明暗 / 主题色切换的圆形扩散，不用�
 
 - **样式按页裁剪**：`base.html` 常驻 11 个样式表（`tokens.css`、`bootstrap.min.css`、`bootstrap-icons.css`、`theme-base.css`、`states.css`、`components.css`、`pages.css`、`app-anim.css`、`effects.css`、`records-list.css`、`motion.css`）。`dashboard.css` / `version-banner.css` / `records-detail.css` 只在 `{% block page_css %}` 里追加：dashboard 引三个，records 只引 `records-detail.css`，其余页面留空。登录页与 trakt 授权页是独立模板，只引公共的 7 个（不带 `states.css`、`app-anim.css`、`records-list.css`）。
 - **脚本全部 `defer`**：`<script src>` 一律加 `defer`，包括 `table-utils.js` 这类以前阻塞加载的。页面级脚本在模板里按依赖顺序写，别在模板里再写内联 `<script>` 块。
-- **页面专属脚本**：只在用到它的模板里加载，并用 `TestPageScriptLoading` 的清单锁住（例如 `chart.js` / `records-detail.js` / `sync-retry.js` 只属于 dashboard）。版本与升级脚本同理，只在 dashboard 分支。
+- **页面专属脚本**：只在用到它的模板里加载，并用 `TestPageScriptLoading` 的清单锁住（例如 `chart.js` / `sync-retry.js` / `version-release.js` / `upgrade.js` 只在 dashboard 分支）。`records-detail.js` 是 dashboard 与 records 两页共用，`table-utils.js` 由需要列表表格的页面各自加载：dashboard 分支里它排在 `records-detail.js` 前面（候选表要靠 `renderMatchCandidatesTable`），其余页面写在各自的 `{% block scripts %}` 里。
 - **config 页脚本**：`static/js/config/*.js` 按 `common → oauth → accounts → proxy → webhook → llm → summary → notification` 的顺序加载，每个只出现一次。
 - **`/static` 缓存**：静态资源统一加版本参数（`static_v` 过滤器）；带 `?v=` 的请求由 `CachedStaticFiles` 写长缓存 + `immutable`，裸地址 1 小时，响应再经 `GZipMiddleware` 压缩。
 - **自托管**：不引任何外部 CDN 的字体、样式或脚本，图标用 `bootstrap-icons.css` 本地字体，图表用本地 `chart.js`。`tests/test_static_self_hosted.py` 会扫模板与手写静态文件。
 
 ### 两个通用交互约定
 
-- **app-select**：`select.form-select` 会被 `static/js/app-select.js` 换成按钮 + 面板的组合框。按钮是 `role="combobox"`（`aria-expanded` / `aria-controls` / `aria-activedescendant`），面板是 `role="listbox"`，选项是 `role="option"` 且带 `aria-selected`。键盘：方向键、Home / End 移动高亮，Enter / Space 在按钮上展开、在面板里选定，Tab 收起，Escape 关闭。原生 `select` 仍在表单里，`select.value = ''` 这类直接赋值会被 setter 拦截并同步按钮文案。
-- **仪表板键盘操作**：编辑态（点「自定义」进入）下，卡片抓柄和右下角把手才有 `tabindex="0"` 与 `aria-label`。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头按 `HEIGHT_STEP`（8px）改高度。每次操作结果通过 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion` 播报。
+- **app-select**：`select.form-select` 会被 `static/js/app-select.js` 换成按钮 + 面板的组合框。按钮是 `role="combobox"`（`aria-expanded` / `aria-controls` / `aria-activedescendant`），面板是 `role="listbox"`，选项是 `role="option"` 且带 `aria-selected`。键盘：方向键、Home / End 移动高亮，Enter / Space 在按钮上展开、在面板里选定，Tab 收起，Escape 关闭；这些按键在按钮 / 面板的处理函数里都拦住了冒泡，不会再传到 Bootstrap 挂在 `document` 上的下拉键盘处理。原生 `select` 仍在表单里（`visually-hidden` + `aria-hidden`），`select.value = ''` 这类直接赋值会被 setter 拦截并同步按钮文案；`FormValidator` 写错误态时，`aria-invalid` 与 `aria-describedby` 会镜像到组合框按钮上（原有描述保留，只追加 / 移除本校验器那一个 id）；改了取值后按钮上的 `aria-invalid` 自动清掉。
+- **仪表板键盘操作**：编辑态（点「自定义」进入）下，卡片抓柄和右下角把手才有 `tabindex="0"` 与 `aria-label`。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头按 `HEIGHT_STEP`（8px）改高度。每次操作结果通过 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion` 播报。同一区域里还懒建了一段隐藏的键盘快捷键提示文字 `#dashboardCardHotkeys`（不参与 live 播报）。键盘抓取中按 Esc 只取消这次移动，不会顺带退出编辑态。
 
 ## 性能预算
 
