@@ -207,10 +207,14 @@ class FormValidator {
     }
 
     displayErrors() {
-        // 清除之前的错误
-        this.form.querySelectorAll('.is-invalid').forEach(el => {
-            el.classList.remove('is-invalid');
+        // 清除之前的错误（带 aria-invalid 的字段，不管是本校验器还是别处写的）
+        this.form.querySelectorAll('.is-invalid, [aria-invalid]').forEach(el => {
+            if (!el.hasAttribute('aria-invalid')) {
+                el.classList.remove('is-invalid');
+                return;
+            }
             el.removeAttribute('aria-invalid');
+            this._syncA11y(el, null, null);
         });
         // 上一轮由本校验器生成的反馈（带 data-form-feedback），移除并清掉 aria-describedby
         this.form.querySelectorAll('.invalid-feedback[data-form-feedback]').forEach(el => {
@@ -222,6 +226,7 @@ class FormValidator {
                         .filter(id => id && id !== el.id);
                     if (rest.length) owner.setAttribute('aria-describedby', rest.join(' '));
                     else owner.removeAttribute('aria-describedby');
+                    this._syncA11y(owner, null, null);
                 }
             }
             el.remove();
@@ -243,8 +248,16 @@ class FormValidator {
                 feedback.textContent = messages[0];
                 field.setAttribute('aria-describedby', feedbackId);
                 field.parentNode.appendChild(feedback);
+                this._syncA11y(field, true, feedbackId);
             }
         }
+    }
+
+    // app-select 把原生 <select> 藏成 aria-hidden，读屏只认它的组合框按钮（select._appSelectAria
+    // 是 app-select 挂的入口）。普通字段直接写在原元素上。
+    _syncA11y(field, invalid, describedBy) {
+        if (!field || typeof field._appSelectAria !== 'function') return;
+        field._appSelectAria(invalid, describedBy);
     }
 }
 
@@ -308,44 +321,34 @@ class StorageManager {
 // ── tooltip / popover：惰性初始化 ─────────────────────────────────────
 // 不再在 DOMContentLoaded 时把整页 [data-bs-toggle="tooltip"] 全扫一遍：
 // 配置页有上百个悬浮注释图标，用户未必会悬停，提前构造实例白花内存与启动时间。
-// Bootstrap 5.3 的 tooltip/popover 默认不提供 data-api（需手动初始化），所以
+// Bootstrap 5.3.0 的 tooltip/popover 默认不提供 data-api（需手动初始化），所以
 // 这里挂一组事件委托：首次 hover/focus/click 时再 new bootstrap.Tooltip/Popover。
-// 初始化后再把同一个事件重新派发一次，让刚挂上的 Bootstrap 自身监听器收到它，
-// 效果与「页面加载时已初始化好」一致。
+// `_setListeners()` 在构造时把 bootstrap 自己的监听挂到元素本身，默认 trigger 是
+// "hover focus"：focus 走 focusin / focusout，hover 在 Bootstrap 的 EventHandler 里
+// 把 mouseenter / mouseleave 映射成原生 mouseover / mouseout（先查 relatedTarget 再处理，
+// 等价于只认真正进入 / 离开元素的那一次）。本委托挂在 document 的 capture 阶段，
+// 先于元素自身的冒泡监听执行：首次 mouseover / mouseout / focusin / click 进来时 capture
+// 先构造实例、把监听挂好，事件继续走到目标元素时新挂的监听就能收到同一次事件，
+// 不需要再手工重派发；之后的交互直接走 bootstrap 监听，capture 里发现已有实例就返回。
+// （click 也是 capture；构造后事件照样走到元素，click 触发器的 toggle 正常生效。）
 var _LAZY_TIP_SELECTOR = '[data-bs-toggle="tooltip"], [data-bs-toggle="popover"]';
-
-function _lazyTipInstance(el) {
-    var kind = el.getAttribute('data-bs-toggle');
-    var Ctor = kind === 'popover' ? bootstrap.Popover : bootstrap.Tooltip;
-    if (!Ctor) return null;
-    return Ctor.getInstance(el) || new Ctor(el);
-}
 
 function _onLazyTipIntent(event) {
     var target = event.target instanceof Element ? event.target.closest(_LAZY_TIP_SELECTOR) : null;
     if (!target) return;
     if (bootstrap.Tooltip.getInstance(target) || bootstrap.Popover.getInstance(target)) return;
-    var inst = _lazyTipInstance(target);
-    // 重新派发一次：Bootstrap 是实例化时才把自身监听器挂到元素上的，
-    // 本轮事件的监听阶段已经错过（capture 阶段先于冒泡），补发一次才能触发。
-    // 重发的事件冒泡到 document 时，上面的 getInstance 检查会直接返回，不会递归。
-    // Bootstrap 把 mouseenter/mouseleave 映射成 mouseover/mouseout，这里沿用其映射。
-    if (inst) {
-        var type = event.type === 'mouseenter' ? 'mouseover'
-            : event.type === 'mouseleave' ? 'mouseout' : event.type;
-        var Ctor = event.type === 'focusin' || event.type === 'focusout' ? FocusEvent : MouseEvent;
-        target.dispatchEvent(new Ctor(type, {
-            bubbles: true,
-            cancelable: true,
-            relatedTarget: event.relatedTarget,
-        }));
-    }
+    var kind = target.getAttribute('data-bs-toggle');
+    var Ctor = kind === 'popover' ? bootstrap.Popover : bootstrap.Tooltip;
+    if (!Ctor) return;
+    // 构造时 bootstrap 会把监听挂到 target 上；同一次事件继续传播到 target 时就会触发
+    new Ctor(target);
 }
 
 // 只挂一次委托监听；capture 阶段先于 Bootstrap 在元素上挂的冒泡监听器。
 if (!window.__lazyTipsBound) {
     window.__lazyTipsBound = true;
-    document.addEventListener('mouseenter', _onLazyTipIntent, true);
+    document.addEventListener('mouseover', _onLazyTipIntent, true);
+    document.addEventListener('mouseout', _onLazyTipIntent, true);
     document.addEventListener('focusin', _onLazyTipIntent, true);
     document.addEventListener('click', _onLazyTipIntent, true);
 }

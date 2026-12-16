@@ -739,43 +739,7 @@
 
     // ========== 键盘等价：不用指针也能换位 / 拉伸 ==========
 
-    /** 卡片标题（用于播报）；取不到时退回注册表里的 id */
-    function cardTitle(el) {
-        var title = el && el.getAttribute('data-card-title')
-        if (title) return title
-        var header = el && el.querySelector('.card-header-title')
-        return (header && header.textContent.trim()) || cardId(el)
-    }
-
-    /** aria-live 播报区：懒建一个，读屏用它播报换位 / 拉伸结果 */
-    function announce(text) {
-        var region = document.getElementById('dashboardCardLiveRegion')
-        if (!region) {
-            region = document.createElement('div')
-            region.id = 'dashboardCardLiveRegion'
-            region.className = 'visually-hidden'
-            region.setAttribute('role', 'status')
-            region.setAttribute('aria-live', 'polite')
-            document.body.appendChild(region)
-            document.body.appendChild(buildCardHotkeys())
-        }
-        // 连续播报同一句话时清一下再写入，避免读屏认为内容没变而跳过
-        region.textContent = ''
-        window.setTimeout(function () {
-            region.textContent = text
-        }, 0)
-    }
-
-    /** 编辑态的键盘快捷键提示条（只在有键盘用户操作时才出现） */
-    function buildCardHotkeys() {
-        var box = document.createElement('div')
-        box.id = 'dashboardCardHotkeys'
-        box.className = 'visually-hidden'
-        box.innerHTML =
-            '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键移动 / 调整高度，' +
-            'Home / End 到边界，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。'
-        return box
-    }
+    /** 卡片标题（用于播报）；取不到时退回注册表里的 id（cardTitle 定义在本文件开头） */
 
     // ========== 拖动 / 拉伸 ==========
 
@@ -808,6 +772,8 @@
         var id = cardId(el)
         var item = state.layout[id]
         if (!item || isMobile()) return
+        // 键盘正在抓取时不能另起指针拖拽，否则 Esc 回滚会拿到半截布局
+        if (keyboardMove) cancelKeyboardMove()
 
         dragState = {
             id: id,
@@ -965,7 +931,11 @@
         return null
     }
 
-    /** aria-live 播报区：首次需要时建一个读屏专用的 role="status" 区域 */
+    /**
+     * 播报区与编辑态键盘快捷键提示（#dashboardCardHotkeys）都懒建在 #dashboardCardLiveRegion
+     * 里：提示文字是普通 span，不进 live 内容变动，免得到每次播报都重念一遍；
+     * 也不用 aria-describedby 关联（会在多条描述之间被覆盖）。
+     */
     function announce(text) {
         var region = document.getElementById('dashboardCardLiveRegion')
         if (!region) {
@@ -974,13 +944,31 @@
             region.className = 'visually-hidden'
             region.setAttribute('role', 'status')
             region.setAttribute('aria-live', 'polite')
+            region.appendChild(buildCardHotkeys())
             document.body.appendChild(region)
         }
-        // 同一句话连播两次时先清空再写入，否则读屏认为内容没变会跳过
-        region.textContent = ''
+        var message = region.querySelector('.dashboard-card-live__message')
+        if (!message) {
+            message = document.createElement('span')
+            message.className = 'dashboard-card-live__message'
+            region.appendChild(message)
+        }
+        // 同一句话连播两次时先清空再写入，否则读屏认为内容没变会跳过；
+        // 只动 message，提示文字留在原位不被当成新内容重念
+        message.textContent = ''
         window.setTimeout(function () {
-            region.textContent = text
+            message.textContent = text
         }, 0)
+    }
+
+    /** 编辑态键盘快捷键提示文字（纯文本，不单独播报；随播报区一起懒建） */
+    function buildCardHotkeys() {
+        var box = document.createElement('span')
+        box.id = 'dashboardCardHotkeys'
+        box.textContent =
+            '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键换位 / 调整高度，' +
+            'Home / End 到首尾，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。'
+        return box
     }
 
     /** 按阅读顺序（行 → 列）列出卡片 id；只读，空位不影响 */
@@ -1075,6 +1063,8 @@
         var item = state.layout[id]
         var el = cardElementById(id)
         if (!item || isMobile()) return
+        // 指针拖拽进行中先按「松手」收尾：有位移就落盘，避免两套状态同时存在
+        if (dragState) onPointerUp()
         keyboardMove = { id: id, snapshot: cloneLayout(state.layout) }
         if (el) el.classList.add('is-dragging')
         getGrid().classList.add('is-interacting')
@@ -1128,6 +1118,8 @@
         }
         if (key === 'Escape') {
             if (keyboardMove && keyboardMove.id === id) {
+                // 先拦下事件再取消：init() 里同一个 document 上的 Esc 监听靠
+                // keyboardMove 仍在来跳过，不随这一次 Esc 退出编辑态
                 event.preventDefault()
                 event.stopPropagation()
                 cancelKeyboardMove()
@@ -1472,6 +1464,10 @@
             if (!editing) return
             if (event.key !== 'Escape') return
             if (modalEl && modalEl.classList.contains('show')) return
+            // 键盘抓取中按 Esc 只取消移动：onGripKeydown 已 preventDefault，
+            // 但 stopPropagation 拦不住挂在同一个 document 上的后续监听，
+            // 所以这里再看一次键盘阶段；能正常冒泡到这里且处理过的事件直接跳过
+            if (event.defaultPrevented || keyboardMove) return
             setEditing(false)
         })
 

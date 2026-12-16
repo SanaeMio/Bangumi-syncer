@@ -712,16 +712,31 @@ class TestPageScriptLoading:
         base = self._template("base.html")
         dashboard_marker = "{% if request.url.path.endswith('/dashboard') %}"
         dashboard_block = base.split(dashboard_marker, 1)[1].split("{% endif %}", 1)[0]
-        for name in ("chart.js", "records-detail.js", "sync-retry.js"):
+        for name in (
+            "chart.js",
+            "table-utils.js",
+            "records-detail.js",
+            "sync-retry.js",
+        ):
             assert f"/static/js/{name}" in dashboard_block
             tag = next(
                 tag for tag, src in self._scripts(dashboard_block) if name in src
             )
             assert "defer" in tag
+        # records-detail.js 在候选表里调 renderMatchCandidatesTable（table-utils.js），
+        # deferred 脚本按文档顺序执行，table-utils.js 必须排在它前面
+        dashboard_scripts = [src for _, src in self._scripts(dashboard_block)]
+        table_pos = next(
+            i for i, src in enumerate(dashboard_scripts) if "table-utils.js" in src
+        )
+        detail_pos = next(
+            i for i, src in enumerate(dashboard_scripts) if "records-detail.js" in src
+        )
+        assert table_pos < detail_pos
 
         before_dashboard, remainder = base.split(dashboard_marker, 1)
         common = before_dashboard + remainder.split("{% endif %}", 1)[1]
-        for name in ("table-utils.js", "mapping-modal.js", "agent_runs.js"):
+        for name in ("mapping-modal.js", "agent_runs.js"):
             assert f"/static/js/{name}" not in common
         for tag, src in self._scripts(common):
             assert "defer" in tag, src

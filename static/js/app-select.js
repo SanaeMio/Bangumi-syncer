@@ -108,12 +108,6 @@
             item.setAttribute("role", "option");
             item.setAttribute("aria-selected", opt.selected ? "true" : "false");
             item.id = panel.id + "-opt-" + panel.childElementCount;
-            item.addEventListener("click", function () {
-                if (select.value !== opt.value) {
-                    select.value = opt.value;
-                    select.dispatchEvent(new Event("change", { bubbles: true }));
-                }
-            });
             panel.appendChild(item);
             if (opt.selected) current = item;
         });
@@ -192,6 +186,38 @@
             btn.disabled = select.disabled;
         }
 
+        // 给 FormValidator 等只认得原生 <select> 的代码用：错误态（aria-invalid /
+        // aria-describedby）往按钮上镜像。原生 select 被 aria-hidden，写在它上面的读屏收不到。
+        // 按钮原有的 aria-describedby 保留，多个 id 用空格拼接、不重复；清错时只去掉
+        // 上一次加上的那个 id。
+        var previousErrorId = null;
+        function syncAria(describedBy) {
+            var ids = (btn.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+            if (previousErrorId) {
+                ids = ids.filter(function (id) {
+                    return id !== previousErrorId;
+                });
+            }
+            if (describedBy) {
+                if (ids.indexOf(describedBy) === -1) ids.push(describedBy);
+                previousErrorId = describedBy;
+            } else {
+                previousErrorId = null;
+            }
+            if (ids.length) btn.setAttribute("aria-describedby", ids.join(" "));
+            else btn.removeAttribute("aria-describedby");
+        }
+        // 取值变了就顺手清掉空值校验留下的 aria-invalid；
+        // aria-describedby 留给 FormValidator 自己清（feedback 节点还在）
+        function onChange() {
+            sync();
+            if (btn.hasAttribute("aria-invalid")) {
+                btn.removeAttribute("aria-invalid");
+                syncAria(null);
+            }
+        }
+        select._appSelectAria = onChange;
+
         var keyboardClosing = false;
 
         function close(keepFocus) {
@@ -257,9 +283,9 @@
             }
             if (key === "Escape") {
                 // 只处理面板展开的情况；未展开时把 Escape 留给弹窗等上层容器。
-                // 面板里的选项是 <button>，Enter/Space 会触发原生 click，click 冒泡到
-                // document 后被 Bootstrap 的下拉 data-api 当成「点外面」先收起面板，
-                // 所以这里在展开时自己收尾并拦住冒泡，避免走那条路径把焦点弄丢。
+                // 面板里的选项是 <button>，Enter/Space 会触发原生 click，选项上的 click 还没冒到
+                // document 就已被 panel 的 click 监听接住并拦住（见下方）。展开时也自己收尾并拦住，
+                // 避免 Bootstrap 的 Escape 处理（展开时 hide 并还焦点，可能会抢）与这里冲突。
                 if (isOpen(btn)) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -270,37 +296,62 @@
             if (key === "Enter" || key === " " || key === "Spacebar") {
                 event.preventDefault();
                 if (!isOpen(btn)) {
+                    // 自己调 BS 的 toggle 打开菜单，再拦冒泡：Bootstrap 挂在 document 上的快捷链
+                    // 对 ArrowUp / ArrowDown / Enter 会先 show 再 _selectMenuItem 把焦点移到选项上；
+                    // 不拦的话同一次按键会再跑一遍，把焦点从按钮上抢走
+                    event.stopPropagation();
                     open();
                 } else {
+                    // 展开时自己选定并收起，同样拦住冒泡
+                    event.stopPropagation();
                     var active = activeOption(panel) || selectedItem(panel);
                     if (active) choose(active);
+                    else close(true);
                 }
                 return;
             }
             if (key === "ArrowDown" || key === "ArrowRight") {
                 event.preventDefault();
+                // Bootstrap 5.3 的 dataApiKeydownHandler 挂在 document 上监听
+                // ArrowUp / ArrowDown，只 preventDefault 拦不住它把焦点移到 .dropdown-item
+                event.stopPropagation();
                 move(1);
                 return;
             }
             if (key === "ArrowUp" || key === "ArrowLeft") {
                 event.preventDefault();
+                event.stopPropagation();
                 move(-1);
                 return;
             }
             if (key === "Home") {
                 event.preventDefault();
+                // Home / End 虽然不在 dataApiKeydownHandler 里，仍按同一规则拦住，
+                // 避免落到页面级快捷键（滚动 / 其它委托监听）
+                event.stopPropagation();
                 move(0, "first");
                 return;
             }
             if (key === "End") {
                 event.preventDefault();
+                event.stopPropagation();
                 move(0, "last");
                 return;
             }
         }
 
         btn.addEventListener("keydown", onKeydown);
-        panel.addEventListener("keydown", onKeydown);
+        // 面板里的选项是 <button>，Enter / Space 在选项上会合成原生 click，鼠标点击也是 click。
+        // click 到 panel 就拦住，不让它冒到 document 被 Bootstrap 当成「点外面」收起或再高亮；
+        // 选中与收起统一由 choose 管（原来写在选项上的 click 监听已合并到这里，
+        // 否则一次点击会触发两次 change）。点到面板外的仍走 Bootstrap 的 clearMenus 收起。
+        panel.addEventListener("click", function (event) {
+            var item = event.target instanceof Element ? event.target.closest("button.dropdown-item") : null;
+            event.preventDefault();
+            event.stopPropagation();
+            if (item) choose(item);
+            else close(true);
+        });
         btn.addEventListener("shown.bs.dropdown", function () {
             setActive(panel, btn, selectedItem(panel));
         });
@@ -320,11 +371,11 @@
             }
         });
 
-        interceptProgrammaticValue(select, sync);
-        select.addEventListener("change", sync);
+        interceptProgrammaticValue(select, onChange);
+        select.addEventListener("change", onChange);
         if (select.form) {
             select.form.addEventListener("reset", function () {
-                requestAnimationFrame(sync);
+                requestAnimationFrame(onChange);
             });
         }
         new MutationObserver(sync).observe(select, {
