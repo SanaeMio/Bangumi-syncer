@@ -715,6 +715,36 @@ class TestPageScriptLoading:
         for tag, src in self._scripts(common):
             assert "defer" in tag, src
 
+    def test_version_release_and_upgrade_scripts_only_on_dashboard(self):
+        """版本/升级脚本只在仪表板加载，其余页面不再下载与请求发行信息。"""
+        base = self._template("base.html")
+        dashboard_marker = "{% if request.url.path.endswith('/dashboard') %}"
+        # 标记字面量唯一，且到第一个 {% endif %} 之间不再嵌套 endif
+        assert base.count(dashboard_marker) == 1
+        dashboard_block = base.split(dashboard_marker, 1)[1].split("{% endif %}", 1)[0]
+        for name in ("version-release.js", "upgrade.js"):
+            tag = next(
+                tag for tag, src in self._scripts(dashboard_block) if name in src
+            )
+            assert "defer" in tag
+        before_dashboard, remainder = base.split(dashboard_marker, 1)
+        common = before_dashboard + remainder.split("{% endif %}", 1)[1]
+        for name in ("version-release.js", "upgrade.js"):
+            assert f"/static/js/{name}" not in common
+
+    def test_release_notes_modal_dom_is_dashboard_only(self):
+        """#releaseNotesModal 整块 DOM 只在仪表板分支渲染。"""
+        base = self._template("base.html")
+        marker = 'id="releaseNotesModal"'
+        assert base.count(marker) == 1
+        modal_at = base.index(marker)
+        before_modal = base[:modal_at]
+        wrapper_open = before_modal.rindex("{% if _is_dashboard %}")
+        wrapper_close = base.index("{% endif %}", modal_at)
+        assert base.count("{% if _is_dashboard %}") == 1
+        assert base.count("{% set _is_dashboard = ") == 1
+        assert base.index(marker, wrapper_open, wrapper_close) == modal_at
+
     def test_page_specific_scripts_follow_template_dependencies(self):
         expected = {
             "records.html": (
