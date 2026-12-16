@@ -14,6 +14,25 @@ from pathlib import Path
 
 from .app_version import get_version, get_version_name
 
+_stream_checked = False
+
+
+def _ensure_safe_stdout() -> None:
+    """让 stdout 编码不支持的字符降级为 '?'，避免 GBK 等控制台/重定向下抛 UnicodeEncodeError。
+
+    只调整 errors 策略，不改动编码与正常 UTF-8 输出内容；仅在首次打印时处理一次。
+    """
+    global _stream_checked
+    if _stream_checked:
+        return
+    _stream_checked = True
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        try:
+            reconfigure(errors="replace")
+        except (ValueError, OSError, LookupError):
+            pass
+
 
 class StartupInfo:
     """启动信息显示类"""
@@ -83,6 +102,7 @@ class StartupInfo:
         self, title: str | None = None, version: str | None = None
     ) -> None:
         """打印应用横幅"""
+        _ensure_safe_stdout()
         if title is None:
             title = get_version_name()
         if version is None:
@@ -108,6 +128,7 @@ class StartupInfo:
 
     def print_system_info(self, config_path: Path) -> None:
         """打印系统信息"""
+        _ensure_safe_stdout()
         print(self.colorize("🔧 系统信息", "bold"))
         print(self.colorize("─" * 40, "dim"))
 
@@ -134,6 +155,7 @@ class StartupInfo:
 
     def print_startup_progress(self, step: int, total: int, message: str) -> None:
         """打印启动进度"""
+        _ensure_safe_stdout()
         progress_bar_width = 30
         filled_width = int(progress_bar_width * step / total)
         bar = "█" * filled_width + "░" * (progress_bar_width - filled_width)
@@ -144,26 +166,32 @@ class StartupInfo:
 
     def print_success(self, message: str) -> None:
         """打印成功信息"""
+        _ensure_safe_stdout()
         print(self.colorize(f"✅ {message}", "green"))
 
     def print_warning(self, message: str) -> None:
         """打印警告信息"""
+        _ensure_safe_stdout()
         print(self.colorize(f"⚠️  {message}", "yellow"))
 
     def print_error(self, message: str) -> None:
         """打印错误信息"""
+        _ensure_safe_stdout()
         print(self.colorize(f"❌ {message}", "red"))
 
     def print_info(self, message: str) -> None:
         """打印信息"""
+        _ensure_safe_stdout()
         print(self.colorize(f"ℹ️ {message}", "blue"))
 
     def print_separator(self) -> None:
         """打印分隔线"""
+        _ensure_safe_stdout()
         print(self.colorize("─" * 50, "dim"))
 
     def print_startup_complete(self, host: str = "0.0.0.0", port: int = 8000) -> None:
         """打印启动完成信息"""
+        _ensure_safe_stdout()
         print()
         print(self.colorize("🎉 启动完成!", "bold"))
         print(self.colorize("─" * 40, "dim"))
