@@ -563,9 +563,9 @@ function renderWebhookListInChannelModal(webhooks, container) {
                       </div>
                       <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(wh.url)}">${escapeHtml(wh.url)}</p>
                       <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" onclick="showEditWebhookEditor(${wh.id})"><i class="bi bi-pencil"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" onclick="testWebhook(${wh.id})"><i class="bi bi-play-circle"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" onclick="deleteWebhookInline(${wh.id})"><i class="bi bi-trash"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="编辑 Webhook" aria-label="编辑 Webhook" onclick="showEditWebhookEditor(${wh.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="测试 Webhook" aria-label="测试 Webhook" onclick="testWebhook(${wh.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-danger" title="删除 Webhook" aria-label="删除 Webhook" onclick="deleteWebhookInline(${wh.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -616,9 +616,9 @@ function renderEmailListInChannelModal(emails, container) {
                       <p class="small text-muted mb-1">${escapeHtml(em.email_to)}</p>
                       <p class="small text-muted mb-2">${escapeHtml(em.smtp_server)}:${em.smtp_port}</p>
                       <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" onclick="showEditEmailEditor(${em.id})"><i class="bi bi-pencil"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" onclick="testEmail(${em.id})"><i class="bi bi-play-circle"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" onclick="deleteEmailInline(${em.id})"><i class="bi bi-trash"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="编辑邮箱" aria-label="编辑邮箱" onclick="showEditEmailEditor(${em.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="测试邮箱" aria-label="测试邮箱" onclick="testEmail(${em.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-danger" title="删除邮箱" aria-label="删除邮箱" onclick="deleteEmailInline(${em.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -670,9 +670,9 @@ function renderWeComConfigs(wecoms) {
                       </div>
                       <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(wc.key)}">Key: ${escapeHtml(wc.key)}</p>
                       <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" onclick="showEditWeComEditor(${wc.id})"><i class="bi bi-pencil"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" onclick="testWeCom(${wc.id})"><i class="bi bi-play-circle"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" onclick="deleteWeComInline(${wc.id})"><i class="bi bi-trash"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="编辑企业微信" aria-label="编辑企业微信" onclick="showEditWeComEditor(${wc.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="测试企业微信" aria-label="测试企业微信" onclick="testWeCom(${wc.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-danger" title="删除企业微信" aria-label="删除企业微信" onclick="deleteWeComInline(${wc.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -765,9 +765,9 @@ function renderDingTalkConfigs(dingtalks) {
                       </div>
                       <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(dt.access_token)}">Token: ${escapeHtml(dt.access_token)}</p>
                       <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" onclick="showEditDingTalkEditor(${dt.id})"><i class="bi bi-pencil"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" onclick="testDingTalk(${dt.id})"><i class="bi bi-play-circle"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" onclick="deleteDingTalkInline(${dt.id})"><i class="bi bi-trash"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="编辑钉钉" aria-label="编辑钉钉" onclick="showEditDingTalkEditor(${dt.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-primary" title="测试钉钉" aria-label="测试钉钉" onclick="testDingTalk(${dt.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button class="btn btn-xs btn-outline-danger" title="删除钉钉" aria-label="删除钉钉" onclick="deleteDingTalkInline(${dt.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>

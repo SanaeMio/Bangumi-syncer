@@ -612,6 +612,8 @@
         <script defer src="{{ '/static/js/sidebar.js' | static_v }}"></script>
         {% if request.url.path.endswith('/dashboard') %}
             <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
+            {# records-detail.js 的候选表（renderMatchCandidatesTable）在 table-utils.js 里 #}
+            <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
             <script defer src="{{ '/static/js/records-detail.js' | static_v }}"></script>
             <script defer src="{{ '/static/js/sync-retry.js' | static_v }}"></script>
             <script defer src="{{ '/static/js/version-release.js' | static_v }}"></script>

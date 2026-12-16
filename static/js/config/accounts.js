@@ -125,8 +125,8 @@ function addBangumiAccountRow(accountData = null) {
               <label class="form-label small"${authMethod === 'oauth' ? ' title="OAuth 授权账号的访问令牌由系统自动管理"' : ''}>访问令牌</label>
               <div class="position-relative">
                   <input type="password" class="form-control pe-5 bangumi-account-token" value="" placeholder="${authMethod === 'oauth' ? '已由 OAuth 授权' : '粘贴访问令牌'}" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
-                  <button class="btn btn-link position-absolute top-50 end-0 translate-middle-y me-1 password-toggle-btn" type="button" onclick="toggleTokenVisibility(this)">
-                      <i class="bi bi-eye text-muted"></i>
+                  <button class="btn btn-link position-absolute top-50 end-0 translate-middle-y me-1 password-toggle-btn" type="button" aria-label="显示访问令牌" aria-pressed="false" title="显示访问令牌" onclick="toggleTokenVisibility(this)">
+                      <i class="bi bi-eye text-muted" aria-hidden="true"></i>
                   </button>
               </div>
           </div>
@@ -147,6 +147,7 @@ function addBangumiAccountRow(accountData = null) {
 function toggleTokenVisibility(btn) {
   const input = btn.parentElement.querySelector('input')
   const icon = btn.querySelector('i')
+  const label = input.type === 'password' ? '隐藏访问令牌' : '显示访问令牌'
   if (input.type === 'password') {
     input.type = 'text'
     icon.className = 'bi bi-eye-slash text-muted'
@@ -154,6 +155,9 @@ function toggleTokenVisibility(btn) {
     input.type = 'password'
     icon.className = 'bi bi-eye text-muted'
   }
+  btn.setAttribute('aria-label', label)
+  btn.setAttribute('title', label)
+  btn.setAttribute('aria-pressed', input.type === 'text' ? 'true' : 'false')
 }
 
 // 收集页面上全部账号条目，供「保存配置」统一提交

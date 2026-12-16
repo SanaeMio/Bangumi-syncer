@@ -342,6 +342,7 @@ class TestStaticScriptLoading:
             "version-release.js",
             "upgrade.js",
             "chart.js",
+            "table-utils.js",
             "records-detail.js",
         ):
             assert f"/static/js/{name}" not in common, name

@@ -121,11 +121,11 @@ function displayMappings() {
             </td>
             <td>
                 <div class="btn-group btn-group-sm app-action-capsule" role="group">
-                    <button type="button" class="btn btn-outline-secondary" onclick="editMapping('exact', '${escapedTitle}')">
-                        <i class="bi bi-pencil"></i>
+                    <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${title}" onclick="editMapping('exact', '${escapedTitle}')">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-outline-danger" onclick="deleteMapping('exact', '${escapedTitle}')">
-                        <i class="bi bi-trash"></i>
+                    <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${title}" onclick="deleteMapping('exact', '${escapedTitle}')">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
                     </button>
                 </div>
             </td>
@@ -151,11 +151,11 @@ function displayMappings() {
             </td>
             <td>
                 <div class="btn-group btn-group-sm app-action-capsule" role="group">
-                    <button type="button" class="btn btn-outline-secondary" onclick="editMapping('regex', ${idx})">
-                        <i class="bi bi-pencil"></i>
+                    <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${pattern}" onclick="editMapping('regex', ${idx})">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-outline-danger" onclick="deleteMapping('regex', ${idx})">
-                        <i class="bi bi-trash"></i>
+                    <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${pattern}" onclick="deleteMapping('regex', ${idx})">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
                     </button>
                 </div>
             </td>
