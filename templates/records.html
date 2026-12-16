@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
 {% block title %}同步记录 - Bangumi Syncer{% endblock %}
 {% block page_title %}同步记录{% endblock %}
 {% block page_actions %}
@@ -9,64 +10,50 @@
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 筛选条件 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">筛选条件</h6>
+    {% call filter_card("筛选条件") %}
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filter-status" class="form-label">状态</label>
+                <select class="form-select" id="filter-status">
+                    <option value="">全部</option>
+                    <option value="success">成功</option>
+                    <option value="error">失败</option>
+                    <option value="ignored">已忽略</option>
+                    <option value="queued">已排队</option>
+                    <option value="retried">已重试</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-source" class="form-label">来源</label>
+                <select class="form-select" id="filter-source">
+                    <option value="">全部来源</option>
+                    <option value="custom">自定义</option>
+                    <option value="plex">Plex</option>
+                    <option value="emby">Emby</option>
+                    <option value="jellyfin">Jellyfin</option>
+                    <option value="feiniu">飞牛</option>
+                    <option value="fongmi">fongmi</option>
+                    <option value="test">测试</option>
+                    <option value="retry">重试记录</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="button"
+                        class="btn btn-outline-primary flex-fill"
+                        onclick="applyFilters()">
+                    <i class="bi bi-funnel me-1"></i>应用筛选
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary flex-fill"
+                        onclick="clearFilters()">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
+                </button>
             </div>
         </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="filter-status" class="form-label">状态</label>
-                    <select class="form-select" id="filter-status">
-                        <option value="">全部</option>
-                        <option value="success">成功</option>
-                        <option value="error">失败</option>
-                        <option value="ignored">已忽略</option>
-                        <option value="queued">已排队</option>
-                        <option value="retried">已重试</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="filter-source" class="form-label">来源</label>
-                    <select class="form-select" id="filter-source">
-                        <option value="">全部来源</option>
-                        <option value="custom">自定义</option>
-                        <option value="plex">Plex</option>
-                        <option value="emby">Emby</option>
-                        <option value="jellyfin">Jellyfin</option>
-                        <option value="feiniu">飞牛</option>
-                        <option value="fongmi">fongmi</option>
-                        <option value="test">测试</option>
-                        <option value="retry">重试记录</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end gap-2">
-                    <button type="button"
-                            class="btn btn-outline-primary flex-fill"
-                            onclick="applyFilters()">
-                        <i class="bi bi-funnel me-1"></i>应用筛选
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary flex-fill"
-                            onclick="clearFilters()">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% endcall %}
     <!-- 记录表格 -->
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-journal-text me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">同步记录</h6>
-            </div>
-        </div>
+        {{ card_header('journal-text', '同步记录') }}
         <div class="card-body">
             <div id="records-table-wrap" class="records-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
@@ -92,21 +79,9 @@
                 </table>
             </div>
             <!-- 分页 -->
-            <nav class="app-pagination" id="pagination-nav" aria-label="分页导航">
-                <ul class="pagination app-pagination__list mb-0" id="pagination">
-                    <!-- 动态生成分页 -->
-                </ul>
-                <div class="app-pagination__summary text-muted" id="pagination-summary"></div>
-            </nav>
+            {{ pagination() }}
             <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="app-skeleton-stack" role="status" aria-live="polite">
-                    <span class="visually-hidden">加载中...</span>
-                    <div class="app-skeleton app-skeleton--title"></div>
-                    <div class="app-skeleton app-skeleton--line"></div>
-                    <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
-                </div>
-            </div>
+            {{ loading_state() }}
         </div>
     </div>
 {% endblock %}
