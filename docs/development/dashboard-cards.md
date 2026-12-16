@@ -14,11 +14,11 @@ order: 12
 | 位置 | 职责 |
 | --- | --- |
 | `app/core/dashboard_registry.py` | `DashboardCard` 数据结构、内置卡片登记、默认摆放算法、插件登记入口 |
-| `templates/dashboard/cards/*.html` | 卡片本体的局部模板（一个 `.card` 元素）；卡片头与统计卡用 `templates/_macros/ui.html` 的 `card_header` / `stats_card` 宏拼出 |
+| `templates/dashboard/cards/*.html` | 卡片本体的局部模板（一个 `.card` 元素）；卡片头用 `card_header`，统计卡用 `stats_card`（`llm_calls` 的详情角标走 `stats_card` 的 `extra_head` 槽位，热力图图例走 `card_header` 的 `head_extra` + `head_wrapper_class`） |
 | `templates/dashboard.html` | 单一 `#dashboardGrid` 容器，循环 `dashboard_layout` |
 | `static/js/dashboard-cards.js` | 12 栏自由布局、编辑态拖动 / 拉伸、显隐弹窗、按内容长高、`localStorage` 偏好 |
 | `static/css/dashboard.css` | `.dashboard-grid*` / `.dashboard-card__*` / `.dashboard-customize__*` 样式 |
-| `templates/_macros/ui.html` | 通用宏：`card_header` / `filter_card` / `stats_card` / `pagination` / `loading_state` / `empty_state` / `icon` / `modal` |
+| `templates/_macros/ui.html` | 通用宏库（8 个宏）：`card_header`、`stats_card`、`filter_card`、`pagination`、`loading_state`、`empty_state`、`icon`、`modal`，用法见 [前端设计规范](./frontend-design-system) |
 | `tests/api/test_dashboard_cards.py` | 注册表、默认布局与页面渲染的契约测试 |
 
 ## 布局语义
@@ -41,6 +41,8 @@ order: 12
 - `fit_height=True` 的卡片（最近同步）在数据渲染后按内容高度自动长高
   （只长不缩），避免默认高度把内容截断；用户手动改过尺寸后仍以用户值为准。
   默认两列时趋势图会跟着时间线齐底。
+- **键盘操作**：编辑态下卡片抓柄（右上角）与右下角拉伸把手会被加上 `tabindex="0"` 和 `aria-label`（非编辑态移除）。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手按上下方向键以 `HEIGHT_STEP`（8px）为单位改高度。每次移动 / 拉伸的结果写进 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion`，读屏会念「XXX 移到第 N 行第 M 列」「高度调整为 N 像素」。
+  键盘换位复用指针拖拽的 `layoutDragMove`，拉伸复用 `pushDown` + `persist`，两条路径不会分叉。
 
 ## 新增内置卡片
 
@@ -48,6 +50,9 @@ order: 12
    （卡片高度由栅格决定，内容区请自行处理溢出）。卡片头用 `_macros/ui.html` 的
    `card_header(icon, title)`，统计数字卡用 `stats_card(icon, label, value_id, value)`，
    别手抄一份；宏输出的 id / class 与手写 HTML 等价，id 与尺寸仍以注册表为准。
+   卡片头右侧要放开关组、图例一类内容时，用 `card_header` 的 `head_extra` 与
+   `head_wrapper_class` 槽位（例如热力图卡的图例），不要再手抄 `card-header` 结构；
+   统计卡要带角标时用 `stats_card` 的 `extra_head`。
 2. 在 `app/core/dashboard_registry.py` 的 `_register_builtin_cards()` 里登记：
 
 ```python
@@ -119,6 +124,23 @@ register_card(
 - `default_visible=False` 的卡片同样会渲染进 DOM（自定义弹窗要能列出它），
   但默认隐藏、不参与默认摆放，用户打开时由前端按「首次适配」找第一个空位；
 - 移除卡片用 `unregister_card(card_id)`；本地偏好里已不存在的 id 会被自动丢弃。
+
+## 卡片常量速查
+
+| 常量 | 位置 | 值 |
+| --- | --- | --- |
+| `GRID_COLUMNS` | `app/core/dashboard_registry.py` | `12`（与 CSS `--dg-cols`、JS `COLUMNS` 一致） |
+| `GRID_GAP` | `app/core/dashboard_registry.py` | `24`（px，与 `--dg-gap` 一致） |
+| `HEIGHT_STEP` | `app/core/dashboard_registry.py` | `8`（px，拉伸与键盘调高度的吸附步长） |
+| `MIN_CARD_HEIGHT` | `app/core/dashboard_registry.py` | `96`（px） |
+| `DEFAULT_CARD_HEIGHT` | `app/core/dashboard_registry.py` | `128`（px，单行统计卡高度） |
+| `DashboardCard.min_width` / `min_height` 默认 | `app/core/dashboard_registry.py` | `2` / `96`（min_height 取 `MIN_CARD_HEIGHT`） |
+| `STORAGE_VERSION` / `STORAGE_KEY` | `static/js/dashboard-cards.js` | `2` / `app-dashboard-cards` |
+| `FALLBACK_HEIGHT` / `LEGACY_DEFAULT_HEIGHT` | `static/js/dashboard-cards.js` | `128` / `106`（旧版迁移用） |
+| `MAX_HEIGHT` | `static/js/dashboard-cards.js` | `1600`（px） |
+| `MOBILE_MAX_WIDTH` | `static/js/dashboard-cards.js` | `991`（与 CSS `max-width: 991.98px` 对齐，窄屏禁用拖动） |
+
+卡片 id 全部由注册表登记，模板里用 `data-dashboard-card="<id>"` 标记，前端偏好以 id 为准，发布后不要改名。
 
 ## 自检
 
