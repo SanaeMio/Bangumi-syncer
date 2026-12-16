@@ -10,14 +10,14 @@
   <div class="card-body">
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label fw-semibold">
+        <div class="form-label fw-semibold">
           <i class="bi bi-toggle-on me-1 text-primary"></i>启用 Archive
           <i
             class="bi bi-question-circle ms-1 text-muted"
             data-bs-toggle="tooltip"
             title="默认关闭。开启后每周三自动下载 Bangumi 全站数据快照到本地 SQLite。"
           ></i>
-        </label>
+        </div>
         <div class="form-check form-switch d-flex align-items-center mb-0">
           <input
             class="form-check-input me-2"
@@ -118,14 +118,14 @@
           value="3000" autocomplete="off" />
       </div>
       <div class="col-md-3">
-        <label class="form-label fw-semibold">
+        <div class="form-label fw-semibold">
           <i class="bi bi-shield-check me-1 text-info"></i>SSL 校验
           <i
             class="bi bi-question-circle ms-1 text-muted"
             data-bs-toggle="tooltip"
             title="下载时是否校验 SSL 证书，自签名环境可关闭。"
           ></i>
-        </label>
+        </div>
         <div class="form-check form-switch d-flex align-items-center mb-0">
           <input
             class="form-check-input me-2"
@@ -140,14 +140,14 @@
         </div>
       </div>
       <div class="col-md-6">
-        <label class="form-label fw-semibold">
+        <div class="form-label fw-semibold">
           <i class="bi bi-diagram-2 me-1 text-primary"></i>BK-tree 模糊匹配
           <i
             class="bi bi-question-circle ms-1 text-muted"
             data-bs-toggle="tooltip"
             title="默认关闭。开启后对归档标题构建 BK-tree 索引，支持编辑距离模糊查询，提升形近/缺字标题的召回率。首次启用会在后台异步构建，不阻塞查询。内存随标题数线性增长：56539 标题实测约 69MB，完整生产库（约84万标题）外推约 1GB，内存敏感环境请先实测再开启。"
           ></i>
-        </label>
+        </div>
         <div class="form-check form-switch d-flex align-items-center mb-0">
           <input
             class="form-check-input me-2"
