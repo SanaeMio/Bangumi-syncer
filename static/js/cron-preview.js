@@ -23,6 +23,7 @@
     return
   }
   var FIELD_META = CronDesc.FIELD_META
+  // CronDesc.escapeHtml 内部已转调 window.escapeHtml（ui-utils.js），这里沿用即可
   var escapeHtml = CronDesc.escapeHtml
 
   // 每个字段的常用预设（值 → 显示文案）

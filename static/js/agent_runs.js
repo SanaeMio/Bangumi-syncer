@@ -216,14 +216,15 @@ async function openAgentRunDetail(runId) {
 }
 
 function clearAgentRunFilters() {
-    ['filter-status', 'filter-task-type'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.value = '';
-    });
-    var days = document.getElementById('filter-days');
-    if (days) days.value = '30';
-    loadAgentRuns(1);
+    clearFilters(
+        ['filter-status', 'filter-task-type', { id: 'filter-days', value: '30' }],
+        function () { loadAgentRuns(1); }
+    );
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    loadAgentRuns(1);
+});
 
 window.loadAgentRuns = loadAgentRuns;
 window.openAgentRunDetail = openAgentRunDetail;

@@ -424,6 +424,9 @@
     return parts.length === 3 ? parts[1] + '-' + parts[2] : dateStr
   }
 
+  // 注：本模块的 formatDateLabel 是相对日期的「今天/明天/后天/MM-DD」标签，
+  // 与 format.js 的 formatDate（完整时间戳）语义不同，不合并。
+
   /**
    * 判断两个 YYYY-MM-DD 是否同一天
    */
