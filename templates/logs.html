@@ -147,10 +147,12 @@
         <div class="card-body p-0">
             <div id="log-content" class="log-viewer">
                 <div class="app-loading-state">
-                    <div class="spinner-border" role="status">
-                        <span class="visually-hidden">加载中...</span>
+                    <div class="app-skeleton-stack" role="status" aria-live="polite">
+                        <span class="visually-hidden">正在加载日志...</span>
+                        <div class="app-skeleton app-skeleton--title"></div>
+                        <div class="app-skeleton app-skeleton--line"></div>
+                        <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
                     </div>
-                    <p class="mt-2 mb-0">正在加载日志...</p>
                 </div>
             </div>
         </div>

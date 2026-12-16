@@ -32,6 +32,12 @@
         animation: none;
     }
 
+    /* 骨架屏微光停止脉动（states.css）；形状与占位仍保留 */
+    .app-skeleton::after {
+        animation: none;
+        opacity: 0;
+    }
+
     /* 进度条条纹停止流动（原 components.css） */
     .progress-bar {
         transition: none;
