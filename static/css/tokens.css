@@ -1,0 +1,110 @@
+/* 设计 token 层：间距 / 字号 / 行高 / 字重 / 圆角 / 阴影 / z-index / 动效 / 颜色。
+ *
+ * 只定义 CSS 自定义属性，不声明任何选择器规则，也不改既有变量的取值。
+ * 加载顺序放在所有自定义样式表之前（紧随图标声明），后续样式表若定义了
+ * 同名变量，会在本层之后覆盖它（同层后定义者胜出），因此这里是各 token 的
+ * 兜底默认值。取值来源是 .plans/frontend-polish-plan.md 第 5 章「设计 token
+ * 规范表」与第 6 章「动效规范」，改值时请两处一起改。
+ */
+
+:root {
+    /* 间距（4px 基准，rem 相对根字号）。用途见规范表「用途」列：
+       0 无间距；1 图标与文字间隙；2 紧凑控件内边距；3 卡片内元素间距；
+       4 移动端卡片内边距；5 卡片内边距；6 卡片内边距（桌面）/区块间距；
+       8 区块间距；10 页面级间距；12 空态上下留白。 */
+    --app-space-0: 0;
+    --app-space-1: 0.25rem;
+    --app-space-2: 0.5rem;
+    --app-space-3: 0.75rem;
+    --app-space-4: 1rem;
+    --app-space-5: 1.25rem;
+    --app-space-6: 1.5rem;
+    --app-space-8: 2rem;
+    --app-space-10: 2.5rem;
+    --app-space-12: 3rem;
+
+    /* 字号阶：xs 12 徽章与辅助说明；sm 13 表格次要信息；base 14 正文与表格；
+       md 16 强调正文；lg 18 卡片标题；xl 22 页面标题；2xl 28 统计数字。 */
+    --app-fs-xs: 0.75rem;
+    --app-fs-sm: 0.8125rem;
+    --app-fs-base: 0.875rem;
+    --app-fs-md: 1rem;
+    --app-fs-lg: 1.125rem;
+    --app-fs-xl: 1.375rem;
+    --app-fs-2xl: 1.75rem;
+
+    /* 行高 */
+    --app-lh-tight: 1.25;
+    --app-lh-snug: 1.35;
+    --app-lh-base: 1.5;
+    --app-lh-relaxed: 1.65;
+
+    /* 字重 */
+    --app-fw-regular: 400;
+    --app-fw-medium: 500;
+    --app-fw-semibold: 600;
+
+    /* 圆角（新增的三档；既有 --app-radius-card/-card-sm/-pill/-input/-btn/-shell
+       仍由 theme-base.css 定义，其中按钮圆角被测试逐字锁定为胶囊值，
+       不在本文件重复声明，避免两处口径不一致）。 */
+    --app-radius-xs: 6px;
+    --app-radius-sm: 10px;
+    --app-radius-md: 14px;
+
+    /* 阴影分级。既有 --app-shadow-card/-card-hover/-card-strong/-elevated
+       的别名切换留到后续 commit，本文件只新增分级。 */
+    --app-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --app-shadow-sm: 0 2px 4px rgba(15, 23, 42, 0.05);
+    --app-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+    --app-shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --app-shadow-xl: 0 16px 48px rgba(15, 23, 42, 0.12);
+
+    /* z-index 分层。约束：Toast 须高于 modal（tests/api/test_pages.py
+       断言 .toast-container 的 z-index > 1055），故 z-toast 取 1080。 */
+    --app-z-base: 0;
+    --app-z-raised: 10;
+    --app-z-sticky: 100;
+    --app-z-sidebar: 1030;
+    --app-z-backdrop: 1040;
+    --app-z-modal: 1055;
+    --app-z-toast: 1080;
+    --app-z-tooltip: 1090;
+
+    /* 动效曲线。--app-ease-smooth 由 theme-base.css 定义（同值），这里不重复声明；
+       弹簧曲线仅用于开关/复选等单元素微反馈，禁用于列表/整页。 */
+    --app-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --app-ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --app-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --app-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* 动效时长（theme-base.css 已有 --app-duration / -fast / -enter，
+       此处补齐其余三档，单位与既有保持一致用秒）。 */
+    --app-duration-instant: 0.09s;
+    --app-duration-slow: 0.32s;
+    --app-duration-page: 0.48s;
+
+    /* 入场错峰：第 i 个元素延迟 i × step，超过 max 档按 max 计。 */
+    --app-stagger-step: 40ms;
+    --app-stagger-max: 8;
+
+    /* 颜色新增：主题色深色版（作文字/图标色）、主色背景上的前景、
+       状态层与 focus ring。默认值对应 sakura 亮色（:root 取值）。
+       其余主题与暗色的取值随 commit 2 写入 theme-base.css 各自的主题块。 */
+    --app-primary-ink: #986569;
+    --app-on-primary: #503638;
+    --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
+    --app-state-focus: rgba(var(--app-primary-rgb), 0.12);
+    --app-state-pressed: rgba(var(--app-primary-rgb), 0.16);
+    --app-state-selected: rgba(var(--app-primary-rgb), 0.12);
+    --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45);
+    --app-border-focus: rgba(var(--app-primary-rgb), 0.55);
+}
+
+/* 暗色下的阴影分级：用更深的黑色，避免浅色阴影在深底上发灰。 */
+[data-theme="dark"] {
+    --app-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --app-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.28);
+    --app-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.32);
+    --app-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.36);
+    --app-shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.42);
+}
