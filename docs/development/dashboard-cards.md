@@ -42,7 +42,8 @@ order: 12
   （只长不缩），避免默认高度把内容截断；用户手动改过尺寸后仍以用户值为准。
   默认两列时趋势图会跟着时间线齐底。
 - **键盘操作**：编辑态下卡片抓柄（右上角）与右下角拉伸把手会被加上 `tabindex="0"` 和 `aria-label`（非编辑态移除）。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手按上下方向键以 `HEIGHT_STEP`（8px）为单位改高度。每次移动 / 拉伸的结果写进 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion`，读屏会念「XXX 移到第 N 行第 M 列」「高度调整为 N 像素」。
-  键盘换位复用指针拖拽的 `layoutDragMove`，拉伸复用 `pushDown` + `persist`，两条路径不会分叉。
+  键盘换位复用指针拖拽的 `layoutDragMove`，拉伸复用 `pushDown` + `persist`，两条路径不会分叉。键盘抓取中按 Esc 只回滚这次移动，不退出编辑态。播报区首次播报时会在同一节点里顺带建出隐藏的快捷键提示文字 `#dashboardCardHotkeys`，只供查阅，不进 live 播报。
+- **脚本依赖**：`records-detail.js` 的候选表渲染在 `table-utils.js` 里，dashboard 分支先加载 `table-utils.js` 再加载 `records-detail.js`。
 
 ## 新增内置卡片
 
