@@ -847,6 +847,11 @@ class TestAppSelectAndFlatControls:
         block = _block(_css("theme-base.css"), ".btn-primary")
         assert "background: var(--app-primary)" in block
         assert "var(--app-gradient-primary)" not in block
+        # 主色背景上的前景用 on-primary（白字在 14 组里 13 组不足 AA）
+        assert "--bs-btn-color: var(--app-on-primary)" in block
+        assert "color: var(--app-on-primary)" in _block(
+            _css("components.css"), ".btn-primary"
+        )
 
     def test_app_select_script_is_wired(self):
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")

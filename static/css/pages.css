@@ -86,7 +86,7 @@
 
 /* 文本颜色 */
 .text-primary {
-    color: var(--app-primary) !important;
+    color: var(--app-primary-ink) !important;
 }
 
 .text-success {
@@ -228,7 +228,7 @@
 }
 
 .pagination .page-link:hover {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     background-color: var(--app-primary-soft);
     border-color: var(--app-primary);
 }
@@ -339,7 +339,7 @@
 }
 
 .app-pagination .page-link:hover {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     background: var(--app-primary-soft);
     border-color: rgba(var(--app-primary-rgb), 0.24);
     transform: none;
@@ -636,13 +636,13 @@
 
     .navbar-nav .nav-link.active {
         background: var(--app-primary-soft);
-        color: var(--app-primary);
+        color: var(--app-primary-ink);
         font-weight: 600;
         box-shadow: inset 0 0 0 1px rgba(var(--app-primary-rgb), 0.15);
     }
 
     .navbar-nav .nav-link.active i {
-        color: var(--app-primary);
+        color: var(--app-primary-ink);
     }
 
     .sidebar {
@@ -826,7 +826,7 @@
 
 /* 加载动画 */
 .spinner-border {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 /* 工具提示 */
@@ -1667,7 +1667,7 @@ body.app-body.login-body {
 }
 
 .login-field:focus-within .form-label {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .login-field .form-control {
@@ -1773,7 +1773,7 @@ body.app-body.login-body {
 
 .login-password-toggle:hover {
     background: var(--app-bg-hover) !important;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .login-password-toggle:focus-visible {
@@ -2167,7 +2167,7 @@ html.js-login-arriving main.app-main > *:nth-child(8) {
 }
 
 .password-toggle-btn:hover {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .password-toggle-btn:focus {
@@ -2310,7 +2310,7 @@ html.js-login-arriving main.app-main > *:nth-child(8) {
 .config-loading-overlay.loading::after {
     content: '正在处理...';
     font-size: 1.1rem;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 /* Archive 上传行：文件选择与导入按钮保持单行，文件框按剩余宽度收缩 */

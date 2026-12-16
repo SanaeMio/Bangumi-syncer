@@ -200,6 +200,8 @@ main.app-main>*:nth-child(12) {
     pointer-events: none;
 }
 
+/* 主题切换胶囊的日/月图标是纯图形装饰，用主题色（对浅色底 ≥3:1 的图形标准）而非
+   文字用的 --app-primary-ink，并由 tests/test_ui_css.py / test_theme_css.py 逐字锁定。 */
 .theme-toggle-capsule__icon--sun {
     left: 7px;
     color: var(--app-primary);
@@ -701,7 +703,7 @@ main.app-main>*:nth-child(12) {
 .tl-title {
     font-size: 0.85rem;
     font-weight: 600;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -724,7 +726,7 @@ main.app-main>*:nth-child(12) {
 
 .tl-episode-link {
     font-weight: 700;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     text-decoration: none;
     cursor: pointer;
     font-size: 0.73rem;
@@ -739,7 +741,7 @@ main.app-main>*:nth-child(12) {
 
 .tl-episode-text {
     font-weight: 700;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     font-size: 0.73rem;
     letter-spacing: 0.02em;
     font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Menlo, Consolas, monospace;
@@ -750,7 +752,7 @@ main.app-main>*:nth-child(12) {
 
 .tl-episode-movie {
     background: rgba(var(--app-primary-rgb), 0.1);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     padding: 0.1em 0.45em;
     border-radius: 4px;
     font-weight: 600;
@@ -900,7 +902,7 @@ main.app-main>*:nth-child(12) {
     font-weight: 500;
     padding: 0.15em 0.5em;
     border-radius: 10px;
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     background-color: rgba(var(--app-primary-rgb), 0.1);
     border: 1px solid rgba(var(--app-primary-rgb), 0.18);
     letter-spacing: 0.02em;
@@ -937,7 +939,7 @@ main.app-main>*:nth-child(12) {
 }
 
 .tl-msg--success {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     background: rgba(var(--app-primary-rgb), 0.08);
 }
 
@@ -1822,7 +1824,7 @@ main.app-main>*:nth-child(12) {
 
 .airing-list__type--anime {
     background: rgba(var(--app-primary-rgb), 0.15);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .airing-list__type--real {
@@ -1878,7 +1880,7 @@ main.app-main>*:nth-child(12) {
 .airing-list__ep--today {
     background: rgba(var(--app-primary-rgb), 0.12);
     border-color: var(--app-primary);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     font-weight: 500;
 }
 
@@ -1893,11 +1895,11 @@ main.app-main>*:nth-child(12) {
 }
 
 .airing-list__ep--today .airing-list__ep-date {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .airing-list__date--today {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     font-weight: 500;
 }
 
@@ -2101,7 +2103,7 @@ body.is-dashboard-editing .dashboard-card__chrome,
 }
 
 .dashboard-card__grip:hover {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     border-color: rgba(var(--app-primary-rgb), 0.4);
 }
 
@@ -2244,7 +2246,7 @@ body.is-dashboard-editing .dashboard-edit-hint {
 .inbox-header-chip.is-active .inbox-header-chip__track {
     border-color: rgba(var(--app-primary-rgb), 0.55);
     background: rgba(var(--app-primary-rgb), 0.12);
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .dashboard-customize__head {

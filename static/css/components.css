@@ -20,7 +20,7 @@
 
 .card>.card-header i.bi[class*="bi-"],
 .app-subcard>.card-header i.bi[class*="bi-"] {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 .card>.card-header .btn i.bi,
@@ -74,7 +74,7 @@
 
 /* 表单：标签图标统一为主题色点缀 */
 .form-label>i.bi {
-    color: var(--app-primary) !important;
+    color: var(--app-primary-ink) !important;
     opacity: 0.82;
 }
 
@@ -162,7 +162,7 @@
 
 /* 加载动画 */
 .spinner-border {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 /* 卡片内表格默认数据表风格 */
@@ -226,7 +226,7 @@
 }
 
 .alert-primary-soft .bi {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
 }
 
 /* 状态徽章：淡底 + 描边 */
@@ -268,7 +268,7 @@
 .badge.rounded-pill.bg-primary,
 .badge.bg-primary {
     background: var(--app-primary-soft) !important;
-    color: var(--app-primary) !important;
+    color: var(--app-primary-ink) !important;
     border: 1px solid rgba(var(--app-primary-rgb), 0.28);
 }
 
@@ -371,7 +371,7 @@
     align-items: center;
     justify-content: center;
     font-size: 1.4rem;
-    color: var(--app-primary) !important;
+    color: var(--app-primary-ink) !important;
     background: var(--app-primary-soft) !important;
     background-color: var(--app-primary-soft) !important;
     box-shadow: none;
@@ -510,7 +510,7 @@ textarea.form-control:focus {
 .btn-primary {
     background-color: var(--app-primary);
     border-color: var(--app-primary);
-    color: white;
+    color: var(--app-on-primary);
 }
 
 .btn-primary:hover {
