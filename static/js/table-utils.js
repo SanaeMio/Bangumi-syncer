@@ -81,11 +81,11 @@ function replayAppTableAnimation(wrapId) {
 function applyAppTableRowEnter(row, index) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         row.classList.remove('records-table-row--enter');
-        row.style.animationDelay = '';
+        row.style.removeProperty('--app-stagger-i');
         return;
     }
     row.classList.add('records-table-row--enter');
-    row.style.animationDelay = `${Math.min(index * 0.04, 0.36)}s`;
+    row.style.setProperty('--app-stagger-i', String(Math.min(index, 8)));
 }
 
 /**

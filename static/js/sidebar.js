@@ -142,6 +142,27 @@
         }
     }
 
+    // 错峰入场：给主区各内容块与侧栏菜单项写 --app-stagger-i（上限 8 档）。
+    // 模板不逐处手写 style，统一在首屏脚本里补，CSS 只消费变量；
+    // 侧栏导航项超过 10 项时仍按上限截断，避免尾部等太久。
+    function markStagger() {
+        var main = document.querySelector('main.app-main');
+        if (main) {
+            Array.prototype.forEach.call(main.children, function (child, index) {
+                if (!child.style.getPropertyValue('--app-stagger-i')) {
+                    child.style.setProperty('--app-stagger-i', String(Math.min(index, 8)));
+                }
+            });
+        }
+        var items = document.querySelectorAll('.sidebar .nav.flex-column > .nav-item');
+        Array.prototype.forEach.call(items, function (item, index) {
+            var link = item.querySelector('.nav-link');
+            if (link && !link.style.getPropertyValue('--app-stagger-i')) {
+                link.style.setProperty('--app-stagger-i', String(Math.min(index, 8)));
+            }
+        });
+    }
+
     function initNavSlider() {
         var nav = navList();
         if (!nav) return;
@@ -201,6 +222,7 @@
     function init() {
         var collapsed = isCollapsed();
         syncUI(collapsed);
+        markStagger();
         initNavSlider();
         var btn = document.getElementById('sidebarCollapseBtn');
         if (btn) {

@@ -2019,38 +2019,9 @@ body.app-body.login-body {
  */
 html.js-login-arriving main.app-main > * {
     animation-duration: 0.5s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(1) {
-    animation-delay: 0.1s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(2) {
-    animation-delay: 0.17s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(3) {
-    animation-delay: 0.24s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(4) {
-    animation-delay: 0.31s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(5) {
-    animation-delay: 0.38s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(6) {
-    animation-delay: 0.44s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(7) {
-    animation-delay: 0.5s;
-}
-
-html.js-login-arriving main.app-main > *:nth-child(8) {
-    animation-delay: 0.56s;
+    /* 登录后衔接的错峰比 dashboard 默认更宽：100ms 起步、70ms 一档，
+       仍由 --app-stagger-i 驱动，上限沿用 --app-stagger-max */
+    animation-delay: calc(100ms + min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * 70ms);
 }
 
 /* PC 端略放宽卡片，移动端仍顶满内容区 */

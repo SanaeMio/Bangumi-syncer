@@ -35,57 +35,13 @@
     }
 }
 
-/* 主区：标题行与各内容块依次上浮入场 */
+/* 主区：标题行与各内容块依次上浮入场。
+   错峰改为 --app-stagger-i 变量驱动（模板/JS 写 style="--app-stagger-i: N"），
+   第 i 个元素延迟 i × --app-stagger-step，超过 --app-stagger-max 档按上限计，
+   未写变量时 i 取 0（无延迟）。 */
 main.app-main>* {
     animation: app-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-main.app-main>*:nth-child(1) {
-    animation-delay: 0.02s;
-}
-
-main.app-main>*:nth-child(2) {
-    animation-delay: 0.08s;
-}
-
-main.app-main>*:nth-child(3) {
-    animation-delay: 0.14s;
-}
-
-main.app-main>*:nth-child(4) {
-    animation-delay: 0.2s;
-}
-
-main.app-main>*:nth-child(5) {
-    animation-delay: 0.26s;
-}
-
-main.app-main>*:nth-child(6) {
-    animation-delay: 0.32s;
-}
-
-main.app-main>*:nth-child(7) {
-    animation-delay: 0.38s;
-}
-
-main.app-main>*:nth-child(8) {
-    animation-delay: 0.42s;
-}
-
-main.app-main>*:nth-child(9) {
-    animation-delay: 0.46s;
-}
-
-main.app-main>*:nth-child(10) {
-    animation-delay: 0.5s;
-}
-
-main.app-main>*:nth-child(11) {
-    animation-delay: 0.54s;
-}
-
-main.app-main>*:nth-child(12) {
-    animation-delay: 0.58s;
+    animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
 /* 侧栏 Logo */
@@ -94,46 +50,7 @@ main.app-main>*:nth-child(12) {
 /* 侧栏菜单项错峰 */
 .sidebar .nav.flex-column>.nav-item>.nav-link {
     animation: app-fade-up 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(1)>.nav-link {
-    animation-delay: 0.06s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(2)>.nav-link {
-    animation-delay: 0.1s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(3)>.nav-link {
-    animation-delay: 0.14s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(4)>.nav-link {
-    animation-delay: 0.18s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(5)>.nav-link {
-    animation-delay: 0.22s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(6)>.nav-link {
-    animation-delay: 0.26s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(7)>.nav-link {
-    animation-delay: 0.3s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(8)>.nav-link {
-    animation-delay: 0.34s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(9)>.nav-link {
-    animation-delay: 0.38s;
-}
-
-.sidebar .nav.flex-column>.nav-item:nth-child(10)>.nav-link {
-    animation-delay: 0.42s;
+    animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
 /* 移动端顶栏 Logo */
@@ -955,30 +872,9 @@ main.app-main>*:nth-child(12) {
 .tl-item {
     will-change: opacity, transform;
     animation: tl-enter var(--app-duration-enter) var(--app-ease-smooth) backwards;
-}
-
-.tl-item:nth-child(1) {
-    animation-delay: 0.04s;
-}
-
-.tl-item:nth-child(2) {
-    animation-delay: 0.08s;
-}
-
-.tl-item:nth-child(3) {
-    animation-delay: 0.12s;
-}
-
-.tl-item:nth-child(4) {
-    animation-delay: 0.16s;
-}
-
-.tl-item:nth-child(5) {
-    animation-delay: 0.2s;
-}
-
-.tl-item:nth-child(6) {
-    animation-delay: 0.24s;
+    /* 时间线条目由 dashboard.js 渲染时写 style="--app-stagger-i: N" 驱动错峰；
+       外层没有再套 nth-child 规则 */
+    animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
 .tl-dot {
