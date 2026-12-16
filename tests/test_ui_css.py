@@ -130,7 +130,7 @@ class TestActionCapsule:
 
     def test_narrow_screen_capsule_shrinks_to_content(self):
         """窄屏下胶囊按内容收缩，覆盖标题区与配置表单的撑满/列向规则。"""
-        media = _last_media_block(_css("pages.css"), "(max-width: 768px)")
+        media = _last_media_block(_css("pages.css"), "(max-width: 767.98px)")
         rule = media.split(".btn-group.app-action-capsule {", 1)[1].split("}", 1)[0]
         assert "width: auto" in rule
         assert "flex-direction: row" in rule
@@ -150,7 +150,7 @@ class TestActionCapsule:
     def test_config_form_capsule_keeps_row_and_end_radius(self):
         """配置表单的窄屏规则把表单内按钮组设为列向并给每个按钮单独加圆角；
         胶囊保持整行与首尾圆角，维持莲藕外形。"""
-        media = _last_media_block(_css("pages.css"), "(max-width: 768px)")
+        media = _last_media_block(_css("pages.css"), "(max-width: 767.98px)")
         assert ".config-form .btn-group.app-action-capsule .btn {" in media
         assert "border-radius: 0 !important" in media
         assert "border-top-left-radius: var(--app-radius-btn) !important" in media
@@ -159,10 +159,7 @@ class TestActionCapsule:
     def test_extreme_narrow_resets_compact_metrics(self):
         """窄屏与最窄视口各有收紧档，均只作用于按内容收缩的胶囊。"""
         css = _css("pages.css")
-        for query, padding, font in (
-            ("(max-width: 380px)", "0.5rem", "0.8125rem"),
-            ("(max-width: 340px)", "0.375rem", "0.75rem"),
-        ):
+        for query, padding, font in (("(max-width: 575.98px)", "0.5rem", "0.8125rem"),):
             media = _last_media_block(css, query)
             assert f"--app-capsule-padding-x: {padding}" in media, query
             assert f"--app-capsule-font-size: {font}" in media, query
@@ -175,7 +172,7 @@ class TestActionCapsule:
 
     def test_fill_capsules_track_container_width(self):
         """卡片内胶囊占满容器宽度并限宽，分段等比分配。"""
-        media = _last_media_block(_css("pages.css"), "(max-width: 768px)")
+        media = _last_media_block(_css("pages.css"), "(max-width: 767.98px)")
         assert ".btn-group.app-action-capsule--fill {" in media
         fill = media.split(".btn-group.app-action-capsule--fill {", 1)[1].split("}", 1)[
             0
@@ -189,7 +186,7 @@ class TestActionCapsule:
 
     def test_inline_capsules_sit_beside_title(self):
         """两键胶囊在窄屏与标题同排靠右，标题超出时省略。"""
-        media = _last_media_block(_css("pages.css"), "(max-width: 768px)")
+        media = _last_media_block(_css("pages.css"), "(max-width: 767.98px)")
         assert (
             ".app-main>.d-flex:first-child:has(.app-action-capsule--inline) {" in media
         )
@@ -205,7 +202,7 @@ class TestActionCapsule:
 
     def test_inline_capsules_drop_below_on_tiny_screens(self):
         """最窄视口下两键胶囊位于标题下方，卡片内胶囊同步收紧。"""
-        media = _last_media_block(_css("pages.css"), "(max-width: 300px)")
+        media = _last_media_block(_css("pages.css"), "(max-width: 575.98px)")
         assert "flex-direction: column" in media
         assert ".btn-group.app-action-capsule--fill {" in media
         assert "--app-capsule-padding-x: 0.375rem" in media
