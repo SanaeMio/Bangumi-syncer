@@ -4,6 +4,8 @@ StartupInfo tests - Simplified version
 
 from unittest.mock import patch
 
+from app.core.startup_info import _can_encode
+
 
 class TestStartupInfoSimple:
     """Test StartupInfo class with simplified tests"""
@@ -58,7 +60,47 @@ class TestStartupInfoSimple:
 
         captured = capsys.readouterr()
         assert "Operation successful" in captured.out
-        assert "✅" in captured.out
+        if _can_encode("✅"):
+            assert "✅" in captured.out
+
+    def test_emoji_symbols_dropped_when_stdout_cannot_encode(self, monkeypatch):
+        """GBK 等编码下 emoji 直接省略，而不是输出 '?'。"""
+        import io
+
+        from app.core import startup_info as si
+
+        gbk_stdout = io.TextIOWrapper(
+            io.BytesIO(), encoding="gbk", errors="strict", line_buffering=True
+        )
+        monkeypatch.setattr(si.sys, "stdout", gbk_stdout)
+        info = si.StartupInfo()
+        info.supports_color = False
+
+        from pathlib import Path
+
+        info.print_system_info(Path("config.ini"))
+        info.print_success("done")
+        info.print_warning("careful")
+        info.print_error("boom")
+        info.print_info("note")
+        info.print_startup_progress(1, 2, "loading")
+        info.print_startup_complete(host="127.0.0.1", port=8000)
+        gbk_stdout.flush()
+
+        out = gbk_stdout.buffer.getvalue().decode("gbk")
+        assert "?" not in out
+        for text in (
+            "系统信息",
+            "done",
+            "careful",
+            "boom",
+            "note",
+            "loading",
+            "启动完成!",
+            "访问地址: http://127.0.0.1:8000",
+            "启动时间:",
+        ):
+            assert text in out
 
     def test_print_warning(self, capsys):
         """Test warning message"""
