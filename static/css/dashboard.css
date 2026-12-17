@@ -196,7 +196,7 @@
 
 /* 热力图级别 - 浅色模式 */
 .heatmap-cell--level-0 {
-    background-color: #ebedf0;
+    background-color: color-mix(in srgb, var(--app-primary) 5%, var(--app-bg-card));
 }
 
 .heatmap-cell--level-1 {
@@ -255,7 +255,7 @@
 }
 
 .heatmap-legend__cell--l0 {
-    background-color: #ebedf0;
+    background-color: color-mix(in srgb, var(--app-primary) 5%, var(--app-bg-card));
 }
 
 [data-theme="dark"] .heatmap-legend__cell--l0 {
@@ -458,7 +458,7 @@
 .tl-title {
     font-size: 0.85rem;
     font-weight: 600;
-    color: var(--app-primary-ink);
+    color: var(--app-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -467,7 +467,7 @@
 }
 
 .tl-item:hover .tl-title {
-    color: var(--app-primary-hover);
+    color: var(--app-primary-ink);
 }
 
 .tl-meta {
@@ -479,8 +479,9 @@
     line-height: 1.45;
 }
 
+/* 季集号是链接/可点击项，保留主题色点缀；纯文本季集（不可点）用中性字色 */
 .tl-episode-link {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--app-primary-ink);
     text-decoration: none;
     cursor: pointer;
@@ -495,19 +496,19 @@
 }
 
 .tl-episode-text {
-    font-weight: 700;
-    color: var(--app-primary-ink);
+    font-weight: 600;
+    color: var(--app-text-dim);
     font-size: 0.73rem;
     letter-spacing: 0.02em;
-    font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Menlo, Consolas, monospace;
-    background: rgba(var(--app-primary-rgb), 0.08);
+    font-family: var(--app-font-mono);
+    background: rgba(var(--app-primary-rgb), 0.06);
     padding: 0.1em 0.4em;
     border-radius: var(--app-radius-xs);
 }
 
 .tl-episode-movie {
-    background: rgba(var(--app-primary-rgb), 0.1);
-    color: var(--app-primary-ink);
+    background: rgba(var(--app-primary-rgb), 0.08);
+    color: var(--app-text-dim);
     padding: 0.1em 0.45em;
     border-radius: var(--app-radius-xs);
     font-weight: 600;
@@ -649,7 +650,7 @@
     color: #60a5fa;
 }
 
-/* cron 表达式人类可读描述标签（如"每 15 分钟"） */
+/* cron 表达式人类可读描述标签（如"每 15 分钟"）——普通说明文字，用中性字色 */
 .tl-cron-desc {
     display: inline-flex;
     align-items: center;
@@ -657,9 +658,9 @@
     font-weight: 500;
     padding: 0.15em 0.5em;
     border-radius: var(--app-radius-sm);
-    color: var(--app-primary-ink);
-    background-color: rgba(var(--app-primary-rgb), 0.1);
-    border: 1px solid rgba(var(--app-primary-rgb), 0.18);
+    color: var(--app-text-dim);
+    background-color: rgba(var(--app-primary-rgb), 0.06);
+    border: 1px solid var(--app-border);
     letter-spacing: 0.02em;
     white-space: nowrap;
 }
@@ -693,9 +694,10 @@
     gap: 0.25rem;
 }
 
+/* 成功提示用语义绿而非主题色（主题色已留给链接/选中态） */
 .tl-msg--success {
-    color: var(--app-primary-ink);
-    background: rgba(var(--app-primary-rgb), 0.08);
+    color: var(--app-green);
+    background: rgba(var(--app-green-rgb), 0.1);
 }
 
 .tl-msg--error {
@@ -952,8 +954,8 @@
     top: 50%;
     left: var(--theme-toggle-pad);
     transform: translateY(-50%);
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    background: var(--app-bg-card);
+    box-shadow: 0 1px 3px rgba(92, 56, 66, 0.1);
 }
 
 [data-theme="dark"] .btn-toolbar:has(.header-theme-switcher) .theme-toggle-capsule__thumb {
@@ -1481,7 +1483,7 @@
 }
 
 .airing-list__type--anime {
-    background: rgba(var(--app-primary-rgb), 0.15);
+    background: rgba(var(--app-primary-rgb), 0.12);
     color: var(--app-primary-ink);
 }
 
@@ -1536,8 +1538,8 @@
 }
 
 .airing-list__ep--today {
-    background: rgba(var(--app-primary-rgb), 0.12);
-    border-color: var(--app-primary);
+    background: rgba(var(--app-primary-rgb), 0.1);
+    border-color: rgba(var(--app-primary-rgb), 0.5);
     color: var(--app-primary-ink);
     font-weight: 500;
 }
@@ -1604,6 +1606,7 @@
     position: relative;
     height: var(--dg-height);
     margin-bottom: 1.5rem;
+    touch-action: none;
     transition: height 0.24s var(--app-ease-smooth);
 }
 
@@ -1625,24 +1628,49 @@
         outline-color var(--app-duration-fast) linear;
 }
 
-/* 被拖 / 拉的卡片跟手；拉伸时盖住邻居，松手后再让位 */
+/* 被拖 / 拉的卡片跟手；拉伸时盖住邻居，松手后再让位。
+   拖动改按顺序重排（交换 / 自动补位）：邻居用 240ms 过渡滑到新槽位，不是瞬跳；
+   被拖卡自己仍跟手（transform 同步写），不给它过渡（过渡交给松手后的 FLIP 落位）。 */
 .dashboard-grid__item.is-dragging,
 .dashboard-grid__item.is-resizing {
     z-index: 20;
     transition: none;
 }
 
+/* 拉伸期间：邻居瞬跟，松手后再过渡；网格里的占位框也跟着瞬时到位 */
 .dashboard-grid:has(.is-resizing) .dashboard-grid__item {
     transition: none;
 }
 
+.dashboard-grid:has(.is-resizing) .dashboard-grid__placeholder {
+    transition: none;
+}
+
+.dashboard-grid.is-interacting .dashboard-grid__placeholder {
+    transition: top 0.2s var(--app-ease-smooth), left 0.2s var(--app-ease-smooth),
+        width 0.2s var(--app-ease-smooth), height 0.2s var(--app-ease-smooth);
+}
+
+/* 松手落位（拉伸松手后邻居让位收尾）：被拖卡已在槽位；指针拖动的落位由 JS 的 FLIP
+   （内联 transition）控制，is-dropped 只给拉伸后的邻居用 */
+.dashboard-grid__item.is-dropped {
+    transition: top 0.22s var(--app-ease-smooth), left 0.22s var(--app-ease-smooth),
+        width 0.22s var(--app-ease-smooth), height 0.22s var(--app-ease-smooth),
+        outline-color var(--app-duration-fast) linear;
+}
+
 .dashboard-grid__item.is-dragging {
-    opacity: 0.94;
+    /* 给拖动中的手感：轻提阴影；不改 scale，避免影响 getBoundingClientRect 的测量 */
+    opacity: 0.96;
     cursor: grabbing;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22), var(--app-shadow-elevated);
+    border-radius: var(--app-radius-card, 0.75rem);
+    will-change: transform;
 }
 
 .dashboard-grid__item.is-dragging > .dashboard-card__body > .card {
     box-shadow: var(--app-shadow-elevated);
+    border-radius: var(--app-radius-card, 0.75rem);
 }
 
 /* 卡片本体撑满栅格单元：白底跟着 --dg-h 走，左右列底边才齐 */
@@ -1761,7 +1789,7 @@ body.is-dashboard-editing .dashboard-card__chrome,
 }
 
 .dashboard-card__grip:hover {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
     border-color: rgba(var(--app-primary-rgb), 0.4);
 }
 
@@ -1816,16 +1844,18 @@ body.is-dashboard-editing .dashboard-card__resize:focus-visible {
     box-shadow: var(--app-focus-ring, 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45));
 }
 
-/* 拖动时显示的目标占位框 */
+/* 拖动时显示的目标占位框：明显一些，位置与松手后的落点完全一致 */
 .dashboard-grid__placeholder {
     position: absolute;
     z-index: 1;
     border-radius: var(--app-radius-card, 24px);
-    border: 2px dashed rgba(var(--app-primary-rgb), 0.45);
-    background: rgba(var(--app-primary-rgb), 0.06);
+    border: 2px dashed rgba(var(--app-primary-rgb), 0.75);
+    background: rgba(var(--app-primary-rgb), 0.14);
+    box-shadow: inset 0 0 0 1px rgba(var(--app-primary-rgb), 0.16);
     pointer-events: none;
-    transition: top 0.16s var(--app-ease-smooth), left 0.16s var(--app-ease-smooth),
-        width 0.16s var(--app-ease-smooth), height 0.16s var(--app-ease-smooth);
+    will-change: top, left, width, height;
+    transition: top 0.2s var(--app-ease-smooth), left 0.2s var(--app-ease-smooth),
+        width 0.2s var(--app-ease-smooth), height 0.2s var(--app-ease-smooth);
 }
 
 /* 编辑态操作说明：默认隐藏，body.is-dashboard-editing 时短 fade 出现 */
