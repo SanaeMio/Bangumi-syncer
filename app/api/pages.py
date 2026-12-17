@@ -79,9 +79,10 @@ async def dashboard(request: Request):
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request) -> HTMLResponse:
     """登录页面"""
-    # 如果已经登录，直接跳转到主页
+    # 只有真实登录用户才回仪表板：认证关闭时 get_current_user_from_cookie 恒返回
+    # auth_disabled 的伪用户，若也重定向会让 /login 永远看不到、登出后立即闪回
     user = get_current_user_from_cookie(request)
-    if user:
+    if user and not user.get("auth_disabled"):
         return redirect_public("/dashboard")
 
     return templates.TemplateResponse(request, "login.html")
