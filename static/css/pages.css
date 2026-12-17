@@ -642,7 +642,7 @@
     }
 
     .navbar-nav .nav-link.active i {
-        color: var(--app-primary-ink);
+        color: var(--app-primary-icon);
     }
 
     .sidebar {
@@ -826,7 +826,7 @@
 
 /* 加载动画 */
 .spinner-border {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
 }
 
 /* 工具提示 */
@@ -1014,7 +1014,7 @@ pre {
 
 .log-text {
     color: var(--app-text);
-    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-family: var(--app-font-mono);
     font-size: var(--app-fs-base);
     line-height: 1.5;
     margin: 0;
@@ -1210,7 +1210,7 @@ pre {
 }
 
 .log-group-badges .log-group-id-badge {
-    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    font-family: var(--app-font-mono);
     font-weight: 500;
     max-width: 15rem;
     overflow: hidden;
@@ -1326,7 +1326,7 @@ pre {
 }
 
 .log-line {
-    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-family: var(--app-font-mono);
     font-size: 0.78rem;
     line-height: 1.55;
     padding: 0.2rem 1rem 0.2rem 1.15rem;
@@ -1583,7 +1583,7 @@ body.app-body.login-body {
 .login-title {
     margin: 0;
     font-size: var(--app-fs-xl);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.01em;
     color: var(--app-text);
     animation: login-fade-in 0.58s var(--login-motion-ease) 600ms both;
@@ -1664,6 +1664,7 @@ body.app-body.login-body {
 .login-field .form-label > i {
     font-size: 0.95rem;
     line-height: 1;
+    color: var(--app-primary-icon);
 }
 
 .login-field:focus-within .form-label {
@@ -2259,7 +2260,7 @@ html.js-login-arriving main.app-main > * {
 .config-loading-overlay.loading::after {
     content: '正在处理...';
     font-size: 1.1rem;
-    color: var(--app-primary-ink);
+    color: var(--app-text-dim);
 }
 
 /* Archive 上传行：文件选择与导入按钮保持单行，文件框按剩余宽度收缩 */

@@ -21,7 +21,7 @@
 
 .card>.card-header i.bi[class*="bi-"],
 .app-subcard>.card-header i.bi[class*="bi-"] {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
 }
 
 .card>.card-header .btn i.bi,
@@ -79,7 +79,7 @@
 
 /* 表单：标签图标统一为主题色点缀 */
 .form-label>i.bi {
-    color: var(--app-primary-ink) !important;
+    color: var(--app-primary-icon) !important;
     opacity: 0.82;
 }
 
@@ -123,7 +123,7 @@
     border: 0 !important;
     border-radius: var(--app-radius-pill);
     cursor: pointer;
-    background-color: color-mix(in srgb, var(--app-text-muted) 24%, var(--app-bg-card));
+    background-color: color-mix(in srgb, var(--app-primary) 30%, var(--app-bg-card));
     background-image: var(--app-switch-thumb) !important;
     background-repeat: no-repeat !important;
     background-size: 1.2rem 1.2rem !important;
@@ -135,7 +135,7 @@
 }
 
 .form-switch .form-check-input:hover {
-    background-color: color-mix(in srgb, var(--app-text-muted) 32%, var(--app-bg-card));
+    background-color: color-mix(in srgb, var(--app-primary) 42%, var(--app-bg-card));
 }
 
 .form-switch .form-check-input:checked {
@@ -166,7 +166,7 @@
 
 /* 加载动画 */
 .spinner-border {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
 }
 
 /* 卡片内表格默认数据表风格 */
@@ -230,7 +230,7 @@
 }
 
 .alert-primary-soft .bi {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
 }
 
 /* 状态徽章：淡底 + 描边 */
@@ -302,7 +302,7 @@
     background: var(--app-bg-card-header);
     border-radius: var(--app-radius-pill);
     overflow: hidden;
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+    box-shadow: inset 0 1px 2px rgba(28, 32, 30, 0.04);
 }
 
 /* 底色用纯色：Bootstrap 的 bg-success / bg-danger 只改 background-color，
@@ -342,14 +342,85 @@
     }
 }
 
-/* 统计卡片样式 */
+/* 统计卡片样式：内容居中，随卡片宽度（容器查询）分档缩放。
+   容器查询只能改后代，容器自身（.stats-card）在 .card-body 上读取 --stats-*
+   —— 卡片是 inline-size 容器，.card-body 作为后代按卡片宽度取档。
+   默认档（卡片 210–359px，dashboard 默认 w=3 约 274px）的值写在 .card-body 上，容器查询覆盖之。 */
 .stats-card {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--app-glass-border);
     border-radius: var(--app-radius-card);
     background-color: var(--app-bg-card);
     box-shadow: var(--app-shadow-card);
     transition: box-shadow 0.24s var(--app-ease-smooth), border-color 0.22s var(--app-ease-smooth);
     overflow: hidden;
+    container-type: inline-size;
+}
+
+/* 卡片本体里的内容（图标 + 标签/数值）整体水平、垂直居中；
+   上下留白由 grid 自由分配，宽卡不再左上角挤成一团、高卡不再上重下空。
+   height: 100% 撑满 card（dashboard 栅格与 logs 栅格列都适用）。 */
+.stats-card > .card-body {
+    --stats-pad: var(--app-space-5);
+    --stats-icon-size: 3.25rem;
+    --stats-icon-font: 1.4rem;
+    --stats-gap: 0.75rem;
+    --stats-label-font: 0.75rem;
+    --stats-value-font: 1.5rem;
+    --stats-value-compact-font: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    padding: var(--stats-pad) !important;
+}
+
+/* 宏里的 d-flex 外层 + 文本包裹层（卡片直接子元素，不含 llm_calls 的绝对定位角标） */
+.stats-card > .card-body > .d-flex {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--stats-gap);
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* 文本块不撑破卡片；窄卡换行时标签与数值左边缘对齐（flex-start 而不是 text-align，
+   这样换行后的百分比/时间跟首行左对齐，不会缩进到父级居中位置） */
+.stats-card > .card-body > .d-flex > :last-child:not(.stats-icon) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    text-align: left;
+}
+
+.stats-card > .card-body > .d-flex > :last-child:not(.stats-icon) > * {
+    overflow-wrap: anywhere;
+}
+
+.stats-card .stats-label {
+    font-size: var(--stats-label-font);
+    overflow-wrap: anywhere;
+}
+
+.stats-card .stats-value {
+    font-size: var(--stats-value-font);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.stats-card .stats-value--compact {
+    font-size: var(--stats-value-compact-font);
+    word-break: break-all;
 }
 
 .stats-card:hover {
@@ -365,11 +436,71 @@
     align-items: center;
     justify-content: center;
     font-size: 1.4rem;
-    color: var(--app-primary-ink) !important;
+    color: var(--app-primary-icon) !important;
     background: var(--app-primary-soft) !important;
     background-color: var(--app-primary-soft) !important;
     box-shadow: none;
     transition: transform var(--app-duration) var(--app-ease-smooth);
+}
+
+.stats-card .stats-icon,
+.stats-card .stats-icon.bg-primary-soft {
+    flex: 0 0 auto;
+    width: var(--stats-icon-size);
+    height: var(--stats-icon-size);
+    font-size: var(--stats-icon-font);
+}
+
+/* 容器查询分档：只看卡片自身宽度，不依赖视口（dashboard 拖宽 / logs 栅格列 / 移动端两列同一套）。
+   规则必须落在容器（.stats-card）的后代上：这里改的是 .card-body 上的 --stats-* 变量，
+   图标/字号/内边距都从这些变量取值。 */
+@container (max-width: 209.98px) {
+    .stats-card > .card-body {
+        --stats-pad: 0.875rem;
+        --stats-icon-size: 2.5rem;
+        --stats-icon-font: 1.1rem;
+        --stats-gap: 0.75rem;
+        --stats-label-font: 0.7rem;
+        --stats-value-font: 1.25rem;
+        --stats-value-compact-font: 0.85rem;
+    }
+}
+
+/* 很窄：图标与文字上下堆叠，避免长标签被图标挤到换行 */
+@container (max-width: 159.98px) {
+    .stats-card > .card-body > .d-flex {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .stats-card > .card-body > .d-flex > :last-child:not(.stats-icon) {
+        align-items: center;
+        text-align: center;
+    }
+}
+
+@container (min-width: 360px) {
+    .stats-card > .card-body {
+        --stats-pad: 1.5rem;
+        --stats-icon-size: 3.75rem;
+        --stats-icon-font: 1.6rem;
+        --stats-gap: 1rem;
+        --stats-label-font: 0.8rem;
+        --stats-value-font: 1.875rem;
+        --stats-value-compact-font: 1rem;
+    }
+}
+
+@container (min-width: 560px) {
+    .stats-card > .card-body {
+        --stats-pad: 2rem;
+        --stats-icon-size: 4.25rem;
+        --stats-icon-font: 1.8rem;
+        --stats-gap: 1.25rem;
+        --stats-label-font: 0.85rem;
+        --stats-value-font: 2.25rem;
+        --stats-value-compact-font: 1.05rem;
+    }
 }
 
 .stats-card:hover .stats-icon,
@@ -930,12 +1061,12 @@ textarea.form-control:focus {
 }
 
 .records-table-wrap .app-data-table.table-striped {
-    --bs-table-striped-bg: rgba(var(--app-primary-rgb), 0.06);
+    --bs-table-striped-bg: rgba(34, 38, 36, 0.035);
     --bs-table-striped-color: var(--app-text);
 }
 
 .records-table-wrap .app-data-table.table-striped>tbody>tr:nth-of-type(odd)>* {
-    background-color: rgba(var(--app-primary-rgb), 0.06);
+    background-color: rgba(34, 38, 36, 0.035);
 }
 
 [data-theme="dark"] .records-table-wrap .app-data-table.table-striped {

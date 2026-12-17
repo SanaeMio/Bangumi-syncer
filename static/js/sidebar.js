@@ -60,31 +60,33 @@
             // 隐私模式下 localStorage 可能不可写，忽略即可
         }
         syncUI(collapsed);
-        // 侧栏宽度是过渡出来的，滑块交给 ResizeObserver 每帧跟随，这里无需手动量
+        // 侧栏宽度是过渡出来的：过渡期间滑块逐帧跟随（期间 ResizeObserver 先断开）
+        startSidebarFollow();
     }
 
     // ---------- 导航选中滑块 ----------
-    // 两条规矩：
-    // 1. 折叠/展开时侧栏宽度在过渡，滑块必须每帧重新贴合选中项，
-    //    否则会停在展开时的宽度上，越过侧栏边界压到内容区；
-    // 2. 切页不再拦截跳转（省掉等待），只把「从哪一项出发」记进
-    //    sessionStorage，新页面加载后滑块从那一项滑到当前项，
-    //    看起来是一次连续的位移，而不是滑到一半被整页刷新打断。
+    // 侧栏是整页刷新（MPA），跨页之后要接续上一次的位置：点击时把出发条目索引记进
+    // sessionStorage，新页面 <head> 首屏脚本读出来挂 html.js-nav-arriving 与
+    // data-nav-from，这里负责先把滑块瞬时放到出发条目上，下一帧再滑到当前选中项。
+    // 滑完（transitionend 或兜底超时）摘掉状态重新交给 ResizeObserver。
+    // 折叠/展开期间侧栏宽度是过渡出来的，滑块每帧重新贴合选中项，
+    // 且不能有 transition 生效（否则每帧都在补一段动画，越滑越歪）。
+
+    var ORIGIN_KEY = 'app-nav-slider-from';
+    // 飞行收尾：正常是 transform 过渡结束触发，也可能被折叠接管或兜底超时提前叫停
+    var ARRIVAL_TAIL_MS = 420; // 兜底：transitionend 没来（标签页被挂起、滑块在屏幕外）也要收尾
+    // 文字色收尾比滑块骑行晚一拍：transform 先到终点，给出发条目的深字留一点淡出时间，
+    // 免得滑块刚起步文字就变哑色（文字色本身不做过渡，是瞬时切的）
+    var ARRIVAL_TEXT_TAIL_MS = 150;
 
     var navSlider = null;
     var navObserver = null;
-    var FROM_KEY = 'app-nav-slider-from';
-    var ARRIVE_MS = 300;
-    var ORIGIN_MS = 120;
+    var FOLLOW_TIMEOUT_MS = 380; // 侧栏宽度过渡 0.3s，留一点余量兜底
+    var follow = { active: false, timeoutId: 0, nav: null, link: null };
+    var flight = { active: false, nav: null, origin: null, timeoutId: 0, startedAt: 0 };
 
     function navList() {
         return document.querySelector('.sidebar .sidebar-nav');
-    }
-
-    function navLinks() {
-        var nav = navList();
-        if (!nav) return [];
-        return Array.prototype.slice.call(nav.querySelectorAll('.nav-link'));
     }
 
     function activeNavLink() {
@@ -92,37 +94,42 @@
         return nav ? nav.querySelector('.nav-link.active') : null;
     }
 
-    function placeSlider(link, animate) {
-        var nav = navList();
-        if (!nav || !link) return;
-        if (!navSlider) {
+    function ensureSlider(nav) {
+        if (!navSlider || navSlider.parentNode !== nav) {
             navSlider = document.createElement('span');
             navSlider.className = 'sidebar-nav__slider';
             navSlider.setAttribute('aria-hidden', 'true');
             nav.appendChild(navSlider);
         }
-        if (!animate) navSlider.classList.add('sidebar-nav__slider--instant');
-        var navRect = nav.getBoundingClientRect();
-        var rect = link.getBoundingClientRect();
-        navSlider.style.width = rect.width + 'px';
-        navSlider.style.height = rect.height + 'px';
-        navSlider.style.transform =
-            'translate3d(' + (rect.left - navRect.left) + 'px,' +
-            (rect.top - navRect.top) + 'px,0)';
-        navSlider.classList.add('sidebar-nav__slider--visible');
-        if (!animate) {
-            // 强制一次布局，避免 --instant 被提前移除而滑进来
-            void navSlider.offsetWidth;
-            navSlider.classList.remove('sidebar-nav__slider--instant');
-        }
+        return navSlider;
     }
 
-    // 侧栏宽度（折叠/展开、窗口缩放、字体加载）一变就贴一次，永远不做动画
+    // 直接按 link 当前矩形写 inline style（无参数时用当前选中项）
+    function placeSlider(link) {
+        if (link === undefined) link = activeNavLink();
+        var nav = navList();
+        if (!nav || !link) return;
+        var el = ensureSlider(nav);
+        // 先把待处理的样式/布局算完再量：侧栏宽度过渡期间每帧布局都会变，
+        // 不先同步一次量到的会是上一帧的尺寸，滑块永远落后一帧
+        void el.offsetWidth;
+        var navRect = nav.getBoundingClientRect();
+        var rect = link.getBoundingClientRect();
+        el.style.width = rect.width + 'px';
+        el.style.height = rect.height + 'px';
+        el.style.transform =
+            'translate3d(' + (rect.left - navRect.left) + 'px,' +
+            (rect.top - navRect.top) + 'px,0)';
+        el.classList.add('sidebar-nav__slider--visible');
+    }
+
+    // 侧栏宽度一变（折叠/展开、窗口缩放、字体加载）就贴一次
     function watchSliderTargets() {
         if (!window.ResizeObserver) return;
         if (!navObserver) {
             navObserver = new ResizeObserver(function () {
-                placeSlider(activeNavLink(), false);
+                if (follow.active) return;
+                placeSlider(activeNavLink());
             });
         }
         navObserver.disconnect();
@@ -132,14 +139,69 @@
         if (active) navObserver.observe(active);
     }
 
-    function rememberOrigin() {
-        var active = activeNavLink();
-        if (!active) return;
-        try {
-            sessionStorage.setItem(FROM_KEY, String(navLinks().indexOf(active)));
-        } catch (e) {
-            // 隐私模式下写不进去就算了，退化成没有入场滑动
+    // ---- 折叠/展开：逐帧跟随（rAF 循环），期间不走 ResizeObserver ----
+    // 过渡结束（transitionend 或兜底超时）后最后对齐一次并重新接上 observer。
+    function startSidebarFollow() {
+        var nav = navList();
+        var link = activeNavLink();
+        if (!nav || !link) {
+            return;
         }
+        if (follow.active) {
+            follow.link = link;
+            return;
+        }
+        if (navObserver) navObserver.disconnect();
+        // 飞行途中开始折叠：先结束飞行，逐帧跟随接管（飞行期的过渡类一并摘掉）
+        if (flight.active) {
+            window.clearTimeout(flight.timeoutId);
+            if (flight.nav) flight.nav.removeEventListener('transitionend', onFlightTransitionEnd);
+            flight.active = false;
+            clearArrivalFlight();
+            placeSlider(link);
+        }
+        follow.active = true;
+        follow.nav = nav;
+        follow.link = link;
+        ensureSlider(nav);
+        // 侧栏宽度过渡期间才让菜单文字跟着做 max-width 收放，其余时间文字宽度是即时的
+        document.documentElement.classList.add('is-sidebar-anim');
+        // 先同步贴一次再起 rAF：过渡的第一帧就已经在新位置，不会闪一下旧位置
+        placeSlider(link);
+        window.requestAnimationFrame(followTick);
+        follow.timeoutId = window.setTimeout(stopFollow, FOLLOW_TIMEOUT_MS);
+        nav.addEventListener('transitionend', onSidebarTransitionEnd);
+    }
+
+    function onSidebarTransitionEnd(event) {
+        if (!follow.active) return;
+        // 只关心侧栏宽度自己的过渡（flex-basis / width / max-width），子项颜色过渡不算
+        if (event.target !== follow.nav) return;
+        if (event.propertyName !== 'width' && event.propertyName !== 'flex-basis' && event.propertyName !== 'max-width') return;
+        stopFollow();
+    }
+
+    function followTick() {
+        if (!follow.active) return;
+        var link = follow.link && follow.link.isConnected ? follow.link : activeNavLink();
+        // 先排下一帧再写，保证渲染前的那一帧也用最新位置
+        window.requestAnimationFrame(followTick);
+        placeSlider(link);
+    }
+
+    function stopFollow() {
+        if (!follow.active) return;
+        follow.active = false;
+        window.clearTimeout(follow.timeoutId);
+        var nav = follow.nav;
+        if (nav) nav.removeEventListener('transitionend', onSidebarTransitionEnd);
+        var link = follow.link && follow.link.isConnected ? follow.link : activeNavLink();
+        if (link) placeSlider(link);
+        follow.nav = null;
+        follow.link = null;
+        // 文字过渡与侧栏宽度过渡一起结束；摘掉后下一帧的宽度变化都是即时的
+        document.documentElement.classList.remove('is-sidebar-anim');
+        watchSliderTargets();
     }
 
     // 错峰入场：给主区各内容块与侧栏菜单项写 --app-stagger-i（上限 8 档）。
@@ -163,60 +225,139 @@
         });
     }
 
+    // ---- 跨页飞行 ----
+    // 返回状态：'none'（无出发项）/ 'same'（就是当前项，不必飞）/ 'fly'（已开始滑）
+    function startArrivalFlight() {
+        // 注意别叫 root：本文件的根元素变量就叫 root，同名 var 会把它顶掉
+        var docEl = document.documentElement;
+        // 首屏脚本若在 JS 跑起来之前已经摘掉到达态（字体/解析卡顿导致 0.32s 过渡提前走完），
+        // 就当这次没得飞，别把滑块再次瞬移过去
+        if (!docEl.classList.contains('js-nav-arriving')) return 'none';
+        var nav = navList();
+        var active = activeNavLink();
+        var items = nav ? nav.querySelectorAll('.nav-item .nav-link') : [];
+        // 首屏脚本已把记录读走并清掉，这里从 data-nav-from 还原
+        var index = parseInt(docEl.getAttribute('data-nav-from'), 10);
+        var origin = isNaN(index) ? null : items[index] || null;
+        if (!nav || !active || !origin) {
+            clearArrivalFlight();
+            return 'none';
+        }
+        if (origin === active) {
+            clearArrivalFlight();
+            return 'same';
+        }
+        // 折叠/展开已经在跑的话，逐帧跟随优先，不再叠一段飞行
+        if (follow.active) {
+
+            clearArrivalFlight();
+            return 'none';
+        }
+        // 先把滑块无过渡地放到出发条目上（基态 .sidebar-nav__slider 是 transition: none）。
+        // 这一改本身也可能触发一次 transitionend（滑块上一帧还在别处），所以此刻先不监听；
+        // 出发条目的文字色改在下一帧同时切：首帧滑块还没描到出发条目时，它自己的选中文字色
+        // 已经在扛，不能让它提前变哑色。
+        var el = ensureSlider(nav);
+        placeSlider(origin);
+        void el.offsetWidth;
+        flight.active = true;
+        flight.nav = nav;
+        flight.origin = origin;
+        flight.startedAt = window.performance && performance.now ? performance.now() : 0;
+        flight.timeoutId = window.setTimeout(endArrivalFlight, ARRIVAL_TAIL_MS);
+        window.requestAnimationFrame(function () {
+            if (!flight.active) return;
+            window.requestAnimationFrame(function () {
+                if (!flight.active) return;
+                // 飞行真正开跑：出发条目这一拍才切成选中文字色（滑块已经描在它上面）
+                origin.classList.add('is-nav-origin');
+                // 监听装在这里：之前那一次瞬移的 transitionend 已经过去了，剩下的事件都是飞行本身
+                nav.addEventListener('transitionend', onFlightTransitionEnd);
+                placeSlider(activeNavLink());
+            });
+        });
+        return 'fly';
+    }
+
+    function onFlightTransitionEnd(event) {
+        if (!flight.active) return;
+        if (event.target !== navSlider || event.propertyName !== 'transform') return;
+        // 滑块到位：先摘过渡类（此后滑块又回到瞬时贴合），文字色留一小段尾巴再收
+        var elapsed = window.performance && performance.now ? performance.now() - flight.startedAt : ARRIVAL_TAIL_MS;
+        flight.active = false;
+        window.clearTimeout(flight.timeoutId);
+        if (flight.nav) flight.nav.removeEventListener('transitionend', onFlightTransitionEnd);
+        document.documentElement.classList.remove('js-nav-arriving');
+        document.documentElement.removeAttribute('data-nav-from');
+        placeSlider(activeNavLink());
+        watchSliderTargets();
+        var origin = flight.origin;
+        flight.origin = null;
+        flight.nav = null;
+        if (origin) {
+            window.setTimeout(function () {
+                origin.classList.remove('is-nav-origin');
+            }, Math.max(0, ARRIVAL_TEXT_TAIL_MS - elapsed));
+        }
+    }
+
+    function endArrivalFlight() {
+        if (!flight.active) return;
+        flight.active = false;
+        window.clearTimeout(flight.timeoutId);
+        if (flight.nav) flight.nav.removeEventListener('transitionend', onFlightTransitionEnd);
+        clearArrivalFlight();
+        // 过渡已摘掉，这里按当前矩形对齐一次：飞行途中侧栏若有宽度变化（窗口缩放）也一并校正
+        placeSlider(activeNavLink());
+        watchSliderTargets();
+    }
+
+    function clearArrivalFlight() {
+        var docEl = document.documentElement;
+        if (flight.origin) flight.origin.classList.remove('is-nav-origin');
+        flight.origin = null;
+        flight.nav = null;
+        docEl.classList.remove('js-nav-arriving');
+        docEl.removeAttribute('data-nav-from');
+    }
+
+    // 点击侧栏导航时记住出发条目（DOM 顺序索引），下一张页面据此起飞。
+    // 不拦链接跳转：记录写好就交给浏览器正常导航。
+    function rememberOrigin(event) {
+        if (event.defaultPrevented || event.button !== 0) return;
+        // Chromium 的自动填充也会派发 click：它点的是表单里的字段，不是用户要去的导航，
+        // 记下来会让下一页把滑块从错的地方起飞
+        if (event.sourceCapabilities && event.sourceCapabilities.autofill) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target && event.target.closest ? event.target.closest('.sidebar .sidebar-nav .nav-link') : null;
+        if (!link) return;
+        var nav = navList();
+        if (!nav) return;
+        var links = nav.querySelectorAll('.nav-item .nav-link');
+        var current = activeNavLink();
+        var index = Array.prototype.indexOf.call(links, current);
+        if (index < 0) return;
+        // 点的是当前页就不记，免得刷新时自己滑自己
+        if (link === current) return;
+        try {
+            sessionStorage.setItem(ORIGIN_KEY, String(index));
+        } catch (e) {
+            // 隐私模式下 sessionStorage 可能不可写，忽略即可
+        }
+    }
+
     function initNavSlider() {
         var nav = navList();
         if (!nav) return;
 
+        // 先挂 js-nav-slider（首屏脚本已加，这里兜底）：侧栏菜单的入场动画是淡入（不带
+        // translateY），量到的就是最终位置。跨页到达时先把滑块放到出发条目，再下一帧
+        // 滑到当前选中项；其余情况同一同步任务里直接落位，没有任何过渡。
         document.documentElement.classList.add('js-nav-slider');
-
-        var links = navLinks();
-        var active = activeNavLink();
-        var from = -1;
-        try {
-            from = parseInt(sessionStorage.getItem(FROM_KEY) || '', 10);
-            sessionStorage.removeItem(FROM_KEY);
-        } catch (e) {
-            from = -1;
-        }
-        var origin = isNaN(from) ? null : links[from];
-        var reduce = window.prefersReducedMotion();
-
-        if (origin && active && origin !== active && !reduce) {
-            placeSlider(origin, false);
-            origin.classList.add('is-slider-origin');
-            document.documentElement.classList.add('js-nav-arriving');
-            // 滑块离开旧条目后再把它还原成灰字，不必等整段动画结束
-            window.setTimeout(function () {
-                origin.classList.remove('is-slider-origin');
-            }, ORIGIN_MS);
-            // 先把滑块落在旧选中项上，再滑过来：抵消整页刷新带来的跳变
-            window.requestAnimationFrame(function () {
-                window.requestAnimationFrame(function () {
-                    placeSlider(active, true);
-                });
-            });
-            // 入场滑动期间不接管尺寸：ResizeObserver 一上来就会触发一次，
-            // 那一下会把动画直接打断成瞬移，所以等滑完再开始跟随
-            window.setTimeout(function () {
-                document.documentElement.classList.remove('js-nav-arriving');
-                watchSliderTargets();
-            }, ARRIVE_MS);
-        } else {
-            placeSlider(active, false);
+        if (startArrivalFlight() !== 'fly') {
+            placeSlider(activeNavLink());
             watchSliderTargets();
         }
-
-        nav.addEventListener('click', function (event) {
-            var link = event.target.closest ? event.target.closest('.nav-link') : null;
-            if (!link || link.classList.contains('active')) return;
-            // 组合键与中键仍按浏览器原生行为处理（新标签页等）
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            if (event.button !== 0) return;
-            var href = link.getAttribute('href');
-            if (!href || href.charAt(0) === '#') return;
-            // 不拦截跳转：记住出发项，新页面负责把滑块滑过来
-            rememberOrigin();
-        });
     }
 
     function init() {
@@ -224,6 +365,11 @@
         syncUI(collapsed);
         markStagger();
         initNavSlider();
+        // 侧栏导航是整页跳转，记录出发条目用点击委托，不拦默认行为
+        var sidebar = document.querySelector('.sidebar');
+        if (sidebar) {
+            sidebar.addEventListener('click', rememberOrigin);
+        }
         var btn = document.getElementById('sidebarCollapseBtn');
         if (btn) {
             btn.addEventListener('click', function () {

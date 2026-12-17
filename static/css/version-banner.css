@@ -126,7 +126,7 @@
 .app-version-banner__header-chip-version {
     font-size: var(--app-fs-base);
     font-weight: 700;
-    font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Menlo, Consolas, monospace;
+    font-family: var(--app-font-mono);
     color: var(--app-text, #212529);
     min-width: 0;
     letter-spacing: -0.02em;

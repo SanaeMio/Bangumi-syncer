@@ -58,6 +58,13 @@ main.app-main>* {
     animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
+/* 有选中的滑块（html.js-nav-slider）时，侧栏入场只淡入不上浮：
+   上浮的 translateY 会把选中项一起抬高，滑块按起始位置算就会错开 12px，
+   入场结束后才回到原位的“跳一下”就是这么来的。主区与其它侧栏项不受影响。 */
+html.js-nav-slider .sidebar .nav.flex-column>.nav-item>.nav-link {
+    animation-name: app-fade-in;
+}
+
 /* 移动端顶栏 Logo */
 .navbar.navbar-expand-md.d-md-none .navbar-brand img {
     animation: app-scale-in-soft 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -130,7 +137,7 @@ main.app-main>* {
     position: absolute;
     width: 20px;
     height: 20px;
-    background: var(--app-bg);
+    background: var(--app-bg-card);
     border-radius: 50%;
     top: 4px;
     left: 4px;

@@ -1,4 +1,10 @@
-"""主题色对比度校验：7 主题 × 明暗 共 14 组，校验 on-primary / primary-ink 达标。
+"""主题色对比度校验：7 主题 × 明暗 共 14 组，校验 on-primary / primary-ink / 图标色达标。
+
+判定标准：
+- on-primary 对 --app-primary 与 --app-primary-hover ≥ 4.5:1（按钮文字，AA 正文）；
+- --app-primary-ink 对 --app-bg-card 与 --app-bg（画布）≥ 4.5:1（作正文/链接/标签文字）；
+- --app-primary-icon 对 --app-bg-card 与 --app-bg ≥ 3.0:1（纯图形/图标，WCAG 1.4.11）；
+- 亮色与暗色的三级文字（text / dim / muted）对所在画布与卡片底 ≥ 4.5:1。
 
 用法：python tools/wcag_contrast.py
 """
@@ -11,8 +17,9 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 _THEME_CSS = _REPO / "static/css/theme-base.css"
 
-# 判定标准：AA 正文/图标文字 4.5:1（装饰性图形可放宽到 3:1，本脚本只管文字）
+# 判定标准：AA 正文/图标文字 4.5:1；纯图形（图标）3:1
 AA = 4.5
+GRAPHIC = 3.0
 
 
 def _channel(c: float) -> float:
@@ -114,26 +121,74 @@ def collect_groups() -> list[dict[str, str]]:
         if name:
             groups.append({"theme": name.group(1), "mode": "dark", **decls})
     for g in groups:
-        for key in ("--app-bg", "--app-bg-card"):
+        for key in (
+            "--app-bg",
+            "--app-bg-card",
+            "--app-text",
+            "--app-text-muted",
+            "--app-text-dim",
+            "--app-bg-sidebar-start",
+            "--app-nav-active-bg",
+        ):
             if key not in g:
                 for source in (dark if g["mode"] == "dark" else {}, root):
                     if key in source:
                         g[key] = source[key]
                         break
-                g.setdefault(key, "#ffffff")
+                if key in ("--app-bg", "--app-bg-card"):
+                    g.setdefault(key, "#ffffff")
     return groups
 
 
-def _canvas(group: dict[str, str]) -> str:
-    """--app-bg 可能是 color-mix(in srgb, #ffffff 95%, var(--app-primary))。"""
-    raw = group.get("--app-bg", "")
-    m = re.fullmatch(
-        r"color-mix\(in srgb,\s*(#[0-9a-fA-F]{6})\s+(\d+(?:\.\d+)?)%,\s*var\(--app-primary\)\)",
-        raw.strip(),
+def _resolve(value: str, group: dict[str, str]) -> str:
+    """把 color-mix 表达式或 #rrggbb 解成可算对比度的 #rrggbb。
+
+    支持两种写法：
+    - color-mix(in srgb, #rrggbb N%, var(--app-primary))
+    - color-mix(in srgb, var(--app-primary) N%, var(--app-xxx))
+    第二个 var 会先在 group 里取其值（递归解开一次），取不到就当白色。
+    """
+    raw = value.strip()
+    hex_only = _hex(raw)
+    if hex_only:
+        return hex_only
+    first = re.fullmatch(
+        r"color-mix\(in srgb,\s*(#[0-9a-fA-F]{6})\s+(\d+(?:\.\d+)?)%,\s*"
+        r"var\(--app-primary\)\)",
+        raw,
     )
-    if m:
-        return mix_srgb(m.group(1), group["--app-primary"], float(m.group(2)) / 100)
-    return _hex(raw) or "#ffffff"
+    if first:
+        return mix_srgb(
+            first.group(1), group["--app-primary"], float(first.group(2)) / 100
+        )
+    second = re.fullmatch(
+        r"color-mix\(in srgb,\s*var\(--app-primary\)\s+(\d+(?:\.\d+)?)%,\s*"
+        r"var\((--[-\w]+)\)\)",
+        raw,
+    )
+    if second:
+        base = (
+            _resolve(group.get(second.group(2), ""), group)
+            if group.get(second.group(2))
+            else "#ffffff"
+        )
+        return mix_srgb(group["--app-primary"], base, float(second.group(1)) / 100)
+    return "#ffffff"
+
+
+def _canvas(group: dict[str, str]) -> str:
+    """--app-bg 可能是 color-mix(in srgb, #ffffff 93%, var(--app-primary))。"""
+    return _resolve(group.get("--app-bg", ""), group)
+
+
+def _sidebar(group: dict[str, str]) -> str:
+    """侧栏底色（--app-bg-sidebar-start），亮暗均是白/主题混色或 hex。"""
+    return _resolve(group.get("--app-bg-sidebar-start", ""), group)
+
+
+def _active_pill(group: dict[str, str]) -> str:
+    """侧栏选中 pill 底色（--app-nav-active-bg = 主题色混入侧栏浅面）。"""
+    return _resolve(group.get("--app-nav-active-bg", ""), group)
 
 
 def check() -> list[tuple[str, str, str, float]]:
@@ -144,17 +199,36 @@ def check() -> list[tuple[str, str, str, float]]:
         hover = _hex(g.get("--app-primary-hover", "")) or primary
         on_primary = _hex(g.get("--app-on-primary", ""))
         ink = _hex(g.get("--app-primary-ink", ""))
-        if not (primary and on_primary and ink):
+        icon = _hex(g.get("--app-primary-icon", ""))
+        card = _hex(g.get("--app-bg-card", "")) or "#ffffff"
+        canvas = _canvas(g)
+        sidebar = _sidebar(g)
+        pill = _active_pill(g)
+        text = _hex(g.get("--app-text", ""))
+        muted = _hex(g.get("--app-text-muted", ""))
+        dim = _hex(g.get("--app-text-dim", ""))
+        if not (primary and on_primary and ink and icon and text and muted and dim):
             failures.append((g["theme"], g["mode"], "missing-token", 0.0))
             continue
-        for role, fg, bg in (
-            ("on-primary vs primary", on_primary, primary),
-            ("on-primary vs hover", on_primary, hover),
-            ("ink vs bg-card", ink, _hex(g.get("--app-bg-card", "")) or "#ffffff"),
-            ("ink vs bg", ink, _canvas(g)),
+        for role, fg, bg, threshold in (
+            ("on-primary vs primary", on_primary, primary, AA),
+            ("on-primary vs hover", on_primary, hover, AA),
+            ("ink vs bg-card", ink, card, AA),
+            ("ink vs bg", ink, canvas, AA),
+            ("icon vs bg-card", icon, card, GRAPHIC),
+            ("icon vs bg", icon, canvas, GRAPHIC),
+            ("text vs bg-card", text, card, AA),
+            ("text vs bg", text, canvas, AA),
+            ("dim vs bg-card", dim, card, AA),
+            ("dim vs bg", dim, canvas, AA),
+            ("muted vs bg-card", muted, card, AA),
+            ("muted vs bg", muted, canvas, AA),
+            ("text vs sidebar", text, sidebar, AA),
+            ("muted vs sidebar", muted, sidebar, AA),
+            ("text vs active-pill", text, pill, AA),
         ):
             ratio = contrast(fg, bg)
-            if ratio < AA:
+            if ratio < threshold:
                 failures.append((g["theme"], g["mode"], role, round(ratio, 3)))
     return failures
 
@@ -167,11 +241,22 @@ if __name__ == "__main__":
         hover = _hex(g.get("--app-primary-hover", "")) or primary
         on_primary = _hex(g.get("--app-on-primary", "")) or "#000000"
         ink = _hex(g.get("--app-primary-ink", "")) or "#000000"
+        icon = _hex(g.get("--app-primary-icon", "")) or "#000000"
+        text = _hex(g.get("--app-text", "")) or "#000000"
+        muted = _hex(g.get("--app-text-muted", "")) or "#000000"
+        dim = _hex(g.get("--app-text-dim", "")) or "#000000"
+        card = _hex(g.get("--app-bg-card", "")) or "#ffffff"
+        canvas = _canvas(g)
+        sidebar = _sidebar(g)
         print(
             f"{g['theme']}/{g['mode']}: on-primary vs primary {contrast(on_primary, primary):.3f} / "
             f"vs hover {contrast(on_primary, hover):.3f}; ink vs card "
-            f"{contrast(ink, _hex(g.get('--app-bg-card', '')) or '#ffffff'):.3f} / "
-            f"vs bg {contrast(ink, _canvas(g)):.3f}"
+            f"{contrast(ink, card):.3f} / vs bg {contrast(ink, canvas):.3f}; icon vs card "
+            f"{contrast(icon, card):.3f} / vs bg {contrast(icon, canvas):.3f}; "
+            f"text/dim/muted vs card {contrast(text, card):.2f}/{contrast(dim, card):.2f}/"
+            f"{contrast(muted, card):.2f}; sidebar text/muted "
+            f"{contrast(text, sidebar):.2f}/{contrast(muted, sidebar):.2f}; active pill "
+            f"{_active_pill(g)} text {contrast(text, _active_pill(g)):.2f}"
         )
     bad = check()
     print(

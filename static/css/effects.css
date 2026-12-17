@@ -10,6 +10,7 @@
     overflow-x: hidden;
 }
 
+/* 氛围层：T3 风平浅底，只留一丝主题色气息（径向光晕已很淡，几乎看不出层次） */
 .app-body::before {
     content: '';
     position: fixed;
@@ -20,10 +21,7 @@
         radial-gradient(ellipse 78% 58% at 0% 0%, var(--app-ambient-a), transparent 70%),
         radial-gradient(ellipse 62% 48% at 100% 8%, var(--app-ambient-b), transparent 68%),
         radial-gradient(ellipse 70% 52% at 50% 100%, var(--app-ambient-c), transparent 72%),
-        linear-gradient(165deg,
-            color-mix(in srgb, var(--app-bg) 72%, #ffffff) 0%,
-            var(--app-bg) 48%,
-            color-mix(in srgb, var(--app-bg) 88%, var(--app-primary-soft)) 100%);
+        var(--app-bg);
 }
 
 [data-theme="dark"] .app-body::before {
@@ -94,7 +92,7 @@
 }
 
 [data-theme="dark"] .navbar.navbar-light.d-md-none .navbar-nav .nav-link.active i {
-    color: var(--app-primary-ink);
+    color: var(--app-primary-icon);
 }
 
 [data-theme="dark"] .navbar.navbar-light.d-md-none .navbar-toggler {
@@ -491,7 +489,7 @@
 }
 
 .cron-presets__btn code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--app-font-mono);
     font-size: 0.65rem;
     color: var(--app-text-muted);
     font-weight: 400;
@@ -499,6 +497,7 @@
 
 .cron-presets__btn--active code {
     color: var(--app-primary-ink);
+    opacity: 0.85;
 }
 
 .cron-field--all {
@@ -519,7 +518,7 @@
 }
 
 .cron-field__raw {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--app-font-mono);
     font-size: 0.78rem;
     color: var(--app-text);
     font-weight: 600;
@@ -537,7 +536,7 @@
 }
 
 .cron-field--some .cron-field__summary {
-    color: var(--app-primary-ink);
+    color: var(--app-text-dim);
     font-weight: 600;
 }
 
@@ -575,11 +574,11 @@
 }
 
 .cron-next__rel {
-    color: var(--app-primary-ink);
+    color: var(--app-text-dim);
     font-size: 0.7rem;
     padding: 0.02rem 0.35rem;
     border-radius: var(--app-radius-xs);
-    background-color: var(--app-primary-soft);
+    background-color: var(--app-bg-card-header);
 }
 
 .cron-next__item--empty {

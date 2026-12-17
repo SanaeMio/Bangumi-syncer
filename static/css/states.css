@@ -143,8 +143,8 @@ input[type="file"]:focus-visible,
     padding: var(--app-space-2, 0.5rem) var(--app-space-4, 1rem);
     border-radius: var(--app-radius-pill, 999px);
     background: var(--app-bg-card, #fff);
-    color: var(--app-primary-ink, #986569);
-    box-shadow: var(--app-shadow-elevated, 0 8px 24px rgba(15, 23, 42, 0.08));
+    color: var(--app-primary-ink, #c84850);
+    box-shadow: var(--app-shadow-elevated, 0 8px 24px rgba(96, 78, 88, 0.06));
     font-size: var(--app-fs-base, 0.875rem);
     font-weight: var(--app-fw-semibold, 600);
     text-decoration: none;

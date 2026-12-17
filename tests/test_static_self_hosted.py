@@ -113,3 +113,76 @@ def test_allowed_unpkg_placeholder_is_only_reference():
     text = path.read_text(encoding="utf-8")
     assert text.count(_ALLOWED_UNPKG_PLACEHOLDER) == 1
     assert f'placeholder="{_ALLOWED_UNPKG_PLACEHOLDER}"' in text
+
+
+# Maple Mono 自托管字体：OFL 1.1 开源，放在 static/fonts/maple-mono/ 下，
+# 由 theme-base.css 顶部的 @font-face 声明，tokens.css 的 --app-font-mono 引用。
+_FONT_DIR = _STATIC / "fonts" / "maple-mono"
+_FONT_WEIGHTS = {
+    400: "MapleMono-Regular.woff2",
+    500: "MapleMono-Medium.woff2",
+    600: "MapleMono-SemiBold.woff2",
+    700: "MapleMono-Bold.woff2",
+}
+
+
+def _font_faces() -> list[dict[str, str]]:
+    """解析 theme-base.css 里的 @font-face 声明块，返回属性字典列表。"""
+    css = (_STATIC / "css" / "theme-base.css").read_text(encoding="utf-8")
+    faces = []
+    idx = 0
+    while True:
+        start = css.find("@font-face", idx)
+        if start == -1:
+            break
+        body = css[start:].split("{", 1)[1].split("}", 1)[0]
+        props = {}
+        for decl in body.split(";"):
+            if ":" in decl:
+                key, value = decl.split(":", 1)
+                props[key.strip()] = value.strip()
+        faces.append(props)
+        idx = start + len("@font-face")
+    return faces
+
+
+def test_maple_mono_font_faces_are_self_hosted_woff2():
+    """@font-face 声明齐全：四个字重、woff2、相对路径 ../fonts/maple-mono/...、文件存在。"""
+    faces = [f for f in _font_faces() if f.get("font-family") == '"Maple Mono"']
+    assert len(faces) == len(_FONT_WEIGHTS)
+    seen_weights = set()
+    for face in faces:
+        weight = int(face["font-weight"])
+        seen_weights.add(weight)
+        assert face["font-style"] == "normal"
+        assert face["font-display"] == "swap"
+        src = face["src"]
+        assert src.startswith('url("../fonts/maple-mono/')
+        assert src.endswith('.woff2") format("woff2")')
+        assert "http" not in src and "//" not in src.replace("../", "")
+        filename = src.split('"')[1].rsplit("/", 1)[-1]
+        assert filename == _FONT_WEIGHTS[weight]
+        path = _FONT_DIR / filename
+        assert path.is_file(), path
+        # woff2 魔数 wOF2，防止塞进别的格式/空文件
+        assert path.read_bytes()[:4] == b"wOF2", filename
+        assert path.stat().st_size > 10 * 1024
+    assert seen_weights == set(_FONT_WEIGHTS)
+
+
+def test_maple_mono_license_shipped():
+    """OFL 1.1 许可证随字体一起放在目录里。"""
+    license_text = (_FONT_DIR / "OFL.txt").read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
+    assert "Maple Mono Project Authors" in license_text
+
+
+def test_app_font_mono_token_prefers_maple_mono():
+    """tokens.css 的等宽栈首选 Maple Mono，Bootstrap 变量映射到它。"""
+    tokens = (_STATIC / "css" / "tokens.css").read_text(encoding="utf-8")
+    assert "--app-font-mono:" in tokens
+    block = tokens.split("--app-font-mono:", 1)[1].split(";", 1)[0]
+    assert block.lstrip().startswith('"Maple Mono"')
+    assert "monospace" in block
+    theme = (_STATIC / "css" / "theme-base.css").read_text(encoding="utf-8")
+    assert "--bs-font-monospace: var(--app-font-mono);" in theme
