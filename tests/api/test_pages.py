@@ -333,6 +333,22 @@ class TestPagesGuestAndRedirects:
         assert r.status_code == 302
         assert "dashboard" in (r.headers.get("location") or "").lower()
 
+    def test_login_page_renders_when_auth_disabled(self):
+        """认证关闭时 /login 渲染登录页，不再 302 回仪表板（否则登出后闪回）。"""
+        app = FastAPI()
+        app.include_router(pages.router)
+        with patch.object(
+            pages,
+            "get_current_user_from_cookie",
+            return_value={"username": "admin", "auth_disabled": True},
+        ):
+            client = TestClient(app)
+            r = client.get("/login", follow_redirects=False)
+        assert r.status_code == 200
+        assert 'id="loginForm"' in r.text
+        assert 'id="username"' in r.text
+        assert 'id="password"' in r.text
+
     def test_trakt_auth_error_page_passes_query_params(self):
         app = FastAPI()
         app.include_router(pages.router)
