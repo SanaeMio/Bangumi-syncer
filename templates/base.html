@@ -16,15 +16,30 @@
             var sb=localStorage.getItem('app-sidebar');
             document.documentElement.setAttribute('data-sidebar',sb==='collapsed'?'collapsed':'expanded');
             // 站内跳转时侧栏不再重播入场动画，只有右侧内容重新入场
+            var cr=document.documentElement;
+            cr.classList.add('js-nav-slider');
             try{
                 if(sessionStorage.getItem('app-login-arriving')){
-                    document.documentElement.classList.add('js-login-arriving');
-                    document.documentElement.setAttribute('data-nav','quiet');
+                    cr.classList.add('js-login-arriving');
+                    cr.setAttribute('data-nav','quiet');
                     sessionStorage.removeItem('app-login-arriving');
                 } else if(sessionStorage.getItem('app-nav')) {
-                    document.documentElement.setAttribute('data-nav','quiet');
+                    cr.setAttribute('data-nav','quiet');
                 }
                 sessionStorage.setItem('app-nav','1');
+                // 侧栏跨页滑块：出发条目由 sidebar.js 在点击时写进 app-nav-slider-from。
+                // 首帧就挂上 js-nav-arriving，新选中项的底色由滑块接管，不会先闪一下；
+                // 读出来即清掉，刷新/后退不会错滑。
+                var fromRaw=sessionStorage.getItem('app-nav-slider-from');
+                if(fromRaw!==null){
+                    sessionStorage.removeItem('app-nav-slider-from');
+                    var fromIdx=parseInt(fromRaw,10);
+                    var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if(!isNaN(fromIdx)&&fromIdx>=0&&!calm){
+                        cr.classList.add('js-nav-arriving');
+                        cr.setAttribute('data-nav-from',String(fromIdx));
+                    }
+                }
             }catch(e){}
         })();
         </script>

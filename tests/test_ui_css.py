@@ -561,6 +561,47 @@ class TestDashboardContentFit:
         assert "function slotContains(" in js
         assert "slotContains(currentSlot, pointerCol, pointerY)" in js
 
+    def test_drag_reorders_cards_like_editing_home_screen(self):
+        """指针拖动：按可见卡片顺序流式重排（交换 / 自动补位），邻居要过渡。"""
+        js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
+        assert "function sortedPreview()" in js
+        assert "function dragClusters(base, gap)" in js
+        assert "function packOrder(clusters, gap, columns)" in js
+        assert "function applySortedDrag(index, gap)" in js
+        assert "function previewSortedDrag(m, gap)" in js
+        assert "function dropWithFlip(current)" in js
+        assert "var SLOT_HYSTERESIS = 12" in js
+        assert "var DROP_DURATION = 220" in js
+        assert "previewSortedDrag(mm, mm.gap)" in js
+        # 拖动中：只有被拖卡（is-dragging）关过渡，邻居走 CSS transition 滑到新槽位
+        css = _css("dashboard.css")
+        assert ".dashboard-grid.is-interacting .dashboard-grid__item," not in css
+        assert (
+            ".dashboard-grid__item.is-dragging,\n.dashboard-grid__item.is-resizing {"
+            in css
+        )
+        assert "transition: none" in _block(
+            css, ".dashboard-grid__item.is-dragging,\n.dashboard-grid__item.is-resizing"
+        )
+
+    def test_drop_flips_dragged_card_and_persists(self):
+        """松手：被拖卡 FLIP 滑落到渠位（不瞬跳），并落盘。"""
+        js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
+        drop = js[
+            js.index("function dropWithFlip(current)") : js.index(
+                "function onPointerDown("
+            )
+        ]
+        assert "is-dragging" in drop
+        assert "prefersReducedMotion" in drop
+        assert "persist()" in drop
+        assert "DROP_DURATION" in drop
+        up = js[
+            js.index("function onPointerUp()") : js.index("function onPointerDown(")
+        ]
+        assert "assignLayout(current.displayLayout)" in up
+        assert "dropWithFlip(current)" in up
+
 
 class TestRecordDetailCopy:
     """同步记录详情：步骤状态文案、说明去重与封面。"""
@@ -964,34 +1005,192 @@ class TestLoginPageDesignContract:
 
 
 class TestSidebarNavSlider:
-    """侧栏导航：选中态滑块从旧条目滑到新条目。"""
+    """侧栏导航：滑块跨页从上一项滑到当前项，折叠/展开时逐帧贴合。"""
 
-    def test_slider_pill_moves_between_items(self):
-        """切换页面时滑块从旧条目滑到新条目，且不再拦截跳转。"""
+    def test_slider_flies_from_previous_item_across_pages(self):
+        """点击侧栏导航时记住出发条目，新页面据此起飞，不拦原生跳转。"""
         js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
-        assert "function placeSlider(link, animate)" in js
-        assert "navSlider.style.transform =" in js
+        assert "function placeSlider(link)" in js
+        assert "navSlider.style.transform =" not in js
+        assert "el.style.transform =" in js
         assert "link.getBoundingClientRect()" in js
         assert "initNavSlider()" in js
-        # 出发项记在 sessionStorage，新页面据此把滑块滑过来
+        # 出发条目记在 sessionStorage，新页面首屏脚本读走后交给 sidebar.js
+        assert "sessionStorage" in js
         assert "app-nav-slider-from" in js
+        assert "function rememberOrigin(event)" in js
         assert "js-nav-arriving" in js
-        # 折叠/展开时宽度在过渡，滑块必须跟着每帧重新贴合
-        assert "new ResizeObserver" in js
+        assert "data-nav-from" in js
+        assert "is-nav-origin" in js
+        # 点击记录挂在 init() 里、委托给侧栏，不截断跳转
+        head, tail = js.split("function init()", 1)
+        assert "addEventListener('click', rememberOrigin)" in tail
         assert "preventDefault" not in js
+        assert (
+            "addEventListener('click'"
+            not in js.split("function initNavSlider", 1)[1].split("function init()", 1)[
+                0
+            ]
+        )
+        # 记录的必须是「当前选中项」的索引（出发位置），不是被点的那一项：
+        # 记成被点项的话，新页面的出发索引正好等于新 active，永远飞不起来
+        assert "var index = Array.prototype.indexOf.call(links, current);" in js
+        assert "Array.prototype.indexOf.call(links, link)" not in js
+        # Chromium 自动填充也会派发 click，不能把它当成用户要去的导航
+        assert "sourceCapabilities.autofill" in js
+        # 折叠/展开各层回调与 resize 变化时仍需重新贴合
+        assert "new ResizeObserver" in js
+        assert "startSidebarFollow()" in js
 
-    def test_slider_styles_take_over_active_gradient(self):
-        """JS 接管后选中项自身不再画渐变，脚本失败时仍保留旧样式。"""
+    def test_head_script_sets_slider_state_before_css(self):
+        """<head> 首屏脚本早于样式表就挂上 js-nav-slider，并按出发索引挂 arriving。"""
+        base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
+        head = base.split("</head>", 1)[0]
+        inline = head.split("<!-- 防闪烁：在渲染前设置主题 -->", 1)[1]
+        css_link = head.index("theme-base.css")
+        for needle in (
+            "js-nav-slider",
+            "app-nav-slider-from",
+            "js-nav-arriving",
+            "data-nav-from",
+            "prefers-reduced-motion: reduce",
+        ):
+            assert needle in inline
+        assert inline.index("js-nav-slider") < css_link
+        assert "removeItem('app-nav-slider-from')" in inline
+
+    def test_slider_transition_only_while_arriving(self):
+        """滑块基态无过渡，只有跨页到达那一下（html.js-nav-arriving）才开 transition。"""
         css = _css("theme-base.css")
         assert ".sidebar-nav__slider {" in css
-        assert "transition: transform 0.26s" in _block(css, ".sidebar-nav__slider")
-        assert "html.js-nav-slider .sidebar-nav .nav-link.active" in css
+        block = _block(css, ".sidebar-nav__slider")
+        assert "transition: none" in block
+        assert "transition: transform" not in block
+        assert "html.js-nav-arriving .sidebar-nav__slider {" in css
+        arriving = _block(css, "html.js-nav-arriving .sidebar-nav__slider")
+        assert "transition: transform" in arriving
+        assert "var(--app-ease-smooth)" in arriving
+        assert "is-nav-origin" in css
+        origin = _block(
+            css, "html.js-nav-arriving .sidebar-nav .nav-link.is-nav-origin"
+        )
+        assert "color: var(--app-text)" in origin
+        # JS 接管后选中项自身不再画渐变，脚本失败时仍保留旧样式
+        assert "html.js-nav-slider .sidebar-nav .nav-link.active {" in css
         assert "background: transparent" in _block(
             css, "html.js-nav-slider .sidebar-nav .nav-link.active"
         )
-        # 入场滑动期间标签颜色跟着滑块走
-        assert "html.js-nav-arriving .sidebar .nav-link.is-slider-origin" in css
-        assert "html.js-nav-arriving .sidebar .nav-link.active" in css
+
+    def test_sidebar_toggle_is_always_visible(self):
+        """收起按钮展开态就常驻可见可点，不再等 hover/focus 才露面。"""
+        css = _css("theme-base.css")
+        toggle = _block(css, ".sidebar-brand__toggle")
+        assert "opacity: 0;" not in toggle
+        assert re.search(r"opacity: 0\.\d+;", toggle)
+        assert "pointer-events: none" not in toggle
+        assert "pointer-events: auto" in toggle
+        assert "transform: translateY(-50%);" in toggle
+        # 压在主区与顶栏之上，不被盖住点不到
+        assert "z-index" in toggle
+        assert "z-index: 2;" in toggle
+        # 不再有「hover 才显示」的规则
+        assert ".sidebar-brand:hover .sidebar-brand__toggle" not in css
+        assert ".sidebar-brand:focus-within .sidebar-brand__toggle" not in css
+        collapsed = css.split(
+            'html[data-sidebar="collapsed"] .sidebar-brand__toggle {', 1
+        )[1].split("}", 1)[0]
+        assert "opacity: 0" not in collapsed.replace("opacity: 0.", "")
+        # 折叠态只剩一条 hover/focus 提亮规则，不再重复抄两遍
+        assert (
+            css.count(
+                'html[data-sidebar="collapsed"] .sidebar-brand__toggle:focus-visible'
+            )
+            == 1
+        )
+
+    def test_nav_link_color_has_no_transition(self):
+        """导航文字不淡入淡出：active/hover 立刻是最终色，hover 只给背景反馈。
+
+        选中态改成 T3 风「浅主题色 pill + 深字」：按钮那套 --app-on-primary
+        （主色实底上的深前景）不再用在侧栏，选中项文字走 --app-text。
+        """
+        css = _css("theme-base.css")
+        link = _block(css, ".sidebar .nav-link")
+        assert "transition: background-color" in link
+        assert " color" not in link.split("transition:", 1)[1]
+        assert "transition: color" not in link
+        hover = _block(css, ".sidebar .nav-link:hover")
+        assert "color:" not in re.sub(r"background-color:", "", hover)
+        assert "margin-left" not in hover
+        assert "transform" not in hover
+        active = _block(css, ".sidebar .nav-link.active,\n.sidebar .nav-link.active i")
+        assert "var(--app-text)" in active
+        assert "var(--app-on-primary)" not in active
+
+    def test_active_pill_uses_flat_theme_tint(self):
+        """侧栏选中 pill：实色浅主题色，无渐变、无彩色投影；选中项文字为深字。"""
+        css = _css("theme-base.css")
+        # 文件前部先有暗色覆盖块，亮色主规则用带前导换行的形式定位（_block 会命中第一个）
+        assert "\n.sidebar .nav-link.active {" in css
+        active = _block(css, "\n.sidebar .nav-link.active")
+        assert "background: var(--app-nav-active-bg)" in active
+        assert "--app-gradient-primary" not in active
+        assert "box-shadow: none" in active
+        assert "var(--app-on-primary)" not in active
+        slider = _block(css, ".sidebar-nav__slider")
+        assert "background: var(--app-nav-active-bg)" in slider
+        assert "--app-gradient-primary" not in slider
+        assert "box-shadow: none" in slider
+        # 暗色下不再给选中项压饱和度/亮度
+        assert (
+            "filter: saturate(0.96) brightness(0.97)"
+            not in css.split(
+                '[data-theme="dark"][data-color] .sidebar .nav-link.active {', 1
+            )[1].split("}", 1)[0]
+        )
+        # 暗色选中态覆盖只保留 filter: none，不再叠另一个色块
+        dark_active = css.split('[data-theme="dark"] .sidebar .nav-link.active {', 1)[
+            1
+        ].split("}", 1)[0]
+        assert "background" not in dark_active
+
+    def test_active_pill_is_a_theme_tint_of_the_sidebar(self):
+        """pill 底色 = 主题色混入侧栏浅面（两套模式同一个公式）。"""
+        css = _css("theme-base.css")
+        root = _block(css, ":root")
+        assert (
+            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 28%, "
+            "var(--app-bg-sidebar-start));" in root
+        )
+        # 侧栏本身是纯色浅面（不是 transparent），否则 pill 没有承托的底色
+        sidebar = _block(css, ".sidebar")
+        assert "background: var(--app-bg-sidebar-start)" in sidebar
+
+    def test_sidebar_entries_do_not_slide_during_fade(self):
+        """有滑块时侧栏菜单只淡入不上浮，否则选中项入场时比滑块低 12px、结束后回原位。"""
+        anim = _css("app-anim.css")
+        assert (
+            "html.js-nav-slider .sidebar .nav.flex-column>.nav-item>.nav-link" in anim
+        )
+        assert "animation-name: app-fade-in" in _block(
+            anim, "html.js-nav-slider .sidebar .nav.flex-column>.nav-item>.nav-link"
+        )
+
+    def test_sidebar_word_width_is_instant_outside_collapse(self):
+        """菜单文字宽度只在折叠/展开期间过渡；选中项的文字宽度始终即时，
+        否则滑块每帧追不上一枚还在缓动的宽度。"""
+        css = _css("theme-base.css")
+        base = _block(css, ".sidebar .nav-link__text")
+        assert "transition" not in base
+        assert "max-width: 12rem" in base
+        anim = _block(css, "html.is-sidebar-anim .sidebar .nav-link__text")
+        assert "transition: max-width 0.3s" in anim
+        assert "transition: none" in _block(
+            css,
+            "html.is-sidebar-anim .sidebar .nav-link.active .nav-link__text",
+        )
+        js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
+        assert "is-sidebar-anim" in js
 
     def test_stats_bump_does_not_flash_theme_color(self):
         """数字弹跳只改缩放，不改颜色；等宽数字避免滚动时抖动。"""
@@ -1170,3 +1369,83 @@ class TestPageCssScoping:
         detail = _css("records-detail.css")
         assert ".is-hidden {" not in detail
         assert "@keyframes app-records-row-in" not in detail
+
+
+class TestStatsCardCentering:
+    """统计卡任意宽高都居中：内容组居中 + 按卡片宽度（容器查询）分档缩放。"""
+
+    def test_card_body_centers_content_and_fills_height(self):
+        css = _css("components.css")
+        body = _block(css, ".stats-card > .card-body")
+        assert "display: flex" in body
+        assert "align-items: center" in body
+        assert "justify-content: center" in body
+        assert "height: 100%" in body
+        assert "min-width: 0" in body
+        assert "padding: var(--stats-pad) !important" in body
+
+    def test_content_group_is_centered_and_shrinkable(self):
+        css = _css("components.css")
+        group = _block(css, ".stats-card > .card-body > .d-flex")
+        assert "display: flex" in group
+        assert "align-items: center" in group
+        assert "justify-content: center" in group
+        assert "min-width: 0" in group
+        assert "gap: var(--stats-gap)" in group
+
+    def test_card_is_size_container_for_inline_queries(self):
+        css = _css("components.css")
+        card = _block(css, ".stats-card")
+        assert "container-type: inline-size" in card
+
+    def test_icon_and_fonts_read_size_variables(self):
+        css = _css("components.css")
+        icon = _block(
+            css, ".stats-card .stats-icon,\n.stats-card .stats-icon.bg-primary-soft"
+        )
+        assert "width: var(--stats-icon-size)" in icon
+        assert "height: var(--stats-icon-size)" in icon
+        assert "font-size: var(--stats-icon-font)" in icon
+        assert "flex: 0 0 auto" in icon
+        assert "font-size: var(--stats-value-font)" in _block(
+            css, ".stats-card .stats-value"
+        )
+        # 紧凑数字仍保留 break-all，长 token 数不撑破卡片
+        compact = _block(css, ".stats-card .stats-value--compact")
+        assert "font-size: var(--stats-value-compact-font)" in compact
+        assert "word-break: break-all" in compact
+
+    def test_container_queries_target_descendants_not_the_container(self):
+        """容器查询不能改容器自身；分档变量必须落在 .stats-card > .card-body 上。"""
+        css = _css("components.css")
+        assert "@container (max-width: 209.98px) {" in css
+        assert "@container (max-width: 159.98px) {" in css
+        assert "@container (min-width: 360px) {" in css
+        assert "@container (min-width: 560px) {" in css
+        for query in (
+            "@container (max-width: 209.98px) {",
+            "@container (min-width: 360px) {",
+            "@container (min-width: 560px) {",
+        ):
+            block = css.split(query, 1)[1].split("\n}\n", 1)[0]
+            assert ".stats-card > .card-body {" in block, query
+            assert ".stats-card {" not in block, query
+            assert "--stats-icon-size" in block, query
+            assert "--stats-value-font" in block, query
+        narrow = css.split("@container (max-width: 159.98px) {", 1)[1].split(
+            "\n}\n", 1
+        )[0]
+        assert "flex-direction: column" in narrow
+        assert "text-align: center" in narrow
+
+    def test_stats_card_keeps_tabular_nums(self):
+        base = _css("theme-base.css")
+        assert "font-variant-numeric: tabular-nums" in _block(base, ".stats-value")
+
+    def test_reduced_motion_still_disables_stats_transitions(self):
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".stats-card" in reduced
+        assert ".stats-icon" in reduced
+        assert "transform: none !important" in reduced

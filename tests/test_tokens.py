@@ -112,6 +112,7 @@ class TestTokenCompleteness:
         theme = _theme_css()
         for name in (
             "primary-ink",
+            "primary-icon",
             "on-primary",
             "state-hover",
             "state-focus",
@@ -121,6 +122,7 @@ class TestTokenCompleteness:
             "border-focus",
         ):
             assert f"--app-{name}:" in theme, name
+        assert "--app-primary-icon:" in _tokens_css()
 
 
 class TestWcagContrast:
@@ -159,6 +161,89 @@ class TestWcagContrast:
                 g["mode"],
                 "canvas",
                 canvas,
+            )
+
+    def test_primary_icon_reaches_graphic_threshold(self):
+        """14 组 primary-icon（纯图形/图标，不承担正文）对卡片底与画布均 ≥ 3:1。"""
+        sys.path.insert(0, str(_REPO))
+        from tools.wcag_contrast import _canvas, collect_groups, contrast
+
+        for g in collect_groups():
+            icon = g["--app-primary-icon"]
+            card = g["--app-bg-card"]
+            canvas = _canvas(g)
+            assert contrast(icon, card) >= 3.0, (g["theme"], g["mode"], "card", card)
+            assert contrast(icon, canvas) >= 3.0, (
+                g["theme"],
+                g["mode"],
+                "canvas",
+                canvas,
+            )
+
+    def test_text_levels_reach_aa(self):
+        """亮/暗两级文字（text / dim / muted）对所在画布与卡片底均 ≥ 4.5:1。"""
+        sys.path.insert(0, str(_REPO))
+        from tools.wcag_contrast import AA, _canvas, collect_groups, contrast
+
+        for g in collect_groups():
+            card = g["--app-bg-card"]
+            canvas = _canvas(g)
+            for key in ("--app-text", "--app-text-dim", "--app-text-muted"):
+                assert contrast(g[key], card) >= AA, (
+                    g["theme"],
+                    g["mode"],
+                    key,
+                    "card",
+                )
+                assert contrast(g[key], canvas) >= AA, (
+                    g["theme"],
+                    g["mode"],
+                    key,
+                    "canvas",
+                )
+
+    def test_sidebar_and_active_pill_reach_aa(self):
+        """侧栏选中态是浅 pill + 深字：选中文字对 pill 底、侧栏普通文字对侧栏底均 ≥ 4.5:1。
+
+        7 套主题 × 明暗共 14 组。pill 底色 = `--app-nav-active-bg`
+        （color-mix(in srgb, var(--app-primary) 28%, var(--app-bg-sidebar-start))），
+        侧栏底 = `--app-bg-sidebar-start`；两者由 tools/wcag_contrast.py 解成 hex 后算对比度。
+        后续改 pill 比例或侧栏底色时，这两条会先红。
+        """
+        sys.path.insert(0, str(_REPO))
+        from tools.wcag_contrast import (
+            AA,
+            _active_pill,
+            _sidebar,
+            collect_groups,
+            contrast,
+        )
+
+        for g in collect_groups():
+            text = g["--app-text"]
+            muted = g["--app-text-muted"]
+            sidebar = _sidebar(g)
+            pill = _active_pill(g)
+            assert contrast(text, pill) >= AA, (
+                g["theme"],
+                g["mode"],
+                "active pill",
+                pill,
+                round(contrast(text, pill), 3),
+            )
+            assert contrast(text, sidebar) >= AA, (
+                g["theme"],
+                g["mode"],
+                "sidebar text",
+                sidebar,
+                round(contrast(text, sidebar), 3),
+            )
+            assert contrast(muted, sidebar) >= AA, (
+                g["theme"],
+                g["mode"],
+                "sidebar muted",
+                sidebar,
+                round(contrast(muted, sidebar), 3),
             )
 
 
