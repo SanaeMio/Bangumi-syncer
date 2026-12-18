@@ -4,15 +4,40 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from ..core.app_version import get_display_version
 from ..core.config import config_manager
+from ..core.dashboard_registry import (
+    dashboard_layout,
+    layout_height,
+)
 from ..core.public_url import get_public_base_path, redirect_public
 from ..core.web_templates import get_templates
 from ..utils.bgm_image_url import build_poster_cache_namespace
 from .deps import get_current_user_from_cookie
+
+_TRAKT_SECRET_PARAM_RE = re.compile(
+    r"(?i)\b(access_token|refresh_token|token|secret|code|state)\s*[=:]\s*[^\s&]+"
+)
+
+
+def _mask_trakt_secrets(text: str) -> str:
+    """脱敏：把回调错误里可能夹带的 token / code / state 值替换为 ***。"""
+    return _TRAKT_SECRET_PARAM_RE.sub(lambda m: f"{m.group(1)}=***", text)
+
+
+def _trakt_failure_hint(message: str) -> str:
+    """把 Trakt 回调错误转成用户可理解的一句话，技术细节留到折叠区。"""
+    lower = message.lower()
+    if "取消" in message or "denied" in lower:
+        return "你取消了 Trakt 授权，账号尚未连接。可返回配置页重新发起授权。"
+    if "过期" in message or "失效" in message or "state" in lower:
+        return "授权请求已过期或已失效，账号尚未连接。可返回配置页重新发起授权。"
+    return "授权没有完成，可能是网络中断或 Trakt 未返回有效结果。可返回配置页重新发起授权。"
 
 
 def _login_redirect(request: Request):
@@ -24,6 +49,15 @@ def _login_redirect(request: Request):
     if not path or path == "/login":
         path = "/dashboard"
     return redirect_public(f"/login?next={path}")
+
+
+def _llm_cards_enabled() -> bool:
+    """LLM 相关卡片是否已有调用数据可展示
+
+    口径与 llm_match_scheduler 一致：未配置 LLM api_key 时不会有任何调用记录，
+    首页的 LLM 卡片默认保持隐藏（用户仍可在「自定义」里打开）。
+    """
+    return bool(config_manager.get_llm_config().get("api_key"))
 
 
 templates = get_templates()
@@ -45,12 +79,16 @@ async def dashboard(request: Request):
     if not user:
         return _login_redirect(request)
 
+    cards_layout = dashboard_layout()
     return templates.TemplateResponse(
         request,
         "dashboard.html",
         {
             "user": user,
             "app_display_version": get_display_version(),
+            "dashboard_layout": cards_layout,
+            "dashboard_grid_height": layout_height(cards_layout),
+            "dashboard_llm_available": _llm_cards_enabled(),
             "poster_cache_ns": build_poster_cache_namespace(
                 config_manager.get("dev", "bgm_api_proxy", fallback=""),
                 config_manager.get("dev", "bgm_image_proxy", fallback=""),
@@ -62,9 +100,10 @@ async def dashboard(request: Request):
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request) -> HTMLResponse:
     """登录页面"""
-    # 如果已经登录，直接跳转到主页
+    # 只有真实登录用户才回仪表板：认证关闭时 get_current_user_from_cookie 恒返回
+    # auth_disabled 的伪用户，若也重定向会让 /login 永远看不到、登出后立即闪回
     user = get_current_user_from_cookie(request)
-    if user:
+    if user and not user.get("auth_disabled"):
         return redirect_public("/dashboard")
 
     return templates.TemplateResponse(request, "login.html")
@@ -206,5 +245,10 @@ async def trakt_auth_error_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         "trakt/auth_error.html",
-        {"status": status, "message": message},
+        {
+            "status": status,
+            "message": message,
+            "hint": _trakt_failure_hint(message),
+            "tech_message": _mask_trakt_secrets(message),
+        },
     )

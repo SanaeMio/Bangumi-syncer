@@ -12,6 +12,7 @@
 """
 
 import re
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -255,7 +256,9 @@ def test_summary_user_field_has_no_tooltip():
     text, _, _ = _fetch_config_html()
     # 切片为"用户名 label 起始"到"用户名 input id"之间的段落（用户名字段无图标）。
     seg = _slice_between(
-        text, '<label class="form-label">用户名', 'id="summary-job-user"'
+        text,
+        '<label for="summary-job-user" class="form-label">用户名',
+        'id="summary-job-user"',
     )
     assert 'data-bs-toggle="tooltip"' not in seg, "用户名字段不应新增悬浮注释图标"
 
@@ -268,6 +271,11 @@ def test_summary_user_field_has_no_tooltip():
 def test_trigger_summary_job_handles_skipped_status():
     """triggerSummaryJob 应处理 skipped 状态，展示"任务正在执行中"提示且不用 danger。"""
     text, _, _ = _fetch_config_html()
+    # triggerSummaryJob 已外链到 static/js/config/summary.js
+    summary_js = (
+        Path(__file__).resolve().parents[2] / "static/js/config/summary.js"
+    ).read_text(encoding="utf-8")
+    text = text + summary_js
     signature = "async function triggerSummaryJob(name)"
     start = text.index(signature)
     # 到下一个顶层函数定义之前（跳过函数自身的定义行）。

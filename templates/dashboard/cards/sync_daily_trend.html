@@ -1,0 +1,9 @@
+{% from "_macros/ui.html" import card_header %}
+<div class="card flex-grow-1">
+    {{ card_header('graph-up', '最近7天趋势') }}
+    <div class="card-body p-4 d-flex flex-column flex-grow-1">
+        <div class="chart-area w-100">
+            <canvas id="dailyChart"></canvas>
+        </div>
+    </div>
+</div>

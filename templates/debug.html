@@ -1,243 +1,425 @@
 {% extends "base.html" %}
 {% block title %}调试工具 - Bangumi Syncer{% endblock %}
 {% block page_title %}调试工具{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/debug.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block content %}
-    <!-- 番剧测试：匹配与同步共用同一套参数 -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card mb-4">
-                <div class="card-header py-3">
-                    <div class="d-flex align-items-center flex-wrap gap-1">
-                        <i class="bi bi-film me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">番剧测试</h6>
+    <div class="debug-page">
+        <p class="debug-intro">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            本页用于自查匹配、同步与网络连通性。标注<strong>只读</strong>的工具不会写入任何数据；标注<strong>会写入</strong>的操作会真正同步并写入同步记录，执行前都会先确认目标。
+        </p>
+        <nav class="debug-nav" aria-label="调试工具分区">
+            <a class="debug-nav__link"
+               href="#debug-section-bangumi"
+               data-debug-nav="bangumi">
+                <i class="bi bi-film me-1" aria-hidden="true"></i>番剧测试
+            </a>
+            <a class="debug-nav__link"
+               href="#debug-section-feiniu"
+               data-debug-nav="feiniu">
+                <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>飞牛
+            </a>
+            <a class="debug-nav__link"
+               href="#debug-section-fongmi"
+               data-debug-nav="fongmi">
+                <i class="bi bi-tv me-1" aria-hidden="true"></i>fongmi
+            </a>
+            <a class="debug-nav__link"
+               href="#debug-section-network"
+               data-debug-nav="network">
+                <i class="bi bi-wifi me-1" aria-hidden="true"></i>网络诊断
+            </a>
+        </nav>
+        <div class="debug-sections">
+            <!-- 1. 番剧测试：匹配（只读）与同步（写入）共用同一套参数 -->
+            <section class="card debug-section mb-4"
+                     id="debug-section-bangumi"
+                     data-debug-section>
+                <div class="card-header py-3 debug-section__header">
+                    <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1">
+                        <i class="bi bi-film me-1 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title debug-section__title">
+                            <button type="button"
+                                    class="debug-section__toggle"
+                                    id="debug-toggle-bangumi"
+                                    aria-expanded="true"
+                                    aria-controls="debug-section-bangumi-body">
+                                <span>番剧测试</span>
+                                <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
+                            </button>
+                        </h5>
+                        <span class="debug-scopes">
+                            <span class="badge rounded-pill debug-scope debug-scope--read">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>匹配只读
+                            </span>
+                            <span class="badge rounded-pill debug-scope debug-scope--write">
+                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>同步会写入
+                            </span>
+                        </span>
                     </div>
                 </div>
-                <div class="card-body">
-                    <form id="bangumi-test-form">
+                <div class="debug-section__body" id="debug-section-bangumi-body">
+                    <div class="card-body">
+                        <form id="bangumi-test-form">
+                            <div class="debug-step">
+                                <span class="debug-step__num">1</span>输入测试参数
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label for="bangumi-test-media-type" class="form-label fw-semibold">
+                                        <i class="bi bi-badge-hd me-1 text-warning" aria-hidden="true"></i>媒体类型
+                                    </label>
+                                    <select class="form-select" id="bangumi-test-media-type">
+                                        <option value="episode" selected>剧集</option>
+                                        <option value="movie">电影</option>
+                                        <option value="ova">OVA</option>
+                                        <option value="oad">OAD</option>
+                                        <option value="real_action">三次元</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="bangumi-test-title" class="form-label fw-semibold">
+                                        <i class="bi bi-film me-1 text-warning" aria-hidden="true"></i>标题
+                                    </label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="bangumi-test-title"
+                                           placeholder="番剧或剧场版名称"
+                                           required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bangumi-test-ori-title" class="form-label fw-semibold">
+                                        <i class="bi bi-tag me-1 text-warning" aria-hidden="true"></i>原始标题
+                                        <small class="text-muted fw-normal">(可选)</small>
+                                    </label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="bangumi-test-ori-title"
+                                           placeholder="日文/罗马音标题">
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="bangumi-test-season" class="form-label fw-semibold">
+                                        <i class="bi bi-calendar3 me-1 text-warning" aria-hidden="true"></i>季度
+                                    </label>
+                                    <input type="number"
+                                           class="form-control"
+                                           id="bangumi-test-season"
+                                           value="1"
+                                           min="1"
+                                           max="20"
+                                           required>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="bangumi-test-episode" class="form-label fw-semibold">
+                                        <i class="bi bi-collection-play me-1 text-warning" aria-hidden="true"></i>集数
+                                    </label>
+                                    <input type="number"
+                                           class="form-control"
+                                           id="bangumi-test-episode"
+                                           value="1"
+                                           min="1"
+                                           max="1000"
+                                           required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bangumi-test-release-date" class="form-label fw-semibold">
+                                        <i class="bi bi-calendar-event me-1 text-warning" aria-hidden="true"></i>发布日期
+                                        <small class="text-muted fw-normal">(可选)</small>
+                                    </label>
+                                    <input type="date"
+                                           class="form-control"
+                                           id="bangumi-test-release-date"
+                                           placeholder="YYYY-MM-DD">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="bangumi-test-user" class="form-label fw-semibold">
+                                        <i class="bi bi-person me-1 text-warning" aria-hidden="true"></i>用户名
+                                    </label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="bangumi-test-user"
+                                           placeholder="媒体服务器用户名">
+                                </div>
+                            </div>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">2</span>执行测试
+                            </div>
+                            <div class="debug-actions">
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-outline-primary px-3"
+                                            id="test-match-btn"
+                                            onclick="testMatch()">
+                                        <i class="bi bi-search me-2" aria-hidden="true"></i>匹配测试
+                                    </button>
+                                    <div class="debug-action__meta">
+                                        <span class="badge rounded-pill debug-scope debug-scope--read">
+                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
+                                        </span>
+                                        <span class="debug-action__hint">仅查询匹配过程，不写入同步记录，也不发送通知。</span>
+                                    </div>
+                                </div>
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-primary px-3"
+                                            id="test-sync-btn"
+                                            onclick="testSync()">
+                                        <i class="bi bi-play-circle me-2" aria-hidden="true"></i>同步测试
+                                    </button>
+                                    <div class="debug-action__meta">
+                                        <span class="badge rounded-pill debug-scope debug-scope--write">
+                                            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
+                                        </span>
+                                        <span class="debug-action__hint">真正同步到 Bangumi 并写入同步记录；执行前会确认目标。</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">3</span>查看结果
+                            </div>
+                            <div class="debug-progress mt-2"
+                                 id="bangumi-test-progress"
+                                 style="display: none"
+                                 role="status"
+                                 aria-live="polite">
+                                <div class="spinner-border spinner-border-sm me-2"
+                                     role="status"
+                                     aria-hidden="true">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                                <span id="bangumi-test-status">正在执行...</span>
+                            </div>
+                            <div class="mt-2 debug-result-area"
+                                 id="bangumi-test-result"
+                                 aria-live="polite">
+                                <p class="debug-idle mb-0">
+                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
+                                </p>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+            <!-- 2. 飞牛 -->
+            <section class="card debug-section mb-4"
+                     id="debug-section-feiniu"
+                     data-debug-section>
+                <div class="card-header py-3 debug-section__header">
+                    <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1">
+                        <i class="bi bi-hdd-network me-1 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title debug-section__title">
+                            <button type="button"
+                                    class="debug-section__toggle"
+                                    id="debug-toggle-feiniu"
+                                    aria-expanded="true"
+                                    aria-controls="debug-section-feiniu-body">
+                                <span>飞牛</span>
+                                <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
+                            </button>
+                        </h5>
+                        <span class="debug-scopes">
+                            <span class="badge rounded-pill debug-scope debug-scope--write">
+                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
+                            </span>
+                        </span>
+                    </div>
+                </div>
+                <div class="debug-section__body" id="debug-section-feiniu-body">
+                    <div class="card-body">
+                        <div class="debug-step">
+                            <span class="debug-step__num">1</span>输入飞牛用户
+                        </div>
                         <div class="row g-3">
-                            <div class="col-md-3">
-                                <label for="bangumi-test-media-type" class="form-label fw-semibold">
-                                    <i class="bi bi-badge-hd me-1 text-warning"></i>媒体类型
-                                </label>
-                                <select class="form-select" id="bangumi-test-media-type">
-                                    <option value="episode" selected>剧集</option>
-                                    <option value="movie">电影</option>
-                                    <option value="ova">OVA</option>
-                                    <option value="oad">OAD</option>
-                                    <option value="real_action">三次元</option>
-                                </select>
-                            </div>
-                            <div class="col-md-5">
-                                <label for="bangumi-test-title" class="form-label fw-semibold">
-                                    <i class="bi bi-film me-1 text-warning"></i>标题
-                                </label>
-                                <input type="text"
-                                       class="form-control"
-                                       id="bangumi-test-title"
-                                       placeholder="番剧或剧场版名称"
-                                       required>
-                            </div>
-                            <div class="col-md-4">
-                                <label for="bangumi-test-ori-title" class="form-label fw-semibold">
-                                    <i class="bi bi-tag me-1 text-warning"></i>原始标题 <small class="text-muted fw-normal">(可选)</small>
-                                </label>
-                                <input type="text"
-                                       class="form-control"
-                                       id="bangumi-test-ori-title"
-                                       placeholder="日文/罗马音标题">
-                            </div>
-                            <div class="col-6 col-md-2">
-                                <label for="bangumi-test-season" class="form-label fw-semibold">
-                                    <i class="bi bi-calendar3 me-1 text-warning"></i>季度
-                                </label>
-                                <input type="number"
-                                       class="form-control"
-                                       id="bangumi-test-season"
-                                       value="1"
-                                       min="1"
-                                       max="20"
-                                       required>
-                            </div>
-                            <div class="col-6 col-md-2">
-                                <label for="bangumi-test-episode" class="form-label fw-semibold">
-                                    <i class="bi bi-collection-play me-1 text-warning"></i>集数
-                                </label>
-                                <input type="number"
-                                       class="form-control"
-                                       id="bangumi-test-episode"
-                                       value="1"
-                                       min="1"
-                                       max="1000"
-                                       required>
-                            </div>
-                            <div class="col-md-4">
-                                <label for="bangumi-test-release-date" class="form-label fw-semibold">
-                                    <i class="bi bi-calendar-event me-1 text-warning"></i>发布日期 <small class="text-muted fw-normal">(可选)</small>
-                                </label>
-                                <input type="date"
-                                       class="form-control"
-                                       id="bangumi-test-release-date"
-                                       placeholder="YYYY-MM-DD">
-                            </div>
-                            <div class="col-md-4">
-                                <label for="bangumi-test-user" class="form-label fw-semibold">
-                                    <i class="bi bi-person me-1 text-warning"></i>用户名
-                                </label>
-                                <input type="text"
-                                       class="form-control"
-                                       id="bangumi-test-user"
-                                       placeholder="媒体服务器用户名">
-                            </div>
-                        </div>
-                        <div class="row mt-4">
                             <div class="col-12">
-                                <div class="d-flex flex-wrap align-items-center gap-3">
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <button type="button"
-                                                class="btn btn-primary px-3"
-                                                id="test-match-btn"
-                                                onclick="testMatch()">
-                                            <i class="bi bi-search me-2"></i>开始匹配测试
-                                        </button>
-                                        <button type="button"
-                                                class="btn btn-primary px-3"
-                                                id="test-sync-btn"
-                                                onclick="testSync()">
-                                            <i class="bi bi-play-circle me-2"></i>开始同步测试
-                                        </button>
-                                    </div>
-                                    <div class="form-text mb-0">
-                                        <strong>匹配测试</strong>：仅执行匹配，不触发实际同步与通知。
-                                        <br>
-                                        <strong>同步测试</strong>：执行完整同步流程并写入同步记录。
-                                    </div>
-                                </div>
-                                <div class="mt-3" id="bangumi-test-progress" style="display: none;">
-                                    <div class="d-flex align-items-center">
-                                        <div class="spinner-border spinner-border-sm me-2" role="status">
-                                            <span class="visually-hidden">Loading...</span>
-                                        </div>
-                                        <span id="bangumi-test-status">正在执行...</span>
-                                    </div>
-                                </div>
-                                <div class="mt-3" id="bangumi-test-result" style="display: none;"></div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 飞牛 / fongmi 同步测试 -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-lg-6">
-            <div class="card h-100 mb-0">
-                <div class="card-header py-3">
-                    <div class="d-flex align-items-center">
-                        <i class="bi bi-hdd-network me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">飞牛同步测试</h6>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label for="feiniu-debug-user" class="form-label fw-semibold">飞牛用户 guid（可选）</label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="feiniu-debug-user"
-                                   placeholder="留空则使用配置中的 飞牛用户 guid">
-                        </div>
-                        <div class="col-12">
-                            <button type="button"
-                                    class="btn btn-primary w-100"
-                                    id="feiniu-manual-sync-btn"
-                                    onclick="triggerFeiniuManualSync()">
-                                <i class="bi bi-arrow-repeat me-1"></i>立即触发飞牛同步
-                            </button>
-                        </div>
-                    </div>
-                    <div id="feiniu-sync-test-result" class="mt-3" style="display: none;"></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6">
-            <div class="card h-100 mb-0">
-                <div class="card-header py-3">
-                    <div class="d-flex align-items-center">
-                        <i class="bi bi-tv me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">fongmi 同步测试</h6>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">说明</label>
-                            <div class="form-text">
-                                点击下方按钮将搜寻所有配置的 fongmi 设备并拉取当前 <code>/media</code> 状态，
-                                <strong>不管观看进度如何</strong>，用于验证设备发现、API 拉取、集数解析是否正常。
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            <button type="button"
-                                    class="btn btn-primary w-100"
-                                    id="fongmi-debug-scan-btn"
-                                    onclick="triggerFongmiDebugScan()">
-                                <i class="bi bi-search me-1"></i>搜寻设备并拉取状态
-                            </button>
-                        </div>
-                    </div>
-                    <div id="fongmi-scan-result" class="mt-3" style="display: none;"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 网络诊断工具 -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card mb-4">
-                <div class="card-header py-3">
-                    <div class="d-flex align-items-center">
-                        <i class="bi bi-wifi me-2 card-header-icon"></i>
-                        <h6 class="m-0 fw-semibold card-header-title">网络诊断工具</h6>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <!-- Bangumi网络诊断 -->
-                    <div class="card app-subcard mb-4">
-                        <div class="card-header py-2">
-                            <h6 class="mb-0 fw-semibold">
-                                <i class="bi bi-search me-2 text-info"></i>Bangumi API诊断
-                            </h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="mb-3">
-                                <label for="bangumi-url" class="form-label fw-semibold">API地址</label>
+                                <label for="feiniu-debug-user" class="form-label fw-semibold">飞牛用户 guid（可选）</label>
                                 <input type="text"
                                        class="form-control"
-                                       id="bangumi-url"
-                                       value="https://api.bgm.tv"
-                                       readonly>
+                                       id="feiniu-debug-user"
+                                       placeholder="留空则使用配置中的飞牛用户 guid">
+                                <div class="form-text">留空时按配置里的飞牛账号执行；填写后只处理该 guid 对应的用户。</div>
                             </div>
-                            <button type="button"
-                                    class="btn btn-primary"
-                                    onclick="diagnoseBangumiNetwork()"
-                                    id="diagnose-bangumi-btn">
-                                <i class="bi bi-search me-1"></i>开始诊断
-                            </button>
-                            <div id="bangumi-diagnosis-result" class="mt-3" style="display: none;">
-                                <!-- 诊断结果将显示在这里 -->
+                        </div>
+                        <div class="debug-step mt-4">
+                            <span class="debug-step__num">2</span>执行同步
+                        </div>
+                        <div class="debug-actions">
+                            <div class="debug-action">
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        id="feiniu-manual-sync-btn"
+                                        onclick="triggerFeiniuManualSync()">
+                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>立即触发飞牛同步
+                                </button>
+                                <div class="debug-action__meta">
+                                    <span class="badge rounded-pill debug-scope debug-scope--write">
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
+                                    </span>
+                                    <span class="debug-action__hint">会真正扫描飞牛观看记录、写入同步记录并更新 Bangumi 观看进度；执行前会确认目标用户。</span>
+                                </div>
                             </div>
+                        </div>
+                        <div class="debug-step mt-4">
+                            <span class="debug-step__num">3</span>查看结果
+                        </div>
+                        <div class="mt-2 debug-result-area"
+                             id="feiniu-sync-test-result"
+                             aria-live="polite">
+                            <p class="debug-idle mb-0">
+                                <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
+                            </p>
                         </div>
                     </div>
-                    <!-- 自定义主机连通性测试 -->
-                    <div class="card app-subcard">
-                        <div class="card-header py-2">
-                            <h6 class="mb-0 fw-semibold">
-                                <i class="bi bi-hdd-network me-2 text-success"></i>主机连通性测试
-                            </h6>
+                </div>
+            </section>
+            <!-- 3. fongmi：扫描只读；单设备同步会写入 -->
+            <section class="card debug-section mb-4"
+                     id="debug-section-fongmi"
+                     data-debug-section>
+                <div class="card-header py-3 debug-section__header">
+                    <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1">
+                        <i class="bi bi-tv me-1 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title debug-section__title">
+                            <button type="button"
+                                    class="debug-section__toggle"
+                                    id="debug-toggle-fongmi"
+                                    aria-expanded="true"
+                                    aria-controls="debug-section-fongmi-body">
+                                <span>fongmi</span>
+                                <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
+                            </button>
+                        </h5>
+                        <span class="debug-scopes">
+                            <span class="badge rounded-pill debug-scope debug-scope--read">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>扫描只读
+                            </span>
+                            <span class="badge rounded-pill debug-scope debug-scope--write">
+                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>单设备同步会写入
+                            </span>
+                        </span>
+                    </div>
+                </div>
+                <div class="debug-section__body" id="debug-section-fongmi-body">
+                    <div class="card-body">
+                        <div class="debug-step">
+                            <span class="debug-step__num">1</span>扫描设备
                         </div>
-                        <div class="card-body">
-                            <div class="row g-3 align-items-end mb-3">
+                        <p class="debug-tool-desc">
+                            搜寻所有配置的 fongmi 设备并拉取当前 <code>/media</code> 状态，
+                            <strong>不管观看进度如何</strong>，用于验证设备发现、API 拉取、集数解析是否正常。
+                        </p>
+                        <div class="debug-actions">
+                            <div class="debug-action">
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        id="fongmi-debug-scan-btn"
+                                        onclick="triggerFongmiDebugScan()">
+                                    <i class="bi bi-search me-1" aria-hidden="true"></i>搜寻设备并拉取状态
+                                </button>
+                                <div class="debug-action__meta">
+                                    <span class="badge rounded-pill debug-scope debug-scope--read">
+                                        <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
+                                    </span>
+                                    <span class="debug-action__hint">只读取设备当前播放状态，不同步、不写入同步记录。</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="debug-step mt-4">
+                            <span class="debug-step__num">2</span>查看设备与结果
+                        </div>
+                        <div class="mt-2 debug-result-area"
+                             id="fongmi-scan-result"
+                             aria-live="polite">
+                            <p class="debug-idle mb-0">
+                                <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未扫描，设备列表与结果会显示在这里。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- 4. 网络诊断：只读探测 -->
+            <section class="card debug-section mb-4"
+                     id="debug-section-network"
+                     data-debug-section>
+                <div class="card-header py-3 debug-section__header">
+                    <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1">
+                        <i class="bi bi-wifi me-1 card-header-icon" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold card-header-title debug-section__title">
+                            <button type="button"
+                                    class="debug-section__toggle"
+                                    id="debug-toggle-network"
+                                    aria-expanded="true"
+                                    aria-controls="debug-section-network-body">
+                                <span>网络诊断</span>
+                                <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
+                            </button>
+                        </h5>
+                        <span class="debug-scopes">
+                            <span class="badge rounded-pill debug-scope debug-scope--read">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
+                            </span>
+                        </span>
+                    </div>
+                </div>
+                <div class="debug-section__body" id="debug-section-network-body">
+                    <div class="card-body">
+                        <!-- Bangumi API 诊断 -->
+                        <div class="debug-tool" id="debug-tool-diagnose">
+                            <h6 class="debug-tool__title">
+                                <i class="bi bi-search me-2 text-info" aria-hidden="true"></i>Bangumi API 诊断
+                            </h6>
+                            <div class="debug-step">
+                                <span class="debug-step__num">1</span>输入目标地址
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-8">
+                                    <label for="bangumi-url" class="form-label fw-semibold">API 地址</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="bangumi-url"
+                                           value="https://api.bgm.tv"
+                                           readonly>
+                                    <div class="form-text">固定为配置的 Bangumi API 地址；若配置了 API 代理，诊断会改测代理地址。</div>
+                                </div>
+                            </div>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">2</span>开始诊断
+                            </div>
+                            <div class="debug-actions">
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            onclick="diagnoseBangumiNetwork()"
+                                            id="diagnose-bangumi-btn">
+                                        <i class="bi bi-search me-1" aria-hidden="true"></i>开始诊断
+                                    </button>
+                                    <div class="debug-action__meta">
+                                        <span class="badge rounded-pill debug-scope debug-scope--read">
+                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
+                                        </span>
+                                        <span class="debug-action__hint">仅做 DNS / TCP / HTTP 探测，不会改动配置或触发同步。</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">3</span>查看结果
+                            </div>
+                            <div class="mt-2 debug-result-area"
+                                 id="bangumi-diagnosis-result"
+                                 aria-live="polite">
+                                <p class="debug-idle mb-0">
+                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未诊断，结论与各步骤细节会显示在这里。
+                                </p>
+                            </div>
+                        </div>
+                        <!-- 自定义主机连通性测试 -->
+                        <div class="debug-tool debug-tool--divided" id="debug-tool-host">
+                            <h6 class="debug-tool__title">
+                                <i class="bi bi-hdd-network me-2 text-success" aria-hidden="true"></i>主机连通性测试
+                            </h6>
+                            <div class="debug-step">
+                                <span class="debug-step__num">1</span>输入主机与端口
+                            </div>
+                            <div class="row g-3 align-items-end">
                                 <div class="col-md-5">
                                     <label for="test-host" class="form-label fw-semibold">主机地址</label>
                                     <input type="text"
@@ -246,7 +428,7 @@
                                            placeholder="如：192.168.1.100"
                                            value="">
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-6 col-md-3">
                                     <label for="test-port" class="form-label fw-semibold">端口</label>
                                     <input type="number"
                                            class="form-control"
@@ -255,7 +437,7 @@
                                            min="1"
                                            max="65535">
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-6 col-md-2">
                                     <label for="test-timeout" class="form-label fw-semibold">超时(秒)</label>
                                     <input type="number"
                                            class="form-control"
@@ -267,1168 +449,49 @@
                                 <div class="col-md-2">
                                     <div class="d-grid">
                                         <button type="button"
-                                                class="btn btn-primary"
-                                                onclick="testHostConnectivity()"
-                                                id="test-host-btn">
-                                            <i class="bi bi-play-circle me-1"></i>测试
+                                                class="btn btn-outline-secondary"
+                                                onclick="autoFillHostAddress()"
+                                                aria-label="自动填充常用主机地址"
+                                                title="自动填充常用主机地址">
+                                            <i class="bi bi-magic me-1" aria-hidden="true"></i>常用地址
                                         </button>
                                     </div>
                                 </div>
                             </div>
-                            <div class="d-flex gap-2">
-                                <button type="button"
-                                        class="btn btn-outline-secondary btn-sm"
-                                        onclick="autoFillHostAddress()"
-                                        title="自动填充常用主机地址">
-                                    <i class="bi bi-magic"></i>
-                                </button>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">2</span>测试连通性
                             </div>
-                            <div id="host-test-result" class="mt-3" style="display: none;">
-                                <!-- 测试结果将显示在这里 -->
+                            <div class="debug-actions">
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            onclick="testHostConnectivity()"
+                                            id="test-host-btn">
+                                        <i class="bi bi-play-circle me-1" aria-hidden="true"></i>测试
+                                    </button>
+                                    <div class="debug-action__meta">
+                                        <span class="badge rounded-pill debug-scope debug-scope--read">
+                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
+                                        </span>
+                                        <span class="debug-action__hint">仅做 TCP / ping 探测，不会改动配置。</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="debug-step mt-4">
+                                <span class="debug-step__num">3</span>查看结果
+                            </div>
+                            <div class="mt-2 debug-result-area"
+                                 id="host-test-result"
+                                 aria-live="polite">
+                                <p class="debug-idle mb-0">
+                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未测试，连通性结论会显示在这里。
+                                </p>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
         </div>
     </div>
-    <script>
-// ===== 番剧测试（匹配 / 同步共用表单） =====
-const BANGUMI_TEST_MATCH_BTN_HTML = '<i class="bi bi-search me-2"></i>匹配测试';
-const BANGUMI_TEST_SYNC_BTN_HTML = '<i class="bi bi-play-circle me-2"></i>同步测试';
-
-function getBangumiTestFormData() {
-    const title = document.getElementById('bangumi-test-title').value.trim();
-    const oriTitle = document.getElementById('bangumi-test-ori-title').value.trim();
-    const mediaType = (document.getElementById('bangumi-test-media-type') || { value: 'episode' }).value || 'episode';
-    const season = parseInt(document.getElementById('bangumi-test-season').value, 10) || 1;
-    const episode = parseInt(document.getElementById('bangumi-test-episode').value, 10) || 1;
-    const releaseDate = document.getElementById('bangumi-test-release-date').value;
-    const user = document.getElementById('bangumi-test-user').value.trim() || 'test_user';
-
-    return { title, oriTitle, mediaType, season, episode, releaseDate, user };
-}
-
-function setBangumiTestBusy(busy, activeBtn, busyLabel) {
-    const matchBtn = document.getElementById('test-match-btn');
-    const syncBtn = document.getElementById('test-sync-btn');
-    const progressDiv = document.getElementById('bangumi-test-progress');
-    const resultDiv = document.getElementById('bangumi-test-result');
-    const statusSpan = document.getElementById('bangumi-test-status');
-
-    matchBtn.disabled = busy;
-    syncBtn.disabled = busy;
-
-    if (busy) {
-        activeBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status"></span>${busyLabel}`;
-        progressDiv.style.display = 'block';
-        resultDiv.style.display = 'none';
-    } else {
-        matchBtn.innerHTML = BANGUMI_TEST_MATCH_BTN_HTML;
-        syncBtn.innerHTML = BANGUMI_TEST_SYNC_BTN_HTML;
-        progressDiv.style.display = 'none';
-    }
-
-    return { progressDiv, resultDiv, statusSpan };
-}
-
-async function testMatch() {
-    const btn = document.getElementById('test-match-btn');
-    const { title, oriTitle, mediaType, season, episode, releaseDate, user } = getBangumiTestFormData();
-
-    if (!title) {
-        showAlert('请填写标题', 'warning', 3000);
-        return;
-    }
-
-    const { resultDiv, statusSpan } = setBangumiTestBusy(true, btn, '匹配中...');
-
-    try {
-        statusSpan.textContent = `正在匹配: ${title} S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}`;
-
-        const response = await apiFetch('/api/test-match', {
-            method: 'POST',
-            returnResponse: true,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                title: title,
-                ori_title: oriTitle || null,
-                season: season,
-                episode: episode,
-                release_date: releaseDate,
-                user_name: user,
-                media_type: mediaType
-            })
-        });
-
-        const result = await response.json();
-        resultDiv.style.display = 'block';
-
-        if (response.ok && result.status === 'success') {
-            resultDiv.innerHTML = renderMatchTraceResult(result.data, title, season, episode);
-        } else {
-            const detail = result.detail || result.message || '请求失败';
-            resultDiv.innerHTML = `
-                <div class="alert alert-danger mb-0">
-                    <i class="bi bi-x-circle me-2"></i><strong>匹配测试失败</strong><br>
-                    <span class="small">${detail}</span>
-                </div>`;
-        }
-    } catch (error) {
-        console.error('匹配测试失败:', error);
-        resultDiv.style.display = 'block';
-        resultDiv.innerHTML = `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-x-circle me-2"></i><strong>网络错误</strong><br>
-                <span class="small">${error.message || String(error)}</span>
-            </div>`;
-    } finally {
-        setBangumiTestBusy(false, btn, '');
-    }
-}
-
-function renderMatchTraceResult(data, title, season, episode) {
-    const trace = data.trace || {};
-    const subjectId = data.subject_id;
-    const steps = trace.steps || [];
-    const method = trace.final_match_method || (subjectId ? 'unknown' : 'failed');
-
-    const methodBadge = {
-        'custom_mapping': '<span class="badge bg-primary">自定义映射</span>',
-        'bangumi_data': '<span class="badge bg-success">bangumi-data</span>',
-        'api_search': '<span class="badge bg-info">API 搜索</span>',
-        'failed': '<span class="badge bg-danger">未命中</span>',
-        'unknown': '<span class="badge bg-secondary">未知</span>'
-    }[method] || `<span class="badge bg-secondary">${method}</span>`;
-
-    const isSuccess = !!subjectId;
-    const alertClass = isSuccess ? 'success' : 'warning';
-    const alertIcon = isSuccess ? 'check-circle' : 'exclamation-triangle';
-
-    let html = `
-        <div class="alert alert-${alertClass}">
-            <div class="d-flex align-items-start">
-                <i class="bi bi-${alertIcon}-fill text-${alertClass} me-3 mt-1"></i>
-                <div class="flex-grow-1">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
-                        <h6 class="mb-0 text-${alertClass} fw-bold">
-                            ${isSuccess ? '匹配命中' : '未匹配到条目'}
-                        </h6>
-                        <span class="text-muted small">
-                            <i class="bi bi-film me-1"></i>${escapeHtml(title)} S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}
-                        </span>
-                    </div>
-                    <div class="mb-2">
-                        <span class="text-muted me-2">最终匹配方式：</span>${methodBadge}
-                        ${subjectId ? `
-                            <a href="https://bgm.tv/subject/${subjectId}" target="_blank" class="badge bg-primary text-decoration-none ms-1">
-                                <i class="bi bi-link-45deg me-1"></i>Bangumi ID: ${subjectId}
-                            </a>
-                        ` : ''}
-                        ${data.failure_detail ? `<div class="small text-muted mt-1">${escapeHtml(data.failure_detail)}</div>` : ''}
-                    </div>
-        `;
-
-    if (steps.length > 0) {
-        html += '<hr class="my-2"><div class="fw-semibold mb-2"><i class="bi bi-list-ul me-1"></i>匹配过程</div>';
-
-        steps.forEach((step, idx) => {
-            const statusIcon = {
-                'hit': '<i class="bi bi-check-circle-fill text-success"></i>',
-                'miss': '<i class="bi bi-x-circle-fill text-danger"></i>',
-                'skipped': '<i class="bi bi-skip-forward text-muted"></i>',
-                'error': '<i class="bi bi-exclamation-triangle-fill text-danger"></i>'
-            }[step.status] || '<i class="bi bi-question-circle text-muted"></i>';
-
-            const stageName = {
-                'custom_mapping': '自定义映射',
-                'bangumi_data': 'bangumi-data 本地匹配',
-                'api_search': 'Bangumi API 搜索'
-            }[step.stage] || step.stage;
-
-            html += `
-                <div class="mb-2 ps-2 border-start border-2 ${step.status === 'hit' ? 'border-success' : step.status === 'error' ? 'border-danger' : 'border-light'}">
-                    <div class="d-flex align-items-center mb-1">
-                        ${statusIcon}
-                        <strong class="ms-2 me-2 small">${idx + 1}. ${stageName}</strong>
-                        <span class="badge bg-secondary">${step.status}</span>
-                        <small class="text-muted ms-2">${step.elapsed_ms}ms</small>
-                    </div>
-                    ${step.reason ? `<small class="text-muted d-block mb-1">${escapeHtml(step.reason)}</small>` : ''}
-                    ${step.subject_id ? `<small class="d-block mb-1"><strong>命中 ID：</strong><a href="https://bgm.tv/subject/${step.subject_id}" target="_blank">${step.subject_id}</a></small>` : ''}
-            `;
-
-            if (step.candidates && step.candidates.length > 0) {
-                html += '<small class="d-block mb-1"><strong>候选列表：</strong></small><ul class="small mb-1">';
-                step.candidates.forEach(cand => {
-                    const scoreText = cand.score ? ` (${(cand.score * 100).toFixed(1)}%)` : '';
-                    const platformText = cand.platform ? ` [${cand.platform}]` : '';
-                    html += `<li><a href="https://bgm.tv/subject/${cand.subject_id}" target="_blank">${escapeHtml(cand.name_cn || cand.name || cand.subject_id)}</a>${platformText}${scoreText}</li>`;
-                });
-                html += '</ul>';
-            }
-
-            html += '</div>';
-        });
-    }
-
-    html += '</div></div></div>';
-    return html;
-}
-
-// 番剧同步测试
-// 各 Bangumi 账号的标记结果（与同步记录详情同一数据结构）
-function renderDebugAccountResults(results, fallbackMessage) {
-    const list = Array.isArray(results) ? results : [];
-    if (list.length === 0) {
-        return fallbackMessage
-            ? `<div class="small text-muted">${escapeHtml(fallbackMessage)}</div>`
-            : '';
-    }
-    const items = list.map((r) => {
-        const name = r.username || r.section || '未命名账号';
-        const ok = r.status === 'success';
-        const detail = r.message || (ok ? '已同步' : '同步失败');
-        return `<li class="small ${ok ? 'text-muted' : 'text-danger'} mb-1">`
-            + `<i class="bi bi-${ok ? 'check-circle' : 'x-circle'} me-1"></i>`
-            + `${escapeHtml(name)} 账号${escapeHtml(detail)}</li>`;
-    }).join('');
-    return `<ul class="list-unstyled mb-0 mt-1">${items}</ul>`;
-}
-
-async function testSync() {
-    const btn = document.getElementById('test-sync-btn');
-    const { title, oriTitle, mediaType, season, episode, releaseDate, user } = getBangumiTestFormData();
-
-    if (!title) {
-        showAlert('请填写标题', 'warning', 3000);
-        return;
-    }
-
-    const { resultDiv, statusSpan } = setBangumiTestBusy(true, btn, '同步中...');
-
-    try {
-        statusSpan.textContent = `正在同步: ${title} S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}`;
-
-        const startTime = Date.now();
-        const response = await apiFetch('/api/test-sync?async_mode=false', {
-            method: 'POST',
-            returnResponse: true,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                title: title,
-                ori_title: oriTitle || null,
-                season: season,
-                episode: episode,
-                release_date: releaseDate,
-                user_name: user,
-                media_type: mediaType
-            })
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-            result.message = result.detail || result.message || '请求失败';
-            result.status = 'error';
-        }
-        const actualTime = ((Date.now() - startTime) / 1000).toFixed(2);
-
-        resultDiv.style.display = 'block';
-
-        const isSuccess = result.status === 'success';
-        const isSkipped = isSuccess && result.message && (
-            result.message.includes('不再重复标记') ||
-            result.message.includes('无需变更')
-        );
-
-        if (isSuccess) {
-            const isActualSync = !isSkipped;
-            const statusText = isActualSync ? '同步成功' : '连接测试成功';
-            const alertClass = isActualSync ? 'success' : 'info';
-            const statusIcon = isActualSync ? 'check-circle-fill' : 'info-circle-fill';
-
-            resultDiv.innerHTML = `
-                <div class="alert alert-${alertClass} mb-0">
-                    <div class="d-flex align-items-start">
-                        <i class="bi bi-${statusIcon} text-${alertClass} me-3 mt-1"></i>
-                        <div class="flex-grow-1">
-                            <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
-                                <h6 class="mb-0 text-${alertClass} fw-bold">${statusText}</h6>
-                                <span class="text-muted small">
-                                    <i class="bi bi-stopwatch me-1"></i>${result.elapsed_time || actualTime + '秒'}
-                                </span>
-                            </div>
-                            <div class="mb-2">
-                                <span class="text-muted me-2">
-                                    <i class="bi bi-film me-1"></i>${escapeHtml(result.data?.bgm_title || result.test_info?.title || title)}
-                                </span>
-                                <span class="badge rounded-pill bg-secondary me-1">${result.test_info?.media_type === 'movie' ? '电影' : '剧集'}</span>
-                                <span class="badge rounded-pill bg-secondary me-1">${result.test_info?.episode || 'S' + season.toString().padStart(2, '0') + 'E' + episode.toString().padStart(2, '0')}</span>
-                                ${result.data && result.data.subject_id ? `
-                                    <a href="https://bgm.tv/subject/${result.data.subject_id}" target="_blank" class="badge rounded-pill bg-primary text-decoration-none ms-1">
-                                        <i class="bi bi-link-45deg me-1"></i>Bangumi ID: ${result.data.subject_id}
-                                    </a>
-                                ` : ''}
-                                ${result.data && result.data.episode_id ? `
-                                    <a href="https://bgm.tv/ep/${result.data.episode_id}" target="_blank" class="badge rounded-pill bg-info text-decoration-none ms-1">
-                                        <i class="bi bi-link-45deg me-1"></i>EP ID: ${result.data.episode_id}
-                                    </a>
-                                ` : ''}
-                            </div>
-                            ${renderDebugAccountResults(result.data?.account_results, result.message)}
-                            ${(!isActualSync && result.message) ? '<div class="small text-info mt-1"><i class="bi bi-info-circle me-1"></i>连接和认证正常，同步系统工作正常。</div>' : ''}
-                        </div>
-                    </div>
-                </div>`;
-        } else {
-            resultDiv.innerHTML = `
-                <div class="alert alert-danger mb-0">
-                    <i class="bi bi-x-circle me-2"></i><strong>同步测试失败</strong><br>
-                    <span class="small">${escapeHtml(result.message || '请求失败')}</span>
-                </div>`;
-        }
-    } catch (error) {
-        console.error('测试同步失败:', error);
-        resultDiv.style.display = 'block';
-        resultDiv.innerHTML = `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-x-circle me-2"></i><strong>网络错误</strong><br>
-                <span class="small">${escapeHtml(error.message || String(error))}</span>
-            </div>`;
-    } finally {
-        setBangumiTestBusy(false, btn, '');
-    }
-}
-
-// 飞牛：手动触发一次同步（与 POST /api/feiniu/sync/manual 一致）
-async function triggerFeiniuManualSync() {
-    const btn = document.getElementById('feiniu-manual-sync-btn');
-    const out = document.getElementById('feiniu-sync-test-result');
-    const user = document.getElementById('feiniu-debug-user').value.trim();
-    let url = '/api/feiniu/sync/manual';
-    if (user) {
-        url += '?user=' + encodeURIComponent(user);
-    }
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>同步中...';
-    out.style.display = 'block';
-    out.innerHTML = '<div class="alert alert-info mb-0"><i class="bi bi-hourglass-split me-2"></i>正在执行飞牛扫描与同步，请稍候…</div>';
-    try {
-        const response = await apiFetch(url, {
-            method: 'POST',
-            returnResponse: true,
-            headers: { 'Accept': 'application/json' }
-        });
-        let data = {};
-        try {
-            data = await response.json();
-        } catch (_) {
-            data = {};
-        }
-        if (!response.ok) {
-            const detail = data.detail != null
-                ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))
-                : (data.message || '请求失败');
-            out.innerHTML = `
-                <div class="alert alert-danger mb-0">
-                    <i class="bi bi-x-circle me-2"></i><strong>无法执行</strong>（HTTP ${response.status}）<br>
-                    <span class="small">${detail}</span>
-                </div>`;
-            return;
-        }
-        const d = data.data || {};
-        const counts = `已提交 ${d.synced_count ?? 0}，跳过 ${d.skipped_count ?? 0}，失败 ${d.error_count ?? 0}`;
-        const ok = data.status === 'success';
-        out.innerHTML = `
-            <div class="alert alert-${ok ? 'success' : 'warning'} mb-0">
-                <i class="bi bi-${ok ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
-                <strong>${ok ? '执行完成' : '执行结束（含失败项）'}</strong><br>
-                <span class="small">${data.message || ''}</span><br>
-                <span class="small text-muted">${counts}</span>
-            </div>`;
-    } catch (error) {
-        console.error('飞牛手动同步请求失败:', error);
-        out.innerHTML = `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-x-circle me-2"></i><strong>网络错误</strong><br>
-                <span class="small">${error.message || String(error)}</span>
-            </div>`;
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>立即触发飞牛同步';
-    }
-}
-
-// fongmi：搜寻设备并拉取当前 /media 状态（调试用，不过滤完成）
-async function triggerFongmiDebugScan() {
-    const btn = document.getElementById('fongmi-debug-scan-btn');
-    const out = document.getElementById('fongmi-scan-result');
-    const url = '/api/fongmi/debug/scan';
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>搜寻中...';
-    out.style.display = 'block';
-    out.innerHTML = '<div class="alert alert-info mb-0"><i class="bi bi-hourglass-split me-2"></i>正在搜寻设备并拉取状态，请稍候…</div>';
-    try {
-        const response = await apiFetch(url, {
-            method: 'POST',
-            returnResponse: true,
-            headers: { 'Accept': 'application/json' }
-        });
-        let data = {};
-        try {
-            data = await response.json();
-        } catch (_) {
-            data = {};
-        }
-        if (!response.ok) {
-            const detail = data.detail != null
-                ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))
-                : (data.message || '请求失败');
-            out.innerHTML = `
-                <div class="alert alert-danger mb-0">
-                    <i class="bi bi-x-circle me-2"></i><strong>无法执行</strong>（HTTP ${response.status}）<br>
-                    <span class="small">${detail}</span>
-                </div>`;
-            return;
-        }
-        const d = data.data || {};
-        const devices = d.devices || [];
-        const foundCount = d.discovered_devices ?? 0;
-        if (foundCount === 0) {
-            out.innerHTML = `
-                <div class="alert alert-warning mb-0">
-                    <i class="bi bi-exclamation-triangle me-2"></i><strong>未发现设备</strong><br>
-                    <span class="small">请检查配置中的设备 IP 或自动扫描网段是否正确，以及 fongmi APP 是否正在运行。</span>
-                </div>`;
-            return;
-        }
-        let rows = '';
-        devices.forEach(function (dev, idx) {
-            const m = dev.media;
-            if (!m) {
-                rows += `
-                    <tr>
-                        <td>${dev.device_name || dev.device_ip}</td>
-                        <td>${dev.device_ip}:${dev.device_port}</td>
-                        <td colspan="7" class="text-muted text-center">无播放信息</td>
-                    </tr>`;
-                return;
-            }
-            const progress = m.percent != null ? m.percent.toFixed(1) + '%' : '-';
-            const title = m.title || '<span class="text-muted">无</span>';
-            const safeIp = dev.device_ip.replace(/'/g, "\\'");
-            const safeName = (dev.device_name || dev.device_ip || '').replace(/'/g, "\\'");
-            rows += `
-                <tr id="fongmi-row-${idx}">
-                    <td>${dev.device_name || dev.device_ip}</td>
-                    <td><small>${dev.device_ip}:${dev.device_port}</small></td>
-                    <td>${title}</td>
-                    <td class="text-center">S${m.parsed_season}E${m.parsed_episode}</td>
-                    <td><small class="text-break">${m.url || ''}</small></td>
-                    <td><small class="text-break">${m.artist || ''}</small></td>
-                    <td class="text-center">${progress}</td>
-                    <td class="text-center">${m.state ?? '-'}</td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-primary" onclick="fongmiDebugSync(${idx}, '${safeIp}', ${dev.device_port}, '${safeName}')">
-                            <i class="bi bi-cloud-arrow-up me-1"></i>同步
-                        </button>
-                    </td>
-                </tr>
-                <tr id="fongmi-result-${idx}" style="display:none;">
-                    <td colspan="9" class="bg-body-tertiary p-2"></td>
-                </tr>`;
-        });
-        out.innerHTML = `
-            <div class="alert alert-success mb-2">
-                <i class="bi bi-check-circle me-2"></i>
-                <strong>发现 ${foundCount} 台设备</strong>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-bordered align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>设备名</th>
-                            <th>地址</th>
-                            <th>标题</th>
-                            <th class="text-center">解析集号</th>
-                            <th>URL</th>
-                            <th>Artist</th>
-                            <th class="text-center">进度</th>
-                            <th class="text-center">state</th>
-                            <th class="text-center">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rows}</tbody>
-                </table>
-            </div>`;
-    } catch (error) {
-        console.error('fongmi 调试扫描请求失败:', error);
-        out.innerHTML = `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-x-circle me-2"></i><strong>网络错误</strong><br>
-                <span class="small">${error.message || String(error)}</span>
-            </div>`;
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-search me-1"></i>搜寻设备并拉取状态';
-    }
-}
-
-// fongmi：对指定设备执行单次 Bangumi 同步并展示前后对比
-async function fongmiDebugSync(idx, deviceIp, devicePort, deviceName) {
-    const btn = document.querySelector(`#fongmi-row-${idx} button`);
-    const resultRow = document.getElementById(`fongmi-result-${idx}`);
-    if (!btn || !resultRow) return;
-
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>同步中';
-    resultRow.style.display = 'table-row';
-    resultRow.querySelector('td').innerHTML =
-        '<div class="alert alert-info mb-0"><i class="bi bi-hourglass-split me-2"></i>正在拉取 /media 并同步到 Bangumi，请稍候…</div>';
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 35000);
-    try {
-        const response = await apiFetch('/api/fongmi/debug/sync', {
-            method: 'POST',
-            returnResponse: true,
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                device_ip: deviceIp,
-                device_port: devicePort,
-                device_name: deviceName
-            }),
-            signal: controller.signal
-        });
-        let data = {};
-        try { data = await response.json(); } catch (_) { data = {}; }
-        if (!response.ok) {
-            const detail = data.detail != null
-                ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))
-                : (data.message || '请求失败');
-            resultRow.querySelector('td').innerHTML =
-                `<div class="alert alert-danger mb-0"><i class="bi bi-x-circle me-2"></i><strong>同步失败</strong>（HTTP ${response.status}）<br><span class="small">${detail}</span></div>`;
-            return;
-        }
-        const d = data.data || {};
-        const before = d.before || {};
-        const after = d.after || {};
-        const afterData = after.data || {};
-        const status = after.status || 'unknown';
-        const statusColor = status === 'success' ? 'success'
-            : status === 'ignored' ? 'secondary'
-            : 'danger';
-        const statusIcon = status === 'success' ? 'check-circle'
-            : status === 'ignored' ? 'dash-circle'
-            : 'x-circle';
-
-        // before
-        const beforeHtml = `
-            <div class="small">
-                <div><span class="text-muted">设备：</span>${before.device_name || ''} (${before.device_ip || ''})</div>
-                <div><span class="text-muted">标题：</span>${before.title || '-'}</div>
-                <div><span class="text-muted">解析：</span>S${before.season ?? '?'}E${before.episode ?? '?'}</div>
-                <div><span class="text-muted">URL：</span><span class="text-break">${before.url || '-'}</span></div>
-                <div><span class="text-muted">Artist：</span><span class="text-break">${before.artist || '-'}</span></div>
-            </div>`;
-
-        // after
-        let afterHtml = '';
-        if (status === 'success' && afterData.subject_id) {
-            const bgmTitle = afterData.bgm_title || before.title || '';
-            const subjectUrl = `https://bgm.tv/subject/${afterData.subject_id}`;
-            const epUrl = afterData.episode_id ? `https://bgm.tv/ep/${afterData.episode_id}` : '';
-            afterHtml = `
-                <div class="small">
-                    <div><span class="text-muted">Bangumi 标题：</span>${bgmTitle}</div>
-                    <div><span class="text-muted">条目：</span><a href="${subjectUrl}" target="_blank">${subjectUrl}</a></div>
-                    ${epUrl ? `<div><span class="text-muted">章节：</span><a href="${epUrl}" target="_blank">${epUrl}</a></div>` : ''}
-                    <div><span class="text-muted">结果：</span>${after.message || ''}</div>
-                </div>`;
-        } else {
-            afterHtml = `
-                <div class="small">
-                    <div><span class="text-muted">结果：</span><span class="text-${statusColor}">${after.message || '-'}</span></div>
-                </div>`;
-        }
-
-        resultRow.querySelector('td').innerHTML = `
-            <div class="d-flex gap-3 flex-wrap">
-                <div class="flex-grow-1">
-                    <div class="fw-bold mb-1 text-muted"><i class="bi bi-arrow-bar-right me-1"></i>FongMi 解析（同步前）</div>
-                    ${beforeHtml}
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-bold mb-1 text-muted"><i class="bi bi-arrow-bar-left me-1"></i>Bangumi 匹配（同步后）
-                        <span class="badge bg-${statusColor} ms-1"><i class="bi bi-${statusIcon} me-1"></i>${status}</span>
-                    </div>
-                    ${afterHtml}
-                </div>
-            </div>`;
-    } catch (error) {
-        const isTimeout = error.name === 'AbortError';
-        resultRow.querySelector('td').innerHTML =
-            `<div class="alert alert-danger mb-0"><i class="bi bi-x-circle me-2"></i><strong>${isTimeout ? '请求超时' : '网络错误'}</strong><br><span class="small">${isTimeout ? '同步超过 35 秒未完成。' : (error.message || String(error))}</span></div>`;
-    } finally {
-        clearTimeout(timeoutId);
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i>同步';
-    }
-}
-
-// Bangumi网络诊断
-async function diagnoseBangumiNetwork() {
-    const button = document.getElementById('diagnose-bangumi-btn');
-    const resultDiv = document.getElementById('bangumi-diagnosis-result');
-    const urlInput = document.getElementById('bangumi-url');
-    
-    // 显示加载状态
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>诊断中...';
-    
-    resultDiv.style.display = 'block';
-    resultDiv.innerHTML = `
-        <div class="alert alert-info">
-            <div class="d-flex align-items-center">
-                <div class="spinner-border spinner-border-sm me-3" role="status">
-                    <span class="visually-hidden">诊断中...</span>
-                </div>
-                <div>
-                    <h6 class="mb-1">正在诊断网络连接</h6>
-                    <small class="text-muted">检测DNS解析和TCP连接...</small>
-                </div>
-            </div>
-        </div>
-    `;
-    
-    try {
-        const result = await apiFetch('/api/network/diagnose', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ url: urlInput.value })
-        });
-
-        if (result.status === 'success') {
-            displayBangumiDiagnosisResult(result.data);
-        } else {
-            showBangumiDiagnosisError(result.message);
-        }
-        
-    } catch (error) {
-        console.error('Bangumi网络诊断失败:', error);
-        showBangumiDiagnosisError('网络错误，无法进行诊断');
-    } finally {
-        // 恢复按钮状态
-        button.disabled = false;
-        button.innerHTML = '<i class="bi bi-search me-1"></i>开始诊断';
-    }
-}
-
-// 显示Bangumi诊断结果
-function displayBangumiDiagnosisResult(data) {
-    const resultDiv = document.getElementById('bangumi-diagnosis-result');
-    
-    let html = `
-        <div class="alert alert-light border">
-            <h6 class="mb-3">
-                <i class="bi bi-list-check me-2 text-info"></i>
-                网络诊断结果 - ${data.hostname}:${data.port}
-            </h6>
-            
-            <!-- 环境信息 -->
-            ${data.environment ? `
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi bi-pc-display me-2 text-info"></i>
-                    运行环境
-                </h6>
-                <div class="ms-4">
-                    <span class="badge ${data.environment.is_docker ? 'bg-primary' : 'bg-secondary'} me-2">
-                        ${data.environment.is_docker ? 
-                            `Docker容器 (${data.environment.network_mode}模式)` : 
-                            '本机环境'
-                        }
-                    </span>
-                    ${data.environment.is_docker ? 
-                        '<small class="text-muted d-block mt-1">Docker环境下DNS解析可能经过容器网络转发</small>' : 
-                        ''
-                    }
-                </div>
-            </div>
-            ` : ''}
-            
-            <!-- 代理配置信息 -->
-            ${data.proxy_config ? `
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi bi-shield-check me-2 text-success"></i>
-                    代理配置
-                </h6>
-                <div class="ms-4">
-                    <code class="text-success">${data.proxy_config}</code>
-                    ${data.proxy_config === '未配置代理' ? 
-                        '<small class="text-muted d-block mt-1">将使用直接连接进行测试</small>' : 
-                        '<small class="text-success d-block mt-1">HTTP连接测试将使用此代理</small>'
-                    }
-                    ${data.bgm_api_proxy ? `
-                    <div class="mt-2 pt-2 border-top border-light">
-                        <code class="text-info">已配置反代</code>
-                        <small class="text-info d-block mt-1">将使用反代连接进行测试</small>
-                    </div>
-                    ` : ''}
-                </div>
-            </div>
-            ` : ''}
-            
-            <!-- 系统DNS信息 -->
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi bi-hdd-network me-2 text-secondary"></i>
-                    DNS配置
-                </h6>
-                <div class="ms-4">
-                    ${data.dns_servers && data.dns_servers.length > 0 ? 
-                        data.dns_servers.map(dns => {
-                            // 特殊处理Docker相关的DNS信息
-                            if (dns.includes('Docker') || dns.includes('容器') || dns.includes('127.0.0.11')) {
-                                return `<div class="mb-1"><code class="text-primary">${dns}</code></div>`;
-                            } else if (dns.includes('注意:')) {
-                                return `<div class="mb-1"><small class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>${dns}</small></div>`;
-                            } else {
-                                return `<code class="me-2 mb-1 d-inline-block">${dns}</code>`;
-                            }
-                        }).join('') :
-                        '<small class="text-muted">无法获取DNS服务器信息</small>'
-                    }
-                    <div class="mt-2">
-                        <small class="text-muted">
-                            <i class="bi bi-info-circle me-1"></i>
-                            常用DNS服务器：
-                            <code class="ms-1">8.8.8.8</code>
-                            <code class="ms-1">114.114.114.114</code>
-                            <code class="ms-1">1.1.1.1</code>
-                        </small>
-                    </div>
-                </div>
-            </div>
-    `;
-    
-    data.diagnosis.forEach(test => {
-        const statusIcon = test.status === 'success' ? 'bi-check-circle-fill text-success' : 
-                          test.status === 'failed' ? 'bi-x-circle-fill text-danger' : 
-                          'bi-exclamation-triangle-fill text-warning';
-        
-        html += `
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi ${statusIcon} me-2"></i>
-                    ${test.test}
-                </h6>
-                <p class="mb-2 ms-4">${test.message}</p>
-        `;
-        
-        if (test.suggestions) {
-            html += `
-                <div class="ms-4">
-                    <small class="text-muted fw-semibold">💡 建议解决方案:</small>
-                    <ul class="small text-muted mt-1 mb-0">
-            `;
-            test.suggestions.forEach(suggestion => {
-                html += `<li>${suggestion}</li>`;
-            });
-            html += `</ul></div>`;
-        }
-        
-        if (test.ips) {
-            html += `
-                <div class="ms-4">
-                    <small class="text-muted">解析到的IP地址: <code>${test.ips.join(', ')}</code></small>
-                </div>
-            `;
-        }
-        
-        // 显示代理和SSL信息
-        if (test.proxy_used !== undefined) {
-            html += `
-                <div class="ms-4">
-                    <small class="text-muted">
-                        代理: <code>${test.proxy_used}</code>
-                        ${test.ssl_verify !== undefined ? ` | SSL验证: <code>${test.ssl_verify ? '启用' : '禁用'}</code>` : ''}
-                    </small>
-                </div>
-            `;
-        }
-        
-        html += `</div>`;
-    });
-    
-    // 添加总结性建议
-    const dnsSuccess = data.diagnosis.some(t => t.test === 'DNS解析' && t.status === 'success');
-    const tcpSuccess = data.diagnosis.some(t => (t.test === 'TCP连接' || t.test === 'TCP直连') && t.status === 'success');
-    const httpSuccess = data.diagnosis.some(t => t.test === 'HTTP连接' && t.status === 'success');
-    const isDockerEnv = data.environment && data.environment.is_docker;
-    
-    if (dnsSuccess && (tcpSuccess || httpSuccess)) {
-        let statusDetails = [];
-        if (tcpSuccess) statusDetails.push('TCP连接成功');
-        if (httpSuccess) statusDetails.push('HTTP连接成功');
-        
-        html += `
-            <div class="alert alert-success mb-0">
-                <i class="bi bi-check-circle me-2"></i>
-                <strong>网络连接正常！</strong> DNS解析和${statusDetails.join('、')}，Bangumi API可以正常访问。
-                ${isDockerEnv ? '<br><small>Docker环境下网络正常，容器可以正常访问外部网络。</small>' : ''}
-            </div>
-        `;
-    } else if (!dnsSuccess) {
-        let suggestions = [];
-        if (isDockerEnv) {
-            suggestions = [
-                "检查Docker容器的DNS配置",
-                "尝试重启Docker容器",
-                "检查Docker宿主机的DNS设置",
-                "在docker run时使用 --dns=8.8.8.8 参数",
-                "检查Docker网络模式是否正确"
-            ];
-        } else {
-            suggestions = [
-                "检查网络连接是否正常",
-                "尝试更换DNS服务器 (8.8.8.8或114.114.114.114)",
-                "检查是否需要配置代理"
-            ];
-        }
-        
-        html += `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                <strong>DNS解析失败</strong> - 这是导致连接问题的主要原因。
-                <div class="mt-2">
-                    <strong>${isDockerEnv ? 'Docker环境' : ''}解决建议：</strong>
-                    <ul class="mb-0 mt-1">
-                        ${suggestions.map(s => `<li>${s}</li>`).join('')}
-                    </ul>
-                </div>
-            </div>
-        `;
-    } else if (dnsSuccess && !tcpSuccess && !httpSuccess) {
-        html += `
-            <div class="alert alert-warning mb-0">
-                <i class="bi bi-shield-x me-2"></i>
-                <strong>连接被阻止</strong> - DNS解析正常但无法建立TCP或HTTP连接，可能被防火墙或网络策略阻止。
-                ${isDockerEnv ? '<br><small>Docker环境下请检查端口映射和网络策略。</small>' : ''}
-            </div>
-        `;
-    } else if (dnsSuccess && !tcpSuccess && httpSuccess) {
-        html += `
-            <div class="alert alert-info mb-0">
-                <i class="bi bi-info-circle me-2"></i>
-                <strong>部分连接成功</strong> - TCP直连失败但HTTP连接成功，可能需要通过代理访问。
-                ${isDockerEnv ? '<br><small>Docker环境下建议检查网络配置。</small>' : ''}
-            </div>
-        `;
-    }
-    
-    html += `</div>`;
-    resultDiv.innerHTML = html;
-}
-
-// 显示Bangumi诊断错误
-function showBangumiDiagnosisError(message) {
-    const resultDiv = document.getElementById('bangumi-diagnosis-result');
-    resultDiv.innerHTML = `
-        <div class="alert alert-danger">
-            <h6 class="alert-heading">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                诊断失败
-            </h6>
-            <p class="mb-0">${message}</p>
-        </div>
-    `;
-}
-
-// 自动填充主机地址
-function autoFillHostAddress() {
-    const hostInput = document.getElementById('test-host');
-    const portInput = document.getElementById('test-port');
-    const currentPort = portInput.value || '7890';
-    
-    // 基于当前页面URL推测合适的主机地址
-    const currentHost = window.location.hostname;
-    
-    let suggestedHost = '';
-    
-    if (currentHost === 'localhost' || currentHost === '127.0.0.1') {
-        // 本地环境，建议测试网关
-        suggestedHost = '192.168.1.1';
-    } else if (currentHost.startsWith('192.168.')) {
-        // 局域网环境，建议测试网关或其他常见IP
-        const parts = currentHost.split('.');
-        if (parts.length === 4) {
-            // 使用相同网段的网关
-            suggestedHost = `${parts[0]}.${parts[1]}.${parts[2]}.1`;
-        } else {
-            suggestedHost = '192.168.1.1';
-        }
-    } else {
-        // 其他环境，使用常见的局域网地址
-        suggestedHost = '192.168.1.1';
-    }
-    
-    hostInput.value = suggestedHost;
-    
-    // 显示提示信息
-    showAlert(`已自动填入 ${suggestedHost}:${currentPort}，这是基于当前网络环境的推测`, 'info', 3000);
-}
-
-// 主机连通性测试
-async function testHostConnectivity() {
-    const button = document.getElementById('test-host-btn');
-    const resultDiv = document.getElementById('host-test-result');
-    const host = document.getElementById('test-host').value.trim();
-    const port = parseInt(document.getElementById('test-port').value);
-    const timeout = parseInt(document.getElementById('test-timeout').value);
-    
-    if (!host) {
-        showAlert('请输入主机地址', 'warning', 3000);
-        return;
-    }
-    
-    // 显示加载状态
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>测试中...';
-    
-    resultDiv.style.display = 'block';
-    resultDiv.innerHTML = `
-        <div class="alert alert-info">
-            <div class="d-flex align-items-center">
-                <div class="spinner-border spinner-border-sm me-3" role="status">
-                    <span class="visually-hidden">测试中...</span>
-                </div>
-                <div>
-                    <h6 class="mb-1">正在测试连接</h6>
-                    <small class="text-muted">检测到 ${host}:${port} 的连通性...</small>
-                </div>
-            </div>
-        </div>
-    `;
-    
-    try {
-        const result = await apiFetch('/api/proxy/test-host', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ host, port, timeout })
-        });
-
-        if (result.status === 'success') {
-            displayHostTestResult(result.data);
-        } else {
-            showHostTestError(result.message);
-        }
-        
-    } catch (error) {
-        console.error('主机连通性测试失败:', error);
-        showHostTestError('网络错误，无法进行测试');
-    } finally {
-        // 恢复按钮状态
-        button.disabled = false;
-        button.innerHTML = '<i class="bi bi-play-circle me-1"></i>测试连接';
-    }
-}
-
-// 显示主机测试结果
-function displayHostTestResult(data) {
-    const resultDiv = document.getElementById('host-test-result');
-    
-    let html = `
-        <div class="alert alert-light border">
-            <h6 class="mb-3">
-                <i class="bi bi-hdd-network me-2 text-info"></i>
-                连通性测试结果 - ${data.host}:${data.port}
-            </h6>
-    `;
-    
-    // TCP连接测试结果
-    const tcpSuccess = data.tcp_reachable;
-    const tcpIcon = tcpSuccess ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger';
-    
-    html += `
-        <div class="mb-3">
-            <h6 class="mb-2">
-                <i class="bi ${tcpIcon} me-2"></i>
-                TCP连接测试
-            </h6>
-            <p class="mb-2 ms-4">${tcpSuccess ? 'TCP连接成功' : 'TCP连接失败'}</p>
-            <div class="ms-4">
-                <small class="text-muted">耗时: ${data.tcp_time}ms</small>
-            </div>
-        </div>
-    `;
-    
-    // Ping测试结果
-    if (data.ping_reachable !== null) {
-        const pingSuccess = data.ping_reachable;
-        const pingIcon = pingSuccess ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger';
-        
-        html += `
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi ${pingIcon} me-2"></i>
-                    Ping测试
-                </h6>
-                <p class="mb-2 ms-4">${pingSuccess ? 'Ping成功' : 'Ping失败或无权限'}</p>
-                ${data.ping_time ? `
-                    <div class="ms-4">
-                        <small class="text-muted">平均延迟: ${data.ping_time}ms</small>
-                    </div>
-                ` : ''}
-            </div>
-        `;
-    }
-    
-    // 详细信息
-    if (data.details) {
-        html += `
-            <div class="mb-3">
-                <h6 class="mb-2">
-                    <i class="bi bi-info-circle me-2 text-info"></i>
-                    详细信息
-                </h6>
-                <div class="ms-4">
-                    <small class="text-muted">${data.details}</small>
-                </div>
-            </div>
-        `;
-    }
-    
-    // 总结性建议
-    if (tcpSuccess) {
-        html += `
-            <div class="alert alert-success mb-0">
-                <i class="bi bi-check-circle me-2"></i>
-                <strong>连接成功！</strong> 目标主机和端口可以正常访问。
-            </div>
-        `;
-    } else {
-        html += `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                <strong>连接失败</strong> - 无法连接到目标主机，请检查主机地址、端口号和网络配置。
-            </div>
-        `;
-    }
-    
-    html += `</div>`;
-    resultDiv.innerHTML = html;
-}
-
-// 显示主机测试错误
-function showHostTestError(message) {
-    const resultDiv = document.getElementById('host-test-result');
-    resultDiv.innerHTML = `
-        <div class="alert alert-danger">
-            <h6 class="alert-heading">
-                <i class="bi bi-exclamation-triangle me-2"></i>
-                测试异常
-            </h6>
-            <p class="mb-0">${message}</p>
-        </div>
-    `;
-}
-
-
-// 复制到剪贴板
-async function copyToClipboard(text) {
-    try {
-        await navigator.clipboard.writeText(text);
-        showAlert('代理地址已复制到剪贴板', 'success', 2000);
-    } catch (err) {
-        console.error('复制失败:', err);
-        showAlert('复制失败，请手动复制', 'warning', 3000);
-    }
-}
-
-// 测试代理连通性
-async function testProxy(address, event) {
-    event.stopPropagation(); // 阻止冒泡
-    
-    const button = event.target.closest('button');
-    const originalText = button.innerHTML;
-    
-    button.disabled = true;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>测试中';
-    
-    try {
-        const result = await apiFetch('/api/proxy/test', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ proxy_url: address })
-        });
-
-        if (result.status === 'success') {
-            showAlert(`代理测试成功！延迟: ${result.data.response_time_ms}ms`, 'success', 3000);
-        } else {
-            showAlert(`代理测试失败: ${result.message}`, 'danger', 5000);
-        }
-        
-    } catch (error) {
-        console.error('代理测试失败:', error);
-        showAlert('代理测试异常', 'danger', 3000);
-    } finally {
-        button.disabled = false;
-        button.innerHTML = originalText;
-    }
-}
-
-// Toast提示函数
-function showAlert(message, type = 'info', duration = 3000) {
-    // 创建Toast容器（如果不存在）
-    let toastContainer = document.getElementById('toast-container');
-    if (!toastContainer) {
-        toastContainer = document.createElement('div');
-        toastContainer.id = 'toast-container';
-        toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
-        toastContainer.style.zIndex = '1050';
-        document.body.appendChild(toastContainer);
-    }
-    
-    // 创建Toast元素
-    const toast = document.createElement('div');
-    toast.className = `toast align-items-center text-white bg-${type} border-0`;
-    toast.setAttribute('role', 'alert');
-    toast.innerHTML = `
-        <div class="d-flex">
-            <div class="toast-body">
-                ${message}
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-        </div>
-    `;
-    
-    toastContainer.appendChild(toast);
-    
-    // 初始化Bootstrap Toast
-    const bsToast = new bootstrap.Toast(toast, {
-        autohide: true,
-        delay: duration
-    });
-    
-    // 显示Toast
-    bsToast.show();
-    
-    // 自动移除元素
-    toast.addEventListener('hidden.bs.toast', () => {
-        toast.remove();
-    });
-}
-
-// ========== AI 追番总结测试 ==========
-// escapeHtml 已在 app.js 全局定义（window.escapeHtml），此处不再重复
-
-    </script>
 {% endblock %}
+{% block scripts %}<script defer src="{{ '/static/js/debug.js' | static_v }}"></script>{% endblock %}

@@ -1,0 +1,795 @@
+/* 列表页通用：表格行入场、空状态 / 加载态、分页入场、筛选卡表头。
+ *
+ * 从 records-detail.css 尾部拆出。.is-hidden 是功能性依赖
+ * （table-utils.js / mapping-modal.js 会 classList 切换它来显隐加载态与空态），
+ * 所以本文件与 records-detail.css 分开：前者常驻 base.html，后者只在
+ * dashboard 与 records 页加载。降级规则统一在 motion.css 的 reduced-motion 块里。
+ */
+
+/* ===== 列表页通用（表格动画 / 空状态 / 分页） ===== */
+.text-truncate-cell {
+    max-width: 200px;
+}
+
+.is-hidden {
+    display: none !important;
+}
+
+.app-empty-state {
+    padding: var(--app-space-10) var(--app-space-4);
+    text-align: center;
+    color: var(--app-text-muted);
+}
+
+.app-empty-state__icon {
+    display: block;
+    margin-bottom: var(--app-space-3);
+    font-size: 3rem;
+    opacity: 0.65;
+}
+
+.app-empty-state--sm .app-empty-state__icon {
+    font-size: 2rem;
+}
+
+.app-loading-state {
+    padding: var(--app-space-6);
+    text-align: center;
+    color: var(--app-text-muted);
+}
+
+.app-table-wrap--loading .app-data-table {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 0.22s var(--app-ease-smooth);
+}
+
+/* 同步记录表格：查询结果入场 */
+@keyframes app-records-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.records-table-wrap.records-table-wrap--enter .app-data-table {
+    animation: app-fade-in 0.28s ease backwards;
+}
+
+#records-table tbody tr.records-table-row--enter,
+.records-table-wrap tbody tr.records-table-row--enter {
+    animation: app-records-row-in 0.36s var(--app-ease-smooth) backwards;
+    /* 表格行入场错峰：table-utils.js 的 applyAppTableRowEnter 写 --app-stagger-i，上限 8 档 */
+    animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
+}
+
+.app-pagination.records-pagination--enter {
+    animation: app-fade-up 0.34s var(--app-ease-smooth) 0.08s backwards;
+}
+
+.filter-card .card-header {
+    padding-top: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
+}
+
+/* ===== 03 同步记录：筛选、结果条与列表 =====
+ * 作用域限定在 records 页自有类（.records-*），不改通用 .card / .table。
+ */
+
+/* 筛选卡：桌面展开，工具栏一行排布 */
+.records-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2) var(--app-space-3);
+}
+
+.records-search {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: 420px;
+}
+
+.records-search__icon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--app-text-muted);
+    font-size: 0.875rem;
+    pointer-events: none;
+}
+
+.records-search__input {
+    min-height: 2.375rem;
+    padding-left: 2.15rem;
+    padding-right: 2.25rem;
+}
+
+.records-search__clear {
+    position: absolute;
+    right: 0.2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: 0.75rem;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-search__clear:hover {
+    background: var(--app-bg-hover);
+    color: var(--app-text);
+}
+
+.records-quick-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.records-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background: var(--app-bg-card);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-chip:hover {
+    border-color: var(--app-border-strong);
+    background: var(--app-bg-hover);
+    color: var(--app-text);
+}
+
+.records-chip.is-active {
+    border-color: color-mix(in srgb, var(--app-primary) 45%, transparent);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-weight: 600;
+}
+
+.records-more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    font-size: var(--app-fs-sm);
+}
+
+.records-more-toggle .records-more-count {
+    font-size: 0.7rem;
+    padding: 0.2em 0.5em;
+}
+
+.records-more {
+    margin-top: var(--app-space-3);
+    padding-top: var(--app-space-3);
+    border-top: 1px dashed var(--app-border);
+}
+
+.records-more .form-label {
+    margin-bottom: 0.25rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    font-weight: 500;
+}
+
+.records-filter-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-3);
+}
+
+/* 应用按钮只在手机底部面板出现：桌面为即改即生效 */
+.records-filter-footer #records-filter-apply {
+    display: none;
+}
+
+.records-filter-close {
+    display: none;
+}
+
+.records-filter-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1039;
+    background: rgba(15, 17, 21, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.16s var(--app-ease-out), visibility 0s linear 0.16s;
+}
+
+body.records-filters-open .records-filter-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.16s var(--app-ease-out);
+}
+
+/* 结果条：已生效条件紧贴结果数 */
+.records-result-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-3);
+}
+
+.records-result-bar__left {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+    min-width: 0;
+}
+
+.records-result-count {
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.records-search-note {
+    padding: 0.1rem 0.5rem;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-pill);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    line-height: 1.6;
+}
+
+.records-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.records-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    padding: 0.15rem 0.5rem 0.15rem 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+    border-radius: var(--app-radius-pill);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-size: var(--app-fs-xs);
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-active-chip i {
+    font-size: 0.6rem;
+    opacity: 0.75;
+}
+
+.records-active-chip:hover {
+    border-color: color-mix(in srgb, var(--app-primary) 60%, transparent);
+    background: color-mix(in srgb, var(--app-primary) 18%, transparent);
+}
+
+.records-active-clear {
+    min-height: 1.75rem;
+    padding: 0.15rem 0.4rem;
+    border: 0;
+    border-radius: var(--app-radius-xs);
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.records-active-clear:hover {
+    color: var(--app-text);
+}
+
+.records-inline-error {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-3);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--app-red) 32%, var(--app-border));
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+}
+
+.records-inline-error > .bi {
+    flex: none;
+    color: var(--app-red);
+}
+
+.records-inline-error__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.records-table-wrap {
+    overflow-x: auto;
+}
+
+.records-table--v2 {
+    width: 100%;
+    min-width: 860px;
+    margin-bottom: 0;
+    table-layout: fixed;
+    font-size: var(--app-fs-sm);
+}
+
+.records-table--v2 thead th {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--app-border);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.records-col-main {
+    width: auto;
+}
+
+.records-col-source {
+    width: 132px;
+}
+
+.records-col-result {
+    width: 196px;
+}
+
+.records-col-actions {
+    width: 176px;
+    text-align: right;
+}
+
+.records-col-time {
+    width: 124px;
+    text-align: right;
+}
+
+.records-table--v2 tbody td {
+    padding: 0.65rem 0.5rem;
+    border-bottom: 1px solid var(--app-border);
+    vertical-align: middle;
+}
+
+.records-table--v2 tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.records-cell-main {
+    grid-area: main;
+    min-width: 0;
+}
+
+.records-cell-source {
+    grid-area: source;
+    min-width: 0;
+}
+
+.records-cell-result {
+    grid-area: result;
+    min-width: 0;
+}
+
+.records-cell-actions {
+    grid-area: actions;
+}
+
+.records-cell-time {
+    grid-area: time;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.records-title {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--app-text);
+    font-size: var(--app-fs-base);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.records-ori-title {
+    overflow: hidden;
+    margin-top: 0.1rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.records-main-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.5rem;
+    margin-top: 0.2rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+}
+
+.records-ep {
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
+    font-size: 0.72rem;
+}
+
+.records-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.records-source-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.records-method {
+    font-size: 0.68rem;
+    line-height: 1;
+}
+
+.records-score {
+    margin-top: 0.2rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.records-result-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.records-message {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 0.2rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.records-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+.records-actions .btn-action {
+    width: 1.875rem;
+    height: 1.875rem;
+    font-size: 0.8rem;
+}
+
+.records-actions .btn-action + .btn-action {
+    margin-left: 0;
+}
+
+.records-time__datetime {
+    display: block;
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
+    font-size: 0.72rem;
+    line-height: 1.5;
+}
+
+.records-time__duration {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0.1rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.records-empty-state,
+.records-error-state {
+    width: 100%;
+    padding: var(--app-space-8) var(--app-space-4);
+}
+
+.records-table--v2 tbody tr.records-empty-row td {
+    padding: 0;
+    border-bottom: 0;
+}
+
+/* 手机：筛选收进底部面板；列表改为两行摘要卡片 */
+@media (max-width: 991.98px) {
+    .records-filter-card {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1040;
+        max-height: 86dvh;
+        margin: 0 !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: var(--app-radius-card) var(--app-radius-card) 0 0;
+        border-bottom: 0;
+        box-shadow: var(--app-shadow-lg);
+        transform: translateY(102%);
+        visibility: hidden;
+        transition: transform 0.22s var(--app-ease-in-out),
+            visibility 0s linear 0.22s;
+    }
+
+    body.records-filters-open .records-filter-card {
+        transform: translateY(0);
+        visibility: visible;
+        transition: transform 0.22s var(--app-ease-out);
+    }
+
+    body.records-sheet-lock {
+        overflow: hidden;
+    }
+
+    .records-filter-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: -0.65rem -0.5rem -0.65rem 0;
+        padding: 0;
+        border-radius: 50%;
+    }
+
+    .records-filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .records-search {
+        flex: 1 1 auto;
+        max-width: none;
+    }
+
+    .records-search__input {
+        min-height: 2.75rem;
+        font-size: 1rem;
+    }
+
+    .records-search__clear {
+        width: 2.4rem;
+        height: 2.4rem;
+    }
+
+    .records-quick-status {
+        gap: 0.375rem;
+    }
+
+    .records-chip {
+        min-height: 2.75rem;
+        padding: 0.25rem 0.85rem;
+    }
+
+    .records-more-toggle {
+        margin-left: 0;
+        align-self: flex-start;
+        min-height: 2.75rem;
+    }
+
+    .records-filter-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin: var(--app-space-3) -0.25rem 0;
+        padding: var(--app-space-3) 0.25rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--app-border);
+        background: var(--app-bg-card);
+    }
+
+    .records-filter-footer .btn {
+        min-height: 2.75rem;
+    }
+
+    .records-filter-footer #records-filter-apply {
+        display: inline-flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+    }
+
+    .records-sheet-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.75rem;
+        padding: 0.35rem 0.75rem;
+        white-space: nowrap;
+    }
+
+    .records-active-chip,
+    .records-active-clear {
+        min-height: 2.75rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .records-table-wrap {
+        overflow-x: visible;
+    }
+
+    .records-table--v2 {
+        display: block;
+        min-width: 0;
+        table-layout: auto;
+    }
+
+    .records-table--v2 thead {
+        display: none;
+    }
+
+    .records-table--v2 tbody {
+        display: block;
+    }
+
+    .records-table--v2 tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "main result"
+            "source time"
+            "actions actions";
+        gap: 0.15rem 0.625rem;
+        padding: 0.75rem 0.25rem;
+        border-bottom: 1px solid var(--app-border);
+        cursor: pointer;
+    }
+
+    .records-table--v2 tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .records-table--v2 tbody tr.records-empty-row {
+        display: block;
+        padding: 0;
+        border-bottom: 0;
+        cursor: default;
+    }
+
+    .records-table--v2 tbody td {
+        display: block;
+        padding: 0 !important;
+        border: 0;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .records-cell-main {
+        align-self: start;
+    }
+
+    .records-cell-result {
+        align-self: start;
+        text-align: right;
+    }
+
+    .records-cell-result .records-result-line {
+        justify-content: flex-end;
+    }
+
+    .records-message {
+        display: none;
+    }
+
+    .records-title {
+        font-size: var(--app-fs-base);
+    }
+
+    .records-ori-title {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+    }
+
+    .records-cell-source {
+        align-self: center;
+    }
+
+    .records-score {
+        display: none;
+    }
+
+    .records-cell-time {
+        align-self: center;
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 0.4rem;
+    }
+
+    .records-time__datetime {
+        display: inline;
+    }
+
+    .records-time__duration {
+        margin-top: 0;
+    }
+
+    .records-cell-actions {
+        margin-top: 0.35rem;
+        padding-top: 0.35rem;
+        border-top: 1px dashed var(--app-border);
+    }
+
+    .records-actions {
+        gap: 0.375rem;
+    }
+
+    .records-actions .btn-action {
+        width: 2.75rem;
+        height: 2.75rem;
+        font-size: 0.95rem;
+    }
+}

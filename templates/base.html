@@ -13,39 +13,82 @@
             document.documentElement.setAttribute('data-theme',t);
             document.documentElement.setAttribute('data-color',c);
             document.documentElement.style.colorScheme=t==='dark'?'dark':'light';
+            var sb=localStorage.getItem('app-sidebar');
+            // 用户没手动选过时按宽度给默认：≥1200 展开，992–1199 折叠（见 sidebar.js）
+            if(sb!=='collapsed'&&sb!=='expanded'){
+                sb=window.innerWidth>=1200?'expanded':(window.innerWidth>=992?'collapsed':'expanded');
+            }
+            document.documentElement.setAttribute('data-sidebar',sb);
+            // 站内跳转时侧栏不再重播入场动画，只有右侧内容重新入场
+            var cr=document.documentElement;
+            cr.classList.add('js-nav-slider');
+            try{
+                if(sessionStorage.getItem('app-login-arriving')){
+                    cr.classList.add('js-login-arriving');
+                    cr.setAttribute('data-nav','quiet');
+                    sessionStorage.removeItem('app-login-arriving');
+                } else if(sessionStorage.getItem('app-nav')) {
+                    cr.setAttribute('data-nav','quiet');
+                }
+                sessionStorage.setItem('app-nav','1');
+                // 侧栏跨页滑块：出发条目由 sidebar.js 在点击时写进 app-nav-slider-from。
+                // 首帧就挂上 js-nav-arriving，新选中项的底色由滑块接管，不会先闪一下；
+                // 读出来即清掉，刷新/后退不会错滑。
+                var fromRaw=sessionStorage.getItem('app-nav-slider-from');
+                if(fromRaw!==null){
+                    sessionStorage.removeItem('app-nav-slider-from');
+                    var fromIdx=parseInt(fromRaw,10);
+                    var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if(!isNaN(fromIdx)&&fromIdx>=0&&!calm){
+                        cr.classList.add('js-nav-arriving');
+                        cr.setAttribute('data-nav-from',String(fromIdx));
+                    }
+                }
+            }catch(e){}
         })();
         </script>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>
             {% block title %}Bangumi Syncer{% endblock %}
         </title>
-        <link href="{{ '/static/logo.png' | static_v }}"
-              rel="icon"
-              type="image/png">
+        <link href="{{ '/static/favicon.ico' | static_v }}" rel="icon" sizes="any">
+        <link href="{{ '/static/apple-touch-icon.png' | static_v }}"
+              rel="apple-touch-icon"
+              sizes="180x180">
+        <link href="{{ '/static/css/tokens.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/bootstrap.min.css' | static_v }}"
               rel="stylesheet">
         <link href="{{ '/static/css/bootstrap-icons.css' | static_v }}"
               rel="stylesheet">
         <link href="{{ '/static/css/theme-base.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/records-detail.css' | static_v }}"
-              rel="stylesheet">
+        <link href="{{ '/static/css/states.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/components.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/pages.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/dashboard.css' | static_v }}" rel="stylesheet">
+        <link href="{{ '/static/css/app-anim.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/effects.css' | static_v }}" rel="stylesheet">
-        <link href="{{ '/static/css/version-banner.css' | static_v }}"
+        <link href="{{ '/static/css/records-list.css' | static_v }}"
               rel="stylesheet">
+        <link href="{{ '/static/css/motion.css' | static_v }}" rel="stylesheet">
+        <link href="{{ '/static/css/confirm-dialog.css' | static_v }}"
+              rel="stylesheet">
+        {# 页面专属样式：dashboard 引 dashboard / version-banner / records-detail，
+           records 引 records-detail，其余页面留空。 #}
+        {% block page_css %}{% endblock %}
         {% block head %}{% endblock %}
     </head>
     <body class="app-body">
+        <a class="visually-hidden-focusable skip-link" href="#mainContent">跳到主内容</a>
         <!-- 移动端顶部导航栏 -->
-        <nav class="navbar navbar-expand-md navbar-light border-bottom d-md-none fixed-top app-mobile-navbar">
+        <nav class="navbar navbar-expand-lg navbar-light border-bottom d-lg-none fixed-top app-mobile-navbar">
             <div class="container-fluid">
-                <a class="navbar-brand d-flex align-items-center"
+                <a class="navbar-brand d-flex align-items-center app-brand"
                    href="{{ '/dashboard' | p }}">
-                    <img src="{{ '/static/logo.png' | static_v }}"
+                    <img src="{{ '/static/apple-touch-icon.png' | static_v }}"
+                         alt=""
+                         class="app-brand__mark">
+                    <img src="{{ '/static/logo-wordmark.png' | static_v }}"
                          alt="Bangumi-Syncer"
-                         class="app-brand-logo">
+                         class="app-brand__wordmark">
                 </a>
                 <button class="navbar-toggler"
                         type="button"
@@ -58,56 +101,56 @@
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
                                href="{{ '/dashboard' | p }}">
-                                <i class="bi bi-house-door me-2"></i>仪表板
+                                <i class="bi bi-house-door me-2" aria-hidden="true"></i>仪表板
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
                                href="{{ '/config' | p }}">
-                                <i class="bi bi-gear me-2"></i>配置管理
+                                <i class="bi bi-gear me-2" aria-hidden="true"></i>配置管理
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
                                href="{{ '/records' | p }}">
-                                <i class="bi bi-journal-text me-2"></i>同步记录
+                                <i class="bi bi-journal-text me-2" aria-hidden="true"></i>同步记录
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/mappings' %}active{% endif %}"
                                href="{{ '/mappings' | p }}">
-                                <i class="bi bi-diagram-3 me-2"></i>映射管理
+                                <i class="bi bi-diagram-3 me-2" aria-hidden="true"></i>映射管理
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/pending-candidates' %}active{% endif %}"
                                href="{{ '/pending-candidates' | p }}">
-                                <i class="bi bi-list-check me-2"></i>候选确认
+                                <i class="bi bi-list-check me-2" aria-hidden="true"></i>候选确认
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
                                href="{{ '/agent-runs' | p }}">
-                                <i class="bi bi-activity me-2"></i>运行观测
+                                <i class="bi bi-activity me-2" aria-hidden="true"></i>运行观测
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
                                href="{{ '/debug' | p }}">
-                                <i class="bi bi-bug me-2"></i>调试工具
+                                <i class="bi bi-bug me-2" aria-hidden="true"></i>调试工具
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
                                href="{{ '/logs' | p }}">
-                                <i class="bi bi-file-text me-2"></i>日志管理
+                                <i class="bi bi-file-text me-2" aria-hidden="true"></i>日志管理
                             </a>
                         </li>
                         {% if archive_enabled() %}
                             <li class="nav-item">
                                 <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
                                    href="{{ '/bangumi-archive' | p }}">
-                                    <i class="bi bi-database-fill me-2"></i>Archive 离线库
+                                    <i class="bi bi-database-fill me-2" aria-hidden="true"></i>Archive 离线库
                                 </a>
                             </li>
                         {% endif %}
@@ -115,14 +158,14 @@
                             <li class="nav-item">
                                 <a class="nav-link {% if request.url.path == '/bangumi-replay' %}active{% endif %}"
                                    href="{{ '/bangumi-replay' | p }}">
-                                    <i class="bi bi-clock-history me-2"></i>待同步队列
+                                    <i class="bi bi-clock-history me-2" aria-hidden="true"></i>待同步队列
                                 </a>
                             </li>
                         {% endif %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
                                href="{{ '/trakt/config' | p }}">
-                                <i class="bi bi-tv me-2"></i>Trakt 同步
+                                <i class="bi bi-tv me-2" aria-hidden="true"></i>Trakt 同步
                             </a>
                         </li>
                     </ul>
@@ -133,7 +176,7 @@
                                id="userDropdown"
                                role="button"
                                data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle me-1"></i>
+                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>
                                 {% if user and user.username %}
                                     {{ user.username }}
                                 {% else %}
@@ -143,7 +186,7 @@
                             <ul class="dropdown-menu">
                                 <li>
                                     <a class="dropdown-item" href="#" onclick="logout()">
-                                        <i class="bi bi-box-arrow-right me-2"></i>登出
+                                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>登出
                                     </a>
                                 </li>
                             </ul>
@@ -155,80 +198,92 @@
         <div class="app-shell">
             <div class="row g-0 app-shell__layout">
                 <!-- 侧边栏 -->
-                <nav class="col-md-3 col-lg-2 d-none d-md-block sidebar">
+                <nav class="col-lg-2 d-none d-lg-block sidebar">
                     <div class="position-sticky pt-4">
-                        <div class="text-center mb-4 px-3">
+                        <div class="sidebar-brand">
                             <a href="{{ '/dashboard' | p }}"
-                               class="d-inline-block text-decoration-none app-sidebar-brand-link"
+                               class="sidebar-brand__link"
                                title="返回仪表板">
-                                <img src="{{ '/static/logo.png' | static_v }}"
+                                <img src="{{ '/static/apple-touch-icon.png' | static_v }}"
                                      alt="Bangumi-Syncer"
-                                     class="app-sidebar-logo">
+                                     class="sidebar-brand__mark">
+                                <img src="{{ '/static/logo-wordmark.png' | static_v }}"
+                                     alt="Bangumi-Syncer"
+                                     class="sidebar-brand__wordmark">
                             </a>
+                            <button type="button"
+                                    class="sidebar-brand__toggle"
+                                    id="sidebarCollapseBtn"
+                                    aria-label="收起侧栏"
+                                    aria-expanded="true"
+                                    title="收起侧栏">
+                                <i class="bi bi-chevron-double-left sidebar-brand__toggle-icon"
+                                   aria-hidden="true"></i>
+                            </button>
                         </div>
-                        <ul class="nav flex-column px-2">
+                        <ul class="nav flex-column px-2 sidebar-nav">
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
                                    href="{{ '/dashboard' | p }}">
-                                    <i class="bi bi-house-door me-2"></i>
-                                    仪表板
+                                    <i class="bi bi-house-door me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">仪表板</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
                                    href="{{ '/config' | p }}">
-                                    <i class="bi bi-gear me-2"></i>
-                                    配置管理
+                                    <i class="bi bi-gear me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">配置管理</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
                                    href="{{ '/records' | p }}">
-                                    <i class="bi bi-journal-text me-2"></i>
-                                    同步记录
+                                    <i class="bi bi-journal-text me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">同步记录</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/mappings' %}active{% endif %}"
                                    href="{{ '/mappings' | p }}">
-                                    <i class="bi bi-diagram-3 me-2"></i>
-                                    映射管理
+                                    <i class="bi bi-diagram-3 me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">映射管理</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/pending-candidates' %}active{% endif %}"
                                    href="{{ '/pending-candidates' | p }}">
-                                    <i class="bi bi-list-check me-2"></i>
-                                    候选确认
+                                    <i class="bi bi-list-check me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">候选确认</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
                                    href="{{ '/agent-runs' | p }}">
-                                    <i class="bi bi-activity me-2"></i>
-                                    运行观测
+                                    <i class="bi bi-activity me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">运行观测</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
                                    href="{{ '/debug' | p }}">
-                                    <i class="bi bi-bug me-2"></i>
-                                    调试工具
+                                    <i class="bi bi-bug me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">调试工具</span>
                                 </a>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
                                    href="{{ '/logs' | p }}">
-                                    <i class="bi bi-file-text me-2"></i>
-                                    日志管理
+                                    <i class="bi bi-file-text me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">日志管理</span>
                                 </a>
                             </li>
                             {% if archive_enabled() %}
                                 <li class="nav-item mb-1">
                                     <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
                                        href="{{ '/bangumi-archive' | p }}">
-                                        <i class="bi bi-database-fill me-2"></i>
-                                        Archive 离线库
+                                        <i class="bi bi-database-fill me-2" aria-hidden="true"></i>
+                                        <span class="nav-link__text">Archive 离线库</span>
                                     </a>
                                 </li>
                             {% endif %}
@@ -236,23 +291,23 @@
                                 <li class="nav-item mb-1">
                                     <a class="nav-link {% if request.url.path == '/bangumi-replay' %}active{% endif %}"
                                        href="{{ '/bangumi-replay' | p }}">
-                                        <i class="bi bi-clock-history me-2"></i>
-                                        待同步队列
+                                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
+                                        <span class="nav-link__text">待同步队列</span>
                                     </a>
                                 </li>
                             {% endif %}
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
                                    href="{{ '/trakt/config' | p }}">
-                                    <i class="bi bi-tv me-2"></i>
-                                    Trakt 同步
+                                    <i class="bi bi-tv me-2" aria-hidden="true"></i>
+                                    <span class="nav-link__text">Trakt 同步</span>
                                 </a>
                             </li>
                         </ul>
                         <!-- 用户信息和登出 -->
                         <div class="px-2 mt-2 pt-3 border-top sidebar-user-block">
                             <div class="d-flex align-items-center mb-2">
-                                <i class="bi bi-person-circle me-2 sidebar-user-text"></i>
+                                <i class="bi bi-person-circle me-2 sidebar-user-text" aria-hidden="true"></i>
                                 <small class="sidebar-user-text">
                                     {% if user and user.username %}
                                         {{ user.username }}
@@ -262,14 +317,16 @@
                                 </small>
                             </div>
                             <a href="#" onclick="logout()" class="nav-link text-danger">
-                                <i class="bi bi-box-arrow-right me-2"></i>
+                                <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>
                                 登出
                             </a>
                         </div>
                     </div>
                 </nav>
                 <!-- 主要内容 -->
-                <main class="col-12 col-md-9 col-lg-10 px-md-4 app-main">
+                <main id="mainContent"
+                      tabindex="-1"
+                      class="col-12 col-lg-10 px-lg-4 app-main">
                     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-4 pb-3 mb-4">
                         <h1 class="h2 fw-bold app-page-title">
                             {% block page_title %}{% endblock %}
@@ -281,10 +338,13 @@
                                     <button class="theme-toggle-capsule"
                                             id="themeToggleCapsule"
                                             onclick="themeManager.toggleTheme(this)"
+                                            aria-label="切换明暗模式"
                                             title="切换明暗模式">
                                         <span class="theme-toggle-capsule__track">
-                                            <i class="bi bi-sun theme-toggle-capsule__icon theme-toggle-capsule__icon--sun"></i>
-                                            <i class="bi bi-moon theme-toggle-capsule__icon theme-toggle-capsule__icon--moon"></i>
+                                            <i class="bi bi-sun theme-toggle-capsule__icon theme-toggle-capsule__icon--sun"
+                                               aria-hidden="true"></i>
+                                            <i class="bi bi-moon theme-toggle-capsule__icon theme-toggle-capsule__icon--moon"
+                                               aria-hidden="true"></i>
                                             <span class="theme-toggle-capsule__thumb"></span>
                                         </span>
                                     </button>
@@ -375,22 +435,24 @@
         <div class="modal fade record-detail-modal"
              id="recordDetailModal"
              tabindex="-1"
-             aria-labelledby="record-detail-modal-title">
+             aria-labelledby="record-detail-modal-title"
+             aria-modal="true">
             <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down record-detail-modal__dialog">
                 <div class="modal-content">
                     <div class="modal-header record-detail-modal__header"
                          id="record-detail-modal-header">
-                        <div class="record-detail-modal__status"
-                             id="record-detail-modal-status"
-                             role="img">
-                            <i class="bi bi-journal-check"></i>
+                        <div class="record-detail-modal__poster d-none"
+                             id="record-detail-modal-poster">
+                            <img src="" alt="" loading="lazy">
                         </div>
                         <div class="record-detail-modal__head">
-                            <h5 class="modal-title record-detail-modal__title"
-                                id="record-detail-modal-title">同步记录详情</h5>
-                            <div class="record-detail-modal__subtitle"
-                                 id="record-detail-modal-subtitle"></div>
-                            <div class="record-detail-modal__summary" id="record-detail-modal-summary"></div>
+                            <h4 class="modal-title record-detail-modal__title"
+                                id="record-detail-modal-title">同步记录详情</h4>
+                            <div class="record-detail-modal__meta">
+                                <div class="record-detail-modal__subtitle"
+                                     id="record-detail-modal-subtitle"></div>
+                                <div class="record-detail-modal__summary" id="record-detail-modal-summary"></div>
+                            </div>
                         </div>
                         <button type="button"
                                 class="btn-close"
@@ -407,12 +469,12 @@
                            class="btn btn-link btn-sm text-muted me-auto d-none record-detail-modal__help"
                            target="_blank"
                            rel="noopener">
-                            <i class="bi bi-question-circle me-1"></i>常见失败原因
+                            <i class="bi bi-question-circle me-1" aria-hidden="true"></i>常见失败原因
                         </a>
                         <button type="button"
                                 class="btn btn-outline-warning btn-sm d-none"
                                 id="record-detail-retry-btn">
-                            <i class="bi bi-arrow-clockwise me-1"></i>重试同步
+                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重试同步
                         </button>
                         <button type="button"
                                 class="btn btn-secondary btn-sm"
@@ -425,14 +487,19 @@
         <div class="modal fade"
              id="retryLogModal"
              tabindex="-1"
+             aria-labelledby="retryLogModalLabel"
+             aria-modal="true"
              data-bs-backdrop="static">
             <div class="modal-dialog modal-dialog-scrollable" style="max-width: 80em;">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">
-                            <i class="bi bi-arrow-clockwise me-2"></i>重试同步日志
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        <h4 class="modal-title" id="retryLogModalLabel">
+                            <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重试同步日志
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
                     </div>
                     <div class="modal-body">
                         <div id="retry-log-status" class="mb-2">
@@ -447,7 +514,7 @@
                     </div>
                     <div class="modal-footer d-flex align-items-center">
                         <div class="me-auto small text-muted">
-                            <i class="bi bi-question-circle me-1"></i>
+                            <i class="bi bi-question-circle me-1" aria-hidden="true"></i>
                             <a href="https://sanaemio.github.io/Bangumi-syncer/troubleshooting"
                                target="_blank"
                                rel="noopener">常见失败原因</a>
@@ -462,110 +529,118 @@
                 </div>
             </div>
         </div>
-        <div class="modal fade release-notes-modal"
-             id="releaseNotesModal"
-             tabindex="-1"
-             aria-labelledby="releaseNotesModalLabel"
-             aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="releaseNotesModalLabel">发行说明</h5>
-                        <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="modal"
-                                aria-label="关闭"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="release-notes-current">
-                            <div class="release-notes-current__line">
-                                <span class="release-notes-tag release-notes-tag--running">当前运行</span>
-                                <strong id="releaseNotesCurrentVersion"
-                                        class="release-notes-current__version">—</strong>
-                                <span id="releaseNotesBehindPill"
-                                      class="release-notes-tag release-notes-tag--behind d-none"></span>
-                                <!-- 一键升级按钮 -->
-                                <button type="button"
-                                        id="upgradeBtn"
-                                        class="release-notes-upgrade-btn d-none"
-                                        onclick="startUpgrade()">
-                                    <i class="bi bi-arrow-up-circle"></i>
-                                    <span id="upgradeBtnText">一键升级</span>
-                                </button>
-                                <!-- 重启按钮 -->
-                                <button type="button"
-                                        id="upgradeRestartBtn"
-                                        class="release-notes-upgrade-btn release-notes-upgrade-btn--restart d-none"
-                                        onclick="triggerRestart()">
-                                    <i class="bi bi-arrow-clockwise"></i>
-                                    <span>立即重启</span>
-                                </button>
-                            </div>
-                            <!-- Docker 模式提示 -->
-                            <div id="upgradeDockerHint" class="d-none mt-2">
-                                <div class="alert alert-info small py-2 mb-0">
-                                    <i class="bi bi-info-circle me-1"></i>
-                                    Docker 用户请手动升级：
-                                    <code>docker pull sanaemio/bangumi-syncer && docker compose up -d</code>
-                                </div>
-                            </div>
-                            <!-- 升级进度 -->
-                            <div id="upgradeProgress" class="d-none mt-2">
-                                <div class="d-flex align-items-center gap-2 mb-1">
-                                    <span id="upgradeSpinner"
-                                          class="spinner-border spinner-border-sm text-primary"></span>
-                                    <span id="upgradeStatusText" class="small">准备中...</span>
-                                    <span id="upgradePercentText" class="small text-muted ms-auto">0%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div id="upgradeProgressBar"
-                                         class="progress-bar progress-bar-striped progress-bar-animated"
-                                         role="progressbar"
-                                         style="width: 0%;
-                                                transition: width 0.6s ease"></div>
-                                </div>
-                            </div>
-                            <!-- 升级错误 -->
-                            <div id="upgradeError" class="d-none mt-2">
-                                <div class="alert alert-danger small py-2 mb-0">
-                                    <i class="bi bi-exclamation-triangle me-1"></i>
-                                    <span id="upgradeErrorMessage"></span>
-                                </div>
-                            </div>
+        {% set _is_dashboard = request.url.path.endswith('/dashboard') %}
+        {% if _is_dashboard %}
+            <div class="modal fade release-notes-modal"
+                 id="releaseNotesModal"
+                 tabindex="-1"
+                 aria-labelledby="releaseNotesModalLabel"
+                 aria-modal="true"
+                 aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h4 class="modal-title" id="releaseNotesModalLabel">发行说明</h4>
+                            <button type="button"
+                                    class="btn-close"
+                                    data-bs-dismiss="modal"
+                                    aria-label="关闭"></button>
                         </div>
-                        <div class="alert alert-warning small py-2 d-none mb-3"
-                             id="releaseNotesFetchWarn"
-                             role="status"></div>
-                        <div id="releaseNotesStack" class="release-notes-stack">
-                            <div class="release-notes-stack__loading text-muted small d-flex align-items-center gap-2 py-1">
-                                <span class="spinner-border spinner-border-sm text-secondary"
-                                      role="status"
-                                      aria-hidden="true"></span>
-                                <span>加载中…</span>
+                        <div class="modal-body">
+                            <div class="release-notes-current">
+                                <div class="release-notes-current__line">
+                                    <span class="release-notes-tag release-notes-tag--running">当前运行</span>
+                                    <strong id="releaseNotesCurrentVersion"
+                                            class="release-notes-current__version">—</strong>
+                                    <span id="releaseNotesBehindPill"
+                                          class="release-notes-tag release-notes-tag--behind d-none"></span>
+                                    <!-- 一键升级按钮 -->
+                                    <button type="button"
+                                            id="upgradeBtn"
+                                            class="release-notes-upgrade-btn d-none"
+                                            onclick="startUpgrade()">
+                                        <i class="bi bi-arrow-up-circle" aria-hidden="true"></i>
+                                        <span id="upgradeBtnText">一键升级</span>
+                                    </button>
+                                    <!-- 重启按钮 -->
+                                    <button type="button"
+                                            id="upgradeRestartBtn"
+                                            class="release-notes-upgrade-btn release-notes-upgrade-btn--restart d-none"
+                                            onclick="triggerRestart()">
+                                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                        <span>立即重启</span>
+                                    </button>
+                                </div>
+                                <!-- Docker 模式提示 -->
+                                <div id="upgradeDockerHint" class="d-none mt-2">
+                                    <div class="alert alert-info small py-2 mb-0">
+                                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                                        Docker 用户请手动升级：
+                                        <code>docker pull sanaemio/bangumi-syncer && docker compose up -d</code>
+                                    </div>
+                                </div>
+                                <!-- 升级进度 -->
+                                <div id="upgradeProgress" class="d-none mt-2">
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <span id="upgradeSpinner"
+                                              class="spinner-border spinner-border-sm text-primary"></span>
+                                        <span id="upgradeStatusText" class="small">准备中...</span>
+                                        <span id="upgradePercentText" class="small text-muted ms-auto">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div id="upgradeProgressBar"
+                                             class="progress-bar"
+                                             role="progressbar"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100"
+                                             aria-valuenow="0"
+                                             style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                <!-- 升级错误 -->
+                                <div id="upgradeError" class="d-none mt-2">
+                                    <div class="alert alert-danger small py-2 mb-0">
+                                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                                        <span id="upgradeErrorMessage"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="alert alert-warning small py-2 d-none mb-3"
+                                 id="releaseNotesFetchWarn"
+                                 role="status"></div>
+                            <div id="releaseNotesStack" class="release-notes-stack">
+                                <div class="release-notes-stack__loading text-muted small d-flex align-items-center gap-2 py-1">
+                                    <span class="spinner-border spinner-border-sm text-secondary"
+                                          role="status"
+                                          aria-hidden="true"></span>
+                                    <span>加载中…</span>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <script src="{{ '/static/js/bootstrap.bundle.min.js' | static_v }}"></script>
-        <script src="{{ '/static/js/format.js' | static_v }}"></script>
-        <script src="{{ '/static/js/badges.js' | static_v }}"></script>
-        <script src="{{ '/static/js/table-utils.js' | static_v }}"></script>
-        <script src="{{ '/static/js/mapping-modal.js' | static_v }}"></script>
-        <script src="{{ '/static/js/api-utils.js' | static_v }}"></script>
-        <script src="{{ '/static/js/toast-ui.js' | static_v }}"></script>
-        <script src="{{ '/static/js/ui-utils.js' | static_v }}"></script>
-        <script src="{{ '/static/js/blocked-keywords.js' | static_v }}"></script>
-        <script src="{{ '/static/js/records-detail.js' | static_v }}"></script>
-        <script src="{{ '/static/js/agent-run-steps.js' | static_v }}"></script>
-        <script src="{{ '/static/js/agent_runs.js' | static_v }}"></script>
-        <script src="{{ '/static/js/auth.js' | static_v }}"></script>
-        <script src="{{ '/static/js/sync-retry.js' | static_v }}"></script>
-        <script src="{{ '/static/js/theme.js' | static_v }}"></script>
-        <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
-        <script defer src="{{ '/static/js/version-release.js' | static_v }}"></script>
-        <script defer src="{{ '/static/js/upgrade.js' | static_v }}"></script>
+        {% endif %}
+        <script defer src="{{ '/static/js/bootstrap.bundle.min.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/app-select.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/format.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/badges.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/api-utils.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/toast-ui.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/ui-utils.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/confirm-dialog.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/auth.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/theme.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/sidebar.js' | static_v }}"></script>
+        {% if request.url.path.endswith('/dashboard') %}
+            <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
+            {# records-detail.js 的候选表（renderMatchCandidatesTable）在 table-utils.js 里 #}
+            <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/records-detail.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/sync-retry.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/version-release.js' | static_v }}"></script>
+            <script defer src="{{ '/static/js/upgrade.js' | static_v }}"></script>
+        {% endif %}
         <script>
         function updateThemeToggleUI() {
             var theme = themeManager.getTheme();
@@ -643,8 +718,27 @@
             }
         });
 
-        window.addEventListener('resize', positionThemeColorsPanel);
-        window.addEventListener('scroll', positionThemeColorsPanel, true);
+        document.addEventListener('keydown', function(e) {
+            var colors = document.getElementById('headerThemeColors');
+            var btn = document.getElementById('themeColorBtn');
+            if (e.key !== 'Escape' || !colors || !btn || !colors.classList.contains('show')) return;
+            colors.classList.remove('show');
+            btn.setAttribute('aria-expanded', 'false');
+            resetThemeColorsPosition();
+            btn.focus();
+        });
+
+        var themeColorPositionFrame = null;
+        function scheduleThemeColorsPosition() {
+            if (themeColorPositionFrame !== null) return;
+            themeColorPositionFrame = requestAnimationFrame(function() {
+                themeColorPositionFrame = null;
+                positionThemeColorsPanel();
+            });
+        }
+
+        window.addEventListener('resize', scheduleThemeColorsPosition);
+        window.addEventListener('scroll', scheduleThemeColorsPosition, true);
 
         document.addEventListener('DOMContentLoaded', function() {
             updateThemeToggleUI();

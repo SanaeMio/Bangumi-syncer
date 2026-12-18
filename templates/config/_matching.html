@@ -4,15 +4,15 @@
         <div id="config-section-matching" class="card mb-4 config-card">
             <div class="card-header py-3">
                 <div class="d-flex align-items-center">
-                    <i class="bi bi-sliders me-2 card-header-icon"></i>
-                    <h6 class="m-0 fw-semibold card-header-title">匹配裁决层</h6>
+                    <i class="bi bi-sliders me-2 card-header-icon" aria-hidden="true"></i>
+                    <h5 class="m-0 fw-semibold card-header-title">匹配裁决层</h5>
                 </div>
             </div>
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-12">
                         <div class="alert alert-info mb-3 d-flex align-items-start">
-                            <i class="bi bi-info-circle me-2 mt-1"></i>
+                            <i class="bi bi-info-circle me-2 mt-1" aria-hidden="true"></i>
                             <div>
                                 <strong>默认关闭。</strong>关闭时沿用「同步设置」里的
                                 <code>模糊匹配置信度阈值</code>（单阈值）判定，行为与改造前一致。
@@ -27,12 +27,12 @@
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label fw-semibold">
-                            <i class="bi bi-toggle-on me-1 text-primary"></i>启用裁决层
+                        <div class="form-label fw-semibold">
+                            <i class="bi bi-toggle-on me-1 text-primary" aria-hidden="true"></i>启用裁决层
                             <i class="bi bi-question-circle ms-1 text-muted"
                                data-bs-toggle="tooltip"
-                               title="关闭时沿用单阈值判定。裁决层只做「是否采用」的门控，不会推翻季度 / 媒体类型 / 关联条目的改选结果。"></i>
-                        </label>
+                               title="关闭时沿用单阈值判定。裁决层只做「是否采用」的门控，不会推翻季度 / 媒体类型 / 关联条目的改选结果。" aria-hidden="true"></i>
+                        </div>
                         <div class="form-check form-switch d-flex align-items-center mb-0">
                             <input class="form-check-input me-2"
                                    type="checkbox"
@@ -43,10 +43,10 @@
                     </div>
                     <div class="col-md-4">
                         <label for="matching-min-score" class="form-label fw-semibold">
-                            <i class="bi bi-speedometer2 me-1 text-success"></i>最低加权分
+                            <i class="bi bi-speedometer2 me-1 text-success" aria-hidden="true"></i>最低加权分
                             <i class="bi bi-question-circle ms-1 text-muted"
                                data-bs-toggle="tooltip"
-                               title="0~1 之间的小数。低于此值判定为无匹配，沉淀待审。默认 0.85；调低可提高覆盖率，但会放更多错误匹配通过。"></i>
+                               title="0~1 之间的小数。低于此值判定为无匹配，沉淀待审。默认 0.85；调低可提高覆盖率，但会放更多错误匹配通过。" aria-hidden="true"></i>
                         </label>
                         <input type="number"
                                class="form-control"
@@ -60,10 +60,10 @@
                     </div>
                     <div class="col-md-4">
                         <label for="matching-min-margin" class="form-label fw-semibold">
-                            <i class="bi bi-graph-up-arrow me-1 text-warning"></i>最低领先幅度
+                            <i class="bi bi-graph-up-arrow me-1 text-warning" aria-hidden="true"></i>最低领先幅度
                             <i class="bi bi-question-circle ms-1 text-muted"
                                data-bs-toggle="tooltip"
-                               title="0~1 之间的小数。第一名与第二名加权分差小于此值时视为「险胜」，沉淀待审。默认 0.10。"></i>
+                               title="0~1 之间的小数。第一名与第二名加权分差小于此值时视为「险胜」，沉淀待审。默认 0.10。" aria-hidden="true"></i>
                         </label>
                         <input type="number"
                                class="form-control"
@@ -77,10 +77,10 @@
                     </div>
                     <div class="col-md-4">
                         <label for="matching-ambiguous-margin" class="form-label fw-semibold">
-                            <i class="bi bi-shuffle me-1 text-danger"></i>歧义阈值
+                            <i class="bi bi-shuffle me-1 text-danger" aria-hidden="true"></i>歧义阈值
                             <i class="bi bi-question-circle ms-1 text-muted"
                                data-bs-toggle="tooltip"
-                               title="0~1 之间的小数。分差小于此值视为条目本身有歧义，除沉淀待审外额外发送「匹配歧义」通知。默认 0.05。"></i>
+                               title="0~1 之间的小数。分差小于此值视为条目本身有歧义，除沉淀待审外额外发送「匹配歧义」通知。默认 0.05。" aria-hidden="true"></i>
                         </label>
                         <input type="number"
                                class="form-control"
@@ -95,7 +95,7 @@
                     <div class="col-12">
                         <hr class="my-2">
                         <div class="form-text mb-2">
-                            <i class="bi bi-diagram-3 me-1"></i>各来源权重：同一条目被多个来源命中时取
+                            <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>各来源权重：同一条目被多个来源命中时取
                             <code>max(权重 × 分数)</code>，让最可信的来源主导判定。调低某个来源等于降低它的发言权。
                         </div>
                         <div class="form-text mb-2">
@@ -137,10 +137,10 @@
                                    name="matching.episode_count_weight">
                             <label class="form-check-label fw-semibold"
                                    for="matching-episode-count-weight">
-                                <i class="bi bi-123 me-1 text-info"></i>用媒体源的季号集数辅助判断
+                                <i class="bi bi-123 me-1 text-info" aria-hidden="true"></i>用媒体源的季号集数辅助判断
                                 <i class="bi bi-question-circle ms-1 text-muted"
                                    data-bs-toggle="tooltip"
-                                   title="开启后，媒体库推来的季号和集数会一同参与挑选番剧：目标季的集数装得下请求的集数、或候选标题明确声明的季号与请求一致时，该条目排序靠前；反之靠后。标题未声明季号的候选不受影响。只在多个候选难分时起作用，不会单独决定结果。"></i>
+                                   title="开启后，媒体库推来的季号和集数会一同参与挑选番剧：目标季的集数装得下请求的集数、或候选标题明确声明的季号与请求一致时，该条目排序靠前；反之靠后。标题未声明季号的候选不受影响。只在多个候选难分时起作用，不会单独决定结果。" aria-hidden="true"></i>
                             </label>
                         </div>
                         <div class="form-text">

@@ -36,18 +36,19 @@ def test_login_page_displays(page, base_url: str):
 
 
 def test_static_css_loaded(page, base_url: str):
-    """静态 CSS 资源正常加载（style.css 拆分后的 6 个文件均 200）"""
+    """静态 CSS 资源正常加载（登录页所需的 7 个文件均 200）"""
     page.goto(f"{base_url}/login")
     page.wait_for_load_state("networkidle")
 
-    # style.css 已按功能拆分为 6 个独立文件，逐一校验加载
+    # 登录页只引自己的 7 个文件：dashboard.css / records-detail.css 等列表与仪表板
+    # 专属样式不下载（按页裁剪，见 templates/login.html 的 <head>）
     expected = [
+        "tokens.css",
         "theme-base.css",
-        "records-detail.css",
         "components.css",
         "pages.css",
-        "dashboard.css",
         "effects.css",
+        "motion.css",
     ]
     loaded = page.evaluate(
         """(expected) => {
@@ -62,18 +63,15 @@ def test_static_css_loaded(page, base_url: str):
 
 
 def test_static_js_loaded(page, base_url: str):
-    """静态 JS 资源正常加载（app.js 拆分后的 7 个模块均 200）"""
+    """登录页仅加载自身需要的公共 JS 模块。"""
     page.goto(f"{base_url}/login")
     page.wait_for_load_state("networkidle")
 
-    # app.js 已按功能拆分为 7 个独立文件，逐一校验加载
     expected = [
         "api-utils.js",
         "toast-ui.js",
         "ui-utils.js",
-        "records-detail.js",
         "auth.js",
-        "sync-retry.js",
         "theme.js",
     ]
     loaded = page.evaluate(

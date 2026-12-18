@@ -1,5 +1,13 @@
 // 通用 UI 工具 —— HTML 转义、按钮加载态、模态框、防抖节流、表单验证、本地存储、确认对话框
 
+/**
+ * 系统是否开启「减少动效」。全站唯一判定入口，别处直接用 matchMedia 判断。
+ * CSS 侧的降级规则统一在 static/css/motion.css 的一块媒体查询里。
+ */
+function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function escapeHtml(text) {
     if (text == null) return '';
     return String(text)
@@ -75,6 +83,33 @@ function hideModal(modalId) {
     const modal = getModal(modalId);
     if (modal) modal.hide();
     return modal;
+}
+
+/**
+ * 列表页加载态：把表格容器切到 loading 态，由 table-utils.js 的 setAppTableLoading 实现。
+ * 各列表页的 showLoading 曾各自内联一份，只差表格容器 id；这里统一接收 wrapId。
+ * @param {boolean} show 是否显示加载态
+ * @param {string} wrapId 表格容器 id
+ */
+function showLoading(show, wrapId) {
+    if (typeof setAppTableLoading === 'function') {
+        setAppTableLoading(show, wrapId);
+    }
+}
+
+/**
+ * 重置筛选控件并触发一次重新加载。
+ * @param {Array<string|{id: string, value: string}>} fields 要重置的控件 id，或 id + 重置值
+ * @param {Function} [onReset] 重置完成后的回调（通常是加载第一页）
+ */
+function clearFilters(fields, onReset) {
+    (fields || []).forEach(function (field) {
+        var id = typeof field === 'string' ? field : field.id;
+        var value = typeof field === 'string' ? '' : (field.value || '');
+        var el = document.getElementById(id);
+        if (el) el.value = value;
+    });
+    if (typeof onReset === 'function') onReset();
 }
 
 // 防抖函数
@@ -172,11 +207,28 @@ class FormValidator {
     }
 
     displayErrors() {
-        // 清除之前的错误
-        this.form.querySelectorAll('.is-invalid').forEach(el => {
-            el.classList.remove('is-invalid');
+        // 清除之前的错误（带 aria-invalid 的字段，不管是本校验器还是别处写的）
+        this.form.querySelectorAll('.is-invalid, [aria-invalid]').forEach(el => {
+            if (!el.hasAttribute('aria-invalid')) {
+                el.classList.remove('is-invalid');
+                return;
+            }
+            el.removeAttribute('aria-invalid');
+            this._syncA11y(el, null, null);
         });
-        this.form.querySelectorAll('.invalid-feedback').forEach(el => {
+        // 上一轮由本校验器生成的反馈（带 data-form-feedback），移除并清掉 aria-describedby
+        this.form.querySelectorAll('.invalid-feedback[data-form-feedback]').forEach(el => {
+            if (el.id) {
+                const owner = this.form.querySelector(`[aria-describedby~="${el.id}"]`);
+                if (owner) {
+                    const rest = (owner.getAttribute('aria-describedby') || '')
+                        .split(/\s+/)
+                        .filter(id => id && id !== el.id);
+                    if (rest.length) owner.setAttribute('aria-describedby', rest.join(' '));
+                    else owner.removeAttribute('aria-describedby');
+                    this._syncA11y(owner, null, null);
+                }
+            }
             el.remove();
         });
 
@@ -185,13 +237,27 @@ class FormValidator {
             const field = this.form.querySelector(`[name="${fieldName}"]`);
             if (field) {
                 field.classList.add('is-invalid');
+                field.setAttribute('aria-invalid', 'true');
 
                 const feedback = document.createElement('div');
                 feedback.className = 'invalid-feedback';
+                feedback.setAttribute('data-form-feedback', '');
+                feedback.setAttribute('role', 'alert');
+                const feedbackId = `feedback-${fieldName}`;
+                feedback.id = feedbackId;
                 feedback.textContent = messages[0];
+                field.setAttribute('aria-describedby', feedbackId);
                 field.parentNode.appendChild(feedback);
+                this._syncA11y(field, true, feedbackId);
             }
         }
+    }
+
+    // app-select 把原生 <select> 藏成 aria-hidden，读屏只认它的组合框按钮（select._appSelectAria
+    // 是 app-select 挂的入口）。普通字段直接写在原元素上。
+    _syncA11y(field, invalid, describedBy) {
+        if (!field || typeof field._appSelectAria !== 'function') return;
+        field._appSelectAria(invalid, describedBy);
     }
 }
 
@@ -252,20 +318,78 @@ class StorageManager {
     }
 }
 
+// ── tooltip / popover：惰性初始化 ─────────────────────────────────────
+// 不再在 DOMContentLoaded 时把整页 [data-bs-toggle="tooltip"] 全扫一遍：
+// 配置页有上百个悬浮注释图标，用户未必会悬停，提前构造实例白花内存与启动时间。
+// Bootstrap 5.3.0 的 tooltip/popover 默认不提供 data-api（需手动初始化），所以
+// 这里挂一组事件委托：首次 hover/focus/click 时再 new bootstrap.Tooltip/Popover。
+// `_setListeners()` 在构造时把 bootstrap 自己的监听挂到元素本身，默认 trigger 是
+// "hover focus"：focus 走 focusin / focusout，hover 在 Bootstrap 的 EventHandler 里
+// 把 mouseenter / mouseleave 映射成原生 mouseover / mouseout（先查 relatedTarget 再处理，
+// 等价于只认真正进入 / 离开元素的那一次）。本委托挂在 document 的 capture 阶段，
+// 先于元素自身的冒泡监听执行：首次 mouseover / mouseout / focusin / click 进来时 capture
+// 先构造实例、把监听挂好，事件继续走到目标元素时新挂的监听就能收到同一次事件，
+// 不需要再手工重派发；之后的交互直接走 bootstrap 监听，capture 里发现已有实例就返回。
+// （click 也是 capture；构造后事件照样走到元素，click 触发器的 toggle 正常生效。）
+var _LAZY_TIP_SELECTOR = '[data-bs-toggle="tooltip"], [data-bs-toggle="popover"]';
+
+function _onLazyTipIntent(event) {
+    var target = event.target instanceof Element ? event.target.closest(_LAZY_TIP_SELECTOR) : null;
+    if (!target) return;
+    if (bootstrap.Tooltip.getInstance(target) || bootstrap.Popover.getInstance(target)) return;
+    var kind = target.getAttribute('data-bs-toggle');
+    var Ctor = kind === 'popover' ? bootstrap.Popover : bootstrap.Tooltip;
+    if (!Ctor) return;
+    // 构造时 bootstrap 会把监听挂到 target 上；同一次事件继续传播到 target 时就会触发
+    new Ctor(target);
+}
+
+// 只挂一次委托监听；capture 阶段先于 Bootstrap 在元素上挂的冒泡监听器。
+if (!window.__lazyTipsBound) {
+    window.__lazyTipsBound = true;
+    document.addEventListener('mouseover', _onLazyTipIntent, true);
+    document.addEventListener('mouseout', _onLazyTipIntent, true);
+    document.addEventListener('focusin', _onLazyTipIntent, true);
+    document.addEventListener('click', _onLazyTipIntent, true);
+}
+
+// ── modal 焦点还原 ───────────────────────────────────────────────────
+// Bootstrap 5 的 Modal 打开时把焦点交给对话框里的第一个可聚焦元素，关闭后
+// 只在未设置 focus 选项时尝试还原到 trigger；通过 `new bootstrap.Modal(el).show()`
+// 或从 JS 主动打开的弹窗（行点击、确认框）没有 trigger，焦点会落回 body。
+// 这里在每次 show 前记下触发焦点，hide 后再送回去；还原失败则退回 mainContent。
+if (!window.__modalFocusBound) {
+    window.__modalFocusBound = true;
+    var _lastModalFocus = null;
+
+    document.addEventListener('show.bs.modal', function (event) {
+        var modal = event.target;
+        if (!modal || modal._focusRestoreBound) return;
+        modal._focusRestoreBound = true;
+        var active = document.activeElement;
+        _lastModalFocus = active && active !== document.body ? active : null;
+
+        modal.addEventListener('hide.bs.modal', function () {
+            var inner = document.activeElement;
+            if (inner && modal.contains(inner) && inner.blur) inner.blur();
+        });
+
+        modal.addEventListener('hidden.bs.modal', function () {
+            var target = _lastModalFocus;
+            _lastModalFocus = null;
+            if (target && target.isConnected && target.focus) {
+                target.focus({ preventScroll: true });
+            }
+            var main = document.getElementById('mainContent');
+            if (main && document.activeElement === document.body) {
+                main.focus({ preventScroll: true });
+            }
+        });
+    });
+}
+
 // 页面初始化
 document.addEventListener('DOMContentLoaded', function() {
-    // 初始化所有提示工具
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-
-    // 初始化所有弹出框
-    const popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
-    popoverTriggerList.map(function (popoverTriggerEl) {
-        return new bootstrap.Popover(popoverTriggerEl);
-    });
-
     // 自动关闭提示消息
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(alert => {
@@ -299,25 +423,35 @@ window.addEventListener('unhandledrejection', function (e) {
     console.error('[未处理的 Promise 拒绝]', msg, reason);
 });
 
-// 异步确认对话框
+// 异步确认对话框：优先走站内确认框（appConfirm），无该实现时退回原生 confirm
 async function confirmAction(message, callback) {
-    return new Promise((resolve) => {
-        if (confirm(message)) {
-            Promise.resolve(callback()).then(resolve).catch((error) => {
-                console.error('Callback error:', error);
-                resolve(false);
-            });
-        } else {
-            resolve(false);
-        }
-    });
+    const ok = typeof window.appConfirm === 'function'
+        ? await window.appConfirm({
+            title: '确认操作',
+            message: message,
+            confirmText: '确认',
+            cancelText: '取消'
+        })
+        : window.confirm(message);
+    if (!ok) {
+        return false;
+    }
+    try {
+        return await callback();
+    } catch (error) {
+        console.error('Callback error:', error);
+        return false;
+    }
 }
 
 window.escapeHtml = escapeHtml;
+window.prefersReducedMotion = prefersReducedMotion;
 window.setButtonLoading = setButtonLoading;
 window.getModal = getModal;
 window.showModal = showModal;
 window.hideModal = hideModal;
+window.showLoading = showLoading;
+window.clearFilters = clearFilters;
 window.confirmAction = confirmAction;
 window.debounce = debounce;
 window.throttle = throttle;
