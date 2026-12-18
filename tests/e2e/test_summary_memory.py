@@ -93,11 +93,12 @@ def test_clear_memory_button_confirms_and_posts(authed_page, base_url: str):
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
     assert not btn.is_disabled()
 
-    page.on("dialog", lambda dialog: dialog.accept())
     with page.expect_response(
         lambda r: "/clear-memory" in r.url and r.request.method == "POST"
     ) as resp_info:
         btn.click(timeout=10000)
+        page.locator("#appConfirmModal.show").wait_for(state="visible", timeout=5000)
+        page.locator("#appConfirmOk").click()
 
     resp = resp_info.value
     assert resp.status == 200

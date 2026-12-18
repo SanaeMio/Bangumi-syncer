@@ -1140,6 +1140,21 @@
         var m = metrics()
         var rect = getGrid().getBoundingClientRect()
         var pointer = pointerOnGrid(event)
+        // 拖动开始前拍一份完整布局快照：取消（pointercancel / 意外失去捕获 / Esc / 跨入单列断点）
+        // 时靠它把 state 与 DOM 恢复原样，且不写 localStorage。正常松手提交后才落盘。
+        var snapshot = cloneLayout(state.layout)
+        // 记下拖动前的焦点（以及卡片把手）供取消后归还焦点
+        var focusEl = document.activeElement
+        if (
+            !focusEl ||
+            focusEl === document.body ||
+            focusEl === document.documentElement
+        ) {
+            focusEl =
+                event.target instanceof Element
+                    ? event.target.closest('[data-card-drag], [data-card-resize]')
+                    : null
+        }
         // 一次拖动只读一次网格矩形与卡片矩形：之后每帧只算数、不读布局
         // 有序重排（指针拖动）：拖动开始时拍一份「可见卡片顺序」：按当前布局的阅读顺序
         // （先上后下、同行左到右）；被拖卡不在顺序里，拖动中插到目标索引处。
@@ -1184,6 +1199,9 @@
             slot: null,
             // baseLayout 只记可见卡片：拖动时的让位只发生在可见卡之间
             baseLayout: visibleLayout(),
+            // 拖动前的完整布局（含隐藏卡坐标）：取消时原样恢复
+            snapshot: snapshot,
+            focusEl: focusEl,
             cluster: null,
             minWidth: minWidthOf(el),
             minHeight: minHeightOf(el),
@@ -1202,13 +1220,18 @@
 
         // pointermove / up 都挂在卡片自身上（捕获后事件就是派给它的，不会再多绕一层 document）；
         // 没有捕获能力（合成事件 / 老浏览器）时再加 window 捕获阶段的全局兜底
+        // pointercancel / lostpointercapture 是「取消」而不是松手：分别走撤销流程；
+        // 正常松手时先清 dragState 再释放捕获，补派的 lostpointercapture 不会再触发撤销
         el.addEventListener('pointermove', onPointerMove)
-        el.addEventListener('pointerup', onPointerUp)
-        el.addEventListener('pointercancel', onPointerUp)
+        el.addEventListener('pointerup', onPointerUpEvent)
+        el.addEventListener('pointercancel', onPointerCancel)
+        el.addEventListener('lostpointercapture', onLostPointerCapture)
+        // 取消类事件始终加一层 window 捕获监听：即使合成事件直接派到 window / document 上也能撤销
+        window.addEventListener('pointercancel', onPointerCancel, true)
+        window.addEventListener('lostpointercapture', onLostPointerCapture, true)
         if (dragState.pointerId == null) {
             window.addEventListener('pointermove', onPointerMove, true)
-            window.addEventListener('pointerup', onPointerUp, true)
-            window.addEventListener('pointercancel', onPointerUp, true)
+            window.addEventListener('pointerup', onPointerUpEvent, true)
         }
         event.preventDefault()
     }
@@ -1220,6 +1243,13 @@
      */
     function onPointerMove(event) {
         if (!dragState) return
+        // 只有发起这次拖动的指针能驱动它；多指触控时其它指针的移动直接忽略
+        if (!samePointer(event)) return
+        // 跨入单列断点：本次拖动立即撤销（resize 监听也会兜底，这里防一帧滞后）
+        if (isMobile()) {
+            cancelInteraction()
+            return
+        }
         dragState.stillFrames = 0
         dragState.pending = { x: event.clientX, y: event.clientY }
         followPointer(event.clientX, event.clientY)
@@ -1324,6 +1354,11 @@
      */
     function applyPointerMove(clientX, clientY, notify) {
         if (!dragState) return
+        // 跨入单列断点时不再重排：先撤销，保留拖动前的 12 栏布局
+        if (isMobile()) {
+            cancelInteraction()
+            return
+        }
         var dx = clientX - dragState.startX
         var dy = clientY - dragState.startY
         var offset = dragState.pointerOffset || { x: dx, y: dy }
@@ -1691,22 +1726,120 @@
         )
     }
 
-    function releasePointerListeners() {
+    /**
+     * 事件是否属于发起本次操作的那个指针。
+     * pointerId 缺省 / 为 0 的视为合成事件（没有真实指针）：按匹配处理。
+     */
+    function samePointer(event) {
+        if (!dragState || dragState.pointerId == null) return true
+        if (!event || event.pointerId == null || event.pointerId === 0) return true
+        return event.pointerId === dragState.pointerId
+    }
+
+    function releasePointerListeners(el) {
+        var target = el || (dragState && dragState.el)
         window.removeEventListener('pointermove', onPointerMove, true)
-        window.removeEventListener('pointerup', onPointerUp, true)
-        window.removeEventListener('pointercancel', onPointerUp, true)
-        if (dragState && dragState.el) {
-            dragState.el.removeEventListener('pointermove', onPointerMove)
-            dragState.el.removeEventListener('pointerup', onPointerUp)
-            dragState.el.removeEventListener('pointercancel', onPointerUp)
-            dragState.el.removeEventListener('gotpointercapture', onPointerCapture)
+        window.removeEventListener('pointerup', onPointerUpEvent, true)
+        window.removeEventListener('pointercancel', onPointerCancel, true)
+        window.removeEventListener('lostpointercapture', onLostPointerCapture, true)
+        if (target) {
+            target.removeEventListener('pointermove', onPointerMove)
+            target.removeEventListener('pointerup', onPointerUpEvent)
+            target.removeEventListener('pointercancel', onPointerCancel)
+            target.removeEventListener('lostpointercapture', onLostPointerCapture)
+            target.removeEventListener('gotpointercapture', onPointerCapture)
         }
     }
 
-    function onPointerUp() {
-        releasePointerListeners()
+    /** 摘掉拖动 / 拉伸留下的全部视觉痕迹（不动 state，不落盘） */
+    function clearInteractionDom(el) {
+        getItems().forEach(function (item) {
+            item.classList.remove('is-dropped')
+        })
+        if (el) {
+            el.classList.remove('is-dragging', 'is-resizing')
+            el.style.transition = ''
+            el.style.transform = ''
+            el.style.width = ''
+            el.style.height = ''
+        }
+        getGrid().classList.remove('is-interacting')
+        removePlaceholder()
+    }
 
+    function restoreFocus(target) {
+        if (!target || typeof target.focus !== 'function') return
+        if (target.isConnected === false) return
+        try {
+            target.focus({ preventScroll: true })
+        } catch (err) {
+            target.focus()
+        }
+    }
+
+    /**
+     * 撤销当前这次拖动 / 拉伸：停止 rAF、摘掉类与占位框、把 state 与 DOM 还原成拖动前的
+     * 快照并 apply()，不写 localStorage（存储里仍是上一次已提交的结果），最后归还焦点。
+     * 正常松手不会走到这里（只有 pointercancel / 意外 lostpointercapture / Esc / 跨入单列断点）。
+     */
+    function cancelInteraction(restoreFocusEnabled) {
         if (!dragState) return
+        var current = dragState
+        dragState = null
+        if (current.frame) {
+            window.cancelAnimationFrame(current.frame)
+            current.frame = 0
+        }
+        current.pending = null
+        releasePointerListeners(current.el)
+        releasePointer(current.el, current.pointerId)
+        clearInteractionDom(current.el)
+        assignLayout(current.snapshot || current.baseLayout)
+        apply()
+        if (restoreFocusEnabled !== false) restoreFocus(current.focusEl)
+    }
+
+    /**
+     * 拖动被系统取消（触屏被滚动 / 手势接管、页面切走、元素被移除等）：撤销本次操作。
+     * pointercancel 不是「松手」，不能走 onPointerUp 的提交路径。
+     */
+    function onPointerCancel(event) {
+        if (!dragState) return
+        if (!samePointer(event)) return
+        cancelInteraction()
+    }
+
+    /**
+     * 意外失去指针捕获（窗口失焦、捕获目标被移出文档、浏览器介入）：按取消处理。
+     * 正常松手时 onPointerUp 已先把 dragState 置空并摘掉监听，这里直接返回，不会二次撤销；
+     * 捕获从未建立（合成事件）时浏览器也不会派发它。
+     */
+    function onLostPointerCapture(event) {
+        if (!dragState) return
+        if (!samePointer(event)) return
+        cancelInteraction()
+    }
+
+    /**
+     * pointerup 事件入口：先做「是不是这根指针、是否还能提交」的判定，
+     * 通过后才交给 onPointerUp() 走正常松手提交。
+     */
+    function onPointerUpEvent(event) {
+        if (!dragState) return
+        // 只认发起本次操作的那个指针的松手：其它指针的 up 既不能提交也不能清状态
+        if (!samePointer(event)) return
+        // 停在单列断点时不把 12 栏坐标提交进单列布局：按取消处理
+        if (isMobile()) {
+            cancelInteraction()
+            return
+        }
+        onPointerUp()
+    }
+
+    function onPointerUp() {
+        if (!dragState) return
+        releasePointerListeners(dragState.el)
+
         var pending = dragState.pending
         if (dragState.frame) {
             window.cancelAnimationFrame(dragState.frame)
@@ -2034,7 +2167,12 @@
         if (!item || isMobile()) return
         // 指针拖拽进行中先按「松手」收尾：有位移就落盘，避免两套状态同时存在
         if (dragState) onPointerUp()
-        keyboardMove = { id: id, snapshot: cloneLayout(state.layout) }
+        keyboardMove = {
+            id: id,
+            snapshot: cloneLayout(state.layout),
+            // 取消后把焦点还给抓柄（键盘操作不依赖指针，焦点不能丢）
+            focusEl: document.activeElement
+        }
         if (el) el.classList.add('is-dragging')
         getGrid().classList.add('is-interacting')
         matchItemPlaceholder(item)
@@ -2066,6 +2204,7 @@
         if (!keyboardMove) return
         var id = keyboardMove.id
         var snapshot = keyboardMove.snapshot
+        var focusEl = keyboardMove.focusEl
         keyboardMove = null
         assignLayout(snapshot)
         var el = cardElementById(id)
@@ -2073,6 +2212,7 @@
         getGrid().classList.remove('is-interacting')
         removePlaceholder()
         apply()
+        restoreFocus(focusEl)
         announce('已取消移动，' + cardTitle(el) + '回到原位')
     }
 
@@ -2395,21 +2535,12 @@
 
         if (!editing) {
             if (keyboardMove) cancelKeyboardMove()
+            // 拖动 / 拉伸进行中退出编辑态：按取消处理，恢复拖动前快照，不把半截布局写进存储
+            if (dragState) cancelInteraction(false)
         }
         syncKeyboardHandles()
 
         if (!editing) {
-            if (dragState) {
-                releasePointer(dragState.el, dragState.pointerId)
-                dragState = null
-                removePlaceholder()
-                getItems().forEach(function (el) {
-                    el.classList.remove('is-dragging', 'is-resizing')
-                    el.style.transform = ''
-                    el.style.width = ''
-                    el.style.height = ''
-                })
-            }
             if (gridEl) gridEl.classList.remove('is-interacting')
             persist()
         }
@@ -2429,6 +2560,11 @@
 
     function onResize() {
         invalidateMetrics()
+        // 跨入单列断点（与 CSS 单列、apply() 的 isMobile 同一条件）：本次拖动 / 拉伸立即撤销，
+        // 保留拖动前的 12 栏布局，而不是把 12 栏坐标留在单列里等下一次视口变宽才复原
+        if (dragState && isMobile()) {
+            cancelInteraction()
+        }
         if (resizeTimer) window.clearTimeout(resizeTimer)
         resizeTimer = window.setTimeout(function () {
             resizeTimer = null
@@ -2466,6 +2602,13 @@
             if (!editing) return
             if (event.key !== 'Escape') return
             if (modalEl && modalEl.classList.contains('show')) return
+            // 指针拖动 / 拉伸进行中按 Esc：撤销这次操作、恢复快照与焦点，留在编辑态。
+            // 先于 onCardKeydown（本监听注册在前）执行，并拦下默认行为避免后续监听重复处理
+            if (dragState) {
+                event.preventDefault()
+                cancelInteraction()
+                return
+            }
             // 键盘抓取中按 Esc 只取消移动：onGripKeydown 已 preventDefault，
             // 但 stopPropagation 拦不住挂在同一个 document 上的后续监听，
             // 所以这里再看一次键盘阶段；能正常冒泡到这里且处理过的事件直接跳过

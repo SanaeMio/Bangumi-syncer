@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
 {% block title %}候选确认 - Bangumi Syncer{% endblock %}
+{% block page_css %}
+    <link href="{{ '/static/css/pending-candidates.css' | static_v }}"
+          rel="stylesheet">
+    <!-- 共用 _mapping_modal.html 的样式（规则按 .mapping-* / #mappingModal 限定，只作用到映射弹窗） -->
+    <link href="{{ '/static/css/mappings.css' | static_v }}" rel="stylesheet">
+{% endblock %}
 {% block page_title %}候选确认{% endblock %}
 {% block page_actions %}
-    <div class="btn-group" role="group">
+    <div class="btn-group app-action-capsule" role="group">
         <button type="button"
                 class="btn btn-primary"
                 onclick="loadPendingCandidates()">
@@ -12,10 +18,10 @@
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息 -->
-    <div class="alert alert-info" role="alert">
+    <!-- 说明信息：一句话讲清流程与后果 -->
+    <div class="alert alert-info pc-guide" role="alert">
         <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-        <strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面供手动确认。点击「查看候选」可查看所有候选条目，确认后会写入自定义映射，后续相同标题的同步将直接命中。
+        <span><strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面。打开「查看候选」对照来源与候选条目后，可「写入映射」或「应用推荐并补发」；写入映射后，后续相同标题的同步将直接命中。</span>
     </div>
     <!-- 筛选条件 -->
     {% call filter_card("筛选条件") %}
@@ -47,16 +53,23 @@
     <div class="card mb-4">
         {{ card_header('list-check', '候选列表') }}
         <div class="card-body">
+            <!-- 页面级状态：加载失败/操作失败时在这里给出下一步，不只靠 Toast -->
+            <div id="pending-candidates-status"
+                 class="pc-status"
+                 role="status"
+                 aria-live="polite"
+                 hidden></div>
             <div id="pending-candidates-table-wrap" class="records-table-wrap">
-                <table class="table table-hover table-striped align-middle app-data-table"
-                       id="pending-candidates-table">
+                <table class="table table-hover table-striped align-middle app-data-table pc-table"
+                       id="pending-candidates-table"
+                       tabindex="-1">
                     <thead>
                         <tr>
                             <th class="col-hide-sm">时间</th>
-                            <th class="records-table-col-title">标题</th>
+                            <th class="records-table-col-title">作品 / 标题</th>
                             <th>季/集</th>
                             <th class="col-hide-sm">来源</th>
-                            <th class="col-hide-sm col-hide-md">候选数</th>
+                            <th class="col-hide-sm col-hide-md">候选</th>
                             <th>状态</th>
                             <th class="col-hide-sm">操作</th>
                         </tr>
@@ -91,6 +104,11 @@
                             aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
+                    <!-- 详情内联错误：失败时保留当前选择与弹窗，可重试 -->
+                    <div id="candidate-detail-error"
+                         class="pc-detail-error"
+                         role="alert"
+                         hidden></div>
                     <div id="candidate-detail-content">
                         <!-- 动态填充 -->
                     </div>

@@ -6,6 +6,24 @@
     var STORAGE_KEY = 'app-sidebar';
     var COLLAPSED = 'collapsed';
     var EXPANDED = 'expanded';
+    // 992–1199 之间没有用户选择时默认折叠（首屏脚本里同样的宽度默认）
+    var WIDE_BREAKPOINT = 1200;
+    var SIDEBAR_BREAKPOINT = 992;
+
+    function storedChoice() {
+        try {
+            var value = localStorage.getItem(STORAGE_KEY);
+            return value === COLLAPSED || value === EXPANDED ? value : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // 用户没手动选过时，宽屏展开、中等宽度折叠；990 以下侧栏隐藏，抽屉与折叠无关
+    function defaultCollapsed() {
+        if (window.innerWidth < SIDEBAR_BREAKPOINT) return false;
+        return window.innerWidth < WIDE_BREAKPOINT;
+    }
 
     function isCollapsed() {
         return document.documentElement.getAttribute('data-sidebar') === COLLAPSED;
@@ -49,19 +67,28 @@
         syncNavTitles(collapsed);
     }
 
-    function setCollapsed(collapsed) {
+    function setCollapsed(collapsed, persist) {
         document.documentElement.setAttribute(
             'data-sidebar',
             collapsed ? COLLAPSED : EXPANDED
         );
-        try {
-            localStorage.setItem(STORAGE_KEY, collapsed ? COLLAPSED : EXPANDED);
-        } catch (e) {
-            // 隐私模式下 localStorage 可能不可写，忽略即可
+        if (persist !== false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, collapsed ? COLLAPSED : EXPANDED);
+            } catch (e) {
+                // 隐私模式下 localStorage 可能不可写，忽略即可
+            }
         }
         syncUI(collapsed);
         // 侧栏宽度是过渡出来的：过渡期间滑块逐帧跟随（期间 ResizeObserver 先断开）
         startSidebarFollow();
+    }
+
+    // 窗口跨过 1200 / 992 时，如果用户还没有手动选过，就跟着宽度默认值走
+    function applyWidthDefault() {
+        if (storedChoice()) return;
+        var collapsed = defaultCollapsed();
+        if (collapsed !== isCollapsed()) setCollapsed(collapsed, false);
     }
 
     // ---------- 导航选中滑块 ----------
@@ -74,7 +101,7 @@
 
     var ORIGIN_KEY = 'app-nav-slider-from';
     // 飞行收尾：正常是 transform 过渡结束触发，也可能被折叠接管或兜底超时提前叫停
-    var ARRIVAL_TAIL_MS = 420; // 兜底：transitionend 没来（标签页被挂起、滑块在屏幕外）也要收尾
+    var ARRIVAL_TAIL_MS = 300; // 兜底：transitionend 没来（标签页被挂起、滑块在屏幕外）也要收尾
     // 文字色收尾比滑块骑行晚一拍：transform 先到终点，给出发条目的深字留一点淡出时间，
     // 免得滑块刚起步文字就变哑色（文字色本身不做过渡，是瞬时切的）
     var ARRIVAL_TEXT_TAIL_MS = 150;
@@ -230,7 +257,7 @@
     function startArrivalFlight() {
         // 注意别叫 root：本文件的根元素变量就叫 root，同名 var 会把它顶掉
         var docEl = document.documentElement;
-        // 首屏脚本若在 JS 跑起来之前已经摘掉到达态（字体/解析卡顿导致 0.32s 过渡提前走完），
+        // 首屏脚本若在 JS 跑起来之前已经摘掉到达态（字体/解析卡顿导致 0.2s 过渡提前走完），
         // 就当这次没得飞，别把滑块再次瞬移过去
         if (!docEl.classList.contains('js-nav-arriving')) return 'none';
         var nav = navList();
@@ -362,6 +389,14 @@
 
     function init() {
         var collapsed = isCollapsed();
+        // 首屏脚本已按宽度写好默认值；这里兜底一次（脚本被缓存或异常时）
+        if (!storedChoice() && defaultCollapsed() !== collapsed) {
+            collapsed = defaultCollapsed();
+            document.documentElement.setAttribute(
+                'data-sidebar',
+                collapsed ? COLLAPSED : EXPANDED
+            );
+        }
         syncUI(collapsed);
         markStagger();
         initNavSlider();
@@ -376,10 +411,11 @@
                 setCollapsed(!isCollapsed());
             });
         }
-        // 仅在宽屏（侧栏可见）时支持折叠，窄屏保持原样
+        // 仅在宽屏（992 起侧栏可见）时支持折叠；窄屏折叠状态与抽屉无关
         window.addEventListener('resize', function () {
-            if (window.innerWidth < 768) syncNavTitles(false);
+            if (window.innerWidth < SIDEBAR_BREAKPOINT) syncNavTitles(false);
             else syncNavTitles(isCollapsed());
+            applyWidthDefault();
         });
     }
 

@@ -112,12 +112,13 @@ async function disconnectBangumiAccountOAuth(btn) {
   if (!card) return
   const sectionName = card.dataset.sectionName || ''
   if (!sectionName) return
-  if (
-    !window.confirm(
-      '确定断开此账号的 OAuth 连接？将回退为手动模式，保留已填写的访问令牌。',
-    )
-  )
-    return
+  const ok = await appConfirmDialog({
+    title: '断开 OAuth 连接',
+    message: '确定断开此账号的 OAuth 连接？将回退为手动模式，保留已填写的访问令牌。',
+    confirmText: '断开连接',
+    danger: true,
+  })
+  if (!ok) return
   await setButtonLoading(btn, '断开中...', async () => {
     try {
       await apiFetch(

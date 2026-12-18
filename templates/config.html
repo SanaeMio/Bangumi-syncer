@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}
     配置管理 - Bangumi Syncer
 {% endblock
@@ -6,908 +6,1226 @@
 {% block page_title %}配置管理{% endblock %}
 {% block head %}{% endblock %}
 {% block page_actions %}{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/config.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block content %}
-    <div class="row g-3">
-        <!-- 左侧：竖向 TOC + 配置操作（lg+ 显示，sticky 侧栏） -->
-        <aside class="col-lg-3 config-sidebar-col d-none d-lg-block">
-            <div class="config-sidebar">
-                <nav class="card mb-3 config-page-toc" aria-label="配置页目录">
-                    <div class="card-header py-2 px-3">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-list-ul me-2 card-header-icon" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold card-header-title small">本页跳转</h5>
+    <div class="config-page">
+        <!-- 手机（lg 以下）顶部的当前分组 + 目录入口 -->
+        <div id="config-mobile-bar" class="config-mobile-bar d-lg-none">
+            <button type="button"
+                    id="config-mobile-toc-btn"
+                    class="btn btn-outline-secondary config-mobile-toc__btn"
+                    aria-controls="config-mobile-toc"
+                    aria-expanded="false">
+                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>目录
+            </button>
+            <div class="config-mobile-bar__current">
+                <span class="config-mobile-bar__label">当前分组</span>
+                <span id="config-current-section" class="config-mobile-bar__title">本页配置</span>
+            </div>
+        </div>
+        <div class="row g-3">
+            <!-- 左侧：竖向 TOC + 配置操作（lg+ 显示，sticky 侧栏） -->
+            <aside class="col-lg-3 config-sidebar-col d-none d-lg-block">
+                <div class="config-sidebar">
+                    <nav class="card mb-3 config-page-toc" aria-label="配置页目录">
+                        <div class="card-header py-2 px-3">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-list-ul me-2 card-header-icon" aria-hidden="true"></i>
+                                <h5 class="m-0 fw-semibold card-header-title small">本页跳转</h5>
+                            </div>
+                        </div>
+                        <div class="card-body py-2 px-2">
+                            <div class="config-toc-search mb-2">
+                                <label for="config-toc-search" class="visually-hidden">搜索配置项</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text" aria-hidden="true">
+                                        <i class="bi bi-search" aria-hidden="true"></i>
+                                    </span>
+                                    <input type="search"
+                                           class="form-control"
+                                           id="config-toc-search"
+                                           placeholder="搜索字段名 / 配置键"
+                                           autocomplete="off"
+                                           spellcheck="false"
+                                           aria-label="搜索配置项或配置键" />
+                                </div>
+                            </div>
+                            <div id="config-page-toc-links" class="d-flex flex-column gap-1"></div>
+                            <div id="config-toc-results"
+                                 class="config-toc-results"
+                                 aria-label="搜索结果"
+                                 hidden></div>
+                            <p id="config-toc-empty"
+                               class="config-toc-empty small text-muted mb-0 mt-2"
+                               hidden>没有匹配的配置项。可以试试字段名（如「代理」）或配置键（如 web.base_path）。</p>
+                        </div>
+                    </nav>
+                    <div id="config-section-actions" class="card mb-3">
+                        <div class="card-header py-2 px-3">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
+                                <h5 class="m-0 fw-semibold card-header-title small">配置操作</h5>
+                            </div>
+                        </div>
+                        <div class="card-body p-2">
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-primary" onclick="saveConfig()">
+                                    <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        onclick="loadConfig(true)">
+                                    <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-primary"
+                                        onclick="backupConfig()">
+                                    <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-primary"
+                                        onclick="showRestoreModal()">
+                                    <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
+                                </button>
+                            </div>
                         </div>
                     </div>
-                    <div class="card-body py-2 px-2">
-                        <div id="config-page-toc-links" class="d-flex flex-column gap-1"></div>
+                    <div class="card mb-3 border-info border-opacity-25">
+                        <div class="card-header py-2 px-3">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-bug me-2 text-info card-header-icon" aria-hidden="true"></i>
+                                <h5 class="m-0 fw-semibold card-header-title small text-info">调试工具</h5>
+                            </div>
+                        </div>
+                        <div class="card-body p-2">
+                            <p class="text-muted small mb-2">测试同步与网络诊断功能已移至专门页面。</p>
+                            <a href="{{ '/debug' | p }}" class="btn btn-outline-info btn-sm w-100">
+                                <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>前往调试工具
+                            </a>
+                        </div>
                     </div>
-                </nav>
-                <div id="config-section-actions" class="card mb-3">
-                    <div class="card-header py-2 px-3">
+                </div>
+            </aside>
+            <!-- 右侧：配置表单 -->
+            <div class="col-lg-9 config-main-col">
+                <form id="config-form" class="config-form" autocomplete="off">
+                    {% include "config/_sync.html" %}
+                    {% include "config/_blocked_keywords.html" %}
+                    {% include
+                    "config/_bangumi_account.html" %}
+                    {% include "config/_multi_user.html" %}
+                    {% include "config/_bangumi_oauth.html" %}
+                    {% include "config/_advanced.html" %}
+                    {% include "config/_auth.html" %}
+                    {%
+                    include "config/_bangumi_data.html" %}
+                    {% include "config/_llm.html" %}
+                    {%
+                    include "config/_summary.html" %}
+                    {% include "config/_notify.html" %}
+                    {%
+                    include "config/_feiniu.html" %}
+                    {% include "config/_fongmi.html" %}
+                    {%
+                    include "config/_bangumi_archive.html" %}
+                    {% include "config/_matching.html" %}
+                </form>
+                <!-- 小屏（lg 以下）操作按钮 fallback -->
+                <div class="card mb-4 d-lg-none">
+                    <div class="card-header py-3">
                         <div class="d-flex align-items-center">
                             <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold card-header-title small">配置操作</h5>
+                            <h5 class="m-0 fw-semibold card-header-title">配置操作</h5>
                         </div>
                     </div>
-                    <div class="card-body p-2">
-                        <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-primary" onclick="saveConfig()">
+                    <div class="card-body d-flex flex-wrap align-items-center justify-content-center gap-3 py-4">
+                        <div class="btn-group app-action-capsule app-action-capsule--fill"
+                             role="group">
+                            <button type="button" class="btn btn-primary px-4" onclick="saveConfig()">
                                 <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
                             </button>
                             <button type="button"
-                                    class="btn btn-outline-secondary"
+                                    class="btn btn-outline-secondary px-4"
                                     onclick="loadConfig(true)">
                                 <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
                             </button>
+                        </div>
+                        <div class="btn-group app-action-capsule app-action-capsule--fill"
+                             role="group">
                             <button type="button"
-                                    class="btn btn-outline-primary"
+                                    class="btn btn-outline-primary px-4"
                                     onclick="backupConfig()">
                                 <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
                             </button>
                             <button type="button"
-                                    class="btn btn-outline-primary"
+                                    class="btn btn-outline-primary px-4"
                                     onclick="showRestoreModal()">
                                 <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
                             </button>
                         </div>
                     </div>
                 </div>
-                <div class="card mb-3 border-info border-opacity-25">
-                    <div class="card-header py-2 px-3">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-bug me-2 text-info card-header-icon" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold card-header-title small text-info">调试工具</h5>
-                        </div>
+            </div>
+            <!-- 手机目录抽屉（lg 以下） -->
+            <div id="config-mobile-toc" class="config-mobile-toc d-lg-none" hidden>
+                <div class="config-mobile-toc__panel"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-label="配置页目录">
+                    <div class="config-mobile-toc__head">
+                        <h5 class="m-0 fw-semibold">配置目录</h5>
+                        <button type="button"
+                                class="btn btn-link btn-sm text-decoration-none"
+                                data-config-mobile-toc-close>关闭</button>
                     </div>
-                    <div class="card-body p-2">
-                        <p class="text-muted small mb-2">测试同步与网络诊断功能已移至专门页面。</p>
-                        <a href="{{ '/debug' | p }}" class="btn btn-outline-info btn-sm w-100">
-                            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>前往调试工具
-                        </a>
+                    <div class="config-mobile-toc__search">
+                        <label for="config-mobile-toc-search" class="visually-hidden">搜索配置项</label>
+                        <input type="search"
+                               class="form-control"
+                               id="config-mobile-toc-search"
+                               placeholder="搜索字段名 / 配置键"
+                               autocomplete="off"
+                               spellcheck="false"
+                               aria-label="搜索配置项或配置键" />
+                    </div>
+                    <div id="config-mobile-toc-links" class="config-mobile-toc__links"></div>
+                    <div id="config-mobile-toc-results"
+                         class="config-toc-results"
+                         aria-label="搜索结果"
+                         hidden></div>
+                    <p id="config-mobile-toc-empty"
+                       class="config-toc-empty small text-muted mb-0"
+                       hidden>没有匹配的配置项。可以试试字段名或配置键（如 web.base_path）。</p>
+                </div>
+            </div>
+            <!-- 底部保存栏：仅在未保存修改 / 保存中 / 保存失败时占位 -->
+            <div id="config-save-dock"
+                 class="config-save-dock"
+                 role="region"
+                 aria-label="保存状态"
+                 hidden>
+                <div class="config-save-dock__inner">
+                    <div id="config-save-dock-status" class="config-save-dock__status"></div>
+                    <div class="config-save-dock__row">
+                        <div class="config-save-dock__text">
+                            <div id="config-save-dock-text" class="config-save-dock__title">有未保存修改</div>
+                            <div id="config-save-dock-sub" class="config-save-dock__sub">离开或刷新页面前请先保存</div>
+                        </div>
+                        <button type="button"
+                                id="config-save-dock-save"
+                                class="btn btn-primary config-save-dock__btn"
+                                onclick="saveConfig()">
+                            <i class="bi bi-save me-1" aria-hidden="true"></i><span id="config-save-dock-save-label">保存配置</span>
+                        </button>
                     </div>
                 </div>
             </div>
-        </aside>
-        <!-- 右侧：配置表单 -->
-        <div class="col-lg-9 config-main-col">
-            <form id="config-form" class="config-form" autocomplete="off">
-                {% include "config/_sync.html" %}
-                {% include "config/_blocked_keywords.html" %}
-                {% include
-                "config/_bangumi_account.html" %}
-                {% include "config/_multi_user.html" %}
-                {% include "config/_bangumi_oauth.html" %}
-                {% include "config/_advanced.html" %}
-                {% include "config/_auth.html" %}
-                {%
-                include "config/_bangumi_data.html" %}
-                {% include "config/_llm.html" %}
-                {%
-                include "config/_summary.html" %}
-                {% include "config/_notify.html" %}
-                {%
-                include "config/_feiniu.html" %}
-                {% include "config/_fongmi.html" %}
-                {%
-                include "config/_bangumi_archive.html" %}
-                {% include "config/_matching.html" %}
-            </form>
-            <!-- 小屏（lg 以下）操作按钮 fallback -->
-            <div class="card mb-4 d-lg-none">
-                <div class="card-header py-3">
-                    <div class="d-flex align-items-center">
-                        <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
-                        <h5 class="m-0 fw-semibold card-header-title">配置操作</h5>
-                    </div>
-                </div>
-                <div class="card-body d-flex flex-wrap align-items-center justify-content-center gap-3 py-4">
-                    <div class="btn-group app-action-capsule app-action-capsule--fill"
-                         role="group">
-                        <button type="button" class="btn btn-primary px-4" onclick="saveConfig()">
-                            <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
-                        </button>
-                        <button type="button"
-                                class="btn btn-outline-secondary px-4"
-                                onclick="loadConfig(true)">
-                            <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
-                        </button>
-                    </div>
-                    <div class="btn-group app-action-capsule app-action-capsule--fill"
-                         role="group">
-                        <button type="button"
-                                class="btn btn-outline-primary px-4"
-                                onclick="backupConfig()">
-                            <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
-                        </button>
-                        <button type="button"
-                                class="btn btn-outline-primary px-4"
-                                onclick="showRestoreModal()">
+        </div>
+        <!-- 恢复配置模态框 -->
+        <div class="modal fade"
+             id="restoreConfigModal"
+             tabindex="-1"
+             aria-labelledby="restoreConfigModalLabel"
+             aria-modal="true"
+             aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="restoreConfigModalLabel">
                             <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h3 class="fw-semibold mb-0">
+                                        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>选择备份文件
+                                    </h3>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm"
+                                            onclick="showCleanupModal()">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>清理备份
+                                    </button>
+                                </div>
+                                <div class="list-group" id="backup-files-list">
+                                    <div class="text-center p-3">
+                                        <div class="spinner-border spinner-border-sm" role="status">
+                                            <span class="visually-hidden">加载中...</span>
+                                        </div>
+                                        <p class="mt-2 mb-0 text-muted">正在加载备份文件...</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h3 class="fw-semibold mb-3">
+                                    <i class="bi bi-eye me-1" aria-hidden="true"></i>配置预览
+                                </h3>
+                                <div id="config-preview"
+                                     class="border rounded p-3"
+                                     style="height: 300px;
+                                            overflow-y: auto;
+                                            background-color: var(--app-bg-card-header)">
+                                    <p class="text-muted mb-0">选择左侧的备份文件以预览配置内容</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning mt-3">
+                            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                            <strong>注意：</strong>恢复配置将覆盖当前所有配置，请确保已备份当前配置。
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="restore-confirm-btn"
+                                onclick="confirmRestore()"
+                                disabled>
+                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>确认恢复
                         </button>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-    <!-- 恢复配置模态框 -->
-    <div class="modal fade"
-         id="restoreConfigModal"
-         tabindex="-1"
-         aria-labelledby="restoreConfigModalLabel"
-         aria-modal="true"
-         aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="restoreConfigModalLabel">
-                        <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
-                    </h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="fw-semibold mb-0">
-                                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i>选择备份文件
-                                </h3>
-                                <button type="button"
-                                        class="btn btn-outline-danger btn-sm"
-                                        onclick="showCleanupModal()">
-                                    <i class="bi bi-trash me-1" aria-hidden="true"></i>清理备份
-                                </button>
+        <!-- 清理备份模态框 -->
+        <div class="modal fade"
+             id="cleanupBackupModal"
+             tabindex="-1"
+             aria-labelledby="cleanupBackupModalLabel"
+             aria-modal="true"
+             aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="cleanupBackupModalLabel">
+                            <i class="bi bi-trash me-2" aria-hidden="true"></i>清理备份文件
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+                            <strong>清理策略：</strong>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input"
+                                           type="radio"
+                                           name="cleanupStrategy"
+                                           id="keepRecent"
+                                           value="recent"
+                                           checked />
+                                    <label class="form-check-label" for="keepRecent">
+                                        <strong>保留最近的备份</strong>
+                                        <br />
+                                        <small class="text-muted">保留最近的几个备份文件</small>
+                                    </label>
+                                </div>
+                                <div class="mt-2 ms-4">
+                                    <label for="keepCount" class="form-label">保留数量：</label>
+                                    <select class="form-select" id="keepCount" autocomplete="off">
+                                        <option value="3">3个</option>
+                                        <option value="5" selected>5个</option>
+                                        <option value="10">10个</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div class="list-group" id="backup-files-list">
-                                <div class="text-center p-3">
-                                    <div class="spinner-border spinner-border-sm" role="status">
-                                        <span class="visually-hidden">加载中...</span>
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input"
+                                           type="radio"
+                                           name="cleanupStrategy"
+                                           id="keepByDate"
+                                           value="date" />
+                                    <label class="form-check-label" for="keepByDate">
+                                        <strong>按日期清理</strong>
+                                        <br />
+                                        <small class="text-muted">删除指定天数前的备份</small>
+                                    </label>
+                                </div>
+                                <div class="mt-2 ms-4">
+                                    <label for="keepDays" class="form-label">保留天数：</label>
+                                    <select class="form-select" id="keepDays" autocomplete="off">
+                                        <option value="7">7天</option>
+                                        <option value="30" selected>30天</option>
+                                        <option value="90">90天</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="cleanupStrategy"
+                                       id="deleteAll"
+                                       value="all" />
+                                <label class="form-check-label" for="deleteAll">
+                                    <strong class="text-danger">删除所有备份</strong>
+                                    <br />
+                                    <small class="text-muted">删除所有备份文件（慎用）</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning mt-3">
+                            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                            <strong>注意：</strong>此操作不可逆，请确保已经确认要删除的备份文件。
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-danger" onclick="confirmCleanup()">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i>确认清理
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endblock %}
+    {% block scripts %}
+        <script defer src="{{ '/static/js/blocked-keywords.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config-form.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/cron-desc.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/cron-preview.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/common.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/oauth.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/accounts.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/proxy.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/webhook.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/llm.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/summary.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/notification.js' | static_v }}"></script>
+        <script defer src="{{ '/static/js/config/page-ui.js' | static_v }}"></script>
+        <!-- 追番总结任务模态框 -->
+        <div class="modal fade"
+             id="summaryJobModal"
+             tabindex="-1"
+             aria-labelledby="summaryJobModalTitle"
+             aria-modal="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="summaryJobModalTitle">新建追番总结任务</h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="summary-job-old-name" />
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="summary-job-name" class="form-label">名称</label>
+                                <input class="form-control"
+                                       id="summary-job-name"
+                                       placeholder="每日追番总结"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="summary-job-cron" class="form-label">Cron 表达式</label>
+                                <input class="form-control"
+                                       id="summary-job-cron"
+                                       placeholder="0 21 * * *"
+                                       data-cron-preview
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-job-lookback" class="form-label">回溯天数</label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="summary-job-lookback"
+                                       value="1"
+                                       min="1"
+                                       max="30"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-job-user" class="form-label">用户名</label>
+                                <input class="form-control"
+                                       id="summary-job-user"
+                                       placeholder="留空=所有用户"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-job-max-records" class="form-label">
+                                    最大记录数
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="-1 表示不限制条数"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="summary-job-max-records"
+                                       value="-1"
+                                       min="-1"
+                                       max="10000"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-job-memory-limit" class="form-label">
+                                    记忆条数
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="0 = 关闭记忆；> 0 = 注入最近 N 条摘要（含消费排除）"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="summary-job-memory-limit"
+                                       value="0"
+                                       min="0"
+                                       max="1000"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-job-related-limit" class="form-label">
+                                    同剧关联条数
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="0 = 关闭；>0 = 按日期倒序关联最近 N 条同剧历史"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="summary-job-related-limit"
+                                       value="0"
+                                       min="0"
+                                       max="1000"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="summary-thinking-level" class="form-label">
+                                    思考强度
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="LLM 推理思考深度，off 为关闭"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <select class="form-select" id="summary-thinking-level" autocomplete="off">
+                                    <option value="off">off（关闭）</option>
+                                    <option value="low">low（低）</option>
+                                    <option value="medium">medium（中）</option>
+                                    <option value="high">high（高）</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger w-100"
+                                        id="summary-job-clear-memory-btn"
+                                        onclick="clearSummaryMemory()"
+                                        disabled>
+                                    <i class="bi bi-trash me-1" aria-hidden="true"></i>清空记忆
+                                </button>
+                                <i class="bi bi-question-circle ms-2 text-muted"
+                                   data-bs-toggle="tooltip"
+                                   data-bs-container="body"
+                                   title="不可恢复，清空后从零开始"
+                                   aria-hidden="true"></i>
+                            </div>
+                            <div class="col-12">
+                                <label for="summary-job-prompt" class="form-label">
+                                    系统提示词
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="告诉LLM如何总结"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <textarea class="form-control"
+                                          id="summary-job-prompt"
+                                          rows="4"
+                                          autocomplete="off"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" onclick="saveSummaryJob()">保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 删除追番总结确认模态框 -->
+        <div class="modal fade"
+             id="deleteSummaryModal"
+             tabindex="-1"
+             aria-labelledby="deleteSummaryModalLabel"
+             aria-modal="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="deleteSummaryModalLabel">确认删除</h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>
+                            确定要删除任务 <strong id="delete-summary-name"></strong> 吗？
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-danger" id="delete-summary-confirm">删除</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 追番总结测试结果模态框 -->
+        <div class="modal fade"
+             id="summaryTestResultModal"
+             tabindex="-1"
+             aria-labelledby="summaryTestResultModalLabel"
+             aria-modal="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="summaryTestResultModalLabel">
+                            测试结果: <span id="summary-test-modal-job"></span>
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="summary-test-modal-info" class="small text-muted mb-3"></div>
+                        <pre id="summary-test-modal-text"
+                             style="white-space: pre-wrap;
+                                    background: var(--app-bg-hover);
+                                    padding: 12px;
+                                    border-radius: 4px;
+                                    max-height: 400px;
+                                    overflow-y: auto"></pre>
+                        <div class="small text-muted mt-2">提示：预览不启用增量窗口与记忆注入，与定时执行结果可能不同。</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 通知规则模态框 -->
+        <div class="modal fade"
+             id="notificationRuleModal"
+             tabindex="-1"
+             aria-labelledby="notification-rule-modal-title"
+             aria-modal="true"
+             aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="notification-rule-modal-title">
+                            <i class="bi bi-bell me-2" aria-hidden="true"></i>新建通知规则
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="notification-rule-form" autocomplete="off">
+                            <input type="hidden" id="notification-rule-id" />
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="notification-rule-enabled"
+                                           checked />
+                                    <label class="form-check-label fw-semibold" for="notification-rule-enabled">
+                                        <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此规则
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="notification-rule-name" class="form-label fw-semibold">
+                                    <i class="bi bi-tag me-1" aria-hidden="true"></i>规则名称
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="notification-rule-name"
+                                       required
+                                       placeholder="例如：同步失败邮件通知"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="mb-3">
+                                <div id="notification-rule-types-label" class="form-label fw-semibold">
+                                    <i class="bi bi-lightning me-1" aria-hidden="true"></i>触发事件
+                                </div>
+                                <div id="notification-rule-types-container"
+                                     role="group"
+                                     aria-labelledby="notification-rule-types-label"
+                                     class="border rounded p-3"
+                                     style="max-height: 240px;
+                                            overflow-y: auto"
+                                     data-types-prefix="rule-type-">
+                                    <!-- 动态加载 -->
+                                </div>
+                                <div class="form-text">勾选需要触发的事件，不勾选则匹配所有事件</div>
+                            </div>
+                            <div class="mb-3">
+                                <div id="notification-rule-channels-label" class="form-label fw-semibold">
+                                    <i class="bi bi-sliders me-1" aria-hidden="true"></i>通知渠道 <span class="text-danger">*</span>
+                                </div>
+                                <div id="notification-rule-channels-container"
+                                     role="group"
+                                     aria-labelledby="notification-rule-channels-label"
+                                     class="border rounded p-3"
+                                     style="max-height: 240px;
+                                            overflow-y: auto">
+                                    <!-- 动态加载 -->
+                                </div>
+                                <div class="form-text text-danger">
+                                    <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>请至少选择一个通知渠道
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button"
+                                class="btn btn-primary"
+                                onclick="saveNotificationRule()">
+                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 删除通知规则确认模态框 -->
+        <div class="modal fade"
+             id="deleteRuleModal"
+             tabindex="-1"
+             aria-labelledby="deleteRuleModalLabel"
+             aria-modal="true"
+             aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="deleteRuleModalLabel">确认删除</h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>确定要删除这条通知规则吗？此操作不可逆。</p>
+                        <input type="hidden" id="delete-rule-id" />
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button"
+                                class="btn btn-danger"
+                                onclick="deleteNotificationRule()">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i>删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 渠道配置模态框 -->
+        <div class="modal fade"
+             id="channelConfigModal"
+             tabindex="-1"
+             aria-labelledby="channelConfigModalLabel"
+             aria-modal="true"
+             aria-hidden="true">
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h4 class="modal-title" id="channelConfigModalLabel">
+                            <i class="bi bi-sliders me-2" aria-hidden="true"></i>渠道配置
+                        </h4>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="关闭"></button>
+                    </div>
+                    <div class="modal-body">
+                        <ul class="nav nav-tabs mb-3" id="channelConfigTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active"
+                                        id="tab-webhook"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#channel-webhook-pane"
+                                        type="button"
+                                        role="tab">
+                                    <i class="bi bi-send me-1" aria-hidden="true"></i>Webhook
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link"
+                                        id="tab-email"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#channel-email-pane"
+                                        type="button"
+                                        role="tab">
+                                    <i class="bi bi-envelope me-1" aria-hidden="true"></i>邮件
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link"
+                                        id="tab-wecom"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#channel-wecom-pane"
+                                        type="button"
+                                        role="tab">
+                                    <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>企业微信
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link"
+                                        id="tab-dingtalk"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#channel-dingtalk-pane"
+                                        type="button"
+                                        role="tab">
+                                    <i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>钉钉
+                                </button>
+                            </li>
+                        </ul>
+                        <div class="tab-content" id="channelConfigTabContent">
+                            <div class="tab-pane fade show active"
+                                 id="channel-webhook-pane"
+                                 role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h3 class="fw-semibold mb-0">Webhook 配置列表</h3>
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            onclick="showAddWebhookEditor()">
+                                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+                                    </button>
+                                </div>
+                                <div id="channel-webhook-list">
+                                    <div class="text-center p-3">
+                                        <div class="spinner-border spinner-border-sm" role="status"></div>
+                                        <p class="mt-2 mb-0 text-muted">加载中...</p>
                                     </div>
-                                    <p class="mt-2 mb-0 text-muted">正在加载备份文件...</p>
                                 </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <h3 class="fw-semibold mb-3">
-                                <i class="bi bi-eye me-1" aria-hidden="true"></i>配置预览
-                            </h3>
-                            <div id="config-preview"
-                                 class="border rounded p-3"
-                                 style="height: 300px;
-                                        overflow-y: auto;
-                                        background-color: var(--app-bg-card-header)">
-                                <p class="text-muted mb-0">选择左侧的备份文件以预览配置内容</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-                        <strong>注意：</strong>恢复配置将覆盖当前所有配置，请确保已备份当前配置。
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button"
-                            class="btn btn-primary"
-                            id="restore-confirm-btn"
-                            onclick="confirmRestore()"
-                            disabled>
-                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>确认恢复
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 清理备份模态框 -->
-    <div class="modal fade"
-         id="cleanupBackupModal"
-         tabindex="-1"
-         aria-labelledby="cleanupBackupModalLabel"
-         aria-modal="true"
-         aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="cleanupBackupModalLabel">
-                        <i class="bi bi-trash me-2" aria-hidden="true"></i>清理备份文件
-                    </h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-                        <strong>清理策略：</strong>
-                    </div>
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input"
-                                       type="radio"
-                                       name="cleanupStrategy"
-                                       id="keepRecent"
-                                       value="recent"
-                                       checked />
-                                <label class="form-check-label" for="keepRecent">
-                                    <strong>保留最近的备份</strong>
-                                    <br />
-                                    <small class="text-muted">保留最近的几个备份文件</small>
-                                </label>
-                            </div>
-                            <div class="mt-2 ms-4">
-                                <label for="keepCount" class="form-label">保留数量：</label>
-                                <select class="form-select" id="keepCount" autocomplete="off">
-                                    <option value="3">3个</option>
-                                    <option value="5" selected>5个</option>
-                                    <option value="10">10个</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input"
-                                       type="radio"
-                                       name="cleanupStrategy"
-                                       id="keepByDate"
-                                       value="date" />
-                                <label class="form-check-label" for="keepByDate">
-                                    <strong>按日期清理</strong>
-                                    <br />
-                                    <small class="text-muted">删除指定天数前的备份</small>
-                                </label>
-                            </div>
-                            <div class="mt-2 ms-4">
-                                <label for="keepDays" class="form-label">保留天数：</label>
-                                <select class="form-select" id="keepDays" autocomplete="off">
-                                    <option value="7">7天</option>
-                                    <option value="30" selected>30天</option>
-                                    <option value="90">90天</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="form-check">
-                            <input class="form-check-input"
-                                   type="radio"
-                                   name="cleanupStrategy"
-                                   id="deleteAll"
-                                   value="all" />
-                            <label class="form-check-label" for="deleteAll">
-                                <strong class="text-danger">删除所有备份</strong>
-                                <br />
-                                <small class="text-muted">删除所有备份文件（慎用）</small>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-                        <strong>注意：</strong>此操作不可逆，请确保已经确认要删除的备份文件。
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-danger" onclick="confirmCleanup()">
-                        <i class="bi bi-trash me-1" aria-hidden="true"></i>确认清理
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-{% endblock %}
-{% block scripts %}
-    <script defer src="{{ '/static/js/blocked-keywords.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config-form.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/cron-desc.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/cron-preview.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/common.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/oauth.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/accounts.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/proxy.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/webhook.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/llm.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/summary.js' | static_v }}"></script>
-    <script defer src="{{ '/static/js/config/notification.js' | static_v }}"></script>
-    <!-- 追番总结任务模态框 -->
-    <div class="modal fade"
-         id="summaryJobModal"
-         tabindex="-1"
-         aria-labelledby="summaryJobModalTitle"
-         aria-modal="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="summaryJobModalTitle">新建追番总结任务</h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" id="summary-job-old-name" />
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label for="summary-job-name" class="form-label">名称</label>
-                            <input class="form-control"
-                                   id="summary-job-name"
-                                   placeholder="每日追番总结"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-6">
-                            <label for="summary-job-cron" class="form-label">Cron 表达式</label>
-                            <input class="form-control"
-                                   id="summary-job-cron"
-                                   placeholder="0 21 * * *"
-                                   data-cron-preview
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-job-lookback" class="form-label">回溯天数</label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="summary-job-lookback"
-                                   value="1"
-                                   min="1"
-                                   max="30"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-job-user" class="form-label">用户名</label>
-                            <input class="form-control"
-                                   id="summary-job-user"
-                                   placeholder="留空=所有用户"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-job-max-records" class="form-label">
-                                最大记录数
-                                <i class="bi bi-question-circle ms-1 text-muted"
-                                   data-bs-toggle="tooltip"
-                                   data-bs-container="body"
-                                   title="-1 表示不限制条数"
-                                   aria-hidden="true"></i>
-                            </label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="summary-job-max-records"
-                                   value="-1"
-                                   min="-1"
-                                   max="10000"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-job-memory-limit" class="form-label">
-                                记忆条数
-                                <i class="bi bi-question-circle ms-1 text-muted"
-                                   data-bs-toggle="tooltip"
-                                   data-bs-container="body"
-                                   title="0 = 关闭记忆；> 0 = 注入最近 N 条摘要（含消费排除）"
-                                   aria-hidden="true"></i>
-                            </label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="summary-job-memory-limit"
-                                   value="0"
-                                   min="0"
-                                   max="1000"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-job-related-limit" class="form-label">
-                                同剧关联条数
-                                <i class="bi bi-question-circle ms-1 text-muted"
-                                   data-bs-toggle="tooltip"
-                                   data-bs-container="body"
-                                   title="0 = 关闭；>0 = 按日期倒序关联最近 N 条同剧历史"
-                                   aria-hidden="true"></i>
-                            </label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="summary-job-related-limit"
-                                   value="0"
-                                   min="0"
-                                   max="1000"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="col-md-4">
-                            <label for="summary-thinking-level" class="form-label">
-                                思考强度
-                                <i class="bi bi-question-circle ms-1 text-muted"
-                                   data-bs-toggle="tooltip"
-                                   data-bs-container="body"
-                                   title="LLM 推理思考深度，off 为关闭"
-                                   aria-hidden="true"></i>
-                            </label>
-                            <select class="form-select" id="summary-thinking-level" autocomplete="off">
-                                <option value="off">off（关闭）</option>
-                                <option value="low">low（低）</option>
-                                <option value="medium">medium（中）</option>
-                                <option value="high">high（高）</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-danger w-100"
-                                    id="summary-job-clear-memory-btn"
-                                    onclick="clearSummaryMemory()"
-                                    disabled>
-                                <i class="bi bi-trash me-1" aria-hidden="true"></i>清空记忆
-                            </button>
-                            <i class="bi bi-question-circle ms-2 text-muted"
-                               data-bs-toggle="tooltip"
-                               data-bs-container="body"
-                               title="不可恢复，清空后从零开始"
-                               aria-hidden="true"></i>
-                        </div>
-                        <div class="col-12">
-                            <label for="summary-job-prompt" class="form-label">
-                                系统提示词
-                                <i class="bi bi-question-circle ms-1 text-muted"
-                                   data-bs-toggle="tooltip"
-                                   data-bs-container="body"
-                                   title="告诉LLM如何总结"
-                                   aria-hidden="true"></i>
-                            </label>
-                            <textarea class="form-control"
-                                      id="summary-job-prompt"
-                                      rows="4"
-                                      autocomplete="off"></textarea>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-primary" onclick="saveSummaryJob()">保存</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 删除追番总结确认模态框 -->
-    <div class="modal fade"
-         id="deleteSummaryModal"
-         tabindex="-1"
-         aria-labelledby="deleteSummaryModalLabel"
-         aria-modal="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="deleteSummaryModalLabel">确认删除</h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <p>
-                        确定要删除任务 <strong id="delete-summary-name"></strong> 吗？
-                    </p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-danger" id="delete-summary-confirm">删除</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 追番总结测试结果模态框 -->
-    <div class="modal fade"
-         id="summaryTestResultModal"
-         tabindex="-1"
-         aria-labelledby="summaryTestResultModalLabel"
-         aria-modal="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="summaryTestResultModalLabel">
-                        测试结果: <span id="summary-test-modal-job"></span>
-                    </h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <div id="summary-test-modal-info" class="small text-muted mb-3"></div>
-                    <pre id="summary-test-modal-text"
-                         style="white-space: pre-wrap;
-                                background: var(--app-bg-hover);
-                                padding: 12px;
-                                border-radius: 4px;
-                                max-height: 400px;
-                                overflow-y: auto"></pre>
-                    <div class="small text-muted mt-2">提示：预览不启用增量窗口与记忆注入，与定时执行结果可能不同。</div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 通知规则模态框 -->
-    <div class="modal fade"
-         id="notificationRuleModal"
-         tabindex="-1"
-         aria-labelledby="notification-rule-modal-title"
-         aria-modal="true"
-         aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="notification-rule-modal-title">
-                        <i class="bi bi-bell me-2" aria-hidden="true"></i>新建通知规则
-                    </h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="notification-rule-form" autocomplete="off">
-                        <input type="hidden" id="notification-rule-id" />
-                        <div class="mb-3">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       id="notification-rule-enabled"
-                                       checked />
-                                <label class="form-check-label fw-semibold" for="notification-rule-enabled">
-                                    <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此规则
-                                </label>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="notification-rule-name" class="form-label fw-semibold">
-                                <i class="bi bi-tag me-1" aria-hidden="true"></i>规则名称
-                                <span class="text-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="notification-rule-name"
-                                   required
-                                   placeholder="例如：同步失败邮件通知"
-                                   autocomplete="off" />
-                        </div>
-                        <div class="mb-3">
-                            <div id="notification-rule-types-label" class="form-label fw-semibold">
-                                <i class="bi bi-lightning me-1" aria-hidden="true"></i>触发事件
-                            </div>
-                            <div id="notification-rule-types-container"
-                                 role="group"
-                                 aria-labelledby="notification-rule-types-label"
-                                 class="border rounded p-3"
-                                 style="max-height: 240px;
-                                        overflow-y: auto"
-                                 data-types-prefix="rule-type-">
-                                <!-- 动态加载 -->
-                            </div>
-                            <div class="form-text">勾选需要触发的事件，不勾选则匹配所有事件</div>
-                        </div>
-                        <div class="mb-3">
-                            <div id="notification-rule-channels-label" class="form-label fw-semibold">
-                                <i class="bi bi-sliders me-1" aria-hidden="true"></i>通知渠道 <span class="text-danger">*</span>
-                            </div>
-                            <div id="notification-rule-channels-container"
-                                 role="group"
-                                 aria-labelledby="notification-rule-channels-label"
-                                 class="border rounded p-3"
-                                 style="max-height: 240px;
-                                        overflow-y: auto">
-                                <!-- 动态加载 -->
-                            </div>
-                            <div class="form-text text-danger">
-                                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>请至少选择一个通知渠道
-                            </div>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button"
-                            class="btn btn-primary"
-                            onclick="saveNotificationRule()">
-                        <i class="bi bi-save me-1" aria-hidden="true"></i>保存
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 删除通知规则确认模态框 -->
-    <div class="modal fade"
-         id="deleteRuleModal"
-         tabindex="-1"
-         aria-labelledby="deleteRuleModalLabel"
-         aria-modal="true"
-         aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="deleteRuleModalLabel">确认删除</h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <p>确定要删除这条通知规则吗？此操作不可逆。</p>
-                    <input type="hidden" id="delete-rule-id" />
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button"
-                            class="btn btn-danger"
-                            onclick="deleteNotificationRule()">
-                        <i class="bi bi-trash me-1" aria-hidden="true"></i>删除
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 渠道配置模态框 -->
-    <div class="modal fade"
-         id="channelConfigModal"
-         tabindex="-1"
-         aria-labelledby="channelConfigModalLabel"
-         aria-modal="true"
-         aria-hidden="true">
-        <div class="modal-dialog modal-xl">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="channelConfigModalLabel">
-                        <i class="bi bi-sliders me-2" aria-hidden="true"></i>渠道配置
-                    </h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <ul class="nav nav-tabs mb-3" id="channelConfigTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active"
-                                    id="tab-webhook"
-                                    data-bs-toggle="tab"
-                                    data-bs-target="#channel-webhook-pane"
-                                    type="button"
-                                    role="tab">
-                                <i class="bi bi-send me-1" aria-hidden="true"></i>Webhook
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link"
-                                    id="tab-email"
-                                    data-bs-toggle="tab"
-                                    data-bs-target="#channel-email-pane"
-                                    type="button"
-                                    role="tab">
-                                <i class="bi bi-envelope me-1" aria-hidden="true"></i>邮件
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link"
-                                    id="tab-wecom"
-                                    data-bs-toggle="tab"
-                                    data-bs-target="#channel-wecom-pane"
-                                    type="button"
-                                    role="tab">
-                                <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>企业微信
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link"
-                                    id="tab-dingtalk"
-                                    data-bs-toggle="tab"
-                                    data-bs-target="#channel-dingtalk-pane"
-                                    type="button"
-                                    role="tab">
-                                <i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>钉钉
-                            </button>
-                        </li>
-                    </ul>
-                    <div class="tab-content" id="channelConfigTabContent">
-                        <div class="tab-pane fade show active"
-                             id="channel-webhook-pane"
-                             role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="fw-semibold mb-0">Webhook 配置列表</h3>
-                                <button type="button"
-                                        class="btn btn-sm btn-primary"
-                                        onclick="showAddWebhookEditor()">
-                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
-                                </button>
-                            </div>
-                            <div id="channel-webhook-list">
-                                <div class="text-center p-3">
-                                    <div class="spinner-border spinner-border-sm" role="status"></div>
-                                    <p class="mt-2 mb-0 text-muted">加载中...</p>
-                                </div>
-                            </div>
-                            <div id="channel-webhook-editor" style="display: none">
-                                <hr class="my-3" />
-                                <h3 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-webhook-title">添加 Webhook 配置</span>
-                                </h3>
-                                <form id="inline-webhook-form" autocomplete="off">
-                                    <input type="hidden" id="inline-webhook-id" />
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-md-2">
-                                            <div class="form-label fw-semibold">
-                                                <i class="bi bi-toggle-on me-1 text-success" aria-hidden="true"></i>启用
+                                <div id="channel-webhook-editor" style="display: none">
+                                    <hr class="my-3" />
+                                    <h3 class="fw-semibold mb-3">
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-webhook-title">添加 Webhook 配置</span>
+                                    </h3>
+                                    <form id="inline-webhook-form" autocomplete="off">
+                                        <input type="hidden" id="inline-webhook-id" />
+                                        <div class="row g-3 mb-3">
+                                            <div class="col-md-2">
+                                                <div class="form-label fw-semibold">
+                                                    <i class="bi bi-toggle-on me-1 text-success" aria-hidden="true"></i>启用
+                                                </div>
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input"
+                                                           type="checkbox"
+                                                           id="inline-webhook-enabled"
+                                                           checked />
+                                                    <label class="form-check-label" for="inline-webhook-enabled">启用</label>
+                                                </div>
                                             </div>
+                                            <div class="col-md-6">
+                                                <label for="inline-webhook-url" class="form-label fw-semibold">
+                                                    <i class="bi bi-link me-1 text-info" aria-hidden="true"></i>Webhook URL
+                                                    <span class="text-danger">*</span>
+                                                </label>
+                                                <input type="url"
+                                                       class="form-control"
+                                                       id="inline-webhook-url"
+                                                       required
+                                                       placeholder="https://your-webhook-url.com/hook"
+                                                       autocomplete="off" />
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="inline-webhook-method" class="form-label fw-semibold">
+                                                    <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>请求方法
+                                                </label>
+                                                <select class="form-select" id="inline-webhook-method" autocomplete="off">
+                                                    <option value="POST">POST</option>
+                                                    <option value="GET">GET</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-webhook-headers" class="form-label fw-semibold">
+                                                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>自定义请求头（可选）
+                                            </label>
+                                            <textarea class="form-control"
+                                                      id="inline-webhook-headers"
+                                                      rows="2"
+                                                      placeholder='{"Authorization": "Bearer token"}'
+                                                      autocomplete="off"></textarea>
+                                            <div class="form-text">支持 JSON 格式，例如：{"Authorization": "Bearer token"}</div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-webhook-template" class="form-label fw-semibold">
+                                                <i class="bi bi-code-square me-1" aria-hidden="true"></i>消息模板（高阶，建议留空）
+                                            </label>
+                                            <textarea class="form-control"
+                                                      id="inline-webhook-template"
+                                                      rows="5"
+                                                      placeholder='留空则使用内置模板（推荐）'
+                                                      autocomplete="off"></textarea>
+                                            <div class="form-text">
+                                                <strong>建议留空</strong>：留空时使用内置模板，并自动附带该通知类型的专属内容（如追番总结的总结正文），且随版本升级自动改进。
+                                                只有需要自定义 JSON 结构时才填写 —— 自定义模板会<strong>完全替换</strong>内置结构，升级后新增的字段不会自动出现。
+                                                <br>
+                                                <span class="text-danger">
+                                                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                                                    若自定义模板，务必保留 <code>"extra": "__type_fields__"</code>，
+                                                    否则追番总结等通知会<strong>丢失正文</strong>；也不要把它手抄成空值。
+                                                </span>
+                                                <br>
+                                                支持 JSON 格式，通用变量：{timestamp}, {user_name}, {bgm_username}, {title},
+                                                {ori_title}, {bgm_title}, {season}, {episode}, {source}, {error_type},
+                                                {error_message}, {notification_type}, {subject_id}, {episode_id}, {payload_title}
+                                                <br>
+                                                追番总结事件：{job_name}, {summary_text}, {date_range}, {record_count},
+                                                {lookback_days}, {model}, {tokens_used}
+                                            </div>
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary btn-sm mt-2"
+                                                    onclick="fillDefaultTemplate(this, 'webhook', 'inline-webhook-template')">
+                                                <i class="bi bi-clipboard me-1" aria-hidden="true"></i>填入内置模板作为起点
+                                            </button>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            <button type="button" class="btn btn-primary" onclick="saveWebhookInline()">
+                                                <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                                            </button>
+                                            <button type="button" class="btn btn-secondary" onclick="hideWebhookEditor()">取消</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="channel-email-pane" role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h3 class="fw-semibold mb-0">邮件配置列表</h3>
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            onclick="showAddEmailEditor()">
+                                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+                                    </button>
+                                </div>
+                                <div id="channel-email-list">
+                                    <div class="text-center p-3">
+                                        <div class="spinner-border spinner-border-sm" role="status"></div>
+                                        <p class="mt-2 mb-0 text-muted">加载中...</p>
+                                    </div>
+                                </div>
+                                <div id="channel-email-editor" style="display: none">
+                                    <hr class="my-3" />
+                                    <h3 class="fw-semibold mb-3">
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-email-title">添加邮件配置</span>
+                                    </h3>
+                                    <form id="inline-email-form" autocomplete="off">
+                                        <input type="hidden" id="inline-email-id" />
+                                        <div class="mb-3">
                                             <div class="form-check form-switch">
                                                 <input class="form-check-input"
                                                        type="checkbox"
-                                                       id="inline-webhook-enabled"
+                                                       id="inline-email-enabled"
                                                        checked />
-                                                <label class="form-check-label" for="inline-webhook-enabled">启用</label>
+                                                <label class="form-check-label fw-semibold" for="inline-email-enabled">
+                                                    <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此配置
+                                                </label>
                                             </div>
                                         </div>
-                                        <div class="col-md-6">
-                                            <label for="inline-webhook-url" class="form-label fw-semibold">
-                                                <i class="bi bi-link me-1 text-info" aria-hidden="true"></i>Webhook URL
-                                                <span class="text-danger">*</span>
-                                            </label>
-                                            <input type="url"
-                                                   class="form-control"
-                                                   id="inline-webhook-url"
-                                                   required
-                                                   placeholder="https://your-webhook-url.com/hook"
-                                                   autocomplete="off" />
+                                        <div class="row g-3 mb-3">
+                                            <div class="col-md-8">
+                                                <label for="inline-email-smtp-server" class="form-label fw-semibold">
+                                                    <i class="bi bi-server me-1" aria-hidden="true"></i>SMTP 服务器
+                                                    <span class="text-danger">*</span>
+                                                </label>
+                                                <input type="text"
+                                                       class="form-control"
+                                                       id="inline-email-smtp-server"
+                                                       required
+                                                       placeholder="smtp.qq.com"
+                                                       autocomplete="off" />
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="inline-email-smtp-port" class="form-label fw-semibold">
+                                                    <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>端口
+                                                    <span class="text-danger">*</span>
+                                                </label>
+                                                <input type="number"
+                                                       class="form-control"
+                                                       id="inline-email-smtp-port"
+                                                       required
+                                                       placeholder="465"
+                                                       min="1"
+                                                       max="65535"
+                                                       value="465"
+                                                       autocomplete="off" />
+                                            </div>
                                         </div>
-                                        <div class="col-md-4">
-                                            <label for="inline-webhook-method" class="form-label fw-semibold">
-                                                <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>请求方法
-                                            </label>
-                                            <select class="form-select" id="inline-webhook-method" autocomplete="off">
-                                                <option value="POST">POST</option>
-                                                <option value="GET">GET</option>
-                                            </select>
+                                        <div class="row g-3 mb-3">
+                                            <div class="col-md-6">
+                                                <label for="inline-email-smtp-username" class="form-label fw-semibold">
+                                                    <i class="bi bi-person me-1" aria-hidden="true"></i>SMTP 用户名
+                                                    <span class="text-danger">*</span>
+                                                </label>
+                                                <input type="email"
+                                                       class="form-control"
+                                                       id="inline-email-smtp-username"
+                                                       required
+                                                       placeholder="your-email@qq.com"
+                                                       autocomplete="off"
+                                                       data-1p-ignore
+                                                       data-lpignore="true"
+                                                       data-bwignore
+                                                       data-protonpass-ignore
+                                                       data-form-type="other" />
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="inline-email-smtp-password" class="form-label fw-semibold">
+                                                    <i class="bi bi-key me-1" aria-hidden="true"></i>SMTP 密码/授权码
+                                                    <span class="text-danger" id="inline-email-password-required">*</span>
+                                                </label>
+                                                <input type="password"
+                                                       class="form-control"
+                                                       id="inline-email-smtp-password"
+                                                       placeholder="授权码或密码"
+                                                       autocomplete="off"
+                                                       data-1p-ignore
+                                                       data-lpignore="true"
+                                                       data-bwignore
+                                                       data-protonpass-ignore
+                                                       data-form-type="other" />
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-webhook-headers" class="form-label fw-semibold">
-                                            <i class="bi bi-list-ul me-1" aria-hidden="true"></i>自定义请求头（可选）
-                                        </label>
-                                        <textarea class="form-control"
-                                                  id="inline-webhook-headers"
-                                                  rows="2"
-                                                  placeholder='{"Authorization": "Bearer token"}'
-                                                  autocomplete="off"></textarea>
-                                        <div class="form-text">支持 JSON 格式，例如：{"Authorization": "Bearer token"}</div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-webhook-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>消息模板（高阶，建议留空）
-                                        </label>
-                                        <textarea class="form-control"
-                                                  id="inline-webhook-template"
-                                                  rows="5"
-                                                  placeholder='留空则使用内置模板（推荐）'
-                                                  autocomplete="off"></textarea>
-                                        <div class="form-text">
-                                            <strong>建议留空</strong>：留空时使用内置模板，并自动附带该通知类型的专属内容（如追番总结的总结正文），且随版本升级自动改进。
-                                            只有需要自定义 JSON 结构时才填写 —— 自定义模板会<strong>完全替换</strong>内置结构，升级后新增的字段不会自动出现。
-                                            <br>
-                                            <span class="text-danger">
-                                                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
-                                                若自定义模板，务必保留 <code>"extra": "__type_fields__"</code>，
-                                                否则追番总结等通知会<strong>丢失正文</strong>；也不要把它手抄成空值。
-                                            </span>
-                                            <br>
-                                            支持 JSON 格式，通用变量：{timestamp}, {user_name}, {bgm_username}, {title},
-                                            {ori_title}, {bgm_title}, {season}, {episode}, {source}, {error_type},
-                                            {error_message}, {notification_type}, {subject_id}, {episode_id}, {payload_title}
-                                            <br>
-                                            追番总结事件：{job_name}, {summary_text}, {date_range}, {record_count},
-                                            {lookback_days}, {model}, {tokens_used}
+                                        <div class="row g-3 mb-3">
+                                            <div class="col-md-6">
+                                                <label for="inline-email-from" class="form-label fw-semibold">
+                                                    <i class="bi bi-envelope-at me-1" aria-hidden="true"></i>发件人地址（可选）
+                                                </label>
+                                                <input type="email"
+                                                       class="form-control"
+                                                       id="inline-email-from"
+                                                       placeholder="留空使用 SMTP 用户名"
+                                                       autocomplete="off" />
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="inline-email-to" class="form-label fw-semibold">
+                                                    <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>收件人地址
+                                                    <span class="text-danger">*</span>
+                                                </label>
+                                                <input type="email"
+                                                       class="form-control"
+                                                       id="inline-email-to"
+                                                       required
+                                                       placeholder="recipient@example.com"
+                                                       autocomplete="off" />
+                                            </div>
                                         </div>
-                                        <button type="button"
-                                                class="btn btn-outline-secondary btn-sm mt-2"
-                                                onclick="fillDefaultTemplate(this, 'webhook', 'inline-webhook-template')">
-                                            <i class="bi bi-clipboard me-1" aria-hidden="true"></i>填入内置模板作为起点
-                                        </button>
-                                    </div>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-primary" onclick="saveWebhookInline()">
-                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
-                                        </button>
-                                        <button type="button" class="btn btn-secondary" onclick="hideWebhookEditor()">取消</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="tab-pane fade" id="channel-email-pane" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="fw-semibold mb-0">邮件配置列表</h3>
-                                <button type="button"
-                                        class="btn btn-sm btn-primary"
-                                        onclick="showAddEmailEditor()">
-                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
-                                </button>
-                            </div>
-                            <div id="channel-email-list">
-                                <div class="text-center p-3">
-                                    <div class="spinner-border spinner-border-sm" role="status"></div>
-                                    <p class="mt-2 mb-0 text-muted">加载中...</p>
-                                </div>
-                            </div>
-                            <div id="channel-email-editor" style="display: none">
-                                <hr class="my-3" />
-                                <h3 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-email-title">添加邮件配置</span>
-                                </h3>
-                                <form id="inline-email-form" autocomplete="off">
-                                    <input type="hidden" id="inline-email-id" />
-                                    <div class="mb-3">
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input"
-                                                   type="checkbox"
-                                                   id="inline-email-enabled"
-                                                   checked />
-                                            <label class="form-check-label fw-semibold" for="inline-email-enabled">
-                                                <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此配置
-                                            </label>
+                                        <div class="mb-3">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       id="inline-email-smtp-use-tls"
+                                                       checked />
+                                                <label class="form-check-label fw-semibold" for="inline-email-smtp-use-tls">
+                                                    <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>使用 TLS 加密
+                                                </label>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-md-8">
-                                            <label for="inline-email-smtp-server" class="form-label fw-semibold">
-                                                <i class="bi bi-server me-1" aria-hidden="true"></i>SMTP 服务器
-                                                <span class="text-danger">*</span>
+                                        <div class="mb-3">
+                                            <label for="inline-email-subject" class="form-label fw-semibold">
+                                                <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>邮件标题模板（可选）
                                             </label>
                                             <input type="text"
                                                    class="form-control"
-                                                   id="inline-email-smtp-server"
-                                                   required
-                                                   placeholder="smtp.qq.com"
+                                                   id="inline-email-subject"
+                                                   value="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
+                                                   placeholder="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
                                                    autocomplete="off" />
+                                            <div class="form-text">
+                                                通用变量：{timestamp}, {user_name}, {bgm_username}, {title}, {ori_title},
+                                                {bgm_title}, {season}, {episode}, {source}, {error_type},
+                                                {error_message}, {notification_type}, {subject_id}, {episode_id}
+                                                <br>
+                                                追番总结事件：{job_name}, {summary_text}, {date_range}, {record_count},
+                                                {lookback_days}, {model}, {tokens_used}
+                                            </div>
                                         </div>
-                                        <div class="col-md-4">
-                                            <label for="inline-email-smtp-port" class="form-label fw-semibold">
-                                                <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>端口
-                                                <span class="text-danger">*</span>
+                                        <div class="mb-3">
+                                            <label for="inline-email-template-select" class="form-label fw-semibold">
+                                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>邮件模板
                                             </label>
-                                            <input type="number"
-                                                   class="form-control"
-                                                   id="inline-email-smtp-port"
-                                                   required
-                                                   placeholder="465"
-                                                   min="1"
-                                                   max="65535"
-                                                   value="465"
-                                                   autocomplete="off" />
+                                            <select class="form-select"
+                                                    id="inline-email-template-select"
+                                                    onchange="onEmailTemplateSelectChange()"
+                                                    autocomplete="off"></select>
+                                            <div class="form-text">
+                                                选择模板；可在模板目录（./templates/notifications/email）放置
+                                                .html 文件自定义模板
+                                            </div>
                                         </div>
+                                        <div class="mb-3"
+                                             id="inline-email-template-preview-wrap"
+                                             style="display: none">
+                                            <label for="inline-email-template-preview" class="form-label fw-semibold">
+                                                <i class="bi bi-eye me-1" aria-hidden="true"></i>模板预览
+                                            </label>
+                                            <iframe id="inline-email-template-preview"
+                                                    class="w-100 border rounded"
+                                                    style="height: 300px;
+                                                           background: #fff"
+                                                    sandbox="allow-same-origin"></iframe>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            <button type="button" class="btn btn-primary" onclick="saveEmailInline()">
+                                                <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                                            </button>
+                                            <button type="button" class="btn btn-secondary" onclick="hideEmailEditor()">取消</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="channel-wecom-pane" role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h3 class="fw-semibold mb-0">企业微信配置列表</h3>
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            onclick="showAddWeComEditor()">
+                                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+                                    </button>
+                                </div>
+                                <div id="channel-wecom-list">
+                                    <div class="text-center p-3">
+                                        <div class="spinner-border spinner-border-sm" role="status"></div>
+                                        <p class="mt-2 mb-0 text-muted">加载中...</p>
                                     </div>
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-md-6">
-                                            <label for="inline-email-smtp-username" class="form-label fw-semibold">
-                                                <i class="bi bi-person me-1" aria-hidden="true"></i>SMTP 用户名
-                                                <span class="text-danger">*</span>
+                                </div>
+                                <div id="channel-wecom-editor" style="display: none">
+                                    <hr class="my-3" />
+                                    <h3 class="fw-semibold mb-3">
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-wecom-title">添加企业微信配置</span>
+                                    </h3>
+                                    <form id="inline-wecom-form" autocomplete="off">
+                                        <input type="hidden" id="inline-wecom-id" />
+                                        <div class="mb-3">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       id="inline-wecom-enabled"
+                                                       checked />
+                                                <label class="form-check-label fw-semibold" for="inline-wecom-enabled">启用此配置</label>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-wecom-key" class="form-label fw-semibold">
+                                                Webhook Key <span class="text-danger">*</span>
                                             </label>
-                                            <input type="email"
+                                            <input type="text"
                                                    class="form-control"
-                                                   id="inline-email-smtp-username"
+                                                   id="inline-wecom-key"
                                                    required
-                                                   placeholder="your-email@qq.com"
+                                                   placeholder="企业微信机器人 key"
                                                    autocomplete="off"
                                                    data-1p-ignore
                                                    data-lpignore="true"
                                                    data-bwignore
                                                    data-protonpass-ignore
                                                    data-form-type="other" />
+                                            <div class="form-text">企业微信群的机器人Webhook key</div>
                                         </div>
-                                        <div class="col-md-6">
-                                            <label for="inline-email-smtp-password" class="form-label fw-semibold">
-                                                <i class="bi bi-key me-1" aria-hidden="true"></i>SMTP 密码/授权码
-                                                <span class="text-danger" id="inline-email-password-required">*</span>
+                                        <div class="mb-3">
+                                            <label for="inline-wecom-msg-type" class="form-label fw-semibold">消息类型</label>
+                                            <select class="form-select" id="inline-wecom-msg-type" autocomplete="off">
+                                                <option value="text">文本</option>
+                                                <option value="markdown">Markdown</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-wecom-template" class="form-label fw-semibold">
+                                                <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
                                             </label>
+                                            <textarea class="form-control"
+                                                      id="inline-wecom-template"
+                                                      rows="5"
+                                                      placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
+                                                      autocomplete="off"></textarea>
+                                            <div class="form-text">留空使用默认格式；可填写完整企业微信请求体 JSON</div>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            <button type="button" class="btn btn-primary" onclick="saveWeComInline()">
+                                                <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                                            </button>
+                                            <button type="button" class="btn btn-secondary" onclick="hideWeComEditor()">取消</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="channel-dingtalk-pane" role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h3 class="fw-semibold mb-0">钉钉配置列表</h3>
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            onclick="showAddDingTalkEditor()">
+                                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+                                    </button>
+                                </div>
+                                <div id="channel-dingtalk-list">
+                                    <div class="text-center p-3">
+                                        <div class="spinner-border spinner-border-sm" role="status"></div>
+                                        <p class="mt-2 mb-0 text-muted">加载中...</p>
+                                    </div>
+                                </div>
+                                <div id="channel-dingtalk-editor" style="display: none">
+                                    <hr class="my-3" />
+                                    <h3 class="fw-semibold mb-3">
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-dingtalk-title">添加钉钉配置</span>
+                                    </h3>
+                                    <form id="inline-dingtalk-form" autocomplete="off">
+                                        <input type="hidden" id="inline-dingtalk-id" />
+                                        <div class="mb-3">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       id="inline-dingtalk-enabled"
+                                                       checked />
+                                                <label class="form-check-label fw-semibold" for="inline-dingtalk-enabled">启用此配置</label>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-dingtalk-access-token" class="form-label fw-semibold">
+                                                Access Token <span class="text-danger">*</span>
+                                            </label>
+                                            <input type="text"
+                                                   class="form-control"
+                                                   id="inline-dingtalk-access-token"
+                                                   required
+                                                   placeholder="钉钉机器人 access_token"
+                                                   autocomplete="off"
+                                                   data-1p-ignore
+                                                   data-lpignore="true"
+                                                   data-bwignore
+                                                   data-protonpass-ignore
+                                                   data-form-type="other" />
+                                            <div class="form-text">支持直接填写token或完整的Webhook URL</div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-dingtalk-secret" class="form-label fw-semibold">Secret（可选）</label>
                                             <input type="password"
                                                    class="form-control"
-                                                   id="inline-email-smtp-password"
-                                                   placeholder="授权码或密码"
+                                                   id="inline-dingtalk-secret"
+                                                   placeholder="加签密钥，留空不启用签名"
                                                    autocomplete="off"
                                                    data-1p-ignore
                                                    data-lpignore="true"
@@ -915,266 +1233,41 @@
                                                    data-protonpass-ignore
                                                    data-form-type="other" />
                                         </div>
-                                    </div>
-                                    <div class="row g-3 mb-3">
-                                        <div class="col-md-6">
-                                            <label for="inline-email-from" class="form-label fw-semibold">
-                                                <i class="bi bi-envelope-at me-1" aria-hidden="true"></i>发件人地址（可选）
+                                        <div class="mb-3">
+                                            <label for="inline-dingtalk-msg-type" class="form-label fw-semibold">消息类型</label>
+                                            <select class="form-select" id="inline-dingtalk-msg-type" autocomplete="off">
+                                                <option value="text">文本</option>
+                                                <option value="markdown">Markdown</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="inline-dingtalk-template" class="form-label fw-semibold">
+                                                <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
                                             </label>
-                                            <input type="email"
-                                                   class="form-control"
-                                                   id="inline-email-from"
-                                                   placeholder="留空使用 SMTP 用户名"
-                                                   autocomplete="off" />
+                                            <textarea class="form-control"
+                                                      id="inline-dingtalk-template"
+                                                      rows="5"
+                                                      placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
+                                                      autocomplete="off"></textarea>
+                                            <div class="form-text">留空使用默认格式；可填写完整钉钉请求体 JSON</div>
                                         </div>
-                                        <div class="col-md-6">
-                                            <label for="inline-email-to" class="form-label fw-semibold">
-                                                <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>收件人地址
-                                                <span class="text-danger">*</span>
-                                            </label>
-                                            <input type="email"
-                                                   class="form-control"
-                                                   id="inline-email-to"
-                                                   required
-                                                   placeholder="recipient@example.com"
-                                                   autocomplete="off" />
+                                        <div class="d-flex gap-2">
+                                            <button type="button" class="btn btn-primary" onclick="saveDingTalkInline()">
+                                                <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-secondary"
+                                                    onclick="hideDingTalkEditor()">取消</button>
                                         </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input"
-                                                   type="checkbox"
-                                                   id="inline-email-smtp-use-tls"
-                                                   checked />
-                                            <label class="form-check-label fw-semibold" for="inline-email-smtp-use-tls">
-                                                <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>使用 TLS 加密
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-email-subject" class="form-label fw-semibold">
-                                            <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>邮件标题模板（可选）
-                                        </label>
-                                        <input type="text"
-                                               class="form-control"
-                                               id="inline-email-subject"
-                                               value="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
-                                               placeholder="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
-                                               autocomplete="off" />
-                                        <div class="form-text">
-                                            通用变量：{timestamp}, {user_name}, {bgm_username}, {title}, {ori_title},
-                                            {bgm_title}, {season}, {episode}, {source}, {error_type},
-                                            {error_message}, {notification_type}, {subject_id}, {episode_id}
-                                            <br>
-                                            追番总结事件：{job_name}, {summary_text}, {date_range}, {record_count},
-                                            {lookback_days}, {model}, {tokens_used}
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-email-template-select" class="form-label fw-semibold">
-                                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>邮件模板
-                                        </label>
-                                        <select class="form-select"
-                                                id="inline-email-template-select"
-                                                onchange="onEmailTemplateSelectChange()"
-                                                autocomplete="off"></select>
-                                        <div class="form-text">
-                                            选择模板；可在模板目录（./templates/notifications/email）放置
-                                            .html 文件自定义模板
-                                        </div>
-                                    </div>
-                                    <div class="mb-3"
-                                         id="inline-email-template-preview-wrap"
-                                         style="display: none">
-                                        <label for="inline-email-template-preview" class="form-label fw-semibold">
-                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>模板预览
-                                        </label>
-                                        <iframe id="inline-email-template-preview"
-                                                class="w-100 border rounded"
-                                                style="height: 300px;
-                                                       background: #fff"
-                                                sandbox="allow-same-origin"></iframe>
-                                    </div>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-primary" onclick="saveEmailInline()">
-                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
-                                        </button>
-                                        <button type="button" class="btn btn-secondary" onclick="hideEmailEditor()">取消</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="tab-pane fade" id="channel-wecom-pane" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="fw-semibold mb-0">企业微信配置列表</h3>
-                                <button type="button"
-                                        class="btn btn-sm btn-primary"
-                                        onclick="showAddWeComEditor()">
-                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
-                                </button>
-                            </div>
-                            <div id="channel-wecom-list">
-                                <div class="text-center p-3">
-                                    <div class="spinner-border spinner-border-sm" role="status"></div>
-                                    <p class="mt-2 mb-0 text-muted">加载中...</p>
+                                    </form>
                                 </div>
-                            </div>
-                            <div id="channel-wecom-editor" style="display: none">
-                                <hr class="my-3" />
-                                <h3 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-wecom-title">添加企业微信配置</span>
-                                </h3>
-                                <form id="inline-wecom-form" autocomplete="off">
-                                    <input type="hidden" id="inline-wecom-id" />
-                                    <div class="mb-3">
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input"
-                                                   type="checkbox"
-                                                   id="inline-wecom-enabled"
-                                                   checked />
-                                            <label class="form-check-label fw-semibold" for="inline-wecom-enabled">启用此配置</label>
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-wecom-key" class="form-label fw-semibold">
-                                            Webhook Key <span class="text-danger">*</span>
-                                        </label>
-                                        <input type="text"
-                                               class="form-control"
-                                               id="inline-wecom-key"
-                                               required
-                                               placeholder="企业微信机器人 key"
-                                               autocomplete="off"
-                                               data-1p-ignore
-                                               data-lpignore="true"
-                                               data-bwignore
-                                               data-protonpass-ignore
-                                               data-form-type="other" />
-                                        <div class="form-text">企业微信群的机器人Webhook key</div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-wecom-msg-type" class="form-label fw-semibold">消息类型</label>
-                                        <select class="form-select" id="inline-wecom-msg-type" autocomplete="off">
-                                            <option value="text">文本</option>
-                                            <option value="markdown">Markdown</option>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-wecom-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
-                                        </label>
-                                        <textarea class="form-control"
-                                                  id="inline-wecom-template"
-                                                  rows="5"
-                                                  placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
-                                                  autocomplete="off"></textarea>
-                                        <div class="form-text">留空使用默认格式；可填写完整企业微信请求体 JSON</div>
-                                    </div>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-primary" onclick="saveWeComInline()">
-                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
-                                        </button>
-                                        <button type="button" class="btn btn-secondary" onclick="hideWeComEditor()">取消</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="tab-pane fade" id="channel-dingtalk-pane" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h3 class="fw-semibold mb-0">钉钉配置列表</h3>
-                                <button type="button"
-                                        class="btn btn-sm btn-primary"
-                                        onclick="showAddDingTalkEditor()">
-                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
-                                </button>
-                            </div>
-                            <div id="channel-dingtalk-list">
-                                <div class="text-center p-3">
-                                    <div class="spinner-border spinner-border-sm" role="status"></div>
-                                    <p class="mt-2 mb-0 text-muted">加载中...</p>
-                                </div>
-                            </div>
-                            <div id="channel-dingtalk-editor" style="display: none">
-                                <hr class="my-3" />
-                                <h3 class="fw-semibold mb-3">
-                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i><span id="inline-dingtalk-title">添加钉钉配置</span>
-                                </h3>
-                                <form id="inline-dingtalk-form" autocomplete="off">
-                                    <input type="hidden" id="inline-dingtalk-id" />
-                                    <div class="mb-3">
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input"
-                                                   type="checkbox"
-                                                   id="inline-dingtalk-enabled"
-                                                   checked />
-                                            <label class="form-check-label fw-semibold" for="inline-dingtalk-enabled">启用此配置</label>
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-dingtalk-access-token" class="form-label fw-semibold">
-                                            Access Token <span class="text-danger">*</span>
-                                        </label>
-                                        <input type="text"
-                                               class="form-control"
-                                               id="inline-dingtalk-access-token"
-                                               required
-                                               placeholder="钉钉机器人 access_token"
-                                               autocomplete="off"
-                                               data-1p-ignore
-                                               data-lpignore="true"
-                                               data-bwignore
-                                               data-protonpass-ignore
-                                               data-form-type="other" />
-                                        <div class="form-text">支持直接填写token或完整的Webhook URL</div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-dingtalk-secret" class="form-label fw-semibold">Secret（可选）</label>
-                                        <input type="password"
-                                               class="form-control"
-                                               id="inline-dingtalk-secret"
-                                               placeholder="加签密钥，留空不启用签名"
-                                               autocomplete="off"
-                                               data-1p-ignore
-                                               data-lpignore="true"
-                                               data-bwignore
-                                               data-protonpass-ignore
-                                               data-form-type="other" />
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-dingtalk-msg-type" class="form-label fw-semibold">消息类型</label>
-                                        <select class="form-select" id="inline-dingtalk-msg-type" autocomplete="off">
-                                            <option value="text">文本</option>
-                                            <option value="markdown">Markdown</option>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="inline-dingtalk-template" class="form-label fw-semibold">
-                                            <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
-                                        </label>
-                                        <textarea class="form-control"
-                                                  id="inline-dingtalk-template"
-                                                  rows="5"
-                                                  placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
-                                                  autocomplete="off"></textarea>
-                                        <div class="form-text">留空使用默认格式；可填写完整钉钉请求体 JSON</div>
-                                    </div>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-primary" onclick="saveDingTalkInline()">
-                                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
-                                        </button>
-                                        <button type="button"
-                                                class="btn btn-secondary"
-                                                onclick="hideDingTalkEditor()">取消</button>
-                                    </div>
-                                </form>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-{% endblock %}
+    {% endblock %}

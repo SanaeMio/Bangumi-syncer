@@ -38,6 +38,7 @@ order: 12
   进入后栅格上方会出现操作说明（桌面与窄屏文案不同）。
   点「完成」或按 `Esc` 退出并保存。平时卡片不可拖动、不可拉伸，避免误操作。
 - 宽度 `< 992px` 时降级为单列堆叠（表单式阅读），拖动与拉伸自动禁用。
+- **取消语义**：拖动 / 拉伸在按下时保存整份布局快照（顺序、尺寸、位置）与焦点元素；拖拽监听挂到 `window` 的捕获阶段，只认与本次 `pointerId` 匹配的 `pointerup` 提交并落盘。以下情况一律撤销本次操作：`pointercancel`、并非正常释放后的 `lostpointercapture`、拖动 / 拉伸中按 `Esc`、拖动中跨入单列断点（与 `MOBILE_MAX_WIDTH` 同一媒体条件）——停掉 rAF、移除占位框与 `is-dragging` / `is-resizing` / `is-interacting` / `is-dropped` 类、把快照写回并 `apply()`、恢复焦点；`localStorage` 与 `window.dashboardCards.layout` 都保持拖动前。正常松手后再来的 `lostpointercapture` 因会话已清空会被忽略，不会二次撤销。
 - `fit_height=True` 的卡片（最近同步）在数据渲染后按内容高度自动长高
   （只长不缩），避免默认高度把内容截断；用户手动改过尺寸后仍以用户值为准。
   默认两列时趋势图会跟着时间线齐底。

@@ -291,6 +291,41 @@ function renderRecordHero(record, trace) {
             </div>`;
     }
 
+    // 首屏可执行操作：重试、定位失败步骤、复制原因、查看同步日志
+    const actions = [];
+    const canRetry = record.status !== 'success' && record.status !== 'retried';
+    if (canRetry) {
+        actions.push(
+            `<button type="button" class="record-detail-hero__action record-detail-hero__action--primary" onclick="retrySync(${record.id})">` +
+            '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>重试同步</button>'
+        );
+    }
+    const failedStepIdx = steps.findIndex(function(step) {
+        return step && step.status === 'error';
+    });
+    if (failedStepIdx !== -1) {
+        actions.push(
+            `<button type="button" class="record-detail-hero__action" onclick="jumpToRecordStep(${failedStepIdx + 1})">` +
+            `<i class="bi bi-flag" aria-hidden="true"></i>定位失败步骤（第 ${failedStepIdx + 1} 步）</button>`
+        );
+    }
+    if (message) {
+        actions.push(
+            `<button type="button" class="record-detail-hero__action" data-copy-text="${escapeHtml(message)}" onclick="copyRecordDetailText(this)">` +
+            '<i class="bi bi-clipboard" aria-hidden="true"></i>复制原因</button>'
+        );
+    }
+    const heroRunId = (record.run_id || '').trim();
+    if (heroRunId) {
+        actions.push(
+            `<a class="record-detail-hero__action" href="${appUrl('/logs')}?run_id=${encodeURIComponent(heroRunId)}">` +
+            '<i class="bi bi-card-list" aria-hidden="true"></i>查看同步日志</a>'
+        );
+    }
+    const actionsHtml = actions.length
+        ? `<div class="record-detail-hero__actions">${actions.join('')}</div>`
+        : '';
+
     let ambiguousHtml = '';
     if (trace?.is_ambiguous) {
         ambiguousHtml = `
@@ -326,6 +361,7 @@ function renderRecordHero(record, trace) {
                 </div>
                 <div class="record-detail-hero__stats">${totalChip}${stepsChip}</div>
             </div>
+            ${actionsHtml}
             ${slowHtml}
             ${ambiguousHtml}
         </section>
@@ -1011,25 +1047,200 @@ function renderMatchFailureBanner(record) {
     `;
 }
 
+// 原始信息（默认折叠）：字段速览 + 已脱敏原始 JSON，供排查时按需展开与复制
+const RAW_SENSITIVE_KEY_RE = /token|secret|passw|cookie|auth|api[_-]?key|credential/i;
+
+function sanitizeRecordRawValue(value, depth, key) {
+    const level = depth || 0;
+    if (key && RAW_SENSITIVE_KEY_RE.test(key)) {
+        return '***';
+    }
+    if (value === null || value === undefined) {
+        return value;
+    }
+    if (typeof value === 'string') {
+        return value.length > 4000 ? `${value.slice(0, 4000)}…（已截断）` : value;
+    }
+    if (typeof value !== 'object') {
+        return value;
+    }
+    if (level >= 6) {
+        return '…';
+    }
+    if (Array.isArray(value)) {
+        const limited = value.slice(0, 100).map(function (item) {
+            return sanitizeRecordRawValue(item, level + 1, '');
+        });
+        if (value.length > 100) {
+            limited.push(`… 其余 ${value.length - 100} 项已省略`);
+        }
+        return limited;
+    }
+    const result = {};
+    Object.keys(value).forEach(function (k) {
+        result[k] = sanitizeRecordRawValue(value[k], level + 1, k);
+    });
+    return result;
+}
+
+function buildRecordRawFieldRows(record) {
+    const rows = [];
+    const push = function (label, value) {
+        if (value === null || value === undefined || value === '') return;
+        rows.push([label, String(value)]);
+    };
+    const ep = `S${String(record.season == null ? 0 : record.season).padStart(2, '0')}` +
+        `E${String(record.episode == null ? 0 : record.episode).padStart(2, '0')}`;
+    push('记录 ID', record.id != null ? `#${record.id}` : '');
+    push('结果状态', `${getRecordStatusRawLabel(record.status)}（${record.status || '未知'}）`);
+    push('媒体类型', getMediaTypeLabel(record.media_type));
+    push('季节 / 集数', `${ep}（season=${record.season}, episode=${record.episode}）`);
+    push('来源', record.source);
+    push('同步用户', record.user_name);
+    push('同步时间', record.timestamp);
+    push('匹配方式', record.match_method);
+    push('匹配平台', record.match_platform);
+    if (record.match_score !== null && record.match_score !== undefined) {
+        push('匹配分数', `${(Number(record.match_score) * 100).toFixed(2)}%`);
+    }
+    push('Bangumi 条目 ID', record.subject_id);
+    push('Bangumi 单集 ID', record.episode_id);
+    push('运行 ID', record.run_id);
+    push('批次 ID', record.batch_id);
+    push('原始标题', record.ori_title && record.ori_title !== (record.bgm_title || record.title) ? record.ori_title : '');
+    push('结果消息', normalizeRecordText(record.message));
+    return rows;
+}
+
+function getRecordStatusRawLabel(status) {
+    const map = { success: '同步成功', retried: '重试成功', error: '同步失败', ignored: '已忽略', queued: '已排队' };
+    return map[status] || '未知状态';
+}
+
+function renderRecordRawInfo(record) {
+    if (!record) return '';
+    const rows = buildRecordRawFieldRows(record);
+    const fieldHtml = rows.map(function (row) {
+        return `<div class="record-detail-raw-info__row"><dt>${escapeHtml(row[0])}</dt><dd>${escapeHtml(row[1])}</dd></div>`;
+    }).join('');
+    let jsonText = '';
+    try {
+        jsonText = JSON.stringify(sanitizeRecordRawValue(record), null, 2);
+    } catch (error) {
+        jsonText = '（原始数据无法序列化）';
+    }
+    return `
+        <details class="record-detail-raw-info">
+            <summary class="record-detail-raw-info__summary">
+                <span class="record-detail-raw-info__chevron"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                <span>原始信息与字段</span>
+                <span class="record-detail-raw-info__hint">排查用 · 已脱敏</span>
+            </summary>
+            <div class="record-detail-raw-info__body">
+                <dl class="record-detail-raw-info__grid">${fieldHtml}</dl>
+                <div class="record-detail-raw-info__json-head">
+                    <span>原始记录字段（JSON，敏感字段已隐藏）</span>
+                    <button type="button" class="record-detail-copy-btn" onclick="copyRecordRawInfo(this)">
+                        <i class="bi bi-clipboard" aria-hidden="true"></i>
+                        <span class="record-detail-copy-label">复制 JSON</span>
+                    </button>
+                </div>
+                <pre class="record-detail-raw-info__json" tabindex="0">${escapeHtml(jsonText)}</pre>
+            </div>
+        </details>
+    `;
+}
+
+function flashCopiedButton(button) {
+    if (!button) return;
+    const label = button.querySelector('.record-detail-copy-label');
+    if (!button.dataset.copyLabel) {
+        button.dataset.copyLabel = label ? label.textContent : (button.innerHTML || '复制');
+    }
+    button.classList.add('is-copied');
+    if (label) {
+        label.textContent = '已复制';
+    } else {
+        button.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i>已复制';
+    }
+    clearTimeout(button._copyTimer);
+    button._copyTimer = setTimeout(function () {
+        button.classList.remove('is-copied');
+        if (label) {
+            label.textContent = button.dataset.copyLabel || '复制';
+        } else {
+            button.innerHTML = button.dataset.copyLabel || '复制';
+        }
+    }, 1600);
+}
+
+function copyRecordDetailText(button) {
+    const text = button && button.getAttribute('data-copy-text');
+    if (!text) return;
+    if (typeof copyToClipboard === 'function') {
+        copyToClipboard(text);
+    } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () {
+            showAlert('已复制到剪贴板', 'success', 2000);
+        }).catch(function () {
+            showAlert('复制失败', 'danger');
+        });
+    }
+    flashCopiedButton(button);
+}
+
+function copyRecordRawInfo(button) {
+    const box = button ? button.closest('.record-detail-raw-info') : null;
+    const pre = box ? box.querySelector('.record-detail-raw-info__json') : null;
+    const text = pre ? pre.textContent : '';
+    if (!text) return;
+    if (typeof copyToClipboard === 'function') {
+        copyToClipboard(text);
+    } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () {
+            showAlert('已复制到剪贴板', 'success', 2000);
+        }).catch(function () {
+            showAlert('复制失败', 'danger');
+        });
+    }
+    flashCopiedButton(button);
+}
+
 // 流水线渲染：总览 + 耗时瀑布 + 步骤时间线（子管线步骤分组折叠）
 function renderPipelineHtml(record, trace) {
+    const rawInfoHtml = renderRecordRawInfo(record);
     if (!trace) {
-        return `
+        let noTraceHtml = renderRecordHero(record, trace);
+        if (isMatchFailure(record, trace)) {
+            noTraceHtml += renderMatchFailureBanner(record);
+        }
+        noTraceHtml += `
             <p class="record-detail-empty-hint mb-0">
                 无匹配追踪数据（可能为旧版记录），可在
                 <a href="${appUrl('/debug')}">调试工具</a> 中测试匹配。
             </p>
+            ${rawInfoHtml}
         `;
+        return noTraceHtml;
     }
 
     if (!trace.steps || trace.steps.length === 0) {
-        return '<p class="record-detail-empty-hint mb-0">匹配追踪为空，无步骤数据。</p>';
+        let emptyStepsHtml = renderRecordHero(record, trace);
+        if (isMatchFailure(record, trace)) {
+            emptyStepsHtml += renderMatchFailureBanner(record);
+        }
+        emptyStepsHtml += '<p class="record-detail-empty-hint mb-0">匹配追踪为空，无步骤数据。</p>' + rawInfoHtml;
+        return emptyStepsHtml;
     }
 
     const steps = trace.steps;
     const totalMs = getTraceTotalMs(trace);
 
     let html = renderRecordHero(record, trace);
+    // 首屏先给结论、原因与可执行操作，再进入耗时瀑布与步骤时间线
+    if (isMatchFailure(record, trace)) {
+        html += renderMatchFailureBanner(record);
+    }
     // 各账号结果按账号拆分输入/输出块，随同步动作/同步结果步骤在既有框架内展示，不单独成块
     const accountResults = parseAccountResults(record);
     html += renderTimingWaterfall(trace);
@@ -1070,10 +1281,7 @@ function renderPipelineHtml(record, trace) {
     });
     html += '</div>';
 
-    if (isMatchFailure(record, trace)) {
-        html += renderMatchFailureBanner(record);
-    }
-
+    html += rawInfoHtml;
     return html;
 }
 
@@ -1259,6 +1467,10 @@ function renderRecordDetailLoading() {
 
 let _recordDetailModal = null;
 let _recordDetailRequestSerial = 0;
+let _recordDetailCurrentId = null;
+// 'none' 未关联历史 | 'pushed' 从列表打开（写一次历史）| 'history' 由 popstate 打开 | 'deep' 深链打开
+let _recordDetailHistoryMode = 'none';
+let _recordDetailSuppressHistoryOnHide = false;
 
 function getRecordDetailModal() {
     const modalEl = document.getElementById('recordDetailModal');
@@ -1269,6 +1481,126 @@ function getRecordDetailModal() {
         _recordDetailModal = new bootstrap.Modal(modalEl);
     }
     return _recordDetailModal;
+}
+
+function isRecordDetailModalShown() {
+    const modalEl = document.getElementById('recordDetailModal');
+    return Boolean(modalEl && modalEl.classList.contains('show'));
+}
+
+function isRecordsListPath() {
+    return /\/records\/?$/.test(window.location.pathname);
+}
+
+function recordDetailOpenUrl(recordId) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('open', String(recordId));
+    return url.pathname + `?${url.searchParams.toString()}` + url.hash;
+}
+
+function recordDetailCleanUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('open');
+    url.searchParams.delete('tab');
+    const search = url.searchParams.toString();
+    return url.pathname + (search ? `?${search}` : '') + url.hash;
+}
+
+function recordDetailStateWith(state, recordId) {
+    const next = Object.assign({}, state && typeof state === 'object' ? state : {});
+    next.recordDetail = recordId;
+    return next;
+}
+
+function clearRecordDetailHistoryState() {
+    const state = Object.assign({}, history.state && typeof history.state === 'object' ? history.state : {});
+    delete state.recordDetail;
+    history.replaceState(Object.keys(state).length ? state : null, '', recordDetailCleanUrl());
+}
+
+/**
+ * 详情历史：
+ * - 从列表打开：pushState 一次（带 open 参数），关闭时 history.back()；
+ * - 详情已打开时切换记录：replaceState 替换当前条目，不重复写历史；
+ * - 深链 ?open=：不 push，仅 replaceState 标记，关闭时清掉 open/tab 留在列表；
+ * - popstate 打开（前进/后退）：不再写入历史，关闭时回到来源条目。
+ */
+function setRecordDetailHistory(recordId, opts) {
+    const options = opts || {};
+    const existing = _recordDetailCurrentId !== null;
+    if (options.fromHistory) {
+        return 'history';
+    }
+    if (existing && _recordDetailHistoryMode !== 'none') {
+        history.replaceState(recordDetailStateWith(history.state, recordId), '', recordDetailOpenUrl(recordId));
+        return _recordDetailHistoryMode;
+    }
+    if (options.fromDeepLink) {
+        history.replaceState(recordDetailStateWith(history.state, recordId), '', recordDetailOpenUrl(recordId));
+        return 'deep';
+    }
+    if (isRecordsListPath()) {
+        const state = recordDetailStateWith(history.state, recordId);
+        state.recordsList = true;
+        state.scrollY = Math.round(window.scrollY || 0);
+        history.pushState(state, '', recordDetailOpenUrl(recordId));
+        return 'pushed';
+    }
+    return 'none';
+}
+
+function onRecordDetailPopState(event) {
+    const state = (event && event.state) || {};
+    if (state.recordDetail) {
+        const rid = parseInt(state.recordDetail, 10);
+        if (!isNaN(rid) && rid > 0) {
+            const params = new URLSearchParams(window.location.search);
+            showRecordDetail(rid, {
+                fromHistory: true,
+                scrollToMatch: params.get('tab') === 'match',
+            });
+        }
+        return;
+    }
+    // 回到列表：关闭弹窗，但不再操作历史
+    _recordDetailHistoryMode = 'none';
+    _recordDetailCurrentId = null;
+    _recordDetailRequestSerial++;
+    if (isRecordDetailModalShown()) {
+        _recordDetailSuppressHistoryOnHide = true;
+        const modal = getRecordDetailModal();
+        if (modal) modal.hide();
+    }
+}
+
+function onRecordDetailHidden() {
+    // 关闭后丢弃在途请求，避免弹窗关掉又被迟到的响应重新打开
+    _recordDetailRequestSerial++;
+    if (_recordDetailSuppressHistoryOnHide) {
+        _recordDetailSuppressHistoryOnHide = false;
+        _recordDetailCurrentId = null;
+        _recordDetailHistoryMode = 'none';
+        return;
+    }
+    const mode = _recordDetailHistoryMode;
+    _recordDetailHistoryMode = 'none';
+    _recordDetailCurrentId = null;
+    if (mode === 'pushed' || mode === 'history') {
+        if (history.state && history.state.recordDetail) {
+            history.back();
+        }
+    } else if (mode === 'deep') {
+        clearRecordDetailHistoryState();
+    }
+}
+
+function initRecordDetailHistory() {
+    const modalEl = document.getElementById('recordDetailModal');
+    if (modalEl && !modalEl.dataset.recordDetailHistoryBound) {
+        modalEl.dataset.recordDetailHistoryBound = '1';
+        modalEl.addEventListener('hidden.bs.modal', onRecordDetailHidden);
+    }
+    window.addEventListener('popstate', onRecordDetailPopState);
 }
 
 function loadMatchTraceContent(record) {
@@ -1283,7 +1615,46 @@ function loadMatchTraceContent(record) {
     pipelineContent.innerHTML = renderPipelineHtml(record, trace);
 }
 
+function renderRecordDetailError(message, recordId) {
+    return `
+        <div class="record-detail-error-state" role="alert">
+            <span class="record-detail-error-state__icon"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></span>
+            <div class="record-detail-error-state__title">加载记录 #${escapeHtml(recordId)} 的详情失败</div>
+            <div class="record-detail-error-state__text">${escapeHtml(message || '网络或服务暂时不可用')}，请检查网络后重试，或关闭弹窗稍后再试。</div>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="retryRecordDetail(${Number(recordId)})">
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重新加载详情
+            </button>
+        </div>
+    `;
+}
+
+function updateRecordDetailErrorChrome(recordId) {
+    const titleEl = document.getElementById('record-detail-modal-title');
+    const subtitleEl = document.getElementById('record-detail-modal-subtitle');
+    const summaryEl = document.getElementById('record-detail-modal-summary');
+    const posterEl = document.getElementById('record-detail-modal-poster');
+    const retryBtn = document.getElementById('record-detail-retry-btn');
+    const helpLink = document.querySelector('.record-detail-modal__help');
+    if (titleEl) titleEl.textContent = `同步记录 #${recordId}`;
+    if (subtitleEl) subtitleEl.innerHTML = '';
+    if (summaryEl) summaryEl.innerHTML = '';
+    if (posterEl) posterEl.classList.add('d-none');
+    if (retryBtn) retryBtn.classList.add('d-none');
+    if (helpLink) {
+        helpLink.classList.add('d-none');
+        helpLink.classList.remove('d-inline-flex');
+    }
+}
+
+function retryRecordDetail(recordId) {
+    const rid = parseInt(recordId, 10);
+    if (!rid || rid <= 0) return;
+    // 同一记录重试：复用已有打开状态 / 历史条目，不重复写入
+    showRecordDetail(rid);
+}
+
 async function showRecordDetail(recordId, options) {
+    const rid = parseInt(recordId, 10) || 0;
     const requestSerial = ++_recordDetailRequestSerial;
     const opts = typeof options === 'string'
         ? { scrollToMatch: options === 'match' }
@@ -1301,8 +1672,14 @@ async function showRecordDetail(recordId, options) {
         return;
     }
 
+    // 切换记录时保留旧内容并标记忙碌，等新数据回来再替换
+    if (_recordDetailCurrentId !== null) {
+        pipelineContent.classList.add('record-detail-content--loading');
+        pipelineContent.setAttribute('aria-busy', 'true');
+    }
+
     try {
-        const result = await apiFetch(`/api/records/${recordId}`, { method: 'GET' });
+        const result = await apiFetch(`/api/records/${rid}`, { method: 'GET' });
         if (requestSerial !== _recordDetailRequestSerial) return;
 
         if (result.status !== 'success' || !result.data) {
@@ -1310,6 +1687,11 @@ async function showRecordDetail(recordId, options) {
         }
 
         const record = result.data;
+        _recordDetailHistoryMode = setRecordDetailHistory(rid, opts);
+        _recordDetailCurrentId = rid;
+        pipelineContent.classList.remove('record-detail-content--loading');
+        pipelineContent.removeAttribute('aria-busy');
+
         const embeddedTrace = parseRecordMatchTrace(record);
         updateRecordDetailModalChrome(record);
         setRecordSummaryHtml(record, embeddedTrace);
@@ -1327,9 +1709,21 @@ async function showRecordDetail(recordId, options) {
     } catch (error) {
         if (requestSerial !== _recordDetailRequestSerial) return;
         console.error('显示记录详情失败:', error);
-        showAlert('显示记录详情失败', 'danger');
+        const message = error && error.message ? error.message : '网络或服务暂时不可用';
+        _recordDetailHistoryMode = setRecordDetailHistory(rid, opts);
+        _recordDetailCurrentId = rid;
+        pipelineContent.classList.remove('record-detail-content--loading');
+        pipelineContent.removeAttribute('aria-busy');
+        updateRecordDetailErrorChrome(rid);
+        pipelineContent.innerHTML = renderRecordDetailError(message, rid);
+        modal.show();
     }
 }
 
+initRecordDetailHistory();
+
 window.showRecordDetail = showRecordDetail;
 window.jumpToRecordStep = jumpToRecordStep;
+window.retryRecordDetail = retryRecordDetail;
+window.copyRecordDetailText = copyRecordDetailText;
+window.copyRecordRawInfo = copyRecordRawInfo;

@@ -216,13 +216,11 @@ function prefetchLoginRedirectTarget(url) {
 }
 
 /**
- * 登录成功离场时间线（与 pages.css 中 --login-motion-* 对齐）
- * 1) 展示成功态  2) 表单退場  3) 整卡淡出  4) 跳转（可走 View Transition）
+ * 登录成功离场时间线：成功态停留 120ms 后表单淡出，最迟 320ms 发起跳转。
+ * 背景保持可见，目的页接续正文入场，慢网下按钮保持「登录成功」提示。
  */
-const LOGIN_SUCCESS_HOLD_MS = 500;
-const LOGIN_EXIT_PREP_MS = 280;
-const LOGIN_EXIT_FADE_MS = 720;
-const LOGIN_EXIT_NAV_BUFFER_MS = 90;
+const LOGIN_SUCCESS_HOLD_MS = 120;
+const LOGIN_EXIT_NAV_MS = 320;
 
 const LOGIN_ARRIVAL_KEY = 'app-login-arriving';
 
@@ -245,27 +243,21 @@ function navigateAfterLoginExit(url) {
     window.location.assign(url);
 }
 
-/** 登录成功后的三阶段离场 */
+/** 登录成功后的快速离场 */
 function runLoginSuccessExit(target, prefersReducedMotion) {
     if (prefersReducedMotion) {
-        window.setTimeout(function () {
-            markLoginArrivalHandoff();
-            window.location.assign(target);
-        }, 160);
+        markLoginArrivalHandoff();
+        window.location.assign(target);
         return;
     }
 
     window.setTimeout(function () {
-        document.body.classList.add('login-body--exit-prep');
+        document.body.classList.add('login-body--leaving');
     }, LOGIN_SUCCESS_HOLD_MS);
 
     window.setTimeout(function () {
-        document.body.classList.add('login-body--leaving');
-    }, LOGIN_SUCCESS_HOLD_MS + LOGIN_EXIT_PREP_MS);
-
-    window.setTimeout(function () {
         navigateAfterLoginExit(target);
-    }, LOGIN_SUCCESS_HOLD_MS + LOGIN_EXIT_PREP_MS + LOGIN_EXIT_FADE_MS + LOGIN_EXIT_NAV_BUFFER_MS);
+    }, LOGIN_EXIT_NAV_MS);
 }
 
 // 登录页面初始化
@@ -330,9 +322,9 @@ async function handleLoginSubmit(e) {
         const target = appUrl(resolveLoginRedirect());
         prefetchLoginRedirectTarget(target);
 
-        // 登录成功：先读成功态，再整卡淡出，最后再跳转
+        // 登录成功：先读成功态，再让表单退场并尽快跳转
         setLoginButtonState('success');
-        if (loginStatus) loginStatus.textContent = '登录成功，正在跳转';
+        if (loginStatus) loginStatus.textContent = '登录成功，正在进入';
 
         const reduceMotion = window.prefersReducedMotion();
         runLoginSuccessExit(target, reduceMotion);

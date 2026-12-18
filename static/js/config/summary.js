@@ -94,7 +94,13 @@ function showSummaryJobModal() {
 async function clearSummaryMemory() {
   var name = document.getElementById('summary-job-name').value
   if (!name) return
-  if (!window.confirm('确定清空任务「' + name + '」的全部记忆吗？此操作不可恢复。')) {
+  const ok = await appConfirmDialog({
+    title: '清空任务记忆',
+    message: `确定清空任务「${name}」的全部记忆吗？此操作不可恢复。`,
+    confirmText: '清空记忆',
+    danger: true,
+  })
+  if (!ok) {
     return
   }
   try {

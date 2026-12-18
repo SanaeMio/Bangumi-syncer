@@ -2,8 +2,38 @@
 {% block title %}Trakt 配置 - Bangumi Syncer{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 {% block page_title %}Trakt.tv 配置{% endblock %}
+{% block page_css %}
+    <link href="{{ '/static/css/trakt-config.css' | static_v }}"
+          rel="stylesheet">
+{% endblock %}
 {% block content %}
     <p class="app-page-intro">配置 Trakt.tv 数据同步到 Bangumi</p>
+    <!-- 连接状态卡片 -->
+    <div class="card mb-4 trakt-connect-card">
+        <div class="card-body">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <div id="connection-status"
+                         class="trakt-connection d-flex align-items-center">
+                        <div class="loading-spinner me-2"></div>
+                        <span>正在检查连接状态...</span>
+                    </div>
+                    <div id="connection-details"
+                         class="trakt-connection-meta mt-2 small text-muted"></div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="trakt-connection-actions">
+                        <button id="auth-button" class="btn btn-primary" disabled>
+                            <i class="bi bi-key me-1" aria-hidden="true"></i>连接 Trakt
+                        </button>
+                        <button id="disconnect-button" class="btn btn-outline-secondary" disabled>
+                            <i class="bi bi-plug me-1" aria-hidden="true"></i>断开连接
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
     <!-- 凭证模式卡片 -->
     <div class="card mb-4">
         <div class="card-header py-3">
@@ -61,7 +91,7 @@
     <div class="card mb-4 d-none" id="api-config-card">
         <div class="card-header py-3">
             <h5 class="mb-0 card-header-title">
-                <i class="bi bi-key me-2 card-header-icon" aria-hidden="true"></i>API 配置
+                <i class="bi bi-key me-2 card-header-icon" aria-hidden="true"></i>应用参数与回调
             </h5>
         </div>
         <div class="card-body">
@@ -100,14 +130,24 @@
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-12">
-                        <label for="redirect-uri" class="form-label">Redirect URI</label>
-                        <input type="text"
-                               class="form-control"
-                               id="redirect-uri"
-                               name="redirect_uri"
-                               placeholder="http://localhost:8000/api/trakt/auth/callback"
-                               required>
-                        <div class="form-text">必须与 Trakt 应用设置中的回调 URL 一致</div>
+                        <label for="redirect-uri" class="form-label">回调地址（Redirect URI）</label>
+                        <div class="input-group">
+                            <input type="text"
+                                   class="form-control"
+                                   id="redirect-uri"
+                                   name="redirect_uri"
+                                   placeholder="http://localhost:8000/api/trakt/auth/callback"
+                                   autocomplete="off"
+                                   required>
+                            <button type="button"
+                                    class="btn btn-outline-primary"
+                                    id="copy-redirect-uri"
+                                    title="复制回调地址">
+                                <i class="bi bi-clipboard me-1" aria-hidden="true"></i>复制
+                            </button>
+                        </div>
+                        <div class="trakt-callback-preview" id="redirect-uri-preview"></div>
+                        <div class="form-text">必须与 Trakt 应用设置中的回调 URL 完全一致；点击「复制」后粘贴到 Trakt 应用设置即可。</div>
                     </div>
                 </div>
                 <div class="text-end">
@@ -193,33 +233,6 @@
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
-    <!-- 连接状态卡片 -->
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h5 class="mb-0 card-header-title">
-                <i class="bi bi-plug me-2 card-header-icon" aria-hidden="true"></i>连接状态
-            </h5>
-        </div>
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <div id="connection-status" class="d-flex align-items-center">
-                        <div class="loading-spinner me-2"></div>
-                        <span>正在检查连接状态...</span>
-                    </div>
-                    <div id="connection-details" class="mt-2 small text-muted"></div>
-                </div>
-                <div class="col-md-4 text-end">
-                    <button id="auth-button" class="btn btn-primary" disabled>
-                        <i class="bi bi-key me-1" aria-hidden="true"></i>授权 Trakt
-                    </button>
-                    <button id="disconnect-button" class="btn btn-outline-danger ms-2" disabled>
-                        <i class="bi bi-plug me-1" aria-hidden="true"></i>断开连接
-                    </button>
-                </div>
-            </div>
         </div>
     </div>
     <!-- 同步配置卡片 -->
@@ -429,6 +442,9 @@
                             <div class="loading-spinner mx-auto" style="width: 3rem; height: 3rem;"></div>
                             <h3 class="mt-3">正在等待授权...</h3>
                             <p class="text-muted">请在新打开的窗口中完成 Trakt.tv 授权流程。</p>
+                            <p class="text-muted small trakt-auth-wait-hint mb-2"
+                               id="auth-wait-hint"
+                               aria-live="polite"></p>
                             <button id="cancel-auth-button" class="btn btn-outline-secondary mt-3">取消授权</button>
                         </div>
                     </div>

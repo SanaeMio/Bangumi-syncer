@@ -423,18 +423,25 @@ window.addEventListener('unhandledrejection', function (e) {
     console.error('[未处理的 Promise 拒绝]', msg, reason);
 });
 
-// 异步确认对话框
+// 异步确认对话框：优先走站内确认框（appConfirm），无该实现时退回原生 confirm
 async function confirmAction(message, callback) {
-    return new Promise((resolve) => {
-        if (confirm(message)) {
-            Promise.resolve(callback()).then(resolve).catch((error) => {
-                console.error('Callback error:', error);
-                resolve(false);
-            });
-        } else {
-            resolve(false);
-        }
-    });
+    const ok = typeof window.appConfirm === 'function'
+        ? await window.appConfirm({
+            title: '确认操作',
+            message: message,
+            confirmText: '确认',
+            cancelText: '取消'
+        })
+        : window.confirm(message);
+    if (!ok) {
+        return false;
+    }
+    try {
+        return await callback();
+    } catch (error) {
+        console.error('Callback error:', error);
+        return false;
+    }
 }
 
 window.escapeHtml = escapeHtml;

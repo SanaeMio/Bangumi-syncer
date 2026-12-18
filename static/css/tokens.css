@@ -90,8 +90,8 @@
     --app-duration-page: 0.48s;
 
     /* 入场错峰：第 i 个元素延迟 i × step，超过 max 档按 max 计。 */
-    --app-stagger-step: 40ms;
-    --app-stagger-max: 8;
+    --app-stagger-step: 14ms;
+    --app-stagger-max: 3;
 
     /* 颜色新增：主题色深色版（作文字色）、主题色图标色（纯图形，对卡片底 ≥3:1）、
        主色背景上的前景、状态层与 focus ring。默认值对应 sakura 亮色（:root 取值）。

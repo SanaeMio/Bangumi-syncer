@@ -4,7 +4,7 @@
      tabindex="-1"
      aria-labelledby="mappingModalTitle"
      aria-modal="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable mapping-modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h4 class="modal-title" id="mappingModalTitle">添加映射</h4>
@@ -43,167 +43,218 @@
                             </label>
                         </div>
                     </div>
-                    <!-- 精确映射字段 -->
-                    <div id="exact-fields">
-                        <div class="mb-3">
-                            <label for="mapping-title" class="form-label">番剧名称</label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="mapping-title"
-                                   aria-describedby="mapping-title-hint"
-                                   placeholder="输入番剧名称，如：我推的孩子">
-                            <div class="form-text" id="mapping-title-hint">请输入准确的番剧名称，这将用于匹配同步请求</div>
+                    <!-- 1. 来源 -->
+                    <div class="mapping-form-section">
+                        <div class="mapping-form-section-head">
+                            <span class="mapping-step" aria-hidden="true">1</span>
+                            <h5 class="mapping-form-section-title">来源</h5>
+                            <span class="mapping-form-section-hint">媒体库里的番剧名称，或用来匹配标题的正则</span>
                         </div>
-                        <div class="mb-3">
-                            <label for="mapping-season" class="form-label">
-                                季度 <small class="text-muted fw-normal">(可选，季度感知映射)</small>
-                            </label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="mapping-season"
-                                   min="1"
-                                   max="20"
-                                   placeholder="留空表示所有季度共用">
-                            <div class="form-text">填写后仅在该季度匹配时命中，适合同一标题不同季度对应不同条目</div>
+                        <!-- 精确映射字段 -->
+                        <div id="exact-fields">
+                            <div class="mb-3">
+                                <label for="mapping-title" class="form-label">番剧名称</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="mapping-title"
+                                       aria-describedby="mapping-title-hint"
+                                       placeholder="输入番剧名称，如：我推的孩子">
+                                <div class="form-text" id="mapping-title-hint">请输入准确的番剧名称，这将用于匹配同步请求</div>
+                            </div>
                         </div>
-                        <!-- 集数分段（高级）：把媒体库与 Bangumi 两套季/集划分拉平 -->
-                        <div class="mb-3 border rounded p-3 bg-body-tertiary">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <div class="form-label mb-0">
-                                    <i class="bi bi-shuffle me-1" aria-hidden="true"></i>集数分段
-                                    <small class="text-muted fw-normal">(高级，可选)</small>
-                                </div>
-                                <div class="form-check form-switch mb-0">
-                                    <input class="form-check-input"
-                                           type="checkbox"
-                                           role="switch"
-                                           id="segments-enabled"
-                                           onchange="MappingModal.toggleSegments(this.checked)">
-                                    <label class="form-check-label small" for="segments-enabled">启用</label>
+                        <!-- 正则规则字段 -->
+                        <div id="regex-fields" class="is-hidden">
+                            <div class="mb-3">
+                                <label for="rule-pattern" class="form-label">正则表达式</label>
+                                <input type="text"
+                                       class="form-control font-monospace"
+                                       id="rule-pattern"
+                                       placeholder="如：^.*之.*刃$">
+                                <div class="form-text">
+                                    Python 正则语法，匹配标题或原始标题。示例：<code>^.*之.*刃$</code> 匹配以「之刃」结尾的标题
                                 </div>
                             </div>
-                            <div class="form-text mb-2">
-                                当媒体库与 Bangumi 的季/集划分不一致时使用。例如媒体库把一部番分成 3 季、
-                                Bangumi 分成 2 季，可用分段把两套编号对齐。
-                            </div>
-                            <div id="segments-body" class="is-hidden">
-                                <div class="mb-2">
-                                    <label for="segment-mode" class="form-label small mb-1">这一季对应哪个条目？</label>
-                                    <select class="form-select form-select-sm"
-                                            id="segment-mode"
-                                            onchange="MappingModal.onSegmentModeChange()">
-                                        <option value="whole">整季都对应另一个条目</option>
-                                        <option value="from">从某一集开始对应另一个条目</option>
-                                        <option value="range">某几集对应另一个条目</option>
-                                    </select>
-                                </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-6" id="seg-from-wrap">
-                                        <label for="seg-from" class="form-label small mb-1">从第几集开始</label>
-                                        <input type="number"
-                                               class="form-control form-control-sm"
-                                               id="seg-from"
-                                               min="1"
-                                               value="1"
-                                               oninput="MappingModal.updateSegmentPreview()">
-                                    </div>
-                                    <div class="col-6 is-hidden" id="seg-to-wrap">
-                                        <label for="seg-to" class="form-label small mb-1">到第几集结束</label>
-                                        <input type="number"
-                                               class="form-control form-control-sm"
-                                               id="seg-to"
-                                               min="1"
-                                               placeholder="留空表示到最后一集"
-                                               oninput="MappingModal.updateSegmentPreview()">
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="seg-subject-id" class="form-label small mb-1">目标 Bangumi 条目 ID</label>
-                                        <div class="input-group input-group-sm">
-                                            <input type="text"
-                                                   class="form-control"
-                                                   id="seg-subject-id"
-                                                   placeholder="如：639938"
-                                                   oninput="MappingModal.updateSegmentPreview()">
-                                            <button class="btn btn-outline-secondary"
-                                                    type="button"
-                                                    onclick="MappingModal.prefillOffset()">
-                                                <i class="bi bi-magic me-1" aria-hidden="true"></i>自动推算
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="seg-offset" class="form-label small mb-1">这一段第 1 集，对应该条目的第几集？</label>
-                                        <input type="number"
-                                               class="form-control form-control-sm"
-                                               id="seg-offset"
-                                               value="1"
-                                               oninput="MappingModal.updateSegmentPreview()">
-                                        <div class="form-text small">
-                                            填的是<b>该条目内的第几集</b>（不是章节编号），通常不用改。点「自动推算」会按该条目章节填好。
-                                            允许填 0 或负数（媒体库集号比目标集号大时用）。
-                                        </div>
-                                    </div>
-                                </div>
-                                <div id="segment-preview" class="small"></div>
+                            <div class="mb-3">
+                                <label for="rule-desc" class="form-label">
+                                    说明 <small class="text-muted fw-normal">(可选)</small>
+                                </label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="rule-desc"
+                                       placeholder="规则描述，如：鬼灭之刃系列">
                             </div>
                         </div>
                     </div>
-                    <!-- 正则规则字段 -->
-                    <div id="regex-fields" class="is-hidden">
+                    <!-- 2. 目标 -->
+                    <div class="mapping-form-section">
+                        <div class="mapping-form-section-head">
+                            <span class="mapping-step" aria-hidden="true">2</span>
+                            <h5 class="mapping-form-section-title">目标 Bangumi 条目</h5>
+                            <span class="mapping-form-section-hint">命中后写入这个条目的观看进度</span>
+                        </div>
                         <div class="mb-3">
-                            <label for="rule-pattern" class="form-label">正则表达式</label>
+                            <label for="mapping-id" class="form-label">Bangumi ID</label>
                             <input type="text"
-                                   class="form-control font-monospace"
-                                   id="rule-pattern"
-                                   placeholder="如：^.*之.*刃$">
+                                   class="form-control"
+                                   id="mapping-id"
+                                   required
+                                   inputmode="numeric"
+                                   aria-describedby="mapping-id-hint"
+                                   placeholder="输入Bangumi ID，如：386809"
+                                   oninput="MappingModal.updatePreview()">
+                            <div class="form-text" id="mapping-id-hint">可以从Bangumi页面URL中获取，如 https://bgm.tv/subject/386809 中的 386809</div>
+                        </div>
+                        <!-- 预览链接 -->
+                        <div class="mb-3">
+                            <label for="preview-id" class="form-label">条目链接预览</label>
+                            <div class="input-group">
+                                <span class="input-group-text">https://bgm.tv/subject/</span>
+                                <input type="text"
+                                       class="form-control"
+                                       id="preview-id"
+                                       readonly
+                                       aria-label="预览的 Bangumi 条目链接">
+                            </div>
                             <div class="form-text">
-                                Python 正则语法，匹配标题或原始标题。示例：<code>^.*之.*刃$</code> 匹配以「之刃」结尾的标题
+                                <a id="preview-link"
+                                   href="#"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="is-hidden">在新窗口打开 Bangumi 条目页</a>
                             </div>
                         </div>
-                        <div class="mb-3">
-                            <label for="rule-desc" class="form-label">
-                                说明 <small class="text-muted fw-normal">(可选)</small>
-                            </label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="rule-desc"
-                                   placeholder="规则描述，如：鬼灭之刃系列">
+                    </div>
+                    <!-- 3. 修正 -->
+                    <div class="mapping-form-section">
+                        <div class="mapping-form-section-head">
+                            <span class="mapping-step" aria-hidden="true">3</span>
+                            <h5 class="mapping-form-section-title">
+                                修正 <small class="text-muted fw-normal">(可选)</small>
+                            </h5>
+                            <span class="mapping-form-section-hint">季集范围与规则说明；不填则对所有季度生效</span>
                         </div>
-                        <div class="mb-3">
-                            <label for="rule-season" class="form-label">
-                                限定季度 <small class="text-muted fw-normal">(可选)</small>
-                            </label>
-                            <input type="number"
-                                   class="form-control"
-                                   id="rule-season"
-                                   min="1"
-                                   placeholder="留空表示对所有季生效">
-                            <div class="form-text">同名番剧有多季、且各季是不同条目时填写，规则只在指定季生效。</div>
+                        <div id="exact-corrections">
+                            <div class="mb-3">
+                                <label for="mapping-season" class="form-label">
+                                    季度 <small class="text-muted fw-normal">(可选，季度感知映射)</small>
+                                </label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="mapping-season"
+                                       min="1"
+                                       max="20"
+                                       placeholder="留空表示所有季度共用">
+                                <div class="form-text">填写后仅在该季度匹配时命中，适合同一标题不同季度对应不同条目</div>
+                            </div>
+                            <!-- 集数分段（高级）：把媒体库与 Bangumi 两套季/集划分拉平 -->
+                            <div class="mb-3 border rounded p-3 bg-body-tertiary">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="form-label mb-0">
+                                        <i class="bi bi-shuffle me-1" aria-hidden="true"></i>集数分段
+                                        <small class="text-muted fw-normal">(高级，可选)</small>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input"
+                                               type="checkbox"
+                                               role="switch"
+                                               id="segments-enabled"
+                                               onchange="MappingModal.toggleSegments(this.checked)">
+                                        <label class="form-check-label small" for="segments-enabled">启用</label>
+                                    </div>
+                                </div>
+                                <div class="form-text mb-2">
+                                    当媒体库与 Bangumi 的季/集划分不一致时使用。例如媒体库把一部番分成 3 季，
+                                    Bangumi 分成 2 季，可用分段把两套编号对齐。
+                                </div>
+                                <div id="segments-body" class="is-hidden">
+                                    <div class="mb-2">
+                                        <label for="segment-mode" class="form-label small mb-1">这一季对应哪个条目？</label>
+                                        <select class="form-select form-select-sm"
+                                                id="segment-mode"
+                                                onchange="MappingModal.onSegmentModeChange()">
+                                            <option value="whole">整季都对应另一个条目</option>
+                                            <option value="from">从某一集开始对应另一个条目</option>
+                                            <option value="range">某几集对应另一个条目</option>
+                                        </select>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6" id="seg-from-wrap">
+                                            <label for="seg-from" class="form-label small mb-1">从第几集开始</label>
+                                            <input type="number"
+                                                   class="form-control form-control-sm"
+                                                   id="seg-from"
+                                                   min="1"
+                                                   value="1"
+                                                   oninput="MappingModal.updateSegmentPreview()">
+                                        </div>
+                                        <div class="col-6 is-hidden" id="seg-to-wrap">
+                                            <label for="seg-to" class="form-label small mb-1">到第几集结束</label>
+                                            <input type="number"
+                                                   class="form-control form-control-sm"
+                                                   id="seg-to"
+                                                   min="1"
+                                                   placeholder="留空表示到最后一集"
+                                                   oninput="MappingModal.updateSegmentPreview()">
+                                        </div>
+                                        <div class="col-12">
+                                            <label for="seg-subject-id" class="form-label small mb-1">目标 Bangumi 条目 ID</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="text"
+                                                       class="form-control"
+                                                       id="seg-subject-id"
+                                                       placeholder="如：639938"
+                                                       oninput="MappingModal.updateSegmentPreview()">
+                                                <button class="btn btn-outline-secondary"
+                                                        type="button"
+                                                        onclick="MappingModal.prefillOffset()">
+                                                    <i class="bi bi-magic me-1" aria-hidden="true"></i>自动推算
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
+                                            <label for="seg-offset" class="form-label small mb-1">这一段第 1 集，对应该条目的第几集？</label>
+                                            <input type="number"
+                                                   class="form-control form-control-sm"
+                                                   id="seg-offset"
+                                                   value="1"
+                                                   oninput="MappingModal.updateSegmentPreview()">
+                                            <div class="form-text small">
+                                                填的是<b>该条目内的第几集</b>（不是章节编号），通常不用改。点「自动推算」会按该条目章节填好。
+                                                允许填 0 或负数（媒体库集号比目标集号大时用）。
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="segment-preview" class="small"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="regex-corrections" class="is-hidden">
+                            <div class="mb-3">
+                                <label for="rule-season" class="form-label">
+                                    限定季度 <small class="text-muted fw-normal">(可选)</small>
+                                </label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="rule-season"
+                                       min="1"
+                                       placeholder="留空表示对所有季生效">
+                                <div class="form-text">同名番剧有多季、且各季是不同条目时填写，规则只在指定季生效。</div>
+                            </div>
                         </div>
                     </div>
-                    <!-- 公共字段：Bangumi ID -->
-                    <div class="mb-3">
-                        <label for="mapping-id" class="form-label">Bangumi ID</label>
-                        <input type="text"
-                               class="form-control"
-                               id="mapping-id"
-                               required
-                               aria-describedby="mapping-id-hint"
-                               placeholder="输入Bangumi ID，如：386809"
-                               oninput="MappingModal.updatePreview()">
-                        <div class="form-text" id="mapping-id-hint">可以从Bangumi页面URL中获取，如 https://bgm.tv/subject/386809 中的 386809</div>
-                    </div>
-                    <!-- 预览链接 -->
-                    <div class="mb-3">
-                        <label for="preview-id" class="form-label">预览链接</label>
-                        <div class="input-group">
-                            <span class="input-group-text">https://bgm.tv/subject/</span>
-                            <input type="text" class="form-control" id="preview-id" readonly>
+                    <!-- 输入摘要：保存前可读的映射概要；不可验证的部分标为预览 -->
+                    <div class="mapping-summary" id="mapping-summary" aria-live="polite">
+                        <div class="mapping-summary-head">
+                            <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                            <span class="mapping-summary-title">将保存的映射</span>
+                            <span class="badge bg-secondary mapping-summary-preview">预览</span>
                         </div>
-                        <div class="form-text">
-                            <a id="preview-link" href="#" target="_blank" class="is-hidden">点击查看Bangumi页面</a>
-                        </div>
+                        <div id="mapping-summary-body" class="mapping-summary-body"></div>
                     </div>
+                    <!-- 保存失败/冲突信息：常驻在弹窗内，关闭前不消失 -->
+                    <div id="mapping-form-error"
+                         class="alert alert-danger mapping-form-error d-none"
+                         role="alert"></div>
                 </form>
             </div>
             <div class="modal-footer">

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
@@ -17,6 +19,25 @@ from ..core.public_url import get_public_base_path, redirect_public
 from ..core.web_templates import get_templates
 from ..utils.bgm_image_url import build_poster_cache_namespace
 from .deps import get_current_user_from_cookie
+
+_TRAKT_SECRET_PARAM_RE = re.compile(
+    r"(?i)\b(access_token|refresh_token|token|secret|code|state)\s*[=:]\s*[^\s&]+"
+)
+
+
+def _mask_trakt_secrets(text: str) -> str:
+    """脱敏：把回调错误里可能夹带的 token / code / state 值替换为 ***。"""
+    return _TRAKT_SECRET_PARAM_RE.sub(lambda m: f"{m.group(1)}=***", text)
+
+
+def _trakt_failure_hint(message: str) -> str:
+    """把 Trakt 回调错误转成用户可理解的一句话，技术细节留到折叠区。"""
+    lower = message.lower()
+    if "取消" in message or "denied" in lower:
+        return "你取消了 Trakt 授权，账号尚未连接。可返回配置页重新发起授权。"
+    if "过期" in message or "失效" in message or "state" in lower:
+        return "授权请求已过期或已失效，账号尚未连接。可返回配置页重新发起授权。"
+    return "授权没有完成，可能是网络中断或 Trakt 未返回有效结果。可返回配置页重新发起授权。"
 
 
 def _login_redirect(request: Request):
@@ -224,5 +245,10 @@ async def trakt_auth_error_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         "trakt/auth_error.html",
-        {"status": status, "message": message},
+        {
+            "status": status,
+            "message": message,
+            "hint": _trakt_failure_hint(message),
+            "tech_message": _mask_trakt_secrets(message),
+        },
     )
