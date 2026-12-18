@@ -93,7 +93,7 @@
     main.app-main>*,
     .sidebar .text-center.mb-4 img,
     .sidebar .nav.flex-column>.nav-item>.nav-link,
-    .navbar.navbar-expand-md.d-md-none .navbar-brand img,
+    .navbar.navbar-expand-lg.d-lg-none .navbar-brand img,
     .login-card,
     .login-brand,
     .heatmap-cell,

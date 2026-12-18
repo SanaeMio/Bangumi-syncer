@@ -65,11 +65,17 @@ async function testWebhook(webhookId) {
 // 刷新 Webhook 密钥
 
 async function refreshWebhookKey() {
-  if (
-    !confirm(
-      '确定要刷新 Webhook 密钥吗？\n\n刷新后需要更新媒体服务器的 webhook 配置：\n- Plex: http://{ip}:8000/Plex/{新密钥}\n- Emby: http://{ip}:8000/Emby/{新密钥}\n- Jellyfin: http://{ip}:8000/Jellyfin/{新密钥}',
-    )
-  ) {
+  const ok = await appConfirmDialog({
+    title: '刷新 Webhook 密钥',
+    message:
+      '确定要刷新 Webhook 密钥吗？刷新后需要更新媒体服务器的 webhook 配置：\n' +
+      '- Plex: http://{ip}:8000/Plex/{新密钥}\n' +
+      '- Emby: http://{ip}:8000/Emby/{新密钥}\n' +
+      '- Jellyfin: http://{ip}:8000/Jellyfin/{新密钥}',
+    confirmText: '刷新密钥',
+    danger: true,
+  })
+  if (!ok) {
     return
   }
 

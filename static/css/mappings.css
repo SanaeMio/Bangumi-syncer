@@ -1,0 +1,691 @@
+/* ==========================================================================
+   映射管理（/mappings，05 页）页面专属样式 + 公共映射弹窗（_mapping_modal.html）
+   作用域：全部限定在 .mp-* / .mapping-* / #mappings-table / #mappingModal /
+   #deleteModal / #importModal，不改公共层；色值一律走设计 token。
+   注：mappings.css 同时被 pending_candidates.html 引用来承载映射弹窗样式
+   （两页共用 _mapping_modal.html），其余规则按上述前缀隔离，不影响 04 页。
+   ========================================================================== */
+
+/* ---- 说明折叠：匹配规则说明 ---- */
+.mapping-rules-help {
+    margin-bottom: var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+}
+
+.mapping-rules-help > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem var(--app-space-4);
+    cursor: pointer;
+    list-style: none;
+    font-size: var(--app-fs-base);
+    font-weight: 600;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+    border-radius: var(--app-radius-sm);
+}
+
+.mapping-rules-help > summary::-webkit-details-marker {
+    display: none;
+}
+
+.mapping-rules-help > summary::after {
+    content: "\F282";
+    font-family: "bootstrap-icons";
+    margin-left: auto;
+    font-size: 0.875rem;
+    color: var(--app-text-muted);
+    transition: transform 0.16s var(--app-ease-out);
+}
+
+.mapping-rules-help[open] > summary::after {
+    transform: rotate(180deg);
+}
+
+.mapping-rules-help > summary:hover {
+    background: var(--app-surface-hover);
+}
+
+.mapping-rules-help > summary:focus-visible {
+    outline: none;
+    box-shadow: var(--app-focus-ring);
+}
+
+.mapping-rules-help__body {
+    padding: 0 var(--app-space-4) var(--app-space-4);
+    border-top: 1px solid var(--app-divider);
+    padding-top: var(--app-space-3);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-relaxed);
+    color: var(--app-text);
+}
+
+.mapping-rules-help__body p:last-child,
+.mapping-rules-help__body ul:last-child {
+    margin-bottom: 0;
+}
+
+.mapping-rules-help__body code {
+    font-family: var(--app-font-mono);
+    font-size: 0.8125em;
+}
+
+.mp-status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-3);
+    margin-bottom: var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+    color: var(--app-text);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    overflow-wrap: anywhere;
+}
+
+.mp-status[hidden] {
+    display: none;
+}
+
+.mp-status > .bi {
+    flex: 0 0 auto;
+    margin-top: 0.15em;
+    font-size: 1rem;
+}
+
+.mp-status-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.mp-status.is-error {
+    border-color: rgba(var(--bs-danger-rgb), 0.35);
+    background: rgba(var(--bs-danger-rgb), 0.07);
+}
+
+.mp-status.is-error > .bi {
+    color: var(--bs-danger);
+}
+
+.mp-status.is-warning {
+    border-color: rgba(var(--bs-warning-rgb), 0.45);
+    background: rgba(var(--bs-warning-rgb), 0.1);
+}
+
+.mp-status.is-success {
+    border-color: rgba(var(--bs-success-rgb), 0.4);
+    background: rgba(var(--bs-success-rgb), 0.08);
+}
+
+.mp-status.is-success > .bi {
+    color: var(--bs-success);
+}
+
+.mp-status.is-info > .bi {
+    color: var(--app-primary-icon);
+}
+
+.mapping-list-hint {
+    margin: 0 0 var(--app-space-3);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+/* ---- 列表：来源 → Bangumi 条目为主阅读线，修正/规则为次行 ---- */
+#mappings-table {
+    margin-bottom: 0;
+}
+
+#mappings-table thead th {
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    color: var(--app-text-muted);
+    white-space: nowrap;
+}
+
+#mappings-table tbody td {
+    padding-top: 0.6875rem;
+    padding-bottom: 0.6875rem;
+    vertical-align: middle;
+}
+
+#mappings-table tbody tr.mapping-row {
+    border-bottom: 1px solid var(--app-divider);
+}
+
+#mappings-table tbody tr.mapping-row:last-child {
+    border-bottom: 0;
+}
+
+#mappings-table tbody tr.mapping-row:focus-within {
+    background: var(--app-bg-hover);
+}
+
+.mapping-main-cell {
+    min-width: 0;
+}
+
+.mapping-pair {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-size: var(--app-fs-md);
+    line-height: var(--app-lh-snug);
+}
+
+.mapping-end {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.mapping-end--source {
+    flex: 1 1 0;
+}
+
+.mapping-end--target {
+    flex: 1 1 0;
+}
+
+.mapping-role {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-surface-hover);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.mapping-source-name {
+    min-width: 0;
+    font-weight: 600;
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.mapping-source-rule {
+    min-width: 0;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    font-weight: 500;
+}
+
+.mapping-pattern {
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-input);
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
+    font-size: var(--app-fs-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.mapping-arrow {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-text-muted);
+    font-size: 0.9375rem;
+    line-height: 1;
+}
+
+.mapping-target-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    min-width: 0;
+    color: var(--app-primary-ink);
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: var(--app-radius-xs);
+    overflow-wrap: anywhere;
+}
+
+.mapping-target-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.mapping-target-link:focus-visible {
+    outline: none;
+    box-shadow: var(--app-focus-ring);
+}
+
+.mapping-target-link > .bi {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+}
+
+.mapping-target-id {
+    font-family: var(--app-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.mapping-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.375rem;
+    margin-top: 0.25rem;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+.mapping-meta .badge {
+    font-weight: 600;
+}
+
+.mapping-meta-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mapping-meta-label {
+    color: var(--app-text-dim);
+}
+
+.mapping-actions-cell {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+
+#mappings-table thead th.mapping-actions-head {
+    text-align: right;
+}
+
+#mappings-table .app-action-capsule .btn:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: none;
+    box-shadow: var(--app-focus-ring);
+}
+
+.mapping-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-3);
+}
+
+/* ---- 手机：行变卡片，来源/目标上下排列并保留文字标注 ---- */
+@media (max-width: 991.98px) {
+    #mappings-table,
+    #mappings-table tbody,
+    #mappings-table tr.mapping-row,
+    #mappings-table td {
+        display: block;
+        width: 100%;
+    }
+
+    #mappings-table thead {
+        display: none;
+    }
+
+    #mappings-table tbody tr.mapping-row {
+        padding: 0.75rem var(--app-space-4);
+        border-bottom: 1px solid var(--app-divider);
+    }
+
+    #mappings-table tbody tr.mapping-row:last-child {
+        border-bottom: 0;
+    }
+
+    #mappings-table tbody td {
+        padding: 0;
+    }
+
+    .mapping-pair {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.375rem;
+    }
+
+    .mapping-end {
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .mapping-end--source,
+    .mapping-end--target {
+        flex: 0 0 auto;
+    }
+
+    .mapping-role {
+        margin-top: 0.125rem;
+    }
+
+    .mapping-arrow {
+        align-self: flex-start;
+        margin-left: 0.4375rem;
+        padding: 0.125rem 0;
+        transform: rotate(90deg);
+    }
+
+    .mapping-meta {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px dashed var(--app-divider);
+    }
+
+    .mapping-actions-cell {
+        width: 100%;
+        margin-top: 0.625rem;
+        text-align: left;
+    }
+
+    #mappings-table .app-action-capsule .btn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
+/* ---- 映射弹窗（#mappingModal，被 04/05 共用） ---- */
+#mappingModal .mapping-modal-dialog {
+    max-width: 680px;
+}
+
+#mappingModal .modal-body {
+    padding-bottom: var(--app-space-3);
+}
+
+.mapping-form-section {
+    margin-bottom: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
+    border-bottom: 1px solid var(--app-divider);
+}
+
+.mapping-form-section:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.mapping-form-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: var(--app-space-3);
+}
+
+.mapping-step {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 50%;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    line-height: 1;
+    align-self: center;
+}
+
+.mapping-form-section-title {
+    margin: 0;
+    font-size: var(--app-fs-md);
+    font-weight: 600;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+}
+
+.mapping-form-section-hint {
+    flex: 1 1 100%;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+#mappingModal .form-text {
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+}
+
+#mappingModal .form-control:focus-visible,
+#mappingModal .form-select:focus-visible {
+    box-shadow: var(--app-focus-ring);
+}
+
+.mapping-summary {
+    margin-top: var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-input);
+}
+
+.mapping-summary-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: var(--app-space-2);
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+}
+
+.mapping-summary-head > .bi {
+    color: var(--app-text-muted);
+}
+
+.mapping-summary-preview {
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+}
+
+.mapping-summary-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.mapping-summary-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+}
+
+.mapping-summary-key {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.mapping-summary-source,
+.mapping-summary-target {
+    font-weight: 600;
+}
+
+.mapping-summary-source {
+    color: var(--app-text);
+}
+
+.mapping-summary-target {
+    color: var(--app-primary-ink);
+    text-decoration: none;
+}
+
+.mapping-summary-target:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.mapping-summary-target:focus-visible {
+    outline: none;
+    box-shadow: var(--app-focus-ring);
+}
+
+.mapping-summary-arrow {
+    color: var(--app-text-muted);
+    font-weight: 600;
+}
+
+.mapping-summary-code {
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    font-family: var(--app-font-mono);
+    font-size: var(--app-fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.mapping-summary-mods {
+    align-items: center;
+}
+
+.mapping-summary-mod {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.0625rem 0.4375rem;
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    border: 1px solid var(--app-border);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+}
+
+.mapping-summary-missing {
+    color: var(--app-text-muted);
+    font-style: normal;
+    border-bottom: 1px dashed var(--app-border-strong);
+}
+
+.mapping-summary-invalid {
+    color: var(--bs-danger);
+    font-weight: 600;
+}
+
+.mapping-summary-note {
+    margin: 0.125rem 0 0;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+.mapping-form-error {
+    margin: var(--app-space-3) 0 0;
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    overflow-wrap: anywhere;
+}
+
+/* ---- 删除/导入弹窗 ---- */
+#deleteModal .mapping-delete-dialog {
+    max-width: 440px;
+}
+
+#importModal .mapping-import-dialog {
+    max-width: 680px;
+}
+
+#deleteModal .modal-body,
+#importModal .modal-body {
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+#deleteModal .mapping-delete-scope {
+    margin: 0 0 var(--app-space-3);
+}
+
+#deleteModal .mapping-delete-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 1px solid rgba(var(--bs-danger-rgb), 0.35);
+    border-radius: var(--app-radius-sm);
+    background: rgba(var(--bs-danger-rgb), 0.07);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+}
+
+#deleteModal .mapping-delete-warning > .bi {
+    flex: 0 0 auto;
+    margin-top: 0.1em;
+    color: var(--bs-danger);
+}
+
+#importModal textarea#import-text {
+    font-family: var(--app-font-mono);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-base);
+}
+
+@media (max-width: 575.98px) {
+    #deleteModal .mapping-delete-dialog,
+    #importModal .mapping-import-dialog {
+        max-width: none;
+        margin: 0.5rem;
+    }
+
+    .mapping-form-section-head {
+        gap: 0.25rem 0.375rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mapping-rules-help > summary::after {
+        transition: none;
+    }
+}

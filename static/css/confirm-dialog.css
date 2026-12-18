@@ -1,0 +1,30 @@
+/* 统一确认框（appConfirm）—— 上限 440px，紧凑信息层级 */
+.app-confirm-dialog {
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.app-confirm-dialog .modal-body {
+    padding-top: 4px;
+    color: var(--app-text-secondary, var(--bs-secondary-color));
+    line-height: 1.55;
+}
+
+.app-confirm-message {
+    overflow-wrap: anywhere;
+}
+
+.app-confirm-dialog .modal-footer {
+    gap: 8px;
+}
+
+.app-confirm-dialog .modal-footer .btn {
+    min-width: 88px;
+}
+
+@media (max-width: 575.98px) {
+    .app-confirm-dialog {
+        margin: 12px;
+    }
+}

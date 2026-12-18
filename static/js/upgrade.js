@@ -101,8 +101,15 @@
         applyUpgradeUI(releaseInfo, releaseInfo.environment, releaseInfo.upgrade_available);
     };
 
-    window.startUpgrade = function () {
-        if (!confirm('确定要升级吗？升级前会自动备份数据库，升级过程中服务将短暂不可用。')) {
+    window.startUpgrade = async function () {
+        const confirmed = await window.appConfirm({
+            title: '升级应用',
+            message: '确定要升级吗？升级前会自动备份数据库，升级过程中服务将短暂不可用。',
+            confirmText: '开始升级',
+            cancelText: '取消',
+            danger: true
+        });
+        if (!confirmed) {
             return;
         }
 

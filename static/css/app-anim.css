@@ -9,7 +9,7 @@
 @keyframes app-fade-up {
     from {
         opacity: 0;
-        transform: translateY(12px);
+        transform: translateY(6px);
     }
 
     to {
@@ -40,21 +40,19 @@
     }
 }
 
-/* 主区：标题行与各内容块依次上浮入场。
-   错峰改为 --app-stagger-i 变量驱动（模板/JS 写 style="--app-stagger-i: N"），
-   第 i 个元素延迟 i × --app-stagger-step，超过 --app-stagger-max 档按上限计，
-   未写变量时 i 取 0（无延迟）。 */
+/* 主区：标题行与各内容块以很轻的 6px 淡入入场，错峰只拉开一点（见 tokens.css 的
+   --app-stagger-step / --app-stagger-max）。新页只让正文入场，页头与首区最多差 40ms。 */
 main.app-main>* {
-    animation: app-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: app-fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
     animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
 /* 侧栏 Logo */
 /* 侧栏品牌图标的淡入写在 theme-base.css（两态共用同一图标） */
 
-/* 侧栏菜单项错峰 */
+/* 侧栏菜单项错峰：只淡入，不随主区一起上浮 */
 .sidebar .nav.flex-column>.nav-item>.nav-link {
-    animation: app-fade-up 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: app-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
     animation-delay: calc(min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms));
 }
 
@@ -66,7 +64,7 @@ html.js-nav-slider .sidebar .nav.flex-column>.nav-item>.nav-link {
 }
 
 /* 移动端顶栏 Logo */
-.navbar.navbar-expand-md.d-md-none .navbar-brand img {
+.navbar.navbar-expand-lg.d-lg-none .navbar-brand img {
     animation: app-scale-in-soft 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 

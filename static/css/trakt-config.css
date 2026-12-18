@@ -1,0 +1,81 @@
+/* Trakt 配置页：连接状态首屏卡、回调地址与授权等待提示 */
+.trakt-connect-card .card-body {
+    padding: var(--app-space-5) var(--app-space-6);
+}
+
+.trakt-connection {
+    gap: var(--app-space-2);
+    flex-wrap: wrap;
+    font-size: var(--app-fs-md);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-connection .status-connected,
+.trakt-connection .status-disconnected,
+.trakt-connection .status-pending {
+    font-weight: var(--app-fw-semibold);
+}
+
+.trakt-connection-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-4);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-connection-meta .trakt-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.trakt-connection-meta .trakt-meta-item strong {
+    font-weight: var(--app-fw-semibold);
+    word-break: break-all;
+}
+
+.trakt-connection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    justify-content: flex-end;
+}
+
+.trakt-connection-actions .btn {
+    min-height: var(--app-control-h);
+}
+
+.trakt-callback-preview {
+    margin: var(--app-space-2) 0 0;
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-input);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    word-break: break-all;
+}
+
+.trakt-callback-preview:empty {
+    display: none;
+}
+
+.trakt-auth-wait-hint {
+    min-height: 1.25rem;
+}
+
+@media (max-width: 991.98px) {
+    .trakt-connect-card .card-body {
+        padding: var(--app-space-4);
+    }
+
+    .trakt-connection-actions {
+        justify-content: flex-start;
+    }
+
+    .trakt-connection-actions .btn {
+        flex: 1 1 auto;
+    }
+}

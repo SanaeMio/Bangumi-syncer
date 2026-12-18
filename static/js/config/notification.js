@@ -1004,7 +1004,13 @@ async function saveWebhookInline() {
 }
 
 async function deleteWebhookInline(webhookId) {
-  if (!confirm('确定要删除这个 Webhook 配置吗？此操作不可逆。')) return
+  const ok = await appConfirmDialog({
+    title: '删除 Webhook 配置',
+    message: '确定要删除这个 Webhook 配置吗？此操作不可逆。',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const data = await apiFetch(`/api/notification/webhooks/${webhookId}`, {
       method: 'DELETE',
@@ -1179,7 +1185,13 @@ async function saveEmailInline() {
 }
 
 async function deleteEmailInline(emailId) {
-  if (!confirm('确定要删除这个邮件配置吗？此操作不可逆。')) return
+  const ok = await appConfirmDialog({
+    title: '删除邮件配置',
+    message: '确定要删除这个邮件配置吗？此操作不可逆。',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const data = await apiFetch(`/api/notification/emails/${emailId}`, {
       method: 'DELETE',
@@ -1278,7 +1290,13 @@ async function saveWeComInline() {
 }
 
 async function deleteWeComInline(wecomId) {
-  if (!confirm('确定要删除这个企业微信配置吗？此操作不可逆。')) return
+  const ok = await appConfirmDialog({
+    title: '删除企业微信配置',
+    message: '确定要删除这个企业微信配置吗？此操作不可逆。',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const data = await apiFetch(`/api/notification/wecoms/${wecomId}`, {
       method: 'DELETE',
@@ -1388,7 +1406,13 @@ async function saveDingTalkInline() {
 }
 
 async function deleteDingTalkInline(dingtalkId) {
-  if (!confirm('确定要删除这个钉钉配置吗？此操作不可逆。')) return
+  const ok = await appConfirmDialog({
+    title: '删除钉钉配置',
+    message: '确定要删除这个钉钉配置吗？此操作不可逆。',
+    confirmText: '删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
     const data = await apiFetch(`/api/notification/dingtalks/${dingtalkId}`, {
       method: 'DELETE',

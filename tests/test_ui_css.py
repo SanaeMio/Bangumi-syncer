@@ -988,8 +988,8 @@ class TestLoginPageDesignContract:
         assert ".login-password-toggle__icon," in reduced
 
     def test_login_mobile_glow_animation_is_off(self):
-        """窄屏下光晕静止，避免低端机持续重绘。"""
-        mobile = _last_media_block(_css("effects.css"), "(max-width: 767.98px)")
+        """窄屏下光晕静止，避免低端机持续重绘（与顶栏同一 991.98 断点）。"""
+        mobile = _last_media_block(_css("effects.css"), "(max-width: 991.98px)")
         assert ".login-page__glow {" in mobile
 
     def test_login_password_toggle_is_stacked_crossfade(self):
@@ -1279,6 +1279,7 @@ class TestPageCssScoping:
         "effects.css",
         "records-list.css",
         "motion.css",
+        "confirm-dialog.css",
     }
     AUTH_PAGES = ("login.html", "trakt/auth_error.html", "trakt/auth_success.html")
     AUTH_CSS = {
@@ -1304,7 +1305,7 @@ class TestPageCssScoping:
         return [re.search(r"([\w.-]+\.css)", href).group(1) for href in hrefs]
 
     def test_base_common_css_is_fixed(self):
-        """base.html 常驻 11 个文件，且不再无条件引仪表板 / 详情弹窗样式。"""
+        """base.html 常驻 12 个文件，且不再无条件引仪表板 / 详情弹窗样式。"""
         base = self._template("base.html")
         assert set(self._css_links(base)) == self.BASE_COMMON
         for name in ("dashboard.css", "version-banner.css", "records-detail.css"):
@@ -1329,8 +1330,8 @@ class TestPageCssScoping:
         block = html.split("{% block page_css %}", 1)[1].split("{% endblock %}", 1)[0]
         assert set(self._css_links(block)) == {"records-detail.css"}
 
-    def test_other_base_pages_fill_no_page_css(self):
-        """其余继承 base 的页面不填 page_css，常驻样式已覆盖。"""
+    def test_other_base_pages_page_css_references_existing_files(self):
+        """其余继承 base 的页面可按需填 page_css，但只能引用仓库里真实存在的样式文件。"""
         for path in sorted((_REPO_ROOT / "templates").rglob("*.html")):
             name = path.relative_to(_REPO_ROOT / "templates").as_posix()
             if name in ("base.html", "dashboard.html", "records.html", "login.html"):
@@ -1340,7 +1341,13 @@ class TestPageCssScoping:
                 '\ufeff{% extends "base.html" %}'
             ):
                 continue
-            assert "block page_css" not in html, name
+            if "block page_css" not in html:
+                continue
+            block = html.split("{% block page_css %}", 1)[1].split("{% endblock %}", 1)[
+                0
+            ]
+            for css in self._css_links(block):
+                assert (_REPO_ROOT / "static/css" / css).is_file(), (name, css)
 
     def test_auth_pages_drop_dashboard_and_detail_css(self):
         """登录页与 trakt 授权页不引 dashboard.css / records-detail.css，也不引 app-anim。"""

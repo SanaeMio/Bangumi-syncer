@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
 {% block title %}待同步队列 - Bangumi Syncer{% endblock %}
-{% block page_title %}待同步队列（Replay 补发）{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/replay.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block page_title %}待同步队列{% endblock %}
 {% block page_actions %}
     <div class="btn-group app-action-capsule" role="group">
         <button type="button"
@@ -10,32 +11,59 @@
                 title="手动探测 Bangumi API 可达性">
             <i class="bi bi-wifi me-1" aria-hidden="true"></i>探测 API
         </button>
-        <button type="button" class="btn btn-primary" onclick="replayBatch()">
-            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>批量补发
+        <button type="button"
+                class="btn btn-primary"
+                id="replay-batch-btn"
+                onclick="replayBatch()"
+                title="按入队顺序补发服务端最早的 20 条待补发任务（作用于整个待补发队列，不受当前筛选影响）">
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i><span class="rp-btn-label">批量补发</span>
         </button>
-        <button type="button" class="btn btn-outline-primary" onclick="loadQueue()">
+        <button type="button"
+                class="btn btn-outline-primary"
+                onclick="loadQueue()"
+                title="重新读取当前页队列与调度器状态">
             <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息 -->
-    <div class="alert alert-info" role="alert">
+    <!-- 说明信息：一段速读 + 折叠的补发规则与操作范围 -->
+    <div class="alert alert-info rp-guide" role="note">
         <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-        <strong>待同步队列说明：</strong>Bangumi API 不可达（5xx/连接错误/超时/429）时，已匹配的同步任务会持久化到此队列，API 恢复后由补发调度器自动重放。也可点击「批量补发」手动触发。
+        <strong>待同步队列说明：</strong>Bangumi API 不可达（5xx / 连接错误 / 超时 / 429）时，已匹配的同步任务会持久化到此队列；API 恢复后由补发调度器自动重放，也可手动补发。
+        <details class="rp-help">
+            <summary>补发规则与操作范围</summary>
+            <ul class="rp-help-list">
+                <li>
+                    <strong>自动补发：</strong>补发调度器按 Cron 周期重放队列中的待补发任务。
+                </li>
+                <li>
+                    <strong>批量补发：</strong>立即补发服务端待补发队列中按入队顺序最早的最多 20 条任务；作用于整个待补发队列，<strong>不受当前状态筛选影响</strong>，多用户模式下仅处理当前账号名下的任务。
+                </li>
+                <li>
+                    <strong>手动补发（单条）：</strong>只尝试当前这一条任务，不处理其他任务；失败会记录原因并累加重试次数，达到上限后标记为已放弃。
+                </li>
+                <li>
+                    <strong>删除：</strong>仅从待同步队列移除任务，不撤销已写入 Bangumi 的进度。
+                </li>
+            </ul>
+        </details>
     </div>
-    <!-- 状态卡片 -->
+    <!-- 调度器状态 -->
     <div class="card mb-4">
         {{ card_header('activity', '调度器状态') }}
         <div class="card-body">
-            <div id="replay-status-bar" class="d-flex flex-wrap gap-3">
-                <span class="text-muted">加载中...</span>
+            <div id="replay-status-bar"
+                 class="rp-status-bar"
+                 role="status"
+                 aria-live="polite">
+                <span class="text-muted">正在读取调度器状态...</span>
             </div>
         </div>
     </div>
-    <!-- 筛选条件 -->
+    <!-- 筛选条件：状态筛选紧邻结果数 -->
     {% call filter_card("筛选条件") %}
-        <div class="row g-3">
+        <div class="row g-3 align-items-end">
             <div class="col-md-3">
                 <label for="filter-status" class="form-label">状态</label>
                 <select class="form-select" id="filter-status">
@@ -57,24 +85,34 @@
                     <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置
                 </button>
             </div>
+            <div class="col-md-6 d-flex align-items-end justify-content-md-end">
+                <div id="replay-result-count"
+                     class="rp-result-count"
+                     role="status"
+                     aria-live="polite">正在读取队列...</div>
+            </div>
         </div>
     {% endcall %}
     <!-- 队列列表 -->
-    <div class="card mb-4">
-        {{ card_header('clock-history', '队列列表') }}
+    <div class="card mb-4" id="replay-queue-card">
+        {{ card_header('clock-history', '队列列表', title_class='rp-focus-anchor') }}
         <div class="card-body">
+            <!-- 操作结果 / 刷新失败的页内持久反馈 -->
+            <div id="replay-feedback"
+                 class="rp-feedback"
+                 role="status"
+                 aria-live="polite"
+                 hidden></div>
             <div id="replay-queue-table-wrap" class="records-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
                        id="replay-queue-table">
                     <thead>
                         <tr>
-                            <th class="col-hide-sm">入队时间</th>
-                            <th class="records-table-col-title">标题</th>
-                            <th>季/集</th>
-                            <th class="col-hide-sm">条目/章节 ID</th>
-                            <th class="col-hide-sm">来源</th>
-                            <th class="col-hide-sm col-hide-md">重试</th>
-                            <th>状态</th>
+                            <th class="records-table-col-title">作品</th>
+                            <th class="rp-col-reason">失败原因与下一步</th>
+                            <th class="col-hide-sm">重试次数</th>
+                            <th class="col-hide-sm">时间</th>
+                            <th class="col-hide-sm col-hide-md">队列标识</th>
                             <th class="col-hide-sm">操作</th>
                         </tr>
                     </thead>
@@ -95,7 +133,7 @@
          tabindex="-1"
          aria-labelledby="replayDetailModalLabel"
          aria-modal="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered replay-detail-dialog">
             <div class="modal-content">
                 <div class="modal-header">
                     <h4 class="modal-title" id="replayDetailModalLabel">
@@ -107,9 +145,21 @@
                             aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
-                    <pre id="replay-detail-content" class="mb-0 small"></pre>
+                    <div id="replay-detail-feedback"
+                         class="rp-feedback"
+                         role="status"
+                         aria-live="polite"
+                         hidden></div>
+                    <div id="replay-detail-body" class="rp-detail-body">
+                        <p class="text-muted mb-0">正在读取任务信息...</p>
+                    </div>
+                    <details class="rp-detail-raw" id="replay-detail-raw">
+                        <summary>任务原始数据（JSON）</summary>
+                        <pre id="replay-detail-content" class="mb-0 small"></pre>
+                    </details>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer rp-detail-footer">
+                    <div id="replay-detail-actions" class="rp-detail-actions"></div>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                 </div>
             </div>

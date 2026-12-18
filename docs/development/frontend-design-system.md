@@ -24,8 +24,12 @@ order: 17
 | `static/css/app-anim.css` | 共享的 `@keyframes` 与入场错峰变量 |
 | `static/css/motion.css` | 全站唯一的 `prefers-reduced-motion` 降级块，必须最后加载 |
 | `static/css/records-list.css` | 列表页通用的小块样式（含 `.is-hidden`） |
+| `static/css/confirm-dialog.css` | 全站确认框（`appConfirm`）样式，随 `base.html` 常驻 |
+| `static/css/config.css`、`archive.css`、`replay.css`、`debug.css`、`mappings.css`、`pending-candidates.css`、`trakt-config.css`、`logs.css`、`agent-runs.css` | 各页面专属样式，只在对应模板的 `{% block page_css %}` 里引 |
 | `static/js/ui-utils.js` | 通用工具：`escapeHtml`、`prefersReducedMotion()`、弹窗焦点还原、FormValidator |
+| `static/js/confirm-dialog.js` | 全站确认框 `appConfirm({ title, message, confirmText, danger })` → Promise，替代原生 `confirm()` |
 | `static/js/app-select.js` | 自定义下拉：把 `<select class="form-select">` 换成带 listbox 语义的组合框 |
+| `static/js/config/page-ui.js` | 配置页交互增强：目录搜索 / 定位 / 折叠、未保存修改提示与底部保存栏 |
 | `static/js/dashboard-cards.js` | 仪表板卡片的拖动 / 拉伸 / 显隐与键盘操作 |
 
 ## 设计 token
@@ -98,7 +102,9 @@ order: 17
 | `--app-duration-enter` | `0.36s`：入场（`theme-base.css`） |
 | `--app-duration-page` | `0.48s`：页面级 / 主题切换 |
 
-入场错峰由 `--app-stagger-step: 40ms` 与 `--app-stagger-max: 8` 决定，元素上写 `--app-stagger-i`，由 CSS 算出延迟，不要再手写 `nth-child` 延迟表。入场统一是 `opacity: 0 → 1` 加 `translateY(8px) → 0`，退场反过来但比入场短。
+入场错峰由 `--app-stagger-step: 14ms` 与 `--app-stagger-max: 3` 决定，元素上写 `--app-stagger-i`，由 CSS 算出延迟，不要再手写 `nth-child` 延迟表。主区入场统一是 `opacity: 0 → 1` 加 `translateY(6px) → 0`、0.22s（`app-anim.css`），新页只让正文入场，页头与首区最多差 40ms；侧栏菜单项只做 0.2s 淡入，不随主区上浮。退场反过来但比入场短。
+
+几个固定动效：主题明暗 / 主题色切换由 `theme.js` 用 View Transition 做圆形扩散（上限 320ms，无 View Transitions 时走 `html.is-color-fading` 的 160ms 表面色淡变，不再克隆 `documentElement`）；确认框入场 200ms / 退场 140ms（`confirm-dialog.css`）；站内切页只有右侧主区内容重新入场，侧栏不重播。
 
 性能上有几条红线：
 
@@ -164,14 +170,16 @@ View Transition 只用于主题明暗 / 主题色切换的圆形扩散，不用�
 
 ## 页面样式与脚本加载约定
 
-- **样式按页裁剪**：`base.html` 常驻 11 个样式表（`tokens.css`、`bootstrap.min.css`、`bootstrap-icons.css`、`theme-base.css`、`states.css`、`components.css`、`pages.css`、`app-anim.css`、`effects.css`、`records-list.css`、`motion.css`）。`dashboard.css` / `version-banner.css` / `records-detail.css` 只在 `{% block page_css %}` 里追加：dashboard 引三个，records 只引 `records-detail.css`，其余页面留空。登录页与 trakt 授权页是独立模板，只引公共的 7 个（不带 `states.css`、`app-anim.css`、`records-list.css`）。
+- **样式按页裁剪**：`base.html` 常驻 12 个样式表（`tokens.css`、`bootstrap.min.css`、`bootstrap-icons.css`、`theme-base.css`、`states.css`、`components.css`、`pages.css`、`app-anim.css`、`effects.css`、`records-list.css`、`motion.css`、`confirm-dialog.css`）。页面专属样式只在 `{% block page_css %}` 里追加：dashboard 引 `dashboard.css` + `version-banner.css` + `records-detail.css`，records 引 `records-detail.css`，config / debug / mappings / pending_candidates / bangumi_archive / bangumi_replay / logs / agent_runs / trakt/config 各引自己的页面样式（`pending_candidates.html` 另引 `mappings.css`）；新增页面样式时必须同时在 `static/css/` 建好文件（`test_other_base_pages_page_css_references_existing_files` 会查）。登录页与 trakt 授权结果页是独立模板，只引公共的 8 个（不带 `states.css`、`app-anim.css`、`records-list.css`、`confirm-dialog.css`）。
 - **脚本全部 `defer`**：`<script src>` 一律加 `defer`，包括 `table-utils.js` 这类以前阻塞加载的。页面级脚本在模板里按依赖顺序写，别在模板里再写内联 `<script>` 块。
 - **页面专属脚本**：只在用到它的模板里加载，并用 `TestPageScriptLoading` 的清单锁住（例如 `chart.js` / `sync-retry.js` / `version-release.js` / `upgrade.js` 只在 dashboard 分支）。`records-detail.js` 是 dashboard 与 records 两页共用，`table-utils.js` 由需要列表表格的页面各自加载：dashboard 分支里它排在 `records-detail.js` 前面（候选表要靠 `renderMatchCandidatesTable`），其余页面写在各自的 `{% block scripts %}` 里。
 - **config 页脚本**：`static/js/config/*.js` 按 `common → oauth → accounts → proxy → webhook → llm → summary → notification` 的顺序加载，每个只出现一次。
 - **`/static` 缓存**：静态资源统一加版本参数（`static_v` 过滤器）；带 `?v=` 的请求由 `CachedStaticFiles` 写长缓存 + `immutable`，裸地址 1 小时，响应再经 `GZipMiddleware` 压缩。
 - **自托管**：不引任何外部 CDN 的字体、样式或脚本，图标用 `bootstrap-icons.css` 本地字体，图表用本地 `chart.js`。`tests/test_static_self_hosted.py` 会扫模板与手写静态文件。
 
-### 两个通用交互约定
+### 三个通用交互约定
+
+- **确认框**：危险 / 不可逆操作统一 `await appConfirm({ title, message, confirmText, danger: true })`（`static/js/confirm-dialog.js`，随 `base.html` 常驻）。约定：危险操作初始聚焦「取消」；Esc / 关闭按钮 / 遮罩点击都按取消处理；关闭后焦点回到触发元素。同步流程里的轻量确认可用 `confirmAction(message, callback)`（内部优先 `appConfirm`，无实现时退回原生 `confirm`）；配置页脚本用 `common.js` 的 `appConfirmDialog(options)`（同样带退回）。不要再新增裸 `confirm()`。
 
 - **app-select**：`select.form-select` 会被 `static/js/app-select.js` 换成按钮 + 面板的组合框。按钮是 `role="combobox"`（`aria-expanded` / `aria-controls` / `aria-activedescendant`），面板是 `role="listbox"`，选项是 `role="option"` 且带 `aria-selected`。键盘：方向键、Home / End 移动高亮，Enter / Space 在按钮上展开、在面板里选定，Tab 收起，Escape 关闭；这些按键在按钮 / 面板的处理函数里都拦住了冒泡，不会再传到 Bootstrap 挂在 `document` 上的下拉键盘处理。原生 `select` 仍在表单里（`visually-hidden` + `aria-hidden`），`select.value = ''` 这类直接赋值会被 setter 拦截并同步按钮文案；`FormValidator` 写错误态时，`aria-invalid` 与 `aria-describedby` 会镜像到组合框按钮上（原有描述保留，只追加 / 移除本校验器那一个 id）；改了取值后按钮上的 `aria-invalid` 自动清掉。
 - **仪表板键盘操作**：编辑态（点「自定义」进入）下，卡片抓柄和右下角把手才有 `tabindex="0"` 与 `aria-label`。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头按 `HEIGHT_STEP`（8px）改高度。每次操作结果通过 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion` 播报。同一区域里还懒建了一段隐藏的键盘快捷键提示文字 `#dashboardCardHotkeys`（不参与 live 播报）。键盘抓取中按 Esc 只取消这次移动，不会顺带退出编辑态。
@@ -180,12 +188,12 @@ View Transition 只用于主题明暗 / 主题色切换的圆形扩散，不用�
 
 | 页面 | CSS 文件数 | 阻塞脚本 | 内联脚本 |
 | --- | --- | --- | --- |
-| 登录 | 7（独立模板，不带 `states.css` / `app-anim.css` / `records-list.css`） | 0 | ≤ 20 行 |
-| dashboard | 14（公共 11 + `dashboard.css` + `version-banner.css` + `records-detail.css`） | 0 | ≤ 300 行（初始化数据） |
-| records | 12（公共 11 + `records-detail.css`） | 0 | ≤ 300 行 |
-| mappings / pending / replay / archive / agent_runs / logs / config | 11（只有公共样式） | 0 | ≤ 300 行 |
+| 登录 / trakt 授权结果 | 8（独立模板，不带 `states.css` / `app-anim.css` / `records-list.css` / `confirm-dialog.css`） | 0 | ≤ 20 行 |
+| dashboard | 15（公共 12 + `dashboard.css` + `version-banner.css` + `records-detail.css`） | 0 | ≤ 300 行（初始化数据） |
+| records | 13（公共 12 + `records-detail.css`） | 0 | ≤ 300 行 |
+| config / debug / mappings / pending_candidates / bangumi_archive / bangumi_replay / logs / agent_runs / trakt/config | 13（公共 12 + 1 个页面样式；`pending_candidates` 另加 `mappings.css` 共 14） | 0 | ≤ 300 行 |
 
-`/static` 的缓存与 gzip 在 `app/main.py` 里做；`states.css`、`app-anim.css`、`records-list.css` 都在公共列表里，不要再单独加回页面模板。
+`/static` 的缓存与 gzip 在 `app/main.py` 里做；`states.css`、`app-anim.css`、`records-list.css`、`confirm-dialog.css` 都在公共列表里，不要再单独加回页面模板。
 
 ## 自检
 

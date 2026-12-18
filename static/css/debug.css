@@ -1,0 +1,849 @@
+/* ==========================================================================
+   调试工具页样式（/debug）
+   作用域：全部限定在 .debug-page 内；本页 JS 生成的结果块也都在 .debug-page 中。
+   不覆盖公共层；语义色按明/暗主题各配一套，避免深色下对比不足。
+   ========================================================================== */
+
+.debug-page {
+    /* 语义色（浅色主题） */
+    --debug-tone-success: #17724a;
+    --debug-tone-success-bg: rgba(26, 127, 79, 0.08);
+    --debug-tone-success-border: rgba(26, 127, 79, 0.28);
+    --debug-tone-warning: #8a5500;
+    --debug-tone-warning-bg: rgba(217, 119, 6, 0.09);
+    --debug-tone-warning-border: rgba(217, 119, 6, 0.32);
+    --debug-tone-danger: #b3261e;
+    --debug-tone-danger-bg: rgba(179, 38, 30, 0.07);
+    --debug-tone-danger-border: rgba(179, 38, 30, 0.28);
+    --debug-tone-info: #0a6699;
+    --debug-tone-info-bg: rgba(11, 111, 164, 0.07);
+    --debug-tone-info-border: rgba(11, 111, 164, 0.26);
+    --debug-tone-neutral: var(--app-text-muted);
+    --debug-tone-neutral-bg: var(--app-surface-hover);
+    --debug-tone-neutral-border: var(--app-border);
+}
+
+[data-theme="dark"] .debug-page {
+    --debug-tone-success: #6fd39f;
+    --debug-tone-success-bg: rgba(111, 211, 159, 0.13);
+    --debug-tone-success-border: rgba(111, 211, 159, 0.32);
+    --debug-tone-warning: #f0b357;
+    --debug-tone-warning-bg: rgba(240, 179, 87, 0.12);
+    --debug-tone-warning-border: rgba(240, 179, 87, 0.32);
+    --debug-tone-danger: #ff9b90;
+    --debug-tone-danger-bg: rgba(255, 138, 128, 0.12);
+    --debug-tone-danger-border: rgba(255, 138, 128, 0.34);
+    --debug-tone-info: #7cc8ff;
+    --debug-tone-info-bg: rgba(124, 200, 255, 0.12);
+    --debug-tone-info-border: rgba(124, 200, 255, 0.32);
+}
+
+/* ---- 页面顶部说明：只读 / 会写入 ---- */
+.debug-page .debug-intro {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0 0 1rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background: var(--app-surface-hover);
+    color: var(--app-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+
+.debug-page .debug-intro .bi {
+    flex: 0 0 auto;
+    margin-top: 0.15rem;
+}
+
+.debug-page .debug-intro strong {
+    color: var(--app-text);
+    font-weight: 600;
+}
+
+/* ---- 桌面紧凑分区导航（手机隐藏，改用可展开标题） ---- */
+.debug-page .debug-nav {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 1015;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0 0 1rem;
+    padding: 0.35rem;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--app-bg-card) 90%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--app-shadow-sm);
+    width: fit-content;
+    max-width: 100%;
+}
+
+.debug-page .debug-nav__link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    color: var(--app-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.debug-page .debug-nav__link:hover {
+    color: var(--app-text);
+    background: var(--app-bg-hover);
+}
+
+.debug-page .debug-nav__link:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+}
+
+.debug-page .debug-nav__link.is-active {
+    color: var(--app-primary-ink);
+    background: var(--app-primary-soft);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 26%, transparent);
+}
+
+/* ---- 分区卡片与可折叠标题 ---- */
+.debug-page .debug-section {
+    scroll-margin-top: 5.25rem;
+}
+
+.debug-page .debug-section__header .card-header-icon {
+    color: var(--app-primary-icon);
+}
+
+.debug-page .debug-section__title {
+    line-height: 1.25;
+}
+
+.debug-page .debug-section__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: default;
+}
+
+.debug-page .debug-section__toggle:disabled {
+    color: inherit;
+    opacity: 1;
+}
+
+.debug-page .debug-section__toggle:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+.debug-page .debug-section__chevron {
+    display: none;
+    font-size: 0.8em;
+    color: var(--app-text-muted);
+    transition: transform 0.2s var(--app-ease-out, ease);
+}
+
+/* ---- 只读 / 会写入 标记 ---- */
+.debug-page .debug-scopes {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.debug-page .debug-scope {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--debug-tone-neutral-border);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.debug-page .debug-scope--read {
+    color: var(--debug-tone-info);
+    background: var(--debug-tone-info-bg);
+    border-color: var(--debug-tone-info-border);
+}
+
+.debug-page .debug-scope--write {
+    color: var(--debug-tone-warning);
+    background: var(--debug-tone-warning-bg);
+    border-color: var(--debug-tone-warning-border);
+}
+
+/* ---- 步骤提示：输入 → 执行 → 结果 ---- */
+.debug-page .debug-step {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.6rem;
+    color: var(--app-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+}
+
+.debug-page .debug-step__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 auto;
+    border: 1px solid var(--app-border);
+    border-radius: 50%;
+    background: var(--app-surface-hover);
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+/* ---- 操作行：按钮 + 标记 + 影响说明 ---- */
+.debug-page .debug-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.debug-page .debug-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.85rem;
+}
+
+.debug-page .debug-action__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    min-width: 0;
+    flex: 1 1 16rem;
+}
+
+.debug-page .debug-action__hint {
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+/* ---- 工具说明与嵌套工具（网络诊断） ---- */
+.debug-page .debug-tool-desc {
+    margin: 0.15rem 0 0.75rem;
+    color: var(--app-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+}
+
+.debug-page .debug-tool + .debug-tool {
+    margin-top: 1.5rem;
+}
+
+.debug-page .debug-tool--divided {
+    padding-top: 1.4rem;
+    border-top: 1px dashed var(--app-divider);
+}
+
+.debug-page .debug-tool__title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.85rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.debug-page .debug-tool__title .bi {
+    color: var(--app-primary-icon);
+}
+
+/* ---- 运行中提示（只有番剧测试使用独立进度行） ---- */
+.debug-page .debug-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--app-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+/* ---- 空态：尚未执行 ---- */
+.debug-page .debug-idle {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background: var(--app-surface-hover);
+    color: var(--app-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+
+.debug-page .debug-idle .bi {
+    flex: 0 0 auto;
+    margin-top: 0.15rem;
+}
+
+/* ---- 结果块：第一行结论 + 耗时，下方详情可展开 ---- */
+.debug-page .debug-result {
+    margin-top: 0.6rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--debug-tone-neutral-border);
+    border-left: 3px solid var(--debug-tone-neutral);
+    border-radius: var(--app-radius-btn);
+    background: var(--debug-tone-neutral-bg);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--app-text);
+}
+
+.debug-page .debug-result.is-success {
+    border-color: var(--debug-tone-success-border);
+    border-left-color: var(--debug-tone-success);
+    background: var(--debug-tone-success-bg);
+}
+
+.debug-page .debug-result.is-warning {
+    border-color: var(--debug-tone-warning-border);
+    border-left-color: var(--debug-tone-warning);
+    background: var(--debug-tone-warning-bg);
+}
+
+.debug-page .debug-result.is-danger {
+    border-color: var(--debug-tone-danger-border);
+    border-left-color: var(--debug-tone-danger);
+    background: var(--debug-tone-danger-bg);
+}
+
+.debug-page .debug-result.is-info {
+    border-color: var(--debug-tone-info-border);
+    border-left-color: var(--debug-tone-info);
+    background: var(--debug-tone-info-bg);
+}
+
+.debug-page .debug-result__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+}
+
+.debug-page .debug-result__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--debug-tone-neutral);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.debug-page .debug-result.is-success .debug-result__badge {
+    color: var(--debug-tone-success);
+}
+
+.debug-page .debug-result.is-warning .debug-result__badge {
+    color: var(--debug-tone-warning);
+}
+
+.debug-page .debug-result.is-danger .debug-result__badge {
+    color: var(--debug-tone-danger);
+}
+
+.debug-page .debug-result.is-info .debug-result__badge {
+    color: var(--debug-tone-info);
+}
+
+.debug-page .debug-result__elapsed {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.debug-page .debug-result__subject {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-result__chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-left: 0.3rem;
+    vertical-align: middle;
+}
+
+.debug-page .debug-result a.debug-chip {
+    text-decoration: none;
+}
+
+.debug-page .debug-result a.debug-chip:hover {
+    text-decoration: underline;
+}
+
+.debug-page .debug-result__summary {
+    margin-top: 0.3rem;
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-result__note {
+    margin-top: 0.3rem;
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.55;
+}
+
+.debug-page .debug-result__note .bi {
+    margin-right: 0.2rem;
+}
+
+.debug-page .debug-result a {
+    color: var(--app-primary-ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-result a:hover {
+    color: var(--app-primary-icon);
+}
+
+.debug-page .debug-result__details {
+    margin-top: 0.5rem;
+}
+
+.debug-page .debug-result__details > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0;
+    color: var(--app-primary-ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 4px;
+}
+
+.debug-page .debug-result__details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.debug-page .debug-result__details > summary .bi {
+    font-size: 0.68rem;
+    transition: transform 0.18s var(--app-ease-out, ease);
+}
+
+.debug-page .debug-result__details[open] > summary .bi {
+    transform: rotate(90deg);
+}
+
+.debug-page .debug-result__details > summary:hover {
+    color: var(--app-primary-icon);
+}
+
+.debug-page .debug-result__details > summary:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+}
+
+.debug-page .debug-result__details-body {
+    margin-top: 0.45rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--app-border);
+    font-size: 0.8rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+/* ---- 结果内的小结构：详情分块 / 列表 / 键值 ---- */
+.debug-page .debug-detail-block + .debug-detail-block {
+    margin-top: 0.65rem;
+}
+
+.debug-page .debug-detail-title {
+    margin: 0 0 0.25rem;
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+}
+
+.debug-page .debug-detail-list {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.debug-page .debug-detail-list > li + li {
+    margin-top: 0.15rem;
+}
+
+.debug-page .debug-detail-list > li::marker {
+    color: var(--app-text-muted);
+}
+
+.debug-page .debug-detail-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.45rem;
+}
+
+.debug-page .debug-detail-row + .debug-detail-row {
+    margin-top: 0.2rem;
+}
+
+.debug-page .debug-detail-row__key {
+    color: var(--app-text-muted);
+    white-space: nowrap;
+}
+
+.debug-page .debug-detail-row__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-detail-muted {
+    color: var(--app-text-muted);
+}
+
+.debug-page .debug-detail-code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: var(--app-bg-hover);
+    font-family: var(--app-font-mono);
+    font-size: 0.92em;
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-detail-pre {
+    margin: 0;
+    padding: 0.45rem 0.55rem;
+    max-height: 9rem;
+    overflow: auto;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background: var(--app-bg-hover);
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ---- 小徽标（匹配方式、步骤状态、账号、设备状态等） ---- */
+.debug-page .debug-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.08rem 0.45rem;
+    border: 1px solid var(--debug-tone-neutral-border);
+    border-radius: 999px;
+    background: var(--debug-tone-neutral-bg);
+    color: var(--debug-tone-neutral);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.debug-page .debug-chip.is-success {
+    color: var(--debug-tone-success);
+    background: var(--debug-tone-success-bg);
+    border-color: var(--debug-tone-success-border);
+}
+
+.debug-page .debug-chip.is-warning {
+    color: var(--debug-tone-warning);
+    background: var(--debug-tone-warning-bg);
+    border-color: var(--debug-tone-warning-border);
+}
+
+.debug-page .debug-chip.is-danger {
+    color: var(--debug-tone-danger);
+    background: var(--debug-tone-danger-bg);
+    border-color: var(--debug-tone-danger-border);
+}
+
+.debug-page .debug-chip.is-info {
+    color: var(--debug-tone-info);
+    background: var(--debug-tone-info-bg);
+    border-color: var(--debug-tone-info-border);
+}
+
+/* ---- 匹配过程时间线 ---- */
+.debug-page .debug-trace {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.debug-page .debug-trace__step {
+    position: relative;
+    padding: 0.15rem 0 0.55rem 0.85rem;
+    border-left: 2px solid var(--app-border);
+}
+
+.debug-page .debug-trace__step:last-child {
+    padding-bottom: 0.15rem;
+}
+
+.debug-page .debug-trace__step.is-success {
+    border-left-color: var(--debug-tone-success);
+}
+
+.debug-page .debug-trace__step.is-danger {
+    border-left-color: var(--debug-tone-danger);
+}
+
+.debug-page .debug-trace__step.is-warning {
+    border-left-color: var(--debug-tone-warning);
+}
+
+.debug-page .debug-trace__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.45rem;
+}
+
+.debug-page .debug-trace__name {
+    font-weight: 600;
+    font-size: 0.8rem;
+}
+
+.debug-page .debug-trace__ms {
+    margin-left: auto;
+    color: var(--app-text-muted);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.debug-page .debug-trace__reason {
+    margin-top: 0.2rem;
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.55;
+}
+
+.debug-page .debug-candidates {
+    margin: 0.25rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.78rem;
+}
+
+.debug-page .debug-candidates > li + li {
+    margin-top: 0.1rem;
+}
+
+/* ---- 账号结果 / 设备结果 ---- */
+.debug-page .debug-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    padding: 0.2rem 0;
+}
+
+.debug-page .debug-account + .debug-account {
+    border-top: 1px dashed var(--app-divider);
+}
+
+.debug-page .debug-account__name {
+    font-weight: 600;
+    font-size: 0.78rem;
+}
+
+.debug-page .debug-account__message {
+    min-width: 0;
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-account__message.is-danger {
+    color: var(--debug-tone-danger);
+}
+
+/* ---- fongmi 设备表 ---- */
+.debug-page .debug-table {
+    margin-bottom: 0;
+    font-size: 0.8rem;
+    vertical-align: middle;
+}
+
+.debug-page .debug-table > :not(caption) > * > * {
+    padding: 0.45rem 0.5rem;
+    border-color: var(--app-border);
+    vertical-align: middle;
+}
+
+.debug-page .debug-table thead th {
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--app-surface-hover);
+}
+
+.debug-page .debug-table td {
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.debug-page .debug-table__mono {
+    font-family: var(--app-font-mono);
+    font-size: 0.75rem;
+}
+
+.debug-page .debug-table__url {
+    max-width: 14rem;
+}
+
+.debug-page .debug-device-result > td {
+    padding: 0;
+    background: var(--app-surface-hover);
+    border-top: 0;
+}
+
+.debug-page .debug-device-result .debug-result {
+    margin: 0;
+    border-radius: 0 0 var(--app-radius-btn) var(--app-radius-btn);
+    border-left-width: 3px;
+}
+
+.debug-page .debug-result__before-after {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.6rem 1rem;
+    margin-top: 0.5rem;
+}
+
+/* ---- 表格内的空行 ---- */
+.debug-page .debug-table__empty {
+    color: var(--app-text-muted);
+    text-align: center;
+}
+
+/* ---- 响应式：手机折叠标题 + 44px 触摸区 ---- */
+@media (max-width: 991.98px) {
+    .debug-page .debug-nav {
+        display: none;
+    }
+
+    .debug-page .debug-section {
+        scroll-margin-top: 0.75rem;
+    }
+
+    .debug-page .debug-section__header {
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+    }
+
+    .debug-page .debug-section__toggle {
+        min-height: 44px;
+        cursor: pointer;
+    }
+
+    .debug-page .debug-section__chevron {
+        display: inline-block;
+    }
+
+    .debug-page .debug-section__toggle[aria-expanded="false"] .debug-section__chevron {
+        transform: rotate(-90deg);
+    }
+}
+
+@media (max-width: 575.98px) {
+    .debug-page .debug-actions {
+        gap: 0.75rem;
+    }
+
+    .debug-page .debug-action {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.4rem;
+    }
+
+    .debug-page .debug-action > .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .debug-page .debug-action__meta {
+        flex: 0 0 auto;
+    }
+
+    .debug-page .debug-result__elapsed {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .debug-page .btn {
+        min-height: 44px;
+    }
+
+    .debug-page .debug-result__details > summary {
+        min-height: 44px;
+        align-items: center;
+    }
+}
+
+/* 触屏设备（无 hover 的小屏）同样给 44px */
+@media (hover: none) and (pointer: coarse) {
+    .debug-page .debug-section__toggle {
+        min-height: 44px;
+    }
+
+    .debug-page .btn {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .debug-page .debug-section__chevron,
+    .debug-page .debug-result__details > summary .bi,
+    .debug-page .debug-nav__link {
+        transition: none;
+    }
+}

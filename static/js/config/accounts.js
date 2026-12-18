@@ -5,11 +5,12 @@ let bangumiAccountCounter = 0
 
 async function loadBangumiAccounts() {
   const container = document.getElementById('bangumi-accounts-container')
-  if (!container) return
-  container.innerHTML = ''
-  bangumiAccountCounter = 0
+  if (!container) return false
   try {
+    // 先请求成功再清空，避免刷新失败时把已填写的账号表单清掉
     const res = await apiFetch('/api/bangumi/accounts')
+    container.innerHTML = ''
+    bangumiAccountCounter = 0
     if (res && res.data) {
       res.data.forEach((acc) => {
         addBangumiAccountRow(acc)
@@ -19,9 +20,90 @@ async function loadBangumiAccounts() {
         updatePrimaryBadge(res.primary)
       }
     }
+    // 通知页面层：账号列表已刷新（用于重设未保存基线与卡片折叠摘要）
+    document.dispatchEvent(new CustomEvent('config:accounts-loaded'))
+    return true
   } catch (e) {
     console.error('加载 Bangumi 账号列表失败:', e)
+    return false
   }
+}
+
+// 账号卡片（「保存配置」按页面顺序收集后与 bulk 响应逐一对应）
+function getBangumiAccountCards() {
+  return Array.from(
+    document.querySelectorAll('#bangumi-accounts-container > [id^="bangumi-account-"]'),
+  )
+}
+
+function sameBangumiStringList(a, b) {
+  const left = (a || []).map((s) => String(s).trim()).sort()
+  const right = (b || []).map((s) => String(s).trim()).sort()
+  return left.length === right.length && left.every((v, i) => v === right[i])
+}
+
+// 表单差异指纹：忽略服务端标识（section_name），供失败后判断用户是否又改过账号
+function bangumiAccountFormFingerprint(accounts) {
+  return JSON.stringify(
+    (accounts || []).map((acc) => ({
+      username: acc.username,
+      token: acc.access_token,
+      media: (acc.media_server_usernames || []).map((s) => String(s).trim()).sort(),
+      private: !!acc.private,
+    })),
+  )
+}
+
+function bangumiAccountMatchesPayload(account, payload) {
+  if (!account || account.username !== payload.username) return false
+  if (Boolean(account.private) !== Boolean(payload.private)) return false
+  if (!sameBangumiStringList(account.media_server_usernames, payload.media_server_usernames))
+    return false
+  // 已有账号留空令牌表示保留原令牌；此时服务端 has_token 为真
+  if (payload.access_token && account.has_token === false) return false
+  return true
+}
+
+// 把 bulk / 列表接口返回的账号标识同步回内存与表单（新账号获得服务端 section_name）
+function applyBangumiAccountBulkResult(cards, result) {
+  const saved = (result && result.data) || []
+  cards.forEach((card, index) => {
+    const item = saved[index]
+    if (!item || !item.section_name) return
+    card.dataset.sectionName = item.section_name
+    card.dataset.isNew = '0'
+  })
+}
+
+function applyBangumiAccountsFromServer(accounts, cards, payload) {
+  const serverAccounts = accounts || []
+  const used = new Set()
+  let matched = 0
+  cards.forEach((card) => {
+    if (card.dataset.sectionName) used.add(card.dataset.sectionName)
+  })
+  cards.forEach((card) => {
+    const existing = card.dataset.sectionName
+    const section = serverAccounts.find((acc) => acc.section_name === existing)
+    if (section) {
+      card.dataset.isNew = '0'
+      matched += 1
+      return
+    }
+    // 仅在本地新增的卡片需要按内容认领服务端刚创建的账号
+    if (existing) return
+    const index = serverAccounts.findIndex(
+      (acc) =>
+        !used.has(acc.section_name) && bangumiAccountMatchesPayload(acc, payload),
+    )
+    if (index === -1) return
+    const matchedAccount = serverAccounts[index]
+    used.add(matchedAccount.section_name)
+    card.dataset.sectionName = matchedAccount.section_name
+    card.dataset.isNew = '0'
+    matched += 1
+  })
+  return matched
 }
 
 function addBangumiAccountRow(accountData = null) {
@@ -209,18 +291,48 @@ function collectBangumiAccounts() {
 }
 
 // 批量提交账号；无账号时不发请求
+// 抛出的 Error 带 outcome：'failed' 明确未保存；'unknown' 结果未知（超时/断网/5xx），应先查回状态
+
+async function postBangumiAccountsBulk(accounts) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  let response
+  try {
+    response = await apiFetch('/api/bangumi/accounts/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accounts: accounts }),
+      signal: controller.signal,
+      returnResponse: true,
+    })
+  } catch (error) {
+    const err = new Error(
+      (error && error.message) || '账号保存失败（请求超时或网络异常）',
+    )
+    err.outcome = 'unknown'
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+  let data = null
+  try {
+    data = await response.json()
+  } catch (e) {
+    data = null
+  }
+  if (response.ok && data && data.status === 'success') return data
+  const detail =
+    (data && (data.detail || data.message)) ||
+    (response.ok ? '账号保存失败' : `账号保存失败（HTTP ${response.status}）`)
+  const err = new Error(detail)
+  // 408/5xx 或 2xx 但响应体异常：服务端可能已落库，按结果未知处理
+  err.outcome = response.status >= 500 || response.status === 408 || response.ok ? 'unknown' : 'failed'
+  throw err
+}
 
 async function saveBangumiAccounts(accounts) {
   if (!accounts.length) return null
-  const res = await apiFetch('/api/bangumi/accounts/bulk', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ accounts: accounts }),
-  })
-  if (res.status !== 'success') {
-    throw new Error(res.detail || '账号保存失败')
-  }
-  return res
+  return postBangumiAccountsBulk(accounts)
 }
 
 async function deleteBangumiAccountRow(btn) {
@@ -236,12 +348,13 @@ async function deleteBangumiAccountRow(btn) {
     return
   }
 
-  if (
-    !confirm(
-      '确定删除此 Bangumi 账号？将同时断开该账号的 OAuth 连接，此操作不可撤销。',
-    )
-  )
-    return
+  const ok = await appConfirmDialog({
+    title: '删除 Bangumi 账号',
+    message: '确定删除此 Bangumi 账号？将同时断开该账号的 OAuth 连接，此操作不可撤销。',
+    confirmText: '删除账号',
+    danger: true,
+  })
+  if (!ok) return
 
   try {
     const res = await apiFetch(`/api/bangumi/accounts/${encodeURIComponent(sectionName)}`, {

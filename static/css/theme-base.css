@@ -800,13 +800,25 @@ body,
 body {
     background-color: var(--app-bg);
     color: var(--app-text);
-    line-height: 1.6;
+    line-height: 1.5;
     min-height: 100vh;
     min-height: 100dvh;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+}
+
+/* 主色切换降级（无 View Transitions）：只让表面色短淡变 160ms，不克隆整页、不打断其他动画 */
+html.is-color-fading body,
+html.is-color-fading .card,
+html.is-color-fading .sidebar,
+html.is-color-fading .app-mobile-navbar,
+html.is-color-fading .dropdown-menu,
+html.is-color-fading .modal-content {
+    transition: background-color 160ms var(--app-ease-smooth),
+        border-color 160ms var(--app-ease-smooth),
+        color 160ms var(--app-ease-smooth);
 }
 
 /* 侧边栏：比主画布深一档的浅色面（纯色，不是透明），靠背景色与外框分带 */
@@ -905,10 +917,10 @@ html.is-sidebar-anim .sidebar .nav-link.active .nav-link__text {
     opacity: 1;
 }
 
-/* 跨页到达：滑块从上一页的选中项滑到当前选中项 */
+/* 跨页到达：滑块从上一页的选中项滑到当前选中项（200ms） */
 html.js-nav-arriving .sidebar-nav__slider {
-    transition: transform 0.32s var(--app-ease-smooth), width 0.32s var(--app-ease-smooth),
-        height 0.32s var(--app-ease-smooth), opacity 0.12s linear;
+    transition: transform 0.2s var(--app-ease-smooth), width 0.2s var(--app-ease-smooth),
+        height 0.2s var(--app-ease-smooth), opacity 0.12s linear;
 }
 
 /* 出发条目在滑块离开前保持选中态文字色，滑块起身后不留一半哑色 */
@@ -937,7 +949,7 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
 }
 
 /* 桌面端：圆角外框应用壳，侧栏与主区在同一面板内 */
-@media (min-width: 768px) {
+@media (min-width: 992px) {
     body.app-body {
         display: flex;
         flex-direction: column;
@@ -996,7 +1008,7 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
 }
 
 /* 侧栏折叠：收成图标栏，状态挂在 html[data-sidebar] 上（见 static/js/sidebar.js） */
-@media (min-width: 768px) {
+@media (min-width: 992px) {
     .app-shell__layout>.sidebar {
         transition: flex-basis 0.3s var(--app-ease-smooth), width 0.3s var(--app-ease-smooth),
             max-width 0.3s var(--app-ease-smooth);
@@ -1151,6 +1163,9 @@ main.app-main>.d-flex:first-child {
 /* 全站通用工具类 */
 .app-page-title {
     color: var(--app-text);
+    font-size: var(--app-fs-2xl);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
     font-weight: 600;
 }
 
