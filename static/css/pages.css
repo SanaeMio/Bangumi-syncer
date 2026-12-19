@@ -1561,8 +1561,9 @@ body.app-body.login-body {
 
 .login-title {
     margin: 0;
+    font-family: var(--app-font-display);
     font-size: var(--app-fs-xl);
-    font-weight: 600;
+    font-weight: 900;
     letter-spacing: 0.01em;
     color: var(--app-text);
     animation: login-fade-in 0.58s var(--login-motion-ease) 600ms both;

@@ -251,8 +251,9 @@
 
 .auth-result-title {
     margin: 0 0 0.5rem;
+    font-family: var(--app-font-display);
     font-size: 1.5rem;
-    font-weight: 600;
+    font-weight: 900;
     line-height: 1.3;
     color: var(--app-text);
 }

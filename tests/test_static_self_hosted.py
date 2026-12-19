@@ -115,14 +115,14 @@ def test_allowed_unpkg_placeholder_is_only_reference():
     assert f'placeholder="{_ALLOWED_UNPKG_PLACEHOLDER}"' in text
 
 
-# Maple Mono 自托管字体：OFL 1.1 开源，放在 static/fonts/maple-mono/ 下，
-# 由 theme-base.css 顶部的 @font-face 声明，tokens.css 的 --app-font-mono 引用。
-_FONT_DIR = _STATIC / "fonts" / "maple-mono"
-_FONT_WEIGHTS = {
+# 自托管字体全部为 SIL OFL 1.1 开源，放在 static/fonts/ 下并由 theme-base.css 顶部声明：
+# - maple-mono：官方 v7.9 拉丁/符号子集，仅 400 / 600，用于 --app-font-mono；
+# - noto-sans-sc：中日子集可变字重 wght 100–900，用于 --app-font-sans；
+# - resource-han-rounded：Heavy 圆体固定标题文案子集，用于 --app-font-display。
+_MAPLE_DIR = _STATIC / "fonts" / "maple-mono"
+_MAPLE_WEIGHTS = {
     400: "MapleMono-Regular.woff2",
-    500: "MapleMono-Medium.woff2",
     600: "MapleMono-SemiBold.woff2",
-    700: "MapleMono-Bold.woff2",
 }
 
 
@@ -146,10 +146,16 @@ def _font_faces() -> list[dict[str, str]]:
     return faces
 
 
+def _face_for(family: str) -> dict[str, str]:
+    faces = [f for f in _font_faces() if f.get("font-family") == f'"{family}"']
+    assert len(faces) == 1, (family, faces)
+    return faces[0]
+
+
 def test_maple_mono_font_faces_are_self_hosted_woff2():
-    """@font-face 声明齐全：四个字重、woff2、相对路径 ../fonts/maple-mono/...、文件存在。"""
+    """Maple Mono 等宽字体只保留 400 / 600 两个字重，相对路径指向拉丁子集文件存在。"""
     faces = [f for f in _font_faces() if f.get("font-family") == '"Maple Mono"']
-    assert len(faces) == len(_FONT_WEIGHTS)
+    assert len(faces) == len(_MAPLE_WEIGHTS)
     seen_weights = set()
     for face in faces:
         weight = int(face["font-weight"])
@@ -161,28 +167,125 @@ def test_maple_mono_font_faces_are_self_hosted_woff2():
         assert src.endswith('.woff2") format("woff2")')
         assert "http" not in src and "//" not in src.replace("../", "")
         filename = src.split('"')[1].rsplit("/", 1)[-1]
-        assert filename == _FONT_WEIGHTS[weight]
-        path = _FONT_DIR / filename
+        assert filename == _MAPLE_WEIGHTS[weight]
+        path = _MAPLE_DIR / filename
         assert path.is_file(), path
         # woff2 魔数 wOF2，防止塞进别的格式/空文件
         assert path.read_bytes()[:4] == b"wOF2", filename
         assert path.stat().st_size > 10 * 1024
-    assert seen_weights == set(_FONT_WEIGHTS)
+    assert seen_weights == set(_MAPLE_WEIGHTS)
+
+
+def test_noto_sans_sc_variable_is_self_hosted():
+    """界面中文字体：Noto Sans SC Variable，wght 100–900，文件存在且带 OFL 许可。"""
+    face = _face_for("Noto Sans SC Variable")
+    assert face["font-weight"] == "100 900"
+    assert face["font-style"] == "normal"
+    assert face["font-display"] == "swap"
+    assert face["src"].startswith('url("../fonts/noto-sans-sc/')
+    assert face["src"].endswith('.woff2") format("woff2-variations")')
+    filename = face["src"].split('"')[1].rsplit("/", 1)[-1]
+    path = _STATIC / "fonts" / "noto-sans-sc" / filename
+    assert path.is_file(), path
+    assert path.read_bytes()[:4] == b"wOF2"
+    assert path.stat().st_size > 1024 * 1024
+    license_text = (_STATIC / "fonts" / "noto-sans-sc" / "OFL.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
+
+
+def test_resource_han_rounded_display_faces_are_self_hosted():
+    """标题圆体：Resource Han Rounded 500 / 700 / 900 三档子集，文件存在且带 OFL 许可。"""
+    faces = [
+        f for f in _font_faces() if f.get("font-family") == '"Resource Han Rounded"'
+    ]
+    expected = {
+        500: "ResourceHanRounded-Medium.woff2",
+        700: "ResourceHanRounded-Bold.woff2",
+        900: "ResourceHanRounded-Heavy.woff2",
+    }
+    assert len(faces) == len(expected)
+    seen = {}
+    for face in faces:
+        weight = int(face["font-weight"])
+        seen[weight] = face
+        assert face["font-style"] == "normal"
+        assert face["font-display"] == "swap"
+        assert face["src"].startswith('url("../fonts/resource-han-rounded/')
+        assert face["src"].endswith('.woff2") format("woff2")')
+        filename = face["src"].split('"')[1].rsplit("/", 1)[-1]
+        assert filename == expected[weight]
+        path = _STATIC / "fonts" / "resource-han-rounded" / filename
+        assert path.is_file(), path
+        assert path.read_bytes()[:4] == b"wOF2"
+        assert path.stat().st_size > 10 * 1024
+    assert set(seen) == set(expected)
+    license_text = (_STATIC / "fonts" / "resource-han-rounded" / "OFL.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
+    assert "Cyano Hao" in license_text
 
 
 def test_maple_mono_license_shipped():
     """OFL 1.1 许可证随字体一起放在目录里。"""
-    license_text = (_FONT_DIR / "OFL.txt").read_text(encoding="utf-8")
+    license_text = (_MAPLE_DIR / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
     assert "Maple Mono Project Authors" in license_text
 
 
-def test_app_font_mono_token_prefers_maple_mono():
-    """tokens.css 的等宽栈首选 Maple Mono，Bootstrap 变量映射到它。"""
+def test_app_font_tokens():
+    """界面走 Noto Sans SC、标题走 Resource Han Rounded、等宽首选 Maple Mono。"""
     tokens = (_STATIC / "css" / "tokens.css").read_text(encoding="utf-8")
-    assert "--app-font-mono:" in tokens
-    block = tokens.split("--app-font-mono:", 1)[1].split(";", 1)[0]
-    assert block.lstrip().startswith('"Maple Mono"')
-    assert "monospace" in block
+    sans = tokens.split("--app-font-sans:", 1)[1].split(";", 1)[0]
+    assert sans.lstrip().startswith("ui-sans-serif")
+    assert '"Noto Sans SC Variable"' in sans
+    assert "sans-serif" in sans
+    display = tokens.split("--app-font-display:", 1)[1].split(";", 1)[0]
+    assert display.lstrip().startswith('"Resource Han Rounded"')
+    mono = tokens.split("--app-font-mono:", 1)[1].split(";", 1)[0]
+    assert mono.lstrip().startswith('"Maple Mono"')
+    assert "monospace" in mono
     theme = (_STATIC / "css" / "theme-base.css").read_text(encoding="utf-8")
+    assert "--bs-body-font-family: var(--app-font-sans);" in theme
     assert "--bs-font-monospace: var(--app-font-mono);" in theme
+
+
+def test_global_body_font_uses_app_font_sans():
+    """正文用 --app-font-sans，标题/导航/按钮/统计数字用 --app-font-display。"""
+    theme = (_STATIC / "css" / "theme-base.css").read_text(encoding="utf-8")
+    marker = (
+        "body,\n.navbar,\n.sidebar,\n.form-control,\n.form-select {\n    font-family:"
+    )
+    assert marker in theme
+    block = theme.split(marker, 1)[1].split(";", 1)[0]
+    assert block.strip() == "var(--app-font-sans)"
+
+    display_start = theme.index("h1,\nh2,\nh3,\nh4,\nh5,\nh6,")
+    display_block = theme[display_start : theme.index("}", display_start)]
+    for selector in (
+        "h1,",
+        "h6,",
+        ".modal-title,",
+        ".card-header-title,",
+        ".card-title,",
+        ".sidebar .nav-link,",
+        ".app-mobile-navbar .nav-link,",
+        ".btn,",
+        ".badge,",
+        ".stats-label",
+    ):
+        assert selector in display_block, selector
+    stats_block = theme.split(".stats-value {", 1)[1].split("}", 1)[0]
+    assert "font-family: var(--app-font-display);" in stats_block
+
+    css_dir = _STATIC / "css"
+    for name, selector in (
+        ("theme-base.css", ".app-page-title"),
+        ("pages.css", ".login-title"),
+        ("effects.css", ".auth-result-title"),
+    ):
+        css = (css_dir / name).read_text(encoding="utf-8")
+        body = css.split(selector + " {", 1)[1].split("}", 1)[0]
+        assert "font-family: var(--app-font-display);" in body, (name, selector)

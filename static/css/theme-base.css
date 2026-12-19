@@ -1,11 +1,51 @@
 /* 主题基础：变量 / 暗色模式 / 通用工具类 */
 /* 清新简洁的自定义样式 */
 
-/* Maple Mono（SIL OFL 1.1，许可证 static/fonts/maple-mono/OFL.txt）：
-   取自官方 release v7.9 的 MapleMono-Woff2.zip，是 Latin + 常用符号子集（1435 字形，
-   不含 CJK），每个字重约 75KB。等宽字体只用在代码 / 日志 / cron 表达式等拉丁为主的
-   场景，中文由后面的系统等宽字体或 CJK 回退承接，不必离线塞进 10MB+ 的 CJK 全量包。
+/* 界面字体：Noto Sans SC Variable（SIL OFL 1.1，许可证 static/fonts/noto-sans-sc/OFL.txt）：
+   取自 Google Fonts 的 NotoSansSC[wght].ttf，按 GB2312 全部汉字 + JIS X 0208 第一水准
+   日文汉字与假名 + 常用符号 + 本仓库界面文案用到的字符子集化为可变字重 woff2
+   （约 9185 字形，wght 100–900，单个文件约 2.4MB），中文与日文共用这一份即可覆盖。
    路径写相对 ../fonts/...，随 CSS 目录与 base path 自动迁移。 */
+@font-face {
+    font-family: "Noto Sans SC Variable";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/noto-sans-sc/NotoSansSC-VF.woff2") format("woff2-variations");
+}
+
+/* 展示标题字体：Resource Han Rounded CN（SIL OFL 1.1，许可证
+   static/fonts/resource-han-rounded/OFL.txt），取自官方 v0.990：
+   - Heavy（900）只裁入页面主标题/登录文案，约 37KB，用于一级大标题；
+   - Medium（500）/ Bold（700）裁入界面文案用字（约 1700 字形），各约 275KB，
+     用于各级标题、卡片标题、侧栏导航、按钮与统计数字的圆润气质。 */
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Medium.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Bold.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Heavy.woff2") format("woff2");
+}
+
+/* 等宽字体：Maple Mono 拉丁子集（SIL OFL 1.1，许可证 static/fonts/maple-mono/OFL.txt），
+   取自官方 release v7.9 的 Latin + 常用符号子集（约 75KB / 字重），只保留 400 / 600；
+   仅用于代码、日志、编号等 --app-font-mono 场景，中文由 --app-font-mono 栈内后续字体回退。 */
 @font-face {
     font-family: "Maple Mono";
     font-style: normal;
@@ -17,25 +57,9 @@
 @font-face {
     font-family: "Maple Mono";
     font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("../fonts/maple-mono/MapleMono-Medium.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Maple Mono";
-    font-style: normal;
     font-weight: 600;
     font-display: swap;
     src: url("../fonts/maple-mono/MapleMono-SemiBold.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Maple Mono";
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url("../fonts/maple-mono/MapleMono-Bold.woff2") format("woff2");
 }
 
 :root {
@@ -163,6 +187,8 @@
     --app-gradient-gray: linear-gradient(135deg, #8a939c, #7d868f);
 
     /* 映射到 Bootstrap 变量 */
+    /* 界面字体栈统一走 tokens.css 的 --app-font-sans：拉丁用系统 UI 无衬线，中文/日文走自托管 Noto Sans SC。 */
+    --bs-body-font-family: var(--app-font-sans);
     /* 等宽栈统一走 tokens.css 的 --app-font-mono；bootstrap.min.css 在 theme-base.css
        之前加载，这里覆盖后 code / pre / kbd / samp / .font-monospace 都跟着换字样。 */
     --bs-font-monospace: var(--app-font-mono);
@@ -787,14 +813,32 @@ html {
     overflow-x: hidden;
 }
 
-/* 使用系统字体替代Google Fonts：中文优先黑体，拉丁字母回退到系统 UI 字体 */
+/* 全局界面字体：拉丁字母 / 数字优先系统 UI 无衬线，中文 / 日文回退到自托管 Noto Sans SC */
 body,
 .navbar,
 .sidebar,
-.btn,
 .form-control,
 .form-select {
-    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: var(--app-font-sans);
+}
+
+/* 圆润气质：标题、卡片/弹窗标题、侧栏导航、按钮、徽标与统计数字统一走资源圆体；
+   字重由 @font-face 的 500 / 700 / 900 承接，正文与输入框保持无衬线便于阅读。 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.modal-title,
+.card-header-title,
+.card-title,
+.sidebar .nav-link,
+.app-mobile-navbar .nav-link,
+.btn,
+.badge,
+.stats-label {
+    font-family: var(--app-font-display);
 }
 
 body {
@@ -1163,10 +1207,11 @@ main.app-main>.d-flex:first-child {
 /* 全站通用工具类 */
 .app-page-title {
     color: var(--app-text);
+    font-family: var(--app-font-display);
     font-size: var(--app-fs-2xl);
     line-height: 1.25;
     letter-spacing: -0.01em;
-    font-weight: 600;
+    font-weight: 900 !important;
 }
 
 .app-mobile-navbar {
@@ -1187,6 +1232,7 @@ main.app-main>.d-flex:first-child {
 }
 
 .stats-value {
+    font-family: var(--app-font-display);
     color: var(--app-text);
     font-variant-numeric: tabular-nums;
 }

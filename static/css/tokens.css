@@ -44,11 +44,25 @@
     --app-fw-medium: 500;
     --app-fw-semibold: 600;
 
-    /* 等宽字体栈：首选自托管的 Maple Mono（@font-face 声明在 theme-base.css 顶部），
-       其余是系统/开源等宽回退。Bootstrap 的 --bs-font-monospace 在 theme-base.css
-       里指向本变量，code / pre / .font-monospace 自动生效。 */
+    /* 界面无衬线字体栈：拉丁字母 / 数字 / 符号优先系统 UI 字体，中文 / 日文由自托管的
+       Noto Sans SC Variable（@font-face 声明在 theme-base.css 顶部）承接，再回退系统黑体。 */
+    --app-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+        "Noto Sans SC Variable", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI",
+        "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+    /* 展示标题字体栈：Resource Han Rounded CN（圆体，500 / 700 / 900 三档字重）用于
+       大标题、卡片/弹窗标题、侧栏导航、按钮、徽标与统计数字的圆润气质 */
+    --app-font-display: "Resource Han Rounded", "Noto Sans SC Variable", "PingFang SC",
+        "Microsoft YaHei UI", sans-serif;
+
+    /* 等宽字体栈：首选自托管的 Maple Mono 拉丁子集（@font-face 声明在 theme-base.css 顶部），
+       其余是系统/开源等宽回退；中文由 Noto Sans SC / 系统黑体承接。
+       Bootstrap 的 --bs-font-monospace 在 theme-base.css 里指向本变量，
+       code / pre / .font-monospace 自动生效。 */
     --app-font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Code", ui-monospace,
-        SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Noto Sans SC Variable",
+        "PingFang SC", "Microsoft YaHei", monospace;
 
     /* 圆角（新增的三档；既有 --app-radius-card/-card-sm/-pill/-input/-btn/-shell
        仍由 theme-base.css 定义，其中按钮圆角被测试逐字锁定为胶囊值，

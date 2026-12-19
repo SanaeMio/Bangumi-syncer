@@ -645,8 +645,7 @@
     border-radius: var(--app-radius-xs);
     background: var(--app-bg-card);
     color: var(--app-text-muted);
-    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei",
-        "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--app-font-sans);
     font-size: var(--app-fs-xs);
     line-height: 1.6;
     list-style: none;
