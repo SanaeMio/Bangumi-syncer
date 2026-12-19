@@ -212,6 +212,118 @@
     }
 }
 
+/* 登录成功离场：铺底柔和渐显，随后整页交接给主页 */
+@keyframes login-exit-scrim {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* 登录后进主页：主区内容稍大位移的柔和上浮入场 */
+@keyframes app-login-rise {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.994);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* 登录按钮：加载中的流光与呼吸光晕 */
+@keyframes login-btn-sheen {
+    from {
+        background-position: 220% 0;
+    }
+
+    to {
+        background-position: -20% 0;
+    }
+}
+
+@keyframes login-btn-breathe {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(var(--app-primary-rgb), 0.26),
+            0 4px 14px rgba(var(--app-primary-rgb), 0.12);
+    }
+
+    50% {
+        box-shadow: 0 0 0 6px rgba(var(--app-primary-rgb), 0.06),
+            0 8px 22px rgba(var(--app-primary-rgb), 0.24);
+    }
+}
+
+/* 登录按钮：成功态单次流光、主题色涟漪、按钮轻弹与对勾弹入 */
+@keyframes login-btn-sheen-once {
+    0% {
+        background-position: 220% 0;
+        opacity: 0;
+    }
+
+    18% {
+        opacity: 1;
+    }
+
+    78% {
+        opacity: 1;
+    }
+
+    100% {
+        background-position: -20% 0;
+        opacity: 0;
+    }
+}
+
+@keyframes login-btn-ring {
+    0% {
+        box-shadow: 0 0 0 0 rgba(var(--app-primary-rgb), 0.42);
+        opacity: 1;
+    }
+
+    100% {
+        box-shadow: 0 0 0 12px rgba(var(--app-primary-rgb), 0);
+        opacity: 0;
+    }
+}
+
+@keyframes login-submit-pop {
+    0% {
+        transform: scale(0.96);
+    }
+
+    62% {
+        transform: scale(1.045);
+    }
+
+    100% {
+        transform: scale(1.012);
+    }
+}
+
+@keyframes login-check-pop {
+    0% {
+        transform: scale(0.25) rotate(-40deg);
+        opacity: 0;
+    }
+
+    65% {
+        transform: scale(1.22) rotate(8deg);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(1) rotate(0);
+        opacity: 1;
+    }
+}
+
 /* Trakt 授权结果页：与登录页同一构图，紧凑结果卡（上限 400px） */
 .auth-result-card {
     max-width: 25rem;

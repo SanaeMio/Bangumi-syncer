@@ -55,6 +55,7 @@
     .login-card,
     .login-brand,
     .login-title,
+    .login-subtitle,
     .login-field:nth-of-type(1),
     .login-field:nth-of-type(2),
     .login-submit,
@@ -65,15 +66,23 @@
 
     .login-alert-slot,
     .login-submit__layer,
+    .login-submit .bi,
     .login-password-toggle__icon,
     .login-page__inner,
     .login-page__glow {
         transition: none !important;
     }
 
+    .login-submit::before,
+    .login-submit::after,
+    .login-submit .bi {
+        animation: none !important;
+    }
+
     .login-body--exit-prep .login-head,
     .login-body--exit-prep .login-field,
     .login-body--exit-prep .login-alert-slot,
+    .login-body--exit-prep .login-submit[data-state="success"],
     .login-body--leaving .login-page__inner {
         filter: none;
         opacity: 1;

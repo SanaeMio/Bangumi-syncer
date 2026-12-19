@@ -40,37 +40,34 @@
                 <div class="card login-card" aria-labelledby="loginTitle">
                     <div class="card-body login-card__body">
                         <div class="login-head">
-                            <div class="login-brand">
-                                <img src="{{ '/static/apple-touch-icon.png' | static_v }}"
-                                     alt=""
-                                     class="login-brand__mark">
-                                <img src="{{ '/static/logo-wordmark.png' | static_v }}"
-                                     alt="Bangumi-Syncer"
-                                     class="login-brand__wordmark">
+                            <div class="login-brand" role="img" aria-label="Bangumi-Syncer">
+                                <span class="login-brand__mark" aria-hidden="true"></span>
+                                <span class="login-brand__wordmark" aria-hidden="true"></span>
                             </div>
                             <h1 class="login-title" id="loginTitle">欢迎回来</h1>
+                            <p class="login-subtitle">登录以继续管理同步与配置</p>
                         </div>
                         <div id="alert-container" class="login-alert-slot"></div>
                         <form id="loginForm" class="login-form" novalidate>
                             <div class="login-field">
-                                <label for="username" class="form-label">
-                                    <i class="bi bi-person" aria-hidden="true"></i>用户名
-                                </label>
-                                <input type="text"
-                                       class="form-control"
-                                       id="username"
-                                       name="username"
-                                       placeholder="输入用户名"
-                                       autocomplete="username"
-                                       aria-describedby="username-feedback"
-                                       required>
+                                <label for="username" class="form-label">用户名</label>
+                                <div class="login-input-wrap">
+                                    <i class="bi bi-person-fill login-input-icon" aria-hidden="true"></i>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="username"
+                                           name="username"
+                                           placeholder="输入用户名"
+                                           autocomplete="username"
+                                           aria-describedby="username-feedback"
+                                           required>
+                                </div>
                                 <div class="invalid-feedback" id="username-feedback">请输入用户名</div>
                             </div>
                             <div class="login-field">
-                                <label for="password" class="form-label">
-                                    <i class="bi bi-lock" aria-hidden="true"></i>密码
-                                </label>
+                                <label for="password" class="form-label">密码</label>
                                 <div class="login-input-wrap">
+                                    <i class="bi bi-lock-fill login-input-icon" aria-hidden="true"></i>
                                     <input type="password"
                                            class="form-control pe-5"
                                            id="password"

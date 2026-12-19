@@ -1467,6 +1467,7 @@ body.app-body.login-body {
     --login-motion-base: 0.48s;
     --login-motion-slow: 0.62s;
     --login-motion-enter: 0.76s;
+    --login-motion-exit: 0.64s;
 
     position: relative;
     display: flex;
@@ -1492,23 +1493,28 @@ body.app-body.login-body {
         radial-gradient(ellipse 42% 38% at 26% 24%, var(--app-ambient-a), transparent 68%),
         radial-gradient(ellipse 36% 32% at 76% 72%, var(--app-ambient-b), transparent 70%);
     animation: login-glow-drift 36s ease-in-out infinite alternate;
+    transition: opacity calc(var(--login-motion-exit) * 0.85) var(--login-motion-ease-exit);
 }
 
 .login-page__inner {
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 25rem;
+    max-width: 26rem;
     margin: 0 auto;
+    transition: opacity var(--login-motion-exit) var(--login-motion-ease-exit),
+        transform var(--login-motion-exit) var(--login-motion-ease-exit),
+        filter calc(var(--login-motion-exit) * 0.92) var(--login-motion-ease-exit);
 }
 
 /* 登录卡片 */
 .login-card {
-    max-width: 25rem;
+    max-width: 26rem;
     margin: 0 auto;
     border-radius: var(--app-radius-card);
     box-shadow: var(--app-shadow-elevated);
-    animation: login-card-in var(--login-motion-enter) var(--login-motion-ease) both;
+    animation: login-card-in var(--login-motion-enter) var(--login-motion-ease) backwards;
+    transition: box-shadow var(--login-motion-slow) var(--login-motion-ease-exit);
 }
 
 /* 卡片本身不是可点击目标，悬停时保持同一层阴影 */
@@ -1524,57 +1530,79 @@ body.app-body.login-body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-bottom: 0.6rem;
+    margin-bottom: 1.2rem;
+    text-align: center;
 }
 
 .login-brand {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.65rem;
-    margin: 0 0 1rem;
-    animation: login-fade-in 0.58s var(--login-motion-ease) 500ms both;
+    gap: 0.6rem;
+    margin: 0 auto 0.95rem;
+    animation: login-fade-in 0.58s var(--login-motion-ease) 500ms backwards;
+}
+
+.login-brand__mark,
+.login-brand__wordmark {
+    display: block;
+    flex: 0 0 auto;
+    /* 品牌图形用 alpha 蒙版 + 主题色重着色，切主题色时一起联动 */
+    background-color: var(--app-primary-ink);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    transition: background-color 0.24s var(--app-ease-smooth);
 }
 
 .login-brand__mark {
-    flex: 0 0 auto;
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
+    width: 38px;
+    height: 38px;
+    -webkit-mask-image: url("../apple-touch-icon.png");
+    mask-image: url("../apple-touch-icon.png");
 }
 
 .login-brand__wordmark {
-    display: block;
     width: auto;
-    height: 20px;
-    max-width: 13.5rem;
-    object-fit: contain;
-}
-
-[data-theme="dark"] .login-brand__mark {
-    filter: brightness(1.75);
-}
-
-[data-theme="dark"] .login-brand__wordmark {
-    filter: brightness(1.4);
+    height: 19px;
+    aspect-ratio: 400 / 49;
+    -webkit-mask-image: url("../logo-wordmark.png");
+    mask-image: url("../logo-wordmark.png");
 }
 
 .login-title {
     margin: 0;
     font-family: var(--app-font-display);
-    font-size: var(--app-fs-xl);
+    font-size: 1.5rem;
     font-weight: 900;
-    letter-spacing: 0.01em;
+    line-height: 1.2;
+    letter-spacing: 0.03em;
     color: var(--app-text);
-    animation: login-fade-in 0.58s var(--login-motion-ease) 600ms both;
+    animation: login-fade-in 0.58s var(--login-motion-ease) 600ms backwards;
 }
 
-/* 告警：预留固定高度，出现内容时只淡入，不推动上方标题与下方表单 */
+.login-subtitle {
+    margin: 0.4rem 0 0;
+    font-size: var(--app-fs-sm);
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    color: var(--app-text-muted);
+    animation: login-fade-in 0.58s var(--login-motion-ease) 650ms backwards;
+}
+
+/* 告警：无内容时不占位，出现时整块淡入并撑开间距；不推动上方标题 */
 .login-alert-slot {
     display: flex;
     align-items: center;
-    min-height: 2.5rem;
-    margin-bottom: 0.25rem;
+    min-height: 0;
+    margin-bottom: 0;
+}
+
+.login-alert-slot:not(:empty) {
+    margin-bottom: 1rem;
 }
 
 .login-alert-slot > * {
@@ -1613,56 +1641,57 @@ body.app-body.login-body {
 
 /* 表单字段 */
 .login-field {
-    margin-bottom: 1.25rem;
+    margin-bottom: 1rem;
 }
 
 .login-field:nth-of-type(1) {
-    animation: login-fade-in 0.58s var(--login-motion-ease) 700ms both;
+    animation: login-fade-in 0.58s var(--login-motion-ease) 700ms backwards;
 }
 
 .login-field:nth-of-type(2) {
-    animation: login-fade-in 0.58s var(--login-motion-ease) 800ms both;
+    animation: login-fade-in 0.58s var(--login-motion-ease) 800ms backwards;
 }
 
 .login-field .form-label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
-    padding-left: 0.35rem;
-    font-size: var(--app-fs-base);
-    font-weight: 600;
-    color: var(--app-text-muted);
+    display: block;
+    margin-bottom: 0.45rem;
+    padding-left: 0.2rem;
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-sm);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--app-text-dim);
     transition: color var(--login-motion-fast) var(--login-motion-ease);
 }
 
-.login-field .form-label > i {
-    font-size: 0.95rem;
-    line-height: 1;
-    color: var(--app-primary-icon);
-}
-
 .login-field:focus-within .form-label {
-    color: var(--app-primary-ink);
+    color: var(--app-text);
 }
 
 .login-field .form-control {
-    min-height: 2.875rem;
-    padding: 0.6rem 1.125rem;
+    min-height: 3rem;
+    padding: 0.65rem 1.1rem 0.65rem 2.75rem;
     border-radius: var(--app-radius-input);
-    font-size: 0.9rem;
+    background-color: var(--app-bg-input);
+    font-size: 0.9375rem;
     transition: border-color var(--login-motion-fast) var(--login-motion-ease),
         box-shadow var(--login-motion-fast) var(--login-motion-ease),
+        background-color var(--login-motion-fast) var(--login-motion-ease),
         opacity var(--login-motion-fast) var(--login-motion-ease);
+}
+
+.login-field .form-control:hover:not(:focus):not(:disabled) {
+    border-color: var(--app-border-strong);
 }
 
 .login-field .form-control::placeholder {
     color: var(--app-text-muted);
-    opacity: 0.65;
+    opacity: 0.55;
 }
 
 .login-field:focus-within .form-control {
     border-color: rgba(var(--app-primary-rgb), 0.55);
+    background-color: var(--app-bg-card);
     box-shadow: var(--app-ring);
 }
 
@@ -1695,9 +1724,38 @@ body.app-body.login-body {
     animation: login-field-pulse 0.78s var(--login-motion-ease);
 }
 
-.login-field.is-invalid .form-label,
-.login-field.is-invalid .form-label > i {
+.login-field.is-invalid .form-label {
     color: var(--app-red) !important;
+}
+
+.login-field.is-invalid .login-input-icon {
+    color: var(--app-red);
+    opacity: 1;
+}
+
+/* 输入框左侧图标 + 密码显隐按钮共用定位 */
+.login-input-wrap {
+    position: relative;
+}
+
+.login-input-icon {
+    position: absolute;
+    top: 50%;
+    left: 1.05rem;
+    z-index: 1;
+    font-size: 0.98rem;
+    line-height: 1;
+    color: var(--app-text-muted);
+    opacity: 0.86;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: color var(--login-motion-fast) var(--login-motion-ease),
+        opacity var(--login-motion-fast) var(--login-motion-ease);
+}
+
+.login-field:focus-within .login-input-icon {
+    color: var(--app-primary-ink);
+    opacity: 1;
 }
 
 .login-field .invalid-feedback {
@@ -1805,28 +1863,107 @@ body.app-body.login-body {
     display: none;
 }
 
-/* 提交按钮：三层状态叠放在同一网格单元，切换时不改变高度 */
+/* 提交按钮：三层状态叠放在同一网格单元，切换时不改变高度；
+   只用主题 token 推导的浅主题色底 + 主题文字色，浅色/暗色都随 --app-primary / --app-bg-card 自动适配 */
 .login-submit {
+    --login-btn-sheen: rgba(255, 255, 255, 0.38);
+
+    position: relative;
     display: grid;
     place-items: center;
     width: 100%;
-    min-height: 2.875rem;
-    margin-top: 0.5rem;
-    padding: 0.5rem 1rem;
+    min-height: 3rem;
+    margin-top: 0.65rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid rgba(var(--app-primary-rgb), 0.55) !important;
     border-radius: var(--app-radius-btn);
+    background: color-mix(in srgb, var(--app-primary) 32%, var(--app-bg-card)) !important;
+    color: var(--app-text) !important;
     font-size: 0.9375rem;
-    font-weight: 600;
-    animation: login-fade-in 0.58s var(--login-motion-ease) 900ms both;
-    transition: background-color 160ms var(--app-ease-out),
-        border-color 160ms var(--app-ease-out),
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    isolation: isolate;
+    box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.16);
+    animation: login-fade-in 0.58s var(--login-motion-ease) 900ms backwards;
+    transition: background-color 180ms var(--app-ease-out),
+        border-color 180ms var(--app-ease-out),
+        box-shadow 180ms var(--app-ease-out),
         transform 140ms var(--app-ease-out);
+}
+
+[data-theme="dark"] .login-submit {
+    --login-btn-sheen: rgba(255, 255, 255, 0.2);
+}
+
+.login-submit:hover,
+.login-submit:focus {
+    background: color-mix(in srgb, var(--app-primary) 42%, var(--app-bg-card)) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.7) !important;
+    color: var(--app-text) !important;
+    box-shadow: 0 6px 18px rgba(var(--app-primary-rgb), 0.22);
+    transform: translateY(-1px);
+}
+
+.login-submit:active {
+    background: color-mix(in srgb, var(--app-primary) 38%, var(--app-bg-card)) !important;
+    transform: scale(0.97);
+}
+
+.login-submit:focus-visible {
+    box-shadow: var(--app-ring), 0 4px 14px rgba(var(--app-primary-rgb), 0.16);
 }
 
 .login-submit:disabled {
     opacity: 1;
 }
 
+/* 按钮动效层：::before 做流光扫过，::after 做外圈呼吸/成功涟漪。
+   不直接给按钮本体挂 loading 动画，避免状态回退到 idle 时重播入场动画。 */
+.login-submit::before,
+.login-submit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.login-submit::before {
+    background: linear-gradient(
+        110deg,
+        transparent 30%,
+        var(--login-btn-sheen) 50%,
+        transparent 70%
+    );
+    background-size: 240% 100%;
+    background-position: 240% 0;
+}
+
+.login-submit[data-state="loading"]::before {
+    opacity: 1;
+    animation: login-btn-sheen 1.15s linear infinite;
+}
+
+.login-submit[data-state="loading"]::after {
+    opacity: 1;
+    animation: login-btn-breathe 1.25s ease-in-out infinite;
+}
+
+.login-submit[data-state="success"]::before {
+    opacity: 1;
+    animation: login-btn-sheen-once 0.72s var(--login-motion-ease-exit) both;
+}
+
+.login-submit[data-state="success"]::after {
+    opacity: 1;
+    animation: login-btn-ring 0.62s var(--login-motion-ease-exit);
+}
+
 .login-submit__layer {
+    position: relative;
+    z-index: 1;
     grid-area: 1 / 1;
     display: inline-flex;
     align-items: center;
@@ -1836,6 +1973,16 @@ body.app-body.login-body {
     transition: opacity var(--login-motion-slow) var(--login-motion-ease),
         transform var(--login-motion-slow) var(--login-motion-ease),
         visibility 0s linear var(--login-motion-slow);
+}
+
+.login-submit .login-text .bi {
+    display: inline-block;
+    transition: transform 180ms var(--app-ease-out);
+}
+
+.login-submit:hover .login-text .bi,
+.login-submit:focus-visible .login-text .bi {
+    transform: translateX(2px);
 }
 
 .login-submit .login-text {
@@ -1856,6 +2003,17 @@ body.app-body.login-body {
 
 .login-submit[data-state="loading"] {
     cursor: progress;
+    background: color-mix(in srgb, var(--app-primary) 40%, var(--app-bg-card)) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.72) !important;
+    box-shadow: 0 6px 18px rgba(var(--app-primary-rgb), 0.2);
+    transform: scale(0.992);
+}
+
+.login-submit[data-state="loading"] .spinner-border {
+    width: 0.95em;
+    height: 0.95em;
+    border-width: 0.16em;
+    animation-duration: 0.62s;
 }
 
 .login-submit[data-state="loading"] .login-text {
@@ -1898,17 +2056,78 @@ body.app-body.login-body {
         visibility 0s linear 20ms;
 }
 
+.login-submit__success .bi {
+    display: inline-block;
+    transform-origin: center;
+}
+
+.login-submit[data-state="success"] .login-submit__success .bi {
+    animation: login-check-pop 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) 60ms backwards;
+}
+
 .login-submit[data-state="success"] {
-    background: var(--app-green) !important;
-    border-color: transparent !important;
+    background: color-mix(in srgb, var(--app-primary) 50%, var(--app-bg-card)) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.85) !important;
+    color: var(--app-text) !important;
+    box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.2);
     transform: scale(1.012);
+    animation: login-submit-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    transition: background-color var(--login-motion-slow) var(--login-motion-ease-emphasis),
+        border-color var(--login-motion-slow) var(--login-motion-ease-emphasis),
+        box-shadow var(--login-motion-slow) var(--login-motion-ease-exit),
+        transform var(--login-motion-slow) var(--login-motion-ease-emphasis);
 }
 
 .login-submit[data-state="success"]:hover {
-    background: var(--app-green-hover) !important;
+    background: color-mix(in srgb, var(--app-primary) 50%, var(--app-bg-card)) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.95) !important;
+    box-shadow: 0 6px 18px rgba(var(--app-primary-rgb), 0.26);
 }
 
-/* 登录成功：只让表单退场，按钮保持成功态，背景与卡片留在原地（见 auth.js 时间线） */
+/* 登录成功离场 · 第一阶段（exit-prep）：表单收拢虚化，成功按钮保持聚焦并轻弹 */
+.login-body--exit-prep .login-head,
+.login-body--exit-prep .login-field,
+.login-body--exit-prep .login-alert-slot {
+    opacity: 0.3;
+    filter: blur(1.6px);
+    transform: translateY(-4px);
+    pointer-events: none;
+    transition: opacity var(--login-motion-base) var(--login-motion-ease-exit),
+        filter var(--login-motion-base) var(--login-motion-ease-exit),
+        transform var(--login-motion-base) var(--login-motion-ease-exit);
+}
+
+.login-body--exit-prep .login-head {
+    transition-delay: 0ms;
+}
+
+.login-body--exit-prep .login-field:nth-of-type(1) {
+    transition-delay: 35ms;
+}
+
+.login-body--exit-prep .login-field:nth-of-type(2) {
+    transition-delay: 70ms;
+}
+
+.login-body--exit-prep .login-alert-slot {
+    transition-delay: 40ms;
+}
+
+.login-body--exit-prep .login-submit[data-state="success"],
+.login-body--exit-prep .login-submit[data-state="success"]:hover,
+.login-body--exit-prep .login-submit[data-state="success"]:focus {
+    background: color-mix(in srgb, var(--app-primary) 50%, var(--app-bg-card)) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.95) !important;
+    box-shadow: 0 10px 30px rgba(var(--app-primary-rgb), 0.26),
+        0 0 0 5px rgba(var(--app-primary-rgb), 0.07);
+    transform: scale(1.028);
+}
+
+.login-body--exit-prep .login-card {
+    box-shadow: var(--app-shadow-elevated), 0 18px 54px rgba(var(--app-primary-rgb), 0.12);
+}
+
+/* 登录成功离场 · 第二阶段（leaving）：铺底柔和淡入，卡片上浮虚化离场（见 auth.js 时间线） */
 .login-body--leaving {
     overflow: hidden;
 }
@@ -1917,57 +2136,76 @@ body.app-body.login-body {
     pointer-events: none;
 }
 
-.login-body--leaving .login-head,
-.login-body--leaving .login-field,
-.login-body--leaving .login-alert-slot {
-    opacity: 0;
-    transition: opacity 150ms var(--app-ease-out);
+.login-body--leaving .login-page::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
     pointer-events: none;
+    background:
+        radial-gradient(ellipse 64% 52% at 50% 46%, color-mix(in srgb, var(--app-primary) 12%, transparent), transparent 72%),
+        var(--app-bg);
+    opacity: 0;
+    animation: login-exit-scrim var(--login-motion-exit) var(--login-motion-ease-exit) 60ms forwards;
+}
+
+.login-body--leaving .login-page__glow {
+    opacity: 0;
+    transition-duration: calc(var(--login-motion-exit) * 0.8);
+    transition-delay: 0ms;
+}
+
+.login-body--leaving .login-page__inner {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.968);
+    filter: blur(4px);
+    will-change: opacity, transform, filter;
+    transition-delay: 50ms, 50ms, 80ms;
 }
 
 /*
- * 登录后进首页：只延长 dashboard 默认 app-fade-up 的错峰，不再叠第二套 opacity 动画。
- * data-nav=quiet 已在 base 首屏脚本里压住侧栏重播。
+ * 登录后进首页：主区内容以更大位移的柔和上浮错峰入场，接住登录页的离场节奏；
+ * data-nav=quiet 已在 base 首屏脚本里压住侧栏重播，避免整页重新动画一遍。
  */
 html.js-login-arriving main.app-main > * {
-    animation-duration: 0.5s;
-    /* 登录后衔接的错峰比 dashboard 默认更宽：100ms 起步、70ms 一档，
-       仍由 --app-stagger-i 驱动，上限沿用 --app-stagger-max */
-    animation-delay: calc(100ms + min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * 70ms);
+    animation-name: app-login-rise;
+    animation-duration: 0.62s;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-delay: calc(70ms + min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * 70ms);
 }
 
-/* PC 端保持 400px 宽卡片，内部留白 32px */
+/* PC 端保持 416px 宽卡片，内部留白 36px */
 @media (min-width: 768px) {
     .login-page__inner,
     .login-card {
-        max-width: 25rem;
+        max-width: 26rem;
     }
 
     .login-card__body {
-        padding: 2rem;
+        padding: 2.25rem 2.25rem 2rem;
     }
 
     .login-brand {
-        gap: 0.75rem;
-        margin-bottom: 1.1rem;
+        gap: 0.65rem;
+        margin-bottom: 1rem;
     }
 
     .login-brand__mark {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
     }
 
     .login-brand__wordmark {
-        height: 22px;
-        max-width: 14.5rem;
+        height: 20px;
+        max-width: 14rem;
     }
 
     .login-title {
-        font-size: 1.45rem;
+        font-size: 1.5rem;
     }
 
     .login-head {
-        margin-bottom: 0.7rem;
+        margin-bottom: 1.2rem;
     }
 }
 
@@ -1990,6 +2228,7 @@ html.js-login-arriving main.app-main > * {
 
     .login-brand {
         gap: 0.5rem;
+        margin-bottom: 0.9rem;
     }
 
     .login-brand__mark {
@@ -1998,7 +2237,7 @@ html.js-login-arriving main.app-main > * {
     }
 
     .login-brand__wordmark {
-        height: 14px;
+        height: 15px;
     }
 }
 

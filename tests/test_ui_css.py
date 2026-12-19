@@ -1003,6 +1003,111 @@ class TestLoginPageDesignContract:
             in css
         )
 
+    def test_login_success_exit_has_three_stage_choreography(self):
+        """登录成功：成功态停留 → 表单收拢虚化 → 铺底淡入与卡片上浮离场 → 主页错峰入场。"""
+        js = (_REPO_ROOT / "static/js/auth.js").read_text(encoding="utf-8")
+        for token in (
+            "LOGIN_SUCCESS_HOLD_MS",
+            "LOGIN_EXIT_PREP_MS",
+            "LOGIN_EXIT_FADE_MS",
+            "login-body--exit-prep",
+            "login-body--leaving",
+            "markLoginArrivalHandoff",
+        ):
+            assert token in js, token
+        css = _css("pages.css")
+        for selector in (
+            ".login-body--exit-prep .login-head,",
+            ".login-body--exit-prep .login-field,",
+            '.login-body--exit-prep .login-submit[data-state="success"],',
+            ".login-body--leaving .login-page::after {",
+            ".login-body--leaving .login-page__inner {",
+            "animation-name: app-login-rise;",
+        ):
+            assert selector in css, selector
+        effects = _css("effects.css")
+        assert "@keyframes login-exit-scrim {" in effects
+        assert "@keyframes app-login-rise {" in effects
+        # 入场动画不能 forwards/both 占住 opacity/transform，否则离场过渡无法接管
+        for selector in (".login-card", ".login-field:nth-of-type(1)", ".login-submit"):
+            block = _block(css, selector)
+            assert "backwards" in block and "both" not in block, selector
+
+    def test_login_submit_follows_theme_primary_tint(self):
+        """登录按钮只用主题 token 推导的浅主题色底 + 主题文字色，不写死新颜色。"""
+        css = _css("pages.css")
+        block = _block(css, ".login-submit")
+        assert (
+            "background: color-mix(in srgb, var(--app-primary) 32%, var(--app-bg-card)) !important"
+            in block
+        )
+        assert "color: var(--app-text) !important" in block
+        assert (
+            "border: 1px solid rgba(var(--app-primary-rgb), 0.55) !important" in block
+        )
+        assert "#" not in block
+        assert (
+            "background: color-mix(in srgb, var(--app-primary) 50%, var(--app-bg-card)) !important"
+            in css
+        )
+        success = _block(css, '.login-submit[data-state="success"]')
+        assert "var(--app-green" not in success
+
+    def test_login_brand_follows_theme_color(self):
+        """登录页品牌图形用 alpha 蒙版 + 当前主题色重着色，切主题色一起联动。"""
+        html = (_REPO_ROOT / "templates/login.html").read_text(encoding="utf-8")
+        assert 'class="login-brand__mark"' in html
+        assert 'class="login-brand__wordmark"' in html
+        assert "logo-wordmark.png" not in html
+        css = _css("pages.css")
+        brand = _block(css, ".login-brand__mark,\n.login-brand__wordmark")
+        assert "background-color: var(--app-primary-ink)" in brand
+        assert 'mask-image: url("../apple-touch-icon.png")' in css
+        assert 'mask-image: url("../logo-wordmark.png")' in css
+        assert '[data-theme="dark"] .login-brand__mark' not in css
+        assert '[data-theme="dark"] .login-brand__wordmark' not in css
+
+    def test_login_head_is_centered(self):
+        """登录卡片头部居中，品牌/标题/副标题与表单对齐关系协调。"""
+        css = _css("pages.css")
+        head = _block(css, ".login-head")
+        assert "align-items: center" in head
+        assert "text-align: center" in head
+        brand = _block(css, ".login-brand")
+        assert "justify-content: center" in brand
+
+    def test_login_submit_state_motion_is_lively(self):
+        """登录按钮：加载中流光+呼吸光晕+旋转 spinner，成功态轻弹+涟漪+流光+对勾弹入。"""
+        css = _css("pages.css")
+        for token in (
+            '.login-submit[data-state="loading"]::before',
+            '.login-submit[data-state="loading"]::after',
+            '.login-submit[data-state="loading"] .spinner-border',
+            '.login-submit[data-state="success"]::before',
+            '.login-submit[data-state="success"]::after',
+            '.login-submit[data-state="success"] .login-submit__success .bi',
+            "animation: login-submit-pop",
+        ):
+            assert token in css, token
+        effects = _css("effects.css")
+        for keyframe in (
+            "@keyframes login-btn-sheen {",
+            "@keyframes login-btn-breathe {",
+            "@keyframes login-btn-sheen-once {",
+            "@keyframes login-btn-ring {",
+            "@keyframes login-submit-pop {",
+            "@keyframes login-check-pop {",
+        ):
+            assert keyframe in effects, keyframe
+        assert ".login-submit::before," in _css("motion.css")
+
+    def test_login_alert_slot_collapses_when_empty(self):
+        """空告警槽不占位，避免标题与表单之间出现大段空白；有内容时才撑开间距。"""
+        css = _css("pages.css")
+        block = _block(css, ".login-alert-slot")
+        assert "min-height: 0" in block
+        assert ".login-alert-slot:not(:empty)" in css
+
 
 class TestSidebarNavSlider:
     """侧栏导航：滑块跨页从上一项滑到当前项，折叠/展开时逐帧贴合。"""

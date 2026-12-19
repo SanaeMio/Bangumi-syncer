@@ -216,11 +216,15 @@ function prefetchLoginRedirectTarget(url) {
 }
 
 /**
- * 登录成功离场时间线：成功态停留 120ms 后表单淡出，最迟 320ms 发起跳转。
- * 背景保持可见，目的页接续正文入场，慢网下按钮保持「登录成功」提示。
+ * 登录成功离场时间线（三阶段，总长约 1.4s）：
+ * 1) 成功态停留 420ms：按钮切到绿调成功态并轻弹，提示「登录成功」；
+ * 2) 280ms 收拢：表单与标题轻微上移、淡出、虚化，按钮保持聚焦并放大；
+ * 3) 640ms 离场：页面铺底淡入、卡片上浮虚化淡出，随后跳转主页衔接入场。
  */
-const LOGIN_SUCCESS_HOLD_MS = 120;
-const LOGIN_EXIT_NAV_MS = 320;
+const LOGIN_SUCCESS_HOLD_MS = 420;
+const LOGIN_EXIT_PREP_MS = 280;
+const LOGIN_EXIT_FADE_MS = 640;
+const LOGIN_EXIT_NAV_BUFFER_MS = 60;
 
 const LOGIN_ARRIVAL_KEY = 'app-login-arriving';
 
@@ -243,21 +247,27 @@ function navigateAfterLoginExit(url) {
     window.location.assign(url);
 }
 
-/** 登录成功后的快速离场 */
+/** 登录成功后的三阶段离场（减少动效时直接跳转，仅保留短暂成功提示） */
 function runLoginSuccessExit(target, prefersReducedMotion) {
     if (prefersReducedMotion) {
-        markLoginArrivalHandoff();
-        window.location.assign(target);
+        window.setTimeout(function () {
+            markLoginArrivalHandoff();
+            window.location.assign(target);
+        }, 160);
         return;
     }
 
     window.setTimeout(function () {
-        document.body.classList.add('login-body--leaving');
+        document.body.classList.add('login-body--exit-prep');
     }, LOGIN_SUCCESS_HOLD_MS);
 
     window.setTimeout(function () {
+        document.body.classList.add('login-body--leaving');
+    }, LOGIN_SUCCESS_HOLD_MS + LOGIN_EXIT_PREP_MS);
+
+    window.setTimeout(function () {
         navigateAfterLoginExit(target);
-    }, LOGIN_EXIT_NAV_MS);
+    }, LOGIN_SUCCESS_HOLD_MS + LOGIN_EXIT_PREP_MS + LOGIN_EXIT_FADE_MS + LOGIN_EXIT_NAV_BUFFER_MS);
 }
 
 // 登录页面初始化
@@ -324,7 +334,7 @@ async function handleLoginSubmit(e) {
 
         // 登录成功：先读成功态，再让表单退场并尽快跳转
         setLoginButtonState('success');
-        if (loginStatus) loginStatus.textContent = '登录成功，正在进入';
+        if (loginStatus) loginStatus.textContent = '登录成功，正在进入主页';
 
         const reduceMotion = window.prefersReducedMotion();
         runLoginSuccessExit(target, reduceMotion);
@@ -349,7 +359,7 @@ function initLoginArrivalHandoff() {
     if (!document.documentElement.classList.contains('js-login-arriving')) return;
     window.setTimeout(function () {
         document.documentElement.classList.remove('js-login-arriving');
-    }, 1400);
+    }, 1500);
 }
 
 // 在页面加载时检查是否为登录页面
