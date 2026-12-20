@@ -16,12 +16,20 @@ def _fake_oauth_state(monkeypatch):
     """用内存替身隔离真实 oauth_states 表，使 CSRF state 测试可复现。"""
     store: dict = {}
 
-    def _save(state, section_name, expires_at, provider="", redirect_uri=""):
+    def _save(
+        state,
+        section_name,
+        expires_at,
+        provider="",
+        redirect_uri="",
+        code_verifier="",
+    ):
         store[state] = {
             "provider": provider,
             "section_name": section_name,
             "expires_at": expires_at,
             "redirect_uri": redirect_uri,
+            "code_verifier": code_verifier,
         }
 
     def _get(state):
@@ -42,8 +50,8 @@ class TestTraktAuthService:
         """测试 TraktAuthService 初始化"""
         service = TraktAuthService()
         assert service.base_url == "https://api.trakt.tv"
-        assert service.auth_url == "https://trakt.tv/oauth/authorize"
-        assert service.token_url == "https://api.trakt.tv/oauth/token"
+        assert service.auth_url == "https://auth.trakt.tv/oauth/authorize"
+        assert service.token_url == "https://auth.trakt.tv/oauth/token"
 
     @patch("app.services.trakt.auth.config_manager")
     def test_get_config(self, mock_config):
@@ -89,14 +97,14 @@ class TestTraktAuthService:
         assert service._validate_config() is False
 
     @patch("app.services.trakt.auth.config_manager")
-    def test_validate_config_missing_secret(self, mock_config):
-        """测试验证缺少 client_secret"""
+    def test_validate_config_allows_missing_secret_for_pkce(self, mock_config):
+        """新版 PKCE 应用不发放 client_secret，缺少时仍应校验通过"""
         mock_config.get_trakt_config.return_value = {
             "client_id": "test_id",
             "redirect_uri": "http://localhost",
         }
         service = TraktAuthService()
-        assert service._validate_config() is False
+        assert service._validate_config() is True
 
     @patch("app.services.trakt.auth.config_manager")
     @pytest.mark.asyncio

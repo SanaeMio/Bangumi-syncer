@@ -6,7 +6,7 @@
 
 from app.services.oauth.provider import OAuthProvider, OAuthProviderRegistry
 from app.services.oauth.providers import BANGUMI_PROVIDER, TRAKT_PROVIDER
-from app.services.oauth.service import OAuthService
+from app.services.oauth.service import OAuthService, generate_pkce_pair
 
 _oauth_registry = OAuthProviderRegistry()
 _oauth_registry.register(BANGUMI_PROVIDER)
@@ -31,6 +31,7 @@ __all__ = [
     "OAuthProvider",
     "OAuthProviderRegistry",
     "OAuthService",
+    "generate_pkce_pair",
     "get_oauth_service",
     "get_oauth_registry",
     "get_provider",

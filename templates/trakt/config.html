@@ -73,18 +73,29 @@
                                class="form-control"
                                id="client-id"
                                name="client_id"
-                               placeholder="从 trakt.tv/oauth/applications 获取"
+                               placeholder="从 Trakt 开发者后台获取"
                                required>
-                        <div class="form-text">在 Trakt.tv 创建应用获取的 Client ID</div>
+                        <div class="form-text">在 Trakt 开发者后台创建应用获取的 Client ID</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="client-secret" class="form-label">Client Secret</label>
+                        <label for="client-secret" class="form-label">
+                            Client Secret <span class="text-muted small">（可选）</span>
+                        </label>
                         <input type="password"
                                class="form-control"
                                id="client-secret"
                                name="client_secret"
-                               placeholder="从 trakt.tv/oauth/applications 获取">
-                        <div class="form-text">在 Trakt.tv 创建应用获取的 Client Secret（已配置时留空表示不修改）</div>
+                               placeholder="新版 PKCE 应用留空即可；仅旧版应用填写">
+                        <div class="form-text">新版 Trakt API 应用默认使用 PKCE，不再发放 Client Secret，留空即可；已配置旧版密钥时留空表示不修改</div>
+                        <div class="form-check mt-1 d-none" id="clear-client-secret-wrap">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="clear-client-secret"
+                                   name="clear_client_secret">
+                            <label class="form-check-label small text-muted" for="clear-client-secret">
+                                清除已保存的 Client Secret（切换至新版 PKCE 应用时勾选）
+                            </label>
+                        </div>
                     </div>
                 </div>
                 <div class="row mb-3">

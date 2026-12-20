@@ -858,18 +858,20 @@ class DatabaseConnection:
                 provider TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL,
                 expires_at INTEGER NOT NULL,
-                redirect_uri TEXT NOT NULL DEFAULT ''
+                redirect_uri TEXT NOT NULL DEFAULT '',
+                code_verifier TEXT NOT NULL DEFAULT ''
             )
         """)
-        # 兼容旧库：补充 provider（已存在则跳过）与 redirect_uri 列
+        # 兼容旧库：补充 provider（已存在则跳过）、redirect_uri 与 code_verifier 列
         # （redirect_uri 用于存发起授权时的 redirect_uri，回调时还原以保证
-        # authorize 与 token 交换用同一 redirect_uri）
+        # authorize 与 token 交换用同一 redirect_uri；code_verifier 用于 PKCE 校验）
         self._ensure_columns(
             cursor,
             "oauth_states",
             [
                 ("provider", "TEXT NOT NULL DEFAULT ''"),
                 ("redirect_uri", "TEXT NOT NULL DEFAULT ''"),
+                ("code_verifier", "TEXT NOT NULL DEFAULT ''"),
             ],
         )
         cursor.execute(

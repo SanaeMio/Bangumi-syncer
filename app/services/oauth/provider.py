@@ -27,6 +27,8 @@ class OAuthProvider:
     extra_auth_params: dict = field(default_factory=dict)
     get_credentials: Callable[[], OAuthCredentials] = lambda: ("", "")
     get_redirect_uri: Callable[[], str] = lambda: ""
+    use_pkce: bool = False
+    token_content_type: str = "form"  # "form" | "json"
 
 
 class OAuthProviderRegistry:

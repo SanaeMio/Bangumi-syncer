@@ -32,12 +32,20 @@ def _fake_oauth_state(monkeypatch):
     """用内存替身隔离真实 oauth_states 表，使 CSRF state 测试可复现。"""
     store: dict = {}
 
-    def _save(state, section_name, expires_at, provider="", redirect_uri=""):
+    def _save(
+        state,
+        section_name,
+        expires_at,
+        provider="",
+        redirect_uri="",
+        code_verifier="",
+    ):
         store[state] = {
             "provider": provider,
             "section_name": section_name,
             "expires_at": expires_at,
             "redirect_uri": redirect_uri,
+            "code_verifier": code_verifier,
         }
 
     def _get(state):
@@ -88,13 +96,14 @@ class TestTraktAuthValidateAndOAuth:
         ):
             assert svc._validate_config() is False
 
-    def test_validate_config_missing_secret(self, svc):
+    def test_validate_config_allows_empty_secret_for_pkce(self, svc):
+        """新版 Trakt PKCE 应用不发放 client_secret，留空应校验通过。"""
         with patch.object(
             svc,
             "_get_config",
             return_value={**_valid_trakt_cfg(), "client_secret": ""},
         ):
-            assert svc._validate_config() is False
+            assert svc._validate_config() is True
 
     def test_validate_config_missing_redirect(self, svc):
         with patch.object(
@@ -116,11 +125,29 @@ class TestTraktAuthValidateAndOAuth:
     @pytest.mark.asyncio
     async def test_init_oauth_success(self, svc):
         with patch.object(svc, "_validate_config", return_value=True):
-            with patch.object(svc, "_get_config", return_value=_valid_trakt_cfg()):
+            with patch(
+                "app.services.trakt.auth.config_manager.get_trakt_config",
+                return_value={**_valid_trakt_cfg(), "client_secret": ""},
+            ):
                 r = await svc.init_oauth("alice")
         assert r is not None
-        assert "trakt.tv/oauth/authorize" in r.auth_url
+        assert "auth.trakt.tv/oauth/authorize" in r.auth_url
+        assert "code_challenge=" in r.auth_url
+        assert "code_challenge_method=S256" in r.auth_url
+        assert "offline_access" in r.auth_url
         assert r.state
+        state_info = svc.consume_oauth_state(r.state)
+        assert state_info is not None
+        assert state_info["account_key"] == "alice"
+        assert state_info["redirect_uri"] == "http://localhost/cb"
+        assert len(state_info["code_verifier"]) >= 43
+
+    def test_resolve_expires_at_prefers_expires_at(self, svc):
+        assert svc._resolve_expires_at({"expires_at": 2000000000}) == 2000000000 - 60
+        t0 = int(time.time())
+        exp = svc._resolve_expires_at({"expires_in": 3600})
+        assert exp is not None
+        assert exp >= t0 + 3530
 
     def test_calculate_expires_at_none_and_value(self, svc):
         assert svc._calculate_expires_at(None) is None

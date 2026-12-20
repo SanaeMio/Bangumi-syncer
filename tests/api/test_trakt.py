@@ -34,10 +34,15 @@ def mock_trakt_auth_service():
     with patch("app.api.trakt.trakt_auth_service") as mock_auth:
         mock_auth.init_oauth = AsyncMock(
             return_value={
-                "auth_url": "https://trakt.tv/oauth/authorize",
+                "auth_url": "https://auth.trakt.tv/oauth/authorize",
                 "state": "test_state",
             }
         )
+        mock_auth.consume_oauth_state.return_value = {
+            "account_key": "test_user",
+            "redirect_uri": "http://localhost:8000/api/trakt/auth/callback",
+            "code_verifier": "test_verifier",
+        }
         mock_auth.extract_user_id_from_state.return_value = "test_user"
         mock_auth.handle_callback = AsyncMock(
             return_value=MagicMock(success=True, message="Authorized successfully")
@@ -728,6 +733,25 @@ async def test_update_trakt_api_config_skips_empty_client_secret(
 
 
 @pytest.mark.asyncio
+async def test_update_trakt_api_config_clears_client_secret(
+    app_with_auth, mock_config_manager
+):
+    """clear_client_secret=True 时应清空已保存的 client_secret（迁移至 PKCE 模式）。"""
+    mock_config_manager.reset_mock()
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        response = await client.put(
+            "/api/trakt/config/api",
+            json={"client_id": "pkce_cid", "clear_client_secret": True},
+        )
+
+    assert response.status_code == 200
+    mock_config_manager.set.assert_any_call("trakt", "client_id", "pkce_cid")
+    mock_config_manager.set.assert_any_call("trakt", "client_secret", "")
+
+
+@pytest.mark.asyncio
 async def test_update_trakt_api_config_with_redirect_uri(
     app_with_auth, mock_config_manager
 ):
@@ -1169,6 +1193,63 @@ async def test_trakt_auth_callback_failure(
 
 
 @pytest.mark.asyncio
+async def test_trakt_auth_callback_oauth_error_param(
+    app_with_auth,
+    mock_trakt_auth_service,
+    mock_trakt_scheduler,
+    mock_config_manager,
+):
+    """Trakt 返回 error/error_description（无 code）时应重定向至错误页而非 422。"""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        response = await client.get(
+            "/api/trakt/auth/callback?error=invalid_request&error_description=Redirect+URI+must+use+HTTPS"
+        )
+        assert response.status_code == 302
+        assert "status=error" in response.headers["location"]
+
+
+@pytest.mark.asyncio
+async def test_trakt_auth_callback_missing_code(
+    app_with_auth,
+    mock_trakt_auth_service,
+    mock_trakt_scheduler,
+    mock_config_manager,
+):
+    """缺少 code 参数时应重定向至错误页。"""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        response = await client.get("/api/trakt/auth/callback?state=test_state")
+        assert response.status_code == 302
+        assert "status=error" in response.headers["location"]
+
+
+@pytest.mark.asyncio
+async def test_trakt_auth_callback_passes_pkce_verifier(
+    app_with_auth,
+    mock_trakt_auth_service,
+    mock_trakt_scheduler,
+    mock_config_manager,
+):
+    """回调应从 state 中取出 code_verifier 与 redirect_uri 透传给 handle_callback。"""
+    with patch("app.core.accounts.get_primary_bangumi_account", return_value=None):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as client:
+            response = await client.get(
+                "/api/trakt/auth/callback?code=test_code&state=test_state"
+            )
+    assert response.status_code == 302
+    assert "/trakt/auth/success" in response.headers["location"]
+    mock_trakt_auth_service.handle_callback.assert_awaited_once()
+    _, kwargs = mock_trakt_auth_service.handle_callback.call_args
+    assert kwargs["code_verifier"] == "test_verifier"
+    assert kwargs["redirect_uri"] == "http://localhost:8000/api/trakt/auth/callback"
+
+
+@pytest.mark.asyncio
 async def test_trakt_auth_callback_exception(
     app_with_auth,
     mock_trakt_auth_service,
@@ -1176,9 +1257,7 @@ async def test_trakt_auth_callback_exception(
     mock_config_manager,
 ):
     """测试 callback 处理时抛出异常"""
-    mock_trakt_auth_service.extract_user_id_from_state.side_effect = RuntimeError(
-        "bad state"
-    )
+    mock_trakt_auth_service.consume_oauth_state.side_effect = RuntimeError("bad state")
 
     async with AsyncClient(
         transport=ASGITransport(app=app_with_auth), base_url="http://test"

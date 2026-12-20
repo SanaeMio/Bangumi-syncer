@@ -10,7 +10,7 @@ import asyncio
 import time
 from datetime import datetime
 
-from app.services.oauth import get_oauth_service, get_provider
+from app.services.oauth import generate_pkce_pair, get_oauth_service, get_provider
 
 from ...core.config import config_manager
 from ...core.database import database_manager
@@ -43,8 +43,8 @@ class TraktAuthService:
 
     def __init__(self) -> None:
         self.base_url = "https://api.trakt.tv"
-        self.auth_url = "https://trakt.tv/oauth/authorize"
-        self.token_url = "https://api.trakt.tv/oauth/token"
+        self.auth_url = "https://auth.trakt.tv/oauth/authorize"
+        self.token_url = "https://auth.trakt.tv/oauth/token"
         self.oauth = get_oauth_service()
         self.trakt_config = {}
         # per-user 刷新锁：避免并发刷新重复调用 OAuth 接口
@@ -65,22 +65,17 @@ class TraktAuthService:
         return config_manager.get_trakt_config()
 
     def _validate_config(self) -> bool:
-        """验证 Trakt 配置是否有效"""
+        """验证 Trakt 配置是否有效（新版 PKCE 应用不发放 client_secret，故仅校验 client_id 与 redirect_uri）。"""
         trakt_config = self._get_config()
         if not trakt_config:
             logger.error("Trakt 配置未找到")
             return False
 
         client_id = (trakt_config.get("client_id", "") or "").strip()
-        client_secret = (trakt_config.get("client_secret", "") or "").strip()
         redirect_uri = (trakt_config.get("redirect_uri", "") or "").strip()
 
         if not client_id:
             logger.error("Trakt client_id 未配置")
-            return False
-
-        if not client_secret:
-            logger.error("Trakt client_secret 未配置")
             return False
 
         if not redirect_uri:
@@ -90,7 +85,7 @@ class TraktAuthService:
         return True
 
     async def init_oauth(self, user_id: str) -> TraktAuthResponse | None:
-        """初始化 OAuth 授权流程，生成授权 URL"""
+        """初始化 OAuth 2.0 + PKCE (S256) 授权流程，生成授权 URL"""
         if not user_id or not user_id.strip():
             logger.error("用户ID不能为空")
             return None
@@ -98,29 +93,54 @@ class TraktAuthService:
         if not self._validate_config():
             return None
 
-        # 生成并保存 state（统一落库，带 TTL，防 CSRF）
-        state = self.oauth.create_state("trakt", user_id)
         provider = get_provider("trakt")
-        auth_url = self.oauth.build_authorize_url(provider, state=state)
+        redirect_uri = get_trakt_redirect_uri()
+        code_verifier = ""
+        code_challenge: str | None = None
+        if provider.use_pkce:
+            code_verifier, code_challenge = generate_pkce_pair()
+
+        # 生成并保存 state（统一落库，带 TTL，防 CSRF；同时绑定 redirect_uri 与 PKCE verifier）
+        state = self.oauth.create_state(
+            "trakt",
+            user_id,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+        )
+        auth_url = self.oauth.build_authorize_url(
+            provider,
+            state=state,
+            redirect_uri_override=redirect_uri or None,
+            code_challenge=code_challenge,
+        )
 
         return TraktAuthResponse(auth_url=auth_url, state=state)
 
     async def handle_callback(
-        self, callback_request: TraktCallbackRequest, user_id: str
+        self,
+        callback_request: TraktCallbackRequest,
+        user_id: str,
+        *,
+        code_verifier: str | None = None,
+        redirect_uri: str | None = None,
     ) -> TraktCallbackResponse:
         """处理 OAuth 回调，使用授权码获取访问令牌。
 
-        注意：state 校验由调用方（API 回调入口）通过 ``extract_user_id_from_state``
+        注意：state 校验由调用方（API 回调入口）通过 ``consume_oauth_state``
         完成消费，此处不再二次消费 state，避免重复 DELETE 导致校验失败。
         """
         try:
             if not self._validate_config():
                 return TraktCallbackResponse(success=False, message="Trakt 配置无效")
 
-            # 使用授权码交换访问令牌
-            token_data = await self._exchange_code_for_token(callback_request.code)
+            # 使用授权码交换访问令牌（携带 PKCE code_verifier 与发起授权时的 redirect_uri）
+            token_data = await self._exchange_code_for_token(
+                callback_request.code,
+                code_verifier=code_verifier,
+                redirect_uri=redirect_uri,
+            )
 
-            if not token_data:
+            if not token_data or not token_data.get("access_token"):
                 return TraktCallbackResponse(success=False, message="获取访问令牌失败")
 
             # 保存令牌到数据库
@@ -128,7 +148,7 @@ class TraktAuthService:
                 user_id=user_id,
                 access_token=token_data["access_token"],
                 refresh_token=token_data.get("refresh_token"),
-                expires_at=self._calculate_expires_at(token_data.get("expires_in")),
+                expires_at=self._resolve_expires_at(token_data),
                 enabled=True,
                 sync_interval=self._get_config().get(
                     "default_sync_interval", "0 */6 * * *"
@@ -136,6 +156,7 @@ class TraktAuthService:
                 last_sync_time=int(
                     time.time()
                 ),  # 设置为授权成功时间，用于增量同步的起始点
+                auth_type="oauth",
             )
 
             success = database_manager.save_trakt_config(trakt_config.to_dict())
@@ -195,9 +216,7 @@ class TraktAuthService:
                 config.refresh_token = refresh_data.get(
                     "refresh_token", config.refresh_token
                 )
-                config.expires_at = self._calculate_expires_at(
-                    refresh_data.get("expires_in")
-                )
+                config.expires_at = self._resolve_expires_at(refresh_data)
                 config.updated_at = int(datetime.now().timestamp())
 
                 # 保存到数据库
@@ -214,12 +233,23 @@ class TraktAuthService:
             logger.error(f"刷新 Trakt 令牌时发生错误: {e}")
             return False
 
-    async def _exchange_code_for_token(self, code: str) -> dict | None:
+    async def _exchange_code_for_token(
+        self,
+        code: str,
+        *,
+        code_verifier: str | None = None,
+        redirect_uri: str | None = None,
+    ) -> dict | None:
         """使用授权码交换访问令牌（委托通用 OAuth 服务）。"""
         try:
             if not self._validate_config():
                 return None
-            return self.oauth.exchange_code("trakt", code)
+            return self.oauth.exchange_code(
+                "trakt",
+                code,
+                redirect_uri_override=redirect_uri or None,
+                code_verifier=code_verifier or None,
+            )
         except Exception as e:
             logger.error(f"交换 Trakt 令牌时发生错误: {e}")
             return None
@@ -234,6 +264,15 @@ class TraktAuthService:
             logger.error(f"刷新 Trakt 令牌时发生错误: {e}")
             return None
 
+    def _resolve_expires_at(self, token_data: dict) -> int | None:
+        """从令牌响应解析过期时间戳（优先 expires_at，否则回退 expires_in）。"""
+        if token_data.get("expires_at"):
+            try:
+                return int(token_data["expires_at"]) - 60
+            except (TypeError, ValueError):
+                pass
+        return self._calculate_expires_at(token_data.get("expires_in"))
+
     def _calculate_expires_at(self, expires_in: int | None) -> int | None:
         """计算令牌过期时间戳"""
         if not expires_in:
@@ -244,9 +283,13 @@ class TraktAuthService:
         return int(datetime.now().timestamp()) + expires_in - buffer_seconds
 
     # ── CSRF state（统一落库，由通用 OAuth 服务管理）────────────
+    def consume_oauth_state(self, state: str) -> dict | None:
+        """校验并消费 state，返回 ``{account_key, redirect_uri, code_verifier}``。"""
+        return self.oauth.consume_state("trakt", state)
+
     def extract_user_id_from_state(self, state: str) -> str | None:
         """从 state 中提取用户ID（校验并消费）。"""
-        result = self.oauth.consume_state("trakt", state)
+        result = self.consume_oauth_state(state)
         return result["account_key"] if result else None
 
     def _cleanup_expired_states(self) -> int:

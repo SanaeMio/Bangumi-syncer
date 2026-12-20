@@ -700,6 +700,7 @@ class DatabaseManager:
         expires_at: int,
         provider: str = "",
         redirect_uri: str = "",
+        code_verifier: str = "",
     ) -> bool:
         """保存一个 OAuth 授权 state（provider 用于区分不同来源）。"""
         return self._oauth_state.save_state(
@@ -708,6 +709,7 @@ class DatabaseManager:
             expires_at,
             provider=provider,
             redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
         )
 
     def get_oauth_state(self, state: str) -> dict | None:

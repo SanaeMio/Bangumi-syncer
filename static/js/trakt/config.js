@@ -320,7 +320,15 @@ class TraktConfigPage {
         clientSecret.value = '';
         clientSecret.placeholder = config.client_secret_configured
             ? '已配置，留空则不修改'
-            : '从 trakt.tv/oauth/applications 获取';
+            : '新版 PKCE 应用留空即可；仅旧版应用填写';
+        const clearSecretWrap = document.getElementById('clear-client-secret-wrap');
+        const clearSecretCheckbox = document.getElementById('clear-client-secret');
+        if (clearSecretWrap) {
+            clearSecretWrap.classList.toggle('d-none', !config.client_secret_configured);
+        }
+        if (clearSecretCheckbox) {
+            clearSecretCheckbox.checked = false;
+        }
         redirectUri.value = config.redirect_uri || 'http://localhost:8000/api/trakt/auth/callback';
 
         // 凭证模式
@@ -965,6 +973,7 @@ class TraktConfigPage {
         const apiConfig = {
             client_id: formData.get('client_id') || '',
             client_secret: formData.get('client_secret') || '',
+            clear_client_secret: formData.get('clear_client_secret') === 'on',
             redirect_uri: formData.get('redirect_uri') || 'http://localhost:8000/api/trakt/auth/callback'
         };
 
