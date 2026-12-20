@@ -336,7 +336,91 @@ class TestDashboardRealtime:
         css = _css("dashboard.css")
         assert "animation: stats-value-bump" in _block(css, ".stats-value--updated")
         assert "@keyframes stats-value-bump {" in css
-        assert "animation: tl-item-highlight" in _block(css, ".tl-item--new::after")
+        assert "animation: tl-item-sheen" in _block(css, ".tl-item--new::after")
+
+    def test_modal_transition_is_soft_rise_and_faster_close(self):
+        """模态框：遮罩先淡入，对话框轻托起展开；关闭回得更快，移动端同样分层。"""
+        css = _css("components.css")
+        fade = _block(css, ".modal.fade")
+        assert "transition: opacity 280ms var(--app-ease-smooth)" in fade
+        hidden = _block(css, ".modal.fade:not(.show)")
+        assert "transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1)" in hidden
+        dialog = _block(css, ".modal.fade .modal-dialog")
+        assert "translate3d(0, 14px, 0) scale(0.96)" in dialog
+        assert "opacity: 0" in dialog
+        assert "transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1)" in dialog
+        shown = _block(css, ".modal.show .modal-dialog")
+        assert "translate3d(0, 0, 0) scale(1)" in shown
+        assert "opacity: 1" in shown
+        assert "transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1)" in shown
+        assert "opacity 220ms var(--app-ease-smooth)" in shown
+        backdrop = _block(css, ".modal-backdrop")
+        assert "transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)" in backdrop
+        assert "translate3d(0, 18px, 0) scale(0.965)" in css
+        assert "transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1)" in css
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        for selector in (
+            ".modal.fade,",
+            ".modal.fade .modal-dialog,",
+            ".modal-backdrop,",
+        ):
+            assert selector in reduced
+
+    def test_timeline_entrance_cascades_from_top_to_bottom(self):
+        """首屏时间线：竖线自上而下绘制，条目/节点/对勾/说明错峰衔接。"""
+        css = _css("dashboard.css")
+        assert "animation: tl-line-draw 0.64s var(--app-ease-smooth) backwards;" in css
+        draw = css.split("@keyframes tl-line-draw {", 1)[1].split("\n}", 1)[0]
+        assert "clip-path: inset(0 0 100% 0)" in draw
+        assert "clip-path: inset(0 0 0 0)" in draw
+        assert (
+            "--tl-item-delay: calc(80ms + min(var(--app-stagger-i, 0), 8) * 70ms);"
+            in css
+        )
+        assert "animation: tl-item-in 0.46s var(--app-ease-smooth) backwards;" in css
+        assert "animation-delay: var(--tl-item-delay);" in css
+        row = css.split("@keyframes tl-item-in {", 1)[1].split("\n}", 1)[0]
+        assert "translate3d(-12px, 4px, 0)" in row
+        assert "animation: tl-dot-in 0.5s var(--app-ease-smooth) backwards;" in css
+        assert "calc(var(--tl-item-delay, 0ms) + 70ms)" in css
+        check = _block(css, ".tl-item--clickable .tl-dot--success::before")
+        assert "animation: tl-check-in" in check
+        assert "calc(var(--tl-item-delay, 0ms) + 140ms)" in check
+        assert "animation: tl-msg-in" in css
+        assert "calc(var(--tl-item-delay, 0ms) + 170ms)" in css
+
+    def test_new_timeline_item_enters_with_layered_motion(self):
+        """实时新增条目：弹性落位 + 扫光 + 节点光环 + 封面与胶片图标轻弹。"""
+        css = _css("dashboard.css")
+        new_item = _block(css, ".tl-item--new")
+        assert "overflow: hidden" not in new_item
+        sheen = _block(css, ".tl-item--new::after")
+        assert "linear-gradient(" in sheen
+        assert "animation: tl-item-sheen" in sheen
+        assert "@keyframes tl-item-sheen {" in css
+        bloom = _block(css, ".tl-item.tl-item--new .tl-dot::after")
+        assert "animation: tl-dot-bloom" in bloom
+        bloom_kf = css.split("@keyframes tl-dot-bloom {", 1)[1].split("\n}", 1)[0]
+        assert "scale(2.05)" in bloom_kf
+        strip = _block(
+            css, ".tl-item--new .timeline-poster--placeholder .ico-film-strip"
+        )
+        assert "animation: ico-film-strip-feed" in strip
+        play = _block(css, ".tl-item--new .timeline-poster--placeholder .ico-film-play")
+        assert "animation: ico-film-play-pop" in play
+        assert "@keyframes tl-enter {" not in css
+        assert "@keyframes tl-item-highlight {" not in css
+
+        js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "const poster = node.querySelector('.timeline-poster')" in js
+        assert "transform: 'translateY(-14px) scale(0.985)'" in js
+        assert "transform: 'translateY(3px) scale(1.004)'" in js
+        assert "duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'" in js
+        assert "duration: 660," in js
+        assert "cubic-bezier(0.34, 1.56, 0.64, 1)" in js
+        assert "duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'" in js
 
     def test_realtime_has_no_status_dot(self):
         """实时连接不再挂绿点，改由排队动效表达。"""
@@ -355,6 +439,7 @@ class TestDashboardRealtime:
         )
         for selector in (
             ".stats-value--updated",
+            ".tl-dot::before",
             ".tl-item--new::after",
             ".dashboard-edit-hint",
         ):
@@ -414,13 +499,82 @@ class TestDashboardEditMode:
         assert "background: rgba(var(--app-primary-rgb), 0.12)" in track
         assert "border-color: rgba(var(--app-primary-rgb), 0.55)" in track
 
+    def test_card_close_button_in_edit_chrome(self):
+        """编辑态每张卡右上角有拖动把手与关闭按钮，点击 × 隐藏卡片（可再管理卡片打开）。"""
+        html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
+        assert "data-card-close" in html
+        assert 'class="dashboard-card__close"' in html
+        assert "bi-x-lg" in html
+        assert "关闭此卡片" in html
+        assert "卡片右上角 × 可关闭卡片" in html
+
+        css = _css("dashboard.css")
+        chrome = _block(css, ".dashboard-card__chrome")
+        assert "display: flex" in chrome
+        assert "gap: 0.35rem" in chrome
+        assert ".dashboard-card__grip,\n.dashboard-card__close {" in css
+        assert ".dashboard-card__close:hover" in css
+        assert "body.is-dashboard-editing .dashboard-card__close:focus-visible" in css
+        assert "padding-right: 4.25rem" in css
+
+        js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
+        assert "function closeCardFromButton(id)" in js
+        assert "function onCardCloseClick(event)" in js
+        assert "target.closest('[data-card-close]')" in js
+        assert "event.target.closest('[data-card-close]')) return" in js
+        assert "setVisible(id, false)" in js
+        assert "已关闭 ' + title + '，可在「管理卡片」重新打开" in js
+        assert "getGrid().addEventListener('click', onCardCloseClick)" in js
+        assert "close.setAttribute('aria-label', cardTitle(el) + '：关闭卡片')" in js
+        assert "close.setAttribute('tabindex', '0')" in js
+
+    def test_closing_card_reflows_visible_cards_to_fill_gap(self):
+        """关闭卡片后可见卡片按阅读顺序流式补位：
+        - 读取当前可见布局的阅读顺序（先上后下、同行左到右，同列紧贴卡仍成簇），
+          复用 packOrder（packClusters 行优先 + 向上补位）填掉横向 / 纵向空洞；
+        - 隐藏卡仍留在 state.layout 但坐标归零，不参与 allClusters / 补位；
+        - 只重排可见卡，尺寸预设与持久化照旧，apply() 仍走 CSS top/left 过渡。
+        """
+        js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
+        assert "function reflowVisibleCards(gap)" in js
+        reflow = js[
+            js.index("function reflowVisibleCards(gap)") : js.index(
+                "function applySortedDrag("
+            )
+        ]
+        assert "readingOrder(allClusters(state.layout, gap))" in reflow
+        assert "assignLayout(packOrder(clusters, gap, metrics().columns))" in reflow
+        pack_fn = js[
+            js.index("function packOrder(") : js.index("function reflowVisibleCards(")
+        ]
+        assert "function packOrder(clusters, gap, columns)" in pack_fn
+        assert "state.layout[id]" in pack_fn
+        set_visible = js[
+            js.index("function setVisible(id, visible)") : js.index(
+                "function resetHiddenPositions()"
+            )
+        ]
+        assert "reflowVisibleCards(metrics().gap)" in set_visible
+        assert "state.layout[id].x = 0" in set_visible
+        assert "state.layout[id].y = 0" in set_visible
+        assert set_visible.index(
+            "reflowVisibleCards(metrics().gap)"
+        ) < set_visible.index("resetHiddenPositions()")
+        css = _css("dashboard.css")
+        item = _block(css, ".dashboard-grid__item")
+        assert (
+            "transition: top 0.24s var(--app-ease-smooth), left 0.24s var(--app-ease-smooth)"
+            in item
+        )
+
     def test_edit_hint_bar_is_in_template_and_shown_while_editing(self):
         html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
         assert 'class="dashboard-edit-hint"' in html
         assert "dashboard-edit-hint__desktop" in html
         assert "dashboard-edit-hint__mobile" in html
         assert "拖动换位" in html
-        assert "只改这一张的大小" in html
+        assert "拖右下角在预设尺寸间切换（宽按列、高按行）" in html
+        assert "方向键移动或切换尺寸档位" in html
         css = _css("dashboard.css")
         assert "display: none" in _block(css, ".dashboard-edit-hint")
         shown = _block(css, "body.is-dashboard-editing .dashboard-edit-hint")
@@ -470,17 +624,20 @@ class TestDashboardContentFit:
             "document.addEventListener('dashboard:content-changed', scheduleFit)" in js
         )
 
-    def test_activity_columns_align_even_when_fit_did_not_grow(self):
+    def test_fit_height_only_steps_between_height_presets(self):
+        """内容长高只跳到该卡预设高度档位，不再产生任意像素高度，也不自动拉伸对齐列。"""
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
         fit_fn = js[
-            js.index("function fitHeights()") : js.index("function scheduleFit(")
+            js.index("function fitCardHeight(el, item)") : js.index(
+                "function scheduleFit("
+            )
         ]
+        assert "heightPresetsOf(el).forEach(function (height)" in fit_fn
+        assert "if (target == null) return false" in fit_fn
         assert "if (changed) compact(gap)" in fit_fn
-        assert "if (alignActivityColumns(gap)) changed = true" in fit_fn
-        assert "if (!changed) return" not in fit_fn
+        assert "alignActivityColumns" not in fit_fn
         init_fn = js[js.index("function init()") :]
-        assert "alignActivityColumns(gap)" in init_fn
-        assert "leftBottom > rightBottom" in js
+        assert "alignActivityColumns" not in init_fn
 
     def test_grid_cards_fill_cell_height(self):
         css = _css("dashboard.css")
@@ -508,22 +665,22 @@ class TestDashboardContentFit:
         assert "overflow-x: auto" in container
         assert "overflow: hidden" not in container
 
-    def test_legacy_stats_height_migrates_without_storage_bump(self):
+    def test_dashboard_size_row_constants(self):
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
         assert "var STORAGE_VERSION = 2" in js
-        assert "var FALLBACK_HEIGHT = 128" in js
-        assert "var LEGACY_DEFAULT_HEIGHT = 106" in js
-        assert "h === LEGACY_DEFAULT_HEIGHT" in js
-        assert "registeredH === FALLBACK_HEIGHT" in js
+        assert "var FALLBACK_HEIGHT = 120" in js
+        assert "var GRID_ROW_HEIGHT = 48" in js
+        assert "function rowsOfHeight(height)" in js
         assert "var HEIGHT_STEP = 8" in js
-        assert "'sync-timeline': [780, 736]" in js
-        assert "'sync-daily-trend': [556, 432]" in js
-        assert "'sync-heatmap': [280]" in js
+        # 新版本没有历史高度需要迁移，不再带旧版默认高度 / 旧尺寸表分支
+        assert "LEGACY_" not in js
 
     def test_drag_reflows_others_without_compacting_pinned_card(self):
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
         assert "function previewDrag()" in js
-        assert "function alignActivityColumns(gap)" in js
+        assert "function widthPresetsOf(el)" in js
+        assert "function heightPresetsOf(el)" in js
+        assert "function nearestPreset(presets, value, maxValue)" in js
         assert "function columnCluster(id, layout, gap)" in js
         assert "function layoutDragMove(target, gap)" in js
         assert "function packClusters(order, gap, columns)" in js
@@ -550,13 +707,32 @@ class TestDashboardContentFit:
         css = _css("dashboard.css")
         assert ".dashboard-grid:has(.is-resizing) .dashboard-grid__item" in css
 
-    def test_resize_snaps_to_column_and_height_step(self):
+    def test_resize_snaps_to_card_presets(self):
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
-        move = js[
-            js.index("function onPointerMove(") : js.index("function previewDrag(")
+        target_fn = js[
+            js.index("function resizeTarget(") : js.index("function resizeFollow(")
         ]
-        assert "Math.round((origin.w * m.stride + dx) / m.stride)" in move
-        assert "Math.round((origin.h + dy) / HEIGHT_STEP) * HEIGHT_STEP" in move
+        assert "function widthPresetsOf(el)" in js
+        assert "function heightPresetsOf(el)" in js
+        assert "var available = Math.max(1, m.columns - origin.x)" in target_fn
+        assert (
+            "var rawW = Math.round((origin.w * m.stride + dx) / m.stride)" in target_fn
+        )
+        assert "nearestPreset(widths, rawW, available)" in target_fn
+        assert "nearestPreset(heights, origin.h + dy)" in target_fn
+        assert "HEIGHT_STEP" not in target_fn
+        # 读取偏好时宽高也要校验并归整到预设档位
+        assert "nearestPreset(\n                widthPresetsOf(el)" in js
+        assert "h = nearestPreset(heightPresetsOf(el), h)" in js
+        # 键盘在宽 / 高预设档位之间切换
+        assert "function stepPreset(presets, current, direction, maxValue)" in js
+        assert "keyboardResizeCard(id, axis, direction)" in js
+        keydown = js[
+            js.index("function onResizeKeydown(") : js.index("function onCardKeydown(")
+        ]
+        assert "key === 'ArrowRight'" in keydown
+        assert "key === 'ArrowLeft'" in keydown
+        assert "rowsOfHeight(sized.h)" in keydown
         assert "function pointerOnGrid(event)" in js
         assert "function slotContains(" in js
         assert "slotContains(currentSlot, pointerCol, pointerY)" in js
@@ -647,6 +823,141 @@ class TestRecordDetailCopy:
 
         css = _css("records-detail.css")
         assert "align-self: stretch" in _block(css, ".record-detail-modal__poster")
+
+
+class TestRecordDetailHeroSlimmed:
+    """详情总览卡：去掉重复入口，只留必要操作与耗时统计。"""
+
+    @staticmethod
+    def _hero_fn() -> str:
+        js = (_REPO_ROOT / "static/js/records-detail.js").read_text(encoding="utf-8")
+        return js[
+            js.index("function renderRecordHero") : js.index(
+                "// ========== 各 Bangumi 账号同步结果"
+            )
+        ]
+
+    def test_reason_copy_and_log_link_removed_from_hero_actions(self):
+        """复制原因按钮与查看同步日志链接从 hero 操作组移除，函数一并清理。"""
+        hero = self._hero_fn()
+        assert "复制原因" not in hero
+        assert "data-copy-text" not in hero
+        assert "查看同步日志" not in hero
+        js = (_REPO_ROOT / "static/js/records-detail.js").read_text(encoding="utf-8")
+        assert "copyRecordDetailText" not in js
+        # 重试与失败定位仍保留
+        assert "重试同步" in hero
+        assert "定位失败步骤" in hero
+
+    def test_header_keeps_its_own_log_link(self):
+        """日志跳转入口收在弹窗头部 meta 里，不受 hero 移除影响。"""
+        js = (_REPO_ROOT / "static/js/records-detail.js").read_text(encoding="utf-8")
+        chrome = js[
+            js.index("function updateRecordDetailModalChrome") : js.index(
+                "// 弹窗头部核心信息 chips"
+            )
+        ]
+        assert "appUrl('/logs')" in chrome
+        assert "同步日志" in chrome
+
+    def test_pipeline_step_count_stat_removed(self):
+        """hero 统计只保留总耗时，不再显示流水线步骤数。"""
+        hero = self._hero_fn()
+        assert "流水线步骤" not in hero
+        assert "总耗时" in hero
+        assert "record-detail-hero__stats" in hero
+        # 无可展示统计时不输出空容器
+        assert "const statsHtml = totalChip" in hero
+
+    def test_empty_action_group_not_rendered(self):
+        """没有可执行操作时不输出空 actions 容器。"""
+        hero = self._hero_fn()
+        assert "const actionsHtml = actions.length" in hero
+        assert "record-detail-hero__actions" in hero
+
+
+class TestSkippedStepPresentation:
+    """跳过步骤：空心节点 + 跳过图标 + 虚线连接轨/卡片，弱化但保持可读。"""
+
+    def test_skipped_step_uses_icon_node_instead_of_index(self):
+        js = (_REPO_ROOT / "static/js/records-detail.js").read_text(encoding="utf-8")
+        fn = js[
+            js.index("function renderStepCard") : js.index("// bgm_search 子管线分组")
+        ]
+        assert "if (status === 'skipped')" in fn
+        assert "record-detail-step__index--skipped" in fn
+        assert "bi-skip-forward" in fn
+        # 非跳过步骤仍渲染序号
+        assert 'record-detail-step__index">${idx}' in fn
+
+    def test_skipped_step_visuals_are_neutral_and_dashed(self):
+        css = _css("records-detail.css")
+        index = _block(css, ".record-detail-step__index--skipped")
+        assert "border: 1px dashed" in index
+        assert "var(--app-text-muted)" in index
+        line = _block(css, ".record-detail-step--skipped .record-detail-step__line")
+        assert "repeating-linear-gradient" in line
+        card = _block(css, ".record-detail-step--skipped .record-detail-step__card")
+        assert "border-style: dashed" in card
+        assert "var(--app-gray-soft)" in card
+        badge = _block(css, ".record-detail-step__badge--skipped")
+        assert "1px dashed" in badge
+        dot = _block(css, ".record-detail-step__dot--skipped")
+        assert "transparent" in dot
+        assert "1px dashed" in dot
+        assert "var(--app-text-muted)" in _block(
+            css, ".record-detail-step--skipped .record-detail-step__name"
+        )
+
+    def test_non_skipped_states_and_motion_fallback_unchanged(self):
+        css = _css("records-detail.css")
+        assert "var(--app-green-soft)" in _block(
+            css, ".record-detail-step--hit .record-detail-step__index"
+        )
+        assert "var(--app-red-soft)" in _block(
+            css, ".record-detail-step--error .record-detail-step__index"
+        )
+        # 移动端不覆盖跳过节点尺寸/隐藏，保持桌面与移动端一致
+        mobile = _last_media_block(css, "(max-width: 575.98px)")
+        assert "record-detail-step__index" not in mobile
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".record-detail-step__index," in reduced
+        assert ".record-detail-step__line," in reduced
+
+
+class TestRecordDetailRawInfoRemoved:
+    """详情底部「原始信息与字段」整块移除，相关脚本与样式一并清理。"""
+
+    def test_raw_info_render_and_copy_logic_removed(self):
+        js = (_REPO_ROOT / "static/js/records-detail.js").read_text(encoding="utf-8")
+        for symbol in (
+            "renderRecordRawInfo",
+            "buildRecordRawFieldRows",
+            "sanitizeRecordRawValue",
+            "copyRecordRawInfo",
+            "record-detail-raw-info",
+            "record-detail-copy-btn",
+            "原始信息与字段",
+            "排查用 · 已脱敏",
+        ):
+            assert symbol not in js
+        # 流水线渲染不再拼接原始信息块
+        pipeline_fn = js[
+            js.index("function renderPipelineHtml") : js.index(
+                "// ========== 弹窗头部（保持轻量：身份事实 chips）"
+            )
+        ]
+        assert "rawInfoHtml" not in pipeline_fn
+
+    def test_raw_info_styles_removed_but_receive_payload_styles_kept(self):
+        css = _css("records-detail.css")
+        assert "record-detail-raw-info" not in css
+        assert "record-detail-copy-btn" not in css
+        # 步骤内的「驱动原始数据」沿用 raw-payload 样式，不属于移除范围
+        assert ".record-detail-raw-payload {" in css
+        assert ".record-detail-raw-payload-details > summary {" in css
 
 
 class TestRecordDetailHeaderLayout:
@@ -1264,7 +1575,7 @@ class TestSidebarNavSlider:
         css = _css("theme-base.css")
         root = _block(css, ":root")
         assert (
-            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 28%, "
+            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, "
             "var(--app-bg-sidebar-start));" in root
         )
         # 侧栏本身是纯色浅面（不是 transparent），否则 pill 没有承托的底色
@@ -1347,7 +1658,7 @@ class TestStaggerVariables:
         assert ".sidebar .nav.flex-column>.nav-item:nth-child(" not in css
         assert ".tl-item:nth-child(" not in css
         assert "var(--app-stagger-i, 0)" in css
-        assert "var(--app-stagger-step, 40ms)" in css
+        assert "min(var(--app-stagger-i, 0), 8) * 70ms" in css
 
     def test_sidebar_script_writes_stagger_index(self):
         js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
@@ -1484,7 +1795,7 @@ class TestPageCssScoping:
 
 
 class TestStatsCardCentering:
-    """统计卡任意宽高都居中：内容组居中 + 按卡片宽度（容器查询）分档缩放。"""
+    """统计卡任意宽高都铺满卡片：文字靠左、图标靠右，按卡片宽度（容器查询）分档缩放。"""
 
     def test_card_body_centers_content_and_fills_height(self):
         css = _css("components.css")
@@ -1496,14 +1807,21 @@ class TestStatsCardCentering:
         assert "min-width: 0" in body
         assert "padding: var(--stats-pad) !important" in body
 
-    def test_content_group_is_centered_and_shrinkable(self):
+    def test_content_group_fills_width_with_text_left_icon_right(self):
         css = _css("components.css")
         group = _block(css, ".stats-card > .card-body > .d-flex")
         assert "display: flex" in group
+        assert "flex-direction: row-reverse" in group
         assert "align-items: center" in group
-        assert "justify-content: center" in group
+        assert "justify-content: space-between" in group
+        assert "width: 100%" in group
         assert "min-width: 0" in group
         assert "gap: var(--stats-gap)" in group
+        text = _block(
+            css, ".stats-card > .card-body > .d-flex > :last-child:not(.stats-icon)"
+        )
+        assert "align-items: flex-start" in text
+        assert "text-align: left" in text
 
     def test_card_is_size_container_for_inline_queries(self):
         css = _css("components.css")
@@ -1519,6 +1837,8 @@ class TestStatsCardCentering:
         assert "height: var(--stats-icon-size)" in icon
         assert "font-size: var(--stats-icon-font)" in icon
         assert "flex: 0 0 auto" in icon
+        base_icon = _block(css, ".stats-icon,\n.stats-icon.bg-primary-soft")
+        assert "border: 1px solid rgba(var(--app-primary-rgb), 0.16)" in base_icon
         assert "font-size: var(--stats-value-font)" in _block(
             css, ".stats-card .stats-value"
         )
@@ -1561,3 +1881,501 @@ class TestStatsCardCentering:
         assert ".stats-card" in reduced
         assert ".stats-icon" in reduced
         assert "transform: none !important" in reduced
+
+
+class TestDashboardThemePolish:
+    """数据看板 / 侧栏主题一致性：标题命名、品牌蒙版、收件箱徽标、侧栏铺底。"""
+
+    def test_dashboard_named_data_board(self):
+        base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
+        dashboard = (_REPO_ROOT / "templates/dashboard.html").read_text(
+            encoding="utf-8"
+        )
+        assert "数据看板" in dashboard
+        assert "仪表板" not in dashboard
+        assert '<span class="nav-link__text">数据看板</span>' in base
+        assert "返回数据看板" in base
+        assert "仪表板" not in base
+
+    def test_base_brand_spans_use_theme_mask(self):
+        base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
+        for cls in (
+            "app-brand__mark",
+            "app-brand__wordmark",
+            "sidebar-brand__mark",
+            "sidebar-brand__wordmark",
+        ):
+            assert f'<span class="{cls}"' in base, cls
+        assert "/static/logo-wordmark.png" not in base
+        assert base.count("/static/apple-touch-icon.png") == 1
+        css = _css("theme-base.css")
+        masks = _block(
+            css,
+            ".app-brand__mark,\n.app-brand__wordmark,\n.sidebar-brand__mark,\n.sidebar-brand__wordmark",
+        )
+        assert "background-color: var(--app-primary-ink)" in masks
+        assert 'mask-image: url("../apple-touch-icon.png")' in css
+        assert 'mask-image: url("../logo-wordmark.png")' in css
+        assert '[data-theme="dark"] .sidebar .sidebar-brand__mark' not in css
+        assert '[data-theme="dark"] .app-brand__mark' not in css
+
+    def test_inbox_badge_follows_theme_primary(self):
+        html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
+        assert 'class="inbox-header-chip__badge badge rounded-pill d-none"' in html
+        assert (
+            'class="inbox-header-chip__badge badge rounded-pill bg-danger' not in html
+        )
+        block = _block(_css("dashboard.css"), ".inbox-header-chip__badge")
+        assert "background: var(--app-primary) !important" in block
+        assert "color: var(--app-on-primary) !important" in block
+
+    def test_time_capsule_icon_is_dedicated_layered_svg(self):
+        """时间胶囊使用专用分层图标（胶囊开合 + 星屑），管理卡片仍用九宫格 grid。"""
+        macro = (
+            _REPO_ROOT / "templates" / "_macros" / "animated_icons.html"
+        ).read_text(encoding="utf-8")
+        for token in (
+            '"time-capsule"',
+            "ico-capsule-top",
+            "ico-capsule-bottom",
+            "ico-capsule-seam",
+            "ico-capsule-spark",
+            '"grid-3x3-gap": "grid"',
+        ):
+            assert token in macro, token
+        heatmap = (
+            _REPO_ROOT / "templates" / "dashboard" / "cards" / "sync_heatmap.html"
+        ).read_text(encoding="utf-8")
+        assert 'card_header("time-capsule", "时间胶囊"' in heatmap
+        dashboard_html = (_REPO_ROOT / "templates" / "dashboard.html").read_text(
+            encoding="utf-8"
+        )
+        assert 'anim_icon("grid")' in dashboard_html
+        css = _css("theme-base.css")
+        assert (
+            ":is(.card, .stats-card):is(:hover, :focus-within) "
+            ".anim-icon--time-capsule .ico-capsule-top" in css
+        )
+        for keyframe in (
+            "@keyframes ico-capsule-open-top {",
+            "@keyframes ico-capsule-open-bottom {",
+            "@keyframes ico-capsule-seam {",
+            "@keyframes ico-capsule-spark {",
+        ):
+            assert keyframe in css, keyframe
+
+    def test_inbox_tabs_slide_left_right_with_direction(self):
+        """收件箱公告 ↔ 通知左右滑动：按 pane 先后决定方向，裁切溢出并降级减少动效。"""
+        html = (_REPO_ROOT / "templates" / "dashboard.html").read_text(encoding="utf-8")
+        for token in (
+            'id="inboxPanel"',
+            'id="inboxTabAnnouncements"',
+            'id="inboxTabNotifications"',
+            'id="inboxPaneAnnouncements"',
+            'id="inboxPaneNotifications"',
+            'class="tab-content inbox-panel__body"',
+            'class="tab-pane fade show active"',
+        ):
+            assert token in html, token
+        # 首屏默认公告 active 不挂任何动画临时类
+        assert "inbox-pane-leaving" not in html
+        assert "inbox-pane-entering" not in html
+
+        css = _css("dashboard.css")
+        body = _block(css, ".inbox-panel__body")
+        assert "position: relative" in body
+        assert "overflow-x: hidden" in body
+        assert "overflow-y: auto" in body
+        assert ".inbox-panel__body .tab-pane.fade {" in css
+        assert "transition: none" in _block(css, ".inbox-panel__body .tab-pane.fade")
+        for selector in (
+            ".inbox-panel__body .tab-pane.inbox-pane-leaving,\n"
+            ".inbox-panel__body .tab-pane.inbox-pane-entering",
+            ".inbox-panel__body.is-sliding-left .tab-pane.inbox-pane-leaving",
+            ".inbox-panel__body.is-sliding-left .tab-pane.inbox-pane-entering",
+            ".inbox-panel__body.is-sliding-right .tab-pane.inbox-pane-leaving",
+            ".inbox-panel__body.is-sliding-right .tab-pane.inbox-pane-entering",
+        ):
+            assert selector in css, selector
+        for keyframe in (
+            "@keyframes inbox-tab-out-left {",
+            "@keyframes inbox-tab-in-left {",
+            "@keyframes inbox-tab-out-right {",
+            "@keyframes inbox-tab-in-right {",
+        ):
+            assert keyframe in css, keyframe
+        out_left = css.split("@keyframes inbox-tab-out-left {", 1)[1].split("\n}", 1)[0]
+        assert "translate3d(-100%, 0, 0)" in out_left
+        in_left = css.split("@keyframes inbox-tab-in-left {", 1)[1].split("\n}", 1)[0]
+        assert "translate3d(100%, 0, 0)" in in_left
+        out_right = css.split("@keyframes inbox-tab-out-right {", 1)[1].split("\n}", 1)[
+            0
+        ]
+        assert "translate3d(100%, 0, 0)" in out_right
+        in_right = css.split("@keyframes inbox-tab-in-right {", 1)[1].split("\n}", 1)[0]
+        assert "translate3d(-100%, 0, 0)" in in_right
+
+        js = (_REPO_ROOT / "static/js/inbox.js").read_text(encoding="utf-8")
+        assert "function bindInboxTabSlide()" in js
+        assert "tab.addEventListener('show.bs.tab', onShowTab)" in js
+        assert "var direction = toIndex > fromIndex ? 'left' : 'right'" in js
+        assert "body.style.height = body.getBoundingClientRect().height + 'px'" in js
+        assert "body.classList.add(\n                'is-tab-switching'," in js
+        assert "prefers-reduced-motion: reduce" in js
+        assert "nextPane.addEventListener('animationend', done, { once: true })" in js
+        assert "bindInboxTabSlide();" in js
+
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".inbox-panel__body .tab-pane," in reduced
+        assert ".inbox-panel__body .tab-pane.inbox-pane-leaving," in reduced
+
+    def test_sidebar_surface_tinted_and_fills_shell_height(self):
+        css = _css("theme-base.css")
+        root = _block(css, ":root")
+        assert (
+            "--app-bg-sidebar-start: color-mix(in srgb, #ffffff 93%, "
+            "var(--app-primary));" in root
+        )
+        assert (
+            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, "
+            "var(--app-bg-sidebar-start));" in root
+        )
+        sidebar = _block(css, ".sidebar")
+        assert "background: var(--app-bg-sidebar-start)" in sidebar
+        full_height = _block(css, ".app-shell__layout>.sidebar")
+        assert "position: static" in full_height
+        assert "height: auto" in full_height
+        sticky = _block(css, ".sidebar>.position-sticky")
+        assert "position: sticky" in sticky
+        assert "min-height: calc(100dvh - 1.25rem - 2px)" in sticky
+        assert "margin-top: auto;" in _block(css, ".sidebar-user-block")
+        icon = _block(css, ".sidebar .nav-link i.anim-icon")
+        assert "width: 1.25rem" in icon
+        assert "color: var(--app-primary-icon)" in icon
+        assert "ico-accent" not in css
+        assert ".sidebar-nav .nav-link:hover i," not in css
+        assert "animation: nav-icon-dance" not in css
+
+    def test_sidebar_user_block_follows_theme(self):
+        css = _css("theme-base.css")
+        user = _block(css, ".sidebar-user-text")
+        assert "color: var(--app-text-dim)" in user
+        icon = _block(css, ".sidebar-user-block i.sidebar-user-text")
+        assert "color: var(--app-primary-icon)" in icon
+
+    def test_layered_hover_icon_motion_rules_exist(self):
+        """悬停图标改为多图层独立动画：每个 SVG 部件各有自己的关键帧与延迟。"""
+        macro = (
+            _REPO_ROOT / "templates" / "_macros" / "animated_icons.html"
+        ).read_text(encoding="utf-8")
+        ui_html = (_REPO_ROOT / "templates" / "_macros" / "ui.html").read_text(
+            encoding="utf-8"
+        )
+        for name in (
+            "home",
+            "gear",
+            "records",
+            "mappings",
+            "candidates",
+            "activity",
+            "bug",
+            "logs",
+            "archive",
+            "replay",
+            "trakt",
+            "bell",
+            "sliders",
+            "grid",
+            "refresh",
+            "collapse",
+            "sun",
+            "moon",
+            "film",
+            "calendar",
+            "funnel",
+            "trend",
+            "terminal",
+            "check-circle",
+            "warning",
+            "list",
+            "robot",
+            "gauge",
+            "upgrade",
+            "logout",
+            "time-capsule",
+        ):
+            assert f'"{name}"' in macro, name
+        assert "ico-part" in macro
+        assert "ico-accent" not in macro
+        # 共享 UI 宏自动走分层图标：卡片头与统计卡后续新增名称未映射时回退 Bootstrap 字体图标
+        assert '{% from "_macros/animated_icons.html" import anim_icon %}' in ui_html
+        assert "{{ anim_icon(icon, _icon_cls) }}" in ui_html
+        assert "{{ anim_icon(icon) }}" in ui_html
+        assert 'class="bi bi-{{ name }}' in macro
+        for alias in (
+            '"journal-text": "records"',
+            '"diagram-3": "mappings"',
+            '"list-check": "candidates"',
+            '"arrow-repeat": "refresh"',
+            '"database": "archive"',
+            '"calendar-week": "calendar"',
+            '"calendar-day": "calendar"',
+            '"graph-up": "trend"',
+            '"exclamation-triangle": "warning"',
+            '"list-ol": "list"',
+            '"speedometer2": "gauge"',
+        ):
+            assert alias in macro, alias
+
+        base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
+        for icon in (
+            "anim_icon('home'",
+            "anim_icon('gear'",
+            "anim_icon('collapse'",
+            "anim_icon('sun'",
+        ):
+            assert icon in base, icon
+        assert 'class="bi bi-house-door' not in base
+        assert 'class="bi bi-chevron-double-left' not in base
+        assert 'class="bi bi-box-arrow-right' not in base
+        assert 'class="bi bi-sun' not in base
+
+        dashboard_html = (_REPO_ROOT / "templates/dashboard.html").read_text(
+            encoding="utf-8"
+        )
+        for icon in (
+            'anim_icon("sliders")',
+            'anim_icon("grid")',
+            'anim_icon("bell")',
+            'anim_icon("refresh")',
+        ):
+            assert icon in dashboard_html, icon
+
+        theme = _css("theme-base.css")
+        for token in (
+            ".anim-icon .ico-part {",
+            ".anim-icon {",
+            "color: var(--app-primary-icon);",
+            "@keyframes ico-home-roof {",
+            "@keyframes ico-gear-turn {",
+            "@keyframes ico-fold-flap {",
+            "@keyframes ico-map-left {",
+            "@keyframes ico-check-draw {",
+            "@keyframes ico-pulse-draw {",
+            "@keyframes ico-bug-antenna {",
+            "@keyframes ico-log-scroll {",
+            "@keyframes ico-db-top {",
+            "@keyframes ico-hand-swing {",
+            "@keyframes ico-tv-antenna {",
+            "@keyframes chevron-slide {",
+            "@keyframes ico-cal-breathe {",
+            "@keyframes ico-cal-pin {",
+            "@keyframes ico-cal-dot-pop {",
+            "@keyframes ico-funnel-squeeze {",
+            "@keyframes ico-funnel-drop {",
+            "@keyframes ico-trend-head {",
+            "@keyframes ico-term-breathe {",
+            "@keyframes ico-term-prompt {",
+            "@keyframes ico-term-cursor {",
+            "@keyframes ico-check-circle-ring {",
+            "@keyframes ico-warn-tilt {",
+            "@keyframes ico-warn-bang {",
+            "@keyframes ico-warn-dot {",
+            "@keyframes ico-ol-dot-pulse {",
+            "@keyframes ico-ol-line-slide {",
+            "@keyframes ico-robot-bob {",
+            "@keyframes ico-robot-antenna {",
+            "@keyframes ico-robot-blink {",
+            "@keyframes ico-robot-mouth {",
+            "@keyframes ico-gauge-breathe {",
+            "@keyframes ico-gauge-ticks {",
+            "@keyframes ico-gauge-needle {",
+            "@keyframes ico-capsule-open-top {",
+            "@keyframes ico-capsule-open-bottom {",
+            "@keyframes ico-capsule-seam {",
+            "@keyframes ico-capsule-spark {",
+        ):
+            assert token in theme, token
+        for removed in (
+            "@keyframes nav-icon-dance {",
+            "@keyframes brand-mark-pop {",
+            "@keyframes sidebar-toggle-nudge {",
+            "@keyframes card-icon-tilt {",
+        ):
+            assert removed not in theme, removed
+
+        components = _css("components.css")
+        assert "@keyframes stats-tile-breathe {" in components
+        assert "@keyframes stats-glyph-float {" in components
+        assert "@keyframes btn-icon-pop {" not in components
+
+        dashboard = _css("dashboard.css")
+        for token in (
+            "@keyframes ico-bell-body {",
+            "@keyframes ico-bell-clapper {",
+            "@keyframes ico-bell-wave-left {",
+            "@keyframes ico-slider-knob {",
+            "@keyframes ico-grid-tile {",
+            "@keyframes ico-refresh-spin {",
+            "@keyframes ico-sun-rays {",
+            "@keyframes ico-moon-star {",
+            "@keyframes tl-dot-ripple {",
+            "@keyframes ico-film-strip-feed {",
+            "@keyframes ico-film-play-pop {",
+        ):
+            assert token in dashboard, token
+        for removed in (
+            "@keyframes inbox-bell-ring {",
+            "@keyframes tl-dot-pop {",
+            "@keyframes poster-icon-pop {",
+            "@keyframes ico-refresh-top {",
+            "@keyframes ico-refresh-bottom {",
+        ):
+            assert removed not in dashboard, removed
+
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".anim-icon .ico-part," in reduced
+        assert ".tl-dot::after," in reduced
+        assert ".stats-icon>i," in reduced
+        assert ".anim-icon .ico-part {\n        animation: none !important;" in reduced
+
+    def test_version_chip_status_icons_are_prerendered_svg(self):
+        """版本胶囊的 5 个状态图标预渲染为分层 SVG，JS 只切状态类，不再覆写 i 的 Bootstrap 类。"""
+        html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
+        for state in ("loading", "latest", "upgrade", "neutral", "error"):
+            assert f"ver-status-icon ver-status-icon--{state}" in html, state
+        for name in ("refresh", "check-circle", "upgrade", "robot", "warning"):
+            assert f'anim_icon("{name}")' in html, name
+        js = (_REPO_ROOT / "static/js/version-release.js").read_text(encoding="utf-8")
+        assert "iconByState" not in js
+        assert "i.className =" not in js
+        css = _css("version-banner.css")
+        block = _block(css, ".ver-status-icon")
+        assert "display: none" in block
+        assert (
+            ".app-version-banner__header-chip-icon--loading .ver-status-icon--loading,"
+            in css
+        )
+        assert ".app-version-banner__header-chip-icon .anim-icon {" in css
+
+    def test_sidebar_collapse_uses_panel_and_single_chevron(self):
+        """收起按钮用「侧栏面板 + 单枚箭头」图标，不再出现重复箭头；底框/分隔线/箭头分层动画。"""
+        macro = (
+            _REPO_ROOT / "templates" / "_macros" / "animated_icons.html"
+        ).read_text(encoding="utf-8")
+        assert 'class="ico-part ico-collapse-frame"' in macro
+        assert 'd="M9.4 4.4v15.2"' in macro
+        assert 'd="M15.8 9.2 13 12l2.8 2.8"' in macro
+        assert "ico-chevron--inner" not in macro
+        assert "ico-collapse-bar" not in macro
+        css = _css("theme-base.css")
+        toggle = _block(css, ".sidebar-brand__toggle-icon")
+        assert "width: 1.05rem" in toggle
+        assert "font-size: 0.92rem" in toggle
+        assert "@keyframes collapse-frame-pulse {" in css
+        assert "@keyframes collapse-divider-pulse {" in css
+        assert ".sidebar-brand__toggle:hover .ico-collapse-frame," in css
+        js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
+        assert "bi-chevron-double-left" not in js
+        assert "bi-chevron-double-right" not in js
+        assert 'html[data-sidebar="collapsed"] .sidebar-brand__toggle-icon {' in css
+        assert "rotate(180deg)" in _block(
+            css, 'html[data-sidebar="collapsed"] .sidebar-brand__toggle-icon'
+        )
+
+    def test_logout_icon_is_layered_svg_with_inherited_danger_color(self):
+        """登出图标改为分层 SVG：门框 / 箭杆 / 箭头各自动画，颜色继承 text-danger。"""
+        base = (_REPO_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        assert base.count("anim_icon('logout', 'me-2')") == 2
+        macro = (
+            _REPO_ROOT / "templates" / "_macros" / "animated_icons.html"
+        ).read_text(encoding="utf-8")
+        for token in (
+            '"box-arrow-right": "logout"',
+            "ico-logout-door",
+            "ico-logout-arrow",
+            "ico-logout-head",
+        ):
+            assert token in macro, token
+        css = _css("theme-base.css")
+        assert (
+            ".sidebar-user-block .nav-link.text-danger .anim-icon,\n"
+            ".dropdown-item .anim-icon--logout {\n"
+            "    color: inherit;\n}"
+        ) in css
+        for keyframe in (
+            "@keyframes ico-logout-door {",
+            "@keyframes ico-logout-arrow {",
+            "@keyframes ico-logout-head {",
+        ):
+            assert keyframe in css, keyframe
+
+    def test_stats_refresh_arrows_loop_together(self):
+        """统计卡刷新图标：上下两道弧线作为同一整体同步循环旋转。"""
+        css = _css("dashboard.css")
+        assert "animation: ico-refresh-spin 0.9s linear infinite;" in css
+        assert ":is(.ico-arrow--top, .ico-arrow--bottom)" in css
+        assert "ico-refresh-spin-cw" not in css
+        assert "ico-refresh-spin-ccw" not in css
+        spin = css.split("@keyframes ico-refresh-spin {", 1)[1].split("\n}", 1)[0]
+        assert "rotate(360deg)" in spin
+        components = _css("components.css")
+        assert ".stats-icon>i:not(.anim-icon)" in components
+        assert "stats-glyph-float" in components
+
+    def test_timeline_coordinates_with_theme(self):
+        css = _css("dashboard.css")
+        track = _block(css, ".tl-track::before")
+        assert "rgba(var(--app-primary-rgb), 0.28)" in track
+        hover = _block(css, ".tl-item:hover")
+        assert "border-color: rgba(var(--app-primary-rgb), 0.18)" in hover
+        dot = _block(css, ".tl-dot")
+        assert "--tl-dot-color: var(--app-primary);" in dot
+        assert "background-color: var(--tl-dot-color)" in dot
+        success = _block(css, ".tl-dot--success")
+        assert "--tl-dot-color: var(--app-green)" in success
+        assert "#22c55e" not in css
+        ripple = _block(css, ".tl-dot::after")
+        assert "border: 1px solid var(--tl-dot-color)" in ripple
+        assert "inset: -2px" in ripple
+        placeholder = _block(css, ".timeline-poster--placeholder")
+        assert "color: var(--app-primary-icon)" in placeholder
+        sheet = _block(
+            css, ".tl-item:hover .timeline-poster--placeholder .ico-film-strip"
+        )
+        assert "animation: ico-film-strip-feed" in sheet
+        source = _block(css, ".tl-source--custom,\n.tl-source--test")
+        assert "rgba(var(--app-primary-rgb), 0.08)" in source
+        error = _block(css, ".tl-msg--error")
+        assert "rgba(var(--app-red-rgb), 0.1)" in error
+
+    def test_timeline_success_check_on_left_rail_and_quiet_note(self):
+        """记录成功态：留在时间线轨道上、与封面中点对齐的主题色圆圈对勾；说明文案不重复图标。"""
+        css = _css("dashboard.css")
+        wrap = _block(css, ".tl-item--clickable .tl-dot-wrap")
+        assert "top: calc(0.6rem + 38px)" in wrap
+        assert "translateY(-50%)" in wrap
+        assert "right:" not in wrap
+        check = _block(css, ".tl-item--clickable .tl-dot--success")
+        assert "--tl-dot-color: var(--app-primary-icon)" in check
+        assert "border: 1.5px solid var(--tl-dot-color)" in check
+        assert "border-radius: 50%" in check
+        assert "background-color: var(--app-bg-card)" in check
+        assert "box-shadow: none" in check
+        glyph = _block(css, ".tl-item--clickable .tl-dot--success::before")
+        assert "-webkit-mask: url(" in glyph
+        assert "mask: url(" in glyph
+        hover = _block(css, ".tl-item--clickable:hover .tl-dot--success")
+        assert "--tl-dot-color: var(--app-primary-ink)" in hover
+        msg = _block(css, ".tl-msg--success")
+        assert "color: var(--app-text-dim)" in msg
+        assert "background: transparent" in msg
+        assert "padding: 0" in msg
+        js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "return 'bi-check-circle-fill'" not in js
+        assert '<i class="bi bi-check-circle-fill me-1"></i>' not in js
+        assert "if (!iconClass) {" in js

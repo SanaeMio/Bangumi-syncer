@@ -73,6 +73,24 @@
     color: inherit;
 }
 
+.app-version-banner__header-chip-icon .anim-icon {
+    color: inherit;
+}
+
+.ver-status-icon {
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.app-version-banner__header-chip-icon--loading .ver-status-icon--loading,
+.app-version-banner__header-chip-icon--latest .ver-status-icon--latest,
+.app-version-banner__header-chip-icon--upgrade .ver-status-icon--upgrade,
+.app-version-banner__header-chip-icon--neutral .ver-status-icon--neutral,
+.app-version-banner__header-chip-icon--error .ver-status-icon--error {
+    display: inline-flex;
+}
+
 /* 获取中 */
 .app-version-banner__header-chip-icon--loading {
     background: #868e96;

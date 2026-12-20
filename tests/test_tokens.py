@@ -206,7 +206,7 @@ class TestWcagContrast:
         """侧栏选中态是浅 pill + 深字：选中文字对 pill 底、侧栏普通文字对侧栏底均 ≥ 4.5:1。
 
         7 套主题 × 明暗共 14 组。pill 底色 = `--app-nav-active-bg`
-        （color-mix(in srgb, var(--app-primary) 28%, var(--app-bg-sidebar-start))），
+        （color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start))），
         侧栏底 = `--app-bg-sidebar-start`；两者由 tools/wcag_contrast.py 解成 hex 后算对比度。
         后续改 pill 比例或侧栏底色时，这两条会先红。
         """

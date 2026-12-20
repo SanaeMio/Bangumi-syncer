@@ -62,6 +62,34 @@
     src: url("../fonts/maple-mono/MapleMono-SemiBold.woff2") format("woff2");
 }
 
+/* ========== 分层动画图标（templates/_macros/animated_icons.html） ==========
+   整枚图标统一使用主题图标色（单色），每个 SVG 拆成多个 .ico-part 独立图层；
+   悬停时按图层各自播放局部动画（升降 / 滑动 / 旋转 / 描线），互不牵动整个图标。 */
+.anim-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1em;
+    height: 1em;
+    color: var(--app-primary-icon);
+    font-style: normal;
+    line-height: 1;
+    vertical-align: -0.125em;
+}
+
+.anim-icon>svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.anim-icon .ico-part {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
 :root {
     color-scheme: light;
 
@@ -124,7 +152,7 @@
     /* 浅色模式：三层表面 + 白色卡片（T3 风）
        - 画布 --app-bg：比卡片略深一点，只带一丝主题色温
        - 卡片 --app-bg-card：纯白
-       - 侧栏 --app-bg-sidebar-*：中性浅灰垫底再混 5% 主题色，比画布深一档（纯色，不是透明）
+       - 侧栏 --app-bg-sidebar-*：近白浅面混 7% 主题色，比画布深一档且不再发灰
        画布白度卡在 97%：再低一档（如 93%）sakuragi/hatsune/tianyi 的 --app-primary-ink
        对画布就跌破 4.5:1，而那批主色语义值不能动（tools/wcag_contrast.py 逐套校验）。
        视觉层次靠纯白卡片 + 深一档的侧栏 + 1px 淡描边拉起，不靠把画布压黑。 */
@@ -132,9 +160,9 @@
     --app-bg-card: #ffffff;
     --app-bg-shell: color-mix(in srgb, #ffffff 97%, var(--app-primary));
     --app-bg-card-rgb: 255, 255, 255;
-    --app-bg-sidebar-start: color-mix(in srgb, #f0f3f1 95%, var(--app-primary));
-    --app-bg-sidebar-mid: color-mix(in srgb, #f0f3f1 95%, var(--app-primary));
-    --app-bg-sidebar-end: color-mix(in srgb, #f0f3f1 95%, var(--app-primary));
+    --app-bg-sidebar-start: color-mix(in srgb, #ffffff 93%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #ffffff 93%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #ffffff 93%, var(--app-primary));
     --app-bg-sidebar-surface: transparent;
     --app-bg-card-header: color-mix(in srgb, #ffffff 96%, var(--app-primary-soft));
     --app-bg-hover: rgba(var(--app-primary-rgb), 0.06);
@@ -151,8 +179,8 @@
     --app-border-strong: rgba(34, 38, 36, 0.18);
     --app-divider: rgba(34, 38, 36, 0.08);
     --app-surface-hover: rgba(34, 38, 36, 0.04);
-    /* 侧栏选中 pill：实色浅主题色（无渐变无投影），文字用 --app-text（对 pill 7 套均 ≥4.5:1） */
-    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 28%, var(--app-bg-sidebar-start));
+    /* 侧栏选中 pill：实色浅主题色（24% 主题混入侧栏浅面），比 28% 更轻柔通透 */
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start));
 
     /* 语义色彩（柔和，与主题按钮风格一致） */
     --app-green: #52a67d;
@@ -385,9 +413,9 @@
     --app-bg-card: #23252e;
     --app-bg-shell: #191a22;
     --app-bg-card-rgb: 35, 37, 46;
-    --app-bg-sidebar-start: #1d1f27;
-    --app-bg-sidebar-mid: #1d1f27;
-    --app-bg-sidebar-end: #1d1f27;
+    --app-bg-sidebar-start: color-mix(in srgb, #101217 94%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #101217 94%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #101217 94%, var(--app-primary));
     --app-bg-card-header: #2c2e38;
     --app-bg-hover: rgba(255, 255, 255, 0.07);
     --app-bg-input: rgba(255, 255, 255, 0.07);
@@ -401,7 +429,7 @@
     --app-divider: rgba(255, 255, 255, 0.07);
     --app-surface-hover: rgba(255, 255, 255, 0.06);
     /* 暗色选中 pill：同样是在侧栏浅面上叠一层主题色，不是主色实底 */
-    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 28%, var(--app-bg-sidebar-start));
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start));
     --app-bg-sidebar-surface: transparent;
     --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.18);
     --app-shadow-card-hover: 0 2px 8px rgba(0, 0, 0, 0.24);
@@ -682,38 +710,49 @@
     filter: invert(1);
 }
 
-/* 移动端顶部导航栏也用横版组合：方形图标 + logo 里的字标 */
+/* 顶部导航与侧栏品牌：与登录页一致，用 alpha 蒙版 + 主题色重着色，切换主题色同步联动 */
 .app-brand {
     gap: 0.45rem;
 }
 
-/* 用 .app-brand 前缀压过 pages.css 里 .navbar-brand img 的固定高度 */
-.app-brand .app-brand__mark {
-    height: var(--app-brand-logo-height);
+.app-brand__mark,
+.app-brand__wordmark,
+.sidebar-brand__mark,
+.sidebar-brand__wordmark {
+    display: block;
+    flex: 0 0 auto;
+    background-color: var(--app-primary-ink);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    transition: background-color 0.24s var(--app-ease-smooth);
+}
+
+.app-brand__mark,
+.sidebar-brand__mark {
+    aspect-ratio: 1;
+    -webkit-mask-image: url("../apple-touch-icon.png");
+    mask-image: url("../apple-touch-icon.png");
+}
+
+.app-brand__wordmark,
+.sidebar-brand__wordmark {
     width: auto;
-    object-fit: contain;
+    aspect-ratio: 400 / 49;
+    -webkit-mask-image: url("../logo-wordmark.png");
+    mask-image: url("../logo-wordmark.png");
+}
+
+.app-brand .app-brand__mark {
+    width: var(--app-brand-logo-height);
+    height: var(--app-brand-logo-height);
 }
 
 .app-brand .app-brand__wordmark {
     height: 13px;
-    width: auto;
-}
-
-html[data-theme="dark"] .app-brand__mark {
-    filter: brightness(1.75);
-}
-
-html[data-theme="dark"] .app-brand__wordmark {
-    filter: brightness(1.4);
-}
-
-/* 深色主题下图标里的深蓝几乎融进背景，整体提亮才看得出完整六边形 */
-html[data-theme="dark"] .sidebar .sidebar-brand__mark {
-    filter: brightness(1.75);
-}
-
-html[data-theme="dark"] .sidebar .sidebar-brand__wordmark {
-    filter: brightness(1.4);
 }
 
 /* 站内跳转只让右侧内容重新入场：侧栏保持静止，不再重播淡入与错峰上浮 */
@@ -749,19 +788,16 @@ html[data-nav="quiet"] .sidebar-brand__wordmark {
 }
 
 .sidebar-brand__mark {
-    flex: 0 0 auto;
     width: 34px;
     height: 34px;
-    object-fit: contain;
     animation: app-fade-in 0.5s ease 0.05s backwards;
+    transition: background-color 0.24s var(--app-ease-smooth);
 }
 
-/* 站名直接用 logo 里那段横版字标，字体和颜色与整张 logo 保持一致 */
 .sidebar-brand__wordmark {
-    display: block;
-    width: auto;
     height: 15px;
-    transition: opacity 0.18s var(--app-ease-smooth), transform 0.24s var(--app-ease-smooth);
+    transition: opacity 0.18s var(--app-ease-smooth), transform 0.24s var(--app-ease-smooth),
+        background-color 0.24s var(--app-ease-smooth);
 }
 
 /* 折叠按钮：浮在品牌行右端、压着侧栏分隔线。展开时也常驻可见可点，
@@ -806,6 +842,104 @@ html[data-nav="quiet"] .sidebar-brand__wordmark {
 
 .sidebar-brand__toggle:active {
     background-color: var(--app-surface-hover);
+}
+
+.sidebar-brand__toggle-icon {
+    display: inline-flex;
+    width: 1.05rem;
+    height: 1.05rem;
+    font-size: 0.92rem;
+    color: inherit;
+    transition: transform 0.28s var(--app-ease-smooth);
+}
+
+/* 折叠态整枚面板图标旋转 180°：分隔线到右侧、箭头指向右（展开方向） */
+html[data-sidebar="collapsed"] .sidebar-brand__toggle-icon {
+    transform: rotate(180deg);
+}
+
+.sidebar-brand__toggle-icon .ico-chevron--outer {
+    --chevron-shift: -1.6px;
+}
+
+.sidebar-brand__toggle-icon .ico-collapse-frame,
+.sidebar-brand__toggle-icon .ico-collapse-divider {
+    transform-origin: 50% 50%;
+}
+
+.sidebar-brand__toggle:hover .ico-chevron--outer,
+.sidebar-brand__toggle:focus-visible .ico-chevron--outer {
+    animation: chevron-slide 0.54s var(--app-ease-smooth) 25ms;
+}
+
+.sidebar-brand__toggle:hover .ico-collapse-frame,
+.sidebar-brand__toggle:focus-visible .ico-collapse-frame {
+    animation: collapse-frame-pulse 0.54s var(--app-ease-smooth);
+}
+
+.sidebar-brand__toggle:hover .ico-collapse-divider,
+.sidebar-brand__toggle:focus-visible .ico-collapse-divider {
+    animation: collapse-divider-pulse 0.54s var(--app-ease-smooth) 45ms;
+}
+
+@keyframes collapse-frame-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.045);
+    }
+
+    68% {
+        transform: scale(0.985);
+    }
+
+    86% {
+        transform: scale(1.012);
+    }
+}
+
+@keyframes collapse-divider-pulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+
+    40% {
+        opacity: 0.55;
+        transform: scaleY(0.88);
+    }
+
+    72% {
+        opacity: 0.9;
+        transform: scaleY(1.02);
+    }
+}
+
+@keyframes chevron-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    28% {
+        transform: translateX(var(--chevron-shift, -3px));
+    }
+
+    52% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.22));
+    }
+
+    72% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.78));
+    }
+
+    88% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.12));
+    }
 }
 
 html {
@@ -879,7 +1013,7 @@ html.is-color-fading .modal-content {
 }
 
 .sidebar .nav-link {
-    color: var(--app-text-muted);
+    color: var(--app-text-dim);
     font-weight: 500;
     padding: 0.75rem 1rem;
     /* 不做颜色/位移动画：切页后文字立刻是最终色，hover 只给一点背景反馈 */
@@ -992,6 +1126,1512 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     text-align: center;
 }
 
+.sidebar .nav-link i.anim-icon {
+    display: inline-flex;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--app-primary-icon);
+}
+
+.sidebar .nav-link.active i.anim-icon {
+    color: var(--app-primary-ink) !important;
+}
+
+.app-mobile-navbar .nav-link i.anim-icon {
+    color: var(--app-primary-icon);
+}
+
+/* 各图标的分层悬停动画：只驱动对应 SVG 图层，其余部件保持不动 */
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-roof {
+    animation: ico-home-roof 0.66s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-chimney {
+    animation: ico-home-chimney 0.66s var(--app-ease-smooth) 45ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-door {
+    animation: ico-home-door 0.6s var(--app-ease-smooth) 70ms;
+}
+
+.anim-icon .ico-door,
+.anim-icon .ico-chimney {
+    transform-origin: 50% 100%;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--gear .ico-gear {
+    animation: ico-gear-turn 0.84s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--gear .ico-gear-core {
+    animation: ico-gear-core 0.68s var(--app-ease-smooth) 80ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--records .ico-fold {
+    animation: ico-fold-flap 0.64s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--records .ico-line {
+    animation: ico-line-slide 0.58s var(--app-ease-smooth) var(--line-delay, 0ms);
+}
+
+.anim-icon--records .ico-fold {
+    transform-origin: 0 0;
+}
+
+.anim-icon--records .ico-line--1 {
+    --line-shift: 2px;
+    --line-delay: 0ms;
+}
+
+.anim-icon--records .ico-line--2 {
+    --line-shift: 1.2px;
+    --line-delay: 55ms;
+}
+
+.anim-icon--records .ico-line--3 {
+    --line-shift: 2.4px;
+    --line-delay: 110ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-links {
+    animation: ico-links-glow 0.64s ease;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--top {
+    animation: ico-map-top 0.68s var(--app-ease-smooth) 30ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--left {
+    animation: ico-map-left 0.68s var(--app-ease-smooth) 70ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--right {
+    animation: ico-map-right 0.68s var(--app-ease-smooth) 70ms;
+}
+
+.anim-icon--candidates .ico-list-line {
+    --list-shift: 1.6px;
+    --list-delay: 0ms;
+}
+
+.anim-icon--candidates .ico-list-line--2 {
+    --list-shift: 1.1px;
+    --list-delay: 50ms;
+}
+
+.anim-icon--candidates .ico-list-line--3 {
+    --list-shift: 0.6px;
+    --list-delay: 100ms;
+}
+
+.ico-check-mark {
+    stroke-dasharray: 1;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-list-line {
+    animation: ico-list-shift 0.56s var(--app-ease-smooth) var(--list-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-check-ring {
+    animation: ico-check-ring 0.64s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-check-mark {
+    animation: ico-check-draw 0.6s ease 90ms both;
+}
+
+.anim-icon--activity .ico-side--l {
+    --side-shift: -1.6px;
+}
+
+.anim-icon--activity .ico-side--r {
+    --side-shift: 1.6px;
+}
+
+.ico-pulse {
+    stroke-dasharray: 1;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--activity .ico-side {
+    animation: ico-pulse-side 0.62s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--activity .ico-pulse {
+    animation: ico-pulse-draw 0.68s ease 40ms both;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-bug-body {
+    animation: ico-bug-bob 0.64s ease;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-antenna {
+    animation: ico-bug-antenna 0.62s var(--app-ease-smooth) var(--ant-delay, 0ms);
+}
+
+.anim-icon--bug .ico-antenna--l {
+    --ant-rot: -16deg;
+    --ant-delay: 0ms;
+    transform-origin: 50% 100%;
+}
+
+.anim-icon--bug .ico-antenna--r {
+    --ant-rot: 16deg;
+    --ant-delay: 55ms;
+    transform-origin: 50% 100%;
+}
+
+.anim-icon--bug .ico-leg--l1 {
+    --leg-x: -1.4px;
+    --leg-y: -0.5px;
+    --leg-delay: 20ms;
+}
+
+.anim-icon--bug .ico-leg--l2 {
+    --leg-x: -1.2px;
+    --leg-y: 0px;
+    --leg-delay: 50ms;
+}
+
+.anim-icon--bug .ico-leg--r1 {
+    --leg-x: 1.4px;
+    --leg-y: -0.5px;
+    --leg-delay: 35ms;
+}
+
+.anim-icon--bug .ico-leg--r2 {
+    --leg-x: 1.2px;
+    --leg-y: 0px;
+    --leg-delay: 65ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-leg {
+    animation: ico-bug-leg 0.6s var(--app-ease-smooth) var(--leg-delay, 0ms);
+}
+
+.anim-icon--logs .ico-log-line--1 {
+    --log-shift: -1.8px;
+    --log-delay: 0ms;
+}
+
+.anim-icon--logs .ico-log-line--2 {
+    --log-shift: -1.2px;
+    --log-delay: 55ms;
+}
+
+.anim-icon--logs .ico-log-line--3 {
+    --log-shift: -2px;
+    --log-delay: 110ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--logs .ico-log-line {
+    animation: ico-log-scroll 0.58s ease var(--log-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--logs .ico-log-dot {
+    animation: ico-log-blink 0.62s ease 60ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-top {
+    animation: ico-db-top 0.7s cubic-bezier(0.22, 1, 0.36, 1) 20ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-mid {
+    animation: ico-db-mid 0.7s var(--app-ease-smooth) 55ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-bottom {
+    animation: ico-db-bottom 0.7s cubic-bezier(0.22, 1, 0.36, 1) 20ms;
+}
+
+.anim-icon--replay .ico-hand,
+.anim-icon--replay .ico-clock-ring {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+}
+
+.anim-icon--replay .ico-hand--minute {
+    --hand-swing: 110deg;
+    --hand-delay: 0ms;
+}
+
+.anim-icon--replay .ico-hand--hour {
+    --hand-swing: 38deg;
+    --hand-delay: 45ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-clock-ring {
+    animation: ico-clock-ring 0.66s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-hand {
+    animation: ico-hand-swing 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--hand-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-clock-pin {
+    animation: ico-clock-pin 0.62s var(--app-ease-smooth) 60ms;
+}
+
+.anim-icon--trakt .ico-antenna--l {
+    --ant-rot: -14deg;
+    --ant-delay: 0ms;
+    transform-origin: 100% 100%;
+}
+
+.anim-icon--trakt .ico-antenna--r {
+    --ant-rot: 14deg;
+    --ant-delay: 45ms;
+    transform-origin: 0 100%;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--trakt .ico-antenna {
+    animation: ico-tv-antenna 0.62s var(--app-ease-smooth) var(--ant-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--trakt .ico-play {
+    animation: ico-tv-play 0.62s var(--app-ease-smooth) 60ms;
+}
+
+@keyframes ico-home-roof {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    32% {
+        transform: translateY(-1.7px);
+    }
+
+    58% {
+        transform: translateY(-0.4px);
+    }
+
+    78% {
+        transform: translateY(-1.1px);
+    }
+}
+
+@keyframes ico-home-chimney {
+    0%,
+    100% {
+        transform: rotate(0deg) translateY(0);
+    }
+
+    36% {
+        transform: rotate(12deg) translateY(-0.6px);
+    }
+
+    66% {
+        transform: rotate(-8deg);
+    }
+
+    86% {
+        transform: rotate(4deg);
+    }
+}
+
+@keyframes ico-home-door {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(0.9, 0.94) translateY(0.8px);
+    }
+
+    72% {
+        transform: scale(1.05);
+    }
+}
+
+@keyframes ico-gear-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes ico-gear-core {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.34);
+    }
+
+    66% {
+        transform: scale(0.88);
+    }
+
+    84% {
+        transform: scale(1.1);
+    }
+}
+
+@keyframes ico-fold-flap {
+    0%,
+    100% {
+        transform: rotate(0deg) translate(0, 0);
+    }
+
+    35% {
+        transform: rotate(-16deg) translate(-0.4px, 0.4px);
+    }
+
+    65% {
+        transform: rotate(7deg);
+    }
+
+    85% {
+        transform: rotate(-3deg);
+    }
+}
+
+@keyframes ico-line-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    34% {
+        transform: translateX(var(--line-shift, 2px));
+        opacity: 0.45;
+    }
+
+    68% {
+        transform: translateX(calc(var(--line-shift, 2px) * 0.25));
+        opacity: 1;
+    }
+}
+
+@keyframes ico-links-glow {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    40% {
+        opacity: 0.45;
+    }
+
+    72% {
+        opacity: 0.85;
+    }
+}
+
+@keyframes ico-map-top {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    34% {
+        transform: translateY(-1.7px);
+    }
+
+    62% {
+        transform: translateY(0.4px);
+    }
+
+    82% {
+        transform: translateY(-0.6px);
+    }
+}
+
+@keyframes ico-map-left {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(-1.6px, 0.7px);
+    }
+
+    64% {
+        transform: translate(0.4px, -0.2px);
+    }
+
+    84% {
+        transform: translate(-0.6px, 0.3px);
+    }
+}
+
+@keyframes ico-map-right {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(1.6px, 0.7px);
+    }
+
+    64% {
+        transform: translate(-0.4px, -0.2px);
+    }
+
+    84% {
+        transform: translate(0.6px, 0.3px);
+    }
+}
+
+@keyframes ico-list-shift {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    38% {
+        transform: translateX(var(--list-shift, 1.4px));
+        opacity: 0.5;
+    }
+
+    70% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-check-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    36% {
+        transform: scale(1.2);
+    }
+
+    64% {
+        transform: scale(0.9);
+    }
+
+    84% {
+        transform: scale(1.08);
+    }
+}
+
+@keyframes ico-check-draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0;
+    }
+
+    22% {
+        opacity: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@keyframes ico-pulse-side {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    38% {
+        transform: translateX(var(--side-shift, 1.5px));
+        opacity: 0.5;
+    }
+
+    72% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-pulse-draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0;
+    }
+
+    18% {
+        opacity: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@keyframes ico-bug-bob {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    34% {
+        transform: translateY(-0.7px);
+    }
+
+    64% {
+        transform: translateY(0.3px);
+    }
+
+    82% {
+        transform: translateY(-0.3px);
+    }
+}
+
+@keyframes ico-bug-antenna {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    28% {
+        transform: rotate(var(--ant-rot, 14deg));
+    }
+
+    54% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * -0.55));
+    }
+
+    78% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * 0.28));
+    }
+}
+
+@keyframes ico-bug-leg {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(var(--leg-x, 1px), var(--leg-y, 0));
+    }
+
+    66% {
+        transform: translate(calc(var(--leg-x, 1px) * 0.25), 0);
+    }
+
+    84% {
+        transform: translate(calc(var(--leg-x, 1px) * 0.7), var(--leg-y, 0));
+    }
+}
+
+@keyframes ico-log-scroll {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    32% {
+        transform: translateX(var(--log-shift, -1.6px));
+        opacity: 0.35;
+    }
+
+    64% {
+        transform: translateX(0);
+        opacity: 0.9;
+    }
+}
+
+@keyframes ico-log-blink {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    40% {
+        transform: scale(1.45);
+        opacity: 0.55;
+    }
+
+    70% {
+        transform: scale(0.9);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-db-top {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    36% {
+        transform: translateY(-1.9px) scale(1.04);
+    }
+
+    64% {
+        transform: translateY(-0.5px) scale(1);
+    }
+
+    84% {
+        transform: translateY(-1.2px) scale(1.02);
+    }
+}
+
+@keyframes ico-db-mid {
+    0%,
+    100% {
+        transform: scaleX(1);
+    }
+
+    42% {
+        transform: scaleX(1.06);
+    }
+
+    72% {
+        transform: scaleX(0.98);
+    }
+}
+
+@keyframes ico-db-bottom {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    36% {
+        transform: translateY(1.7px);
+    }
+
+    64% {
+        transform: translateY(0.4px);
+    }
+
+    84% {
+        transform: translateY(1px);
+    }
+}
+
+@keyframes ico-clock-ring {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    40% {
+        transform: rotate(16deg);
+    }
+
+    70% {
+        transform: rotate(-6deg);
+    }
+}
+
+@keyframes ico-hand-swing {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(var(--hand-swing, 90deg));
+    }
+
+    58% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * 0.86));
+    }
+
+    78% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * -0.12));
+    }
+
+    92% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * 0.04));
+    }
+}
+
+@keyframes ico-clock-pin {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.38);
+    }
+
+    72% {
+        transform: scale(0.9);
+    }
+}
+
+@keyframes ico-tv-antenna {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    30% {
+        transform: rotate(var(--ant-rot, 14deg));
+    }
+
+    56% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * -0.55));
+    }
+
+    80% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * 0.25));
+    }
+}
+
+@keyframes ico-tv-play {
+    0%,
+    100% {
+        transform: translateX(0) scale(1);
+    }
+
+    38% {
+        transform: translateX(1px) scale(1.14);
+    }
+
+    66% {
+        transform: translateX(0.2px) scale(0.96);
+    }
+}
+
+/* 登出图标跟随链接语义红，门框 / 箭杆 / 箭头三层分别动画 */
+.sidebar-user-block .nav-link.text-danger .anim-icon,
+.dropdown-item .anim-icon--logout {
+    color: inherit;
+}
+
+.anim-icon--logout .ico-logout-door {
+    transform-origin: 50% 50%;
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-door,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-door,
+.dropdown-item:hover .anim-icon--logout .ico-logout-door {
+    animation: ico-logout-door 0.6s var(--app-ease-smooth);
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-arrow,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-arrow,
+.dropdown-item:hover .anim-icon--logout .ico-logout-arrow {
+    animation: ico-logout-arrow 0.62s var(--app-ease-smooth) 20ms;
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-head,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-head,
+.dropdown-item:hover .anim-icon--logout .ico-logout-head {
+    animation: ico-logout-head 0.62s var(--app-ease-smooth) 45ms;
+}
+
+@keyframes ico-logout-door {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(0.965, 1.02);
+    }
+
+    68% {
+        transform: scale(1.025, 0.99);
+    }
+}
+
+@keyframes ico-logout-arrow {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    34% {
+        transform: translateX(1.4px);
+    }
+
+    62% {
+        transform: translateX(0.4px);
+    }
+
+    82% {
+        transform: translateX(0.9px);
+    }
+}
+
+@keyframes ico-logout-head {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    34% {
+        transform: translateX(2.1px);
+    }
+
+    64% {
+        transform: translateX(0.6px);
+    }
+
+    84% {
+        transform: translateX(1.3px);
+    }
+}
+
+/* 时间胶囊：胶囊上下两半沿轴线轻轻开合、接缝淡出，星屑错峰弹亮 */
+.anim-icon--time-capsule .ico-capsule-spark {
+    opacity: 0.55;
+}
+
+.anim-icon--time-capsule .ico-capsule-spark--a {
+    --spark-delay: 40ms;
+}
+
+.anim-icon--time-capsule .ico-capsule-spark--b {
+    --spark-delay: 110ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-top {
+    animation: ico-capsule-open-top 0.72s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-bottom {
+    animation: ico-capsule-open-bottom 0.72s var(--app-ease-smooth) 30ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-seam {
+    animation: ico-capsule-seam 0.68s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-spark {
+    animation: ico-capsule-spark 0.72s var(--app-ease-smooth) var(--spark-delay, 0ms);
+}
+
+@keyframes ico-capsule-open-top {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    38% {
+        transform: translateY(-1.5px);
+    }
+
+    68% {
+        transform: translateY(0.35px);
+    }
+
+    84% {
+        transform: translateY(-0.45px);
+    }
+}
+
+@keyframes ico-capsule-open-bottom {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    40% {
+        transform: translateY(0.9px);
+    }
+
+    70% {
+        transform: translateY(-0.25px);
+    }
+
+    86% {
+        transform: translateY(0.2px);
+    }
+}
+
+@keyframes ico-capsule-seam {
+    0%,
+    100% {
+        opacity: 0.9;
+        transform: scaleX(1);
+    }
+
+    36% {
+        opacity: 0.2;
+        transform: scaleX(0.55);
+    }
+
+    72% {
+        opacity: 0.8;
+        transform: scaleX(0.95);
+    }
+}
+
+@keyframes ico-capsule-spark {
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: scale(0.72) rotate(0deg);
+    }
+
+    42% {
+        opacity: 1;
+        transform: scale(1.18) rotate(45deg);
+    }
+
+    72% {
+        opacity: 0.85;
+        transform: scale(0.94) rotate(80deg);
+    }
+}
+
+/* ========== 卡片头 / 统计卡新增分层图标动画 ========== */
+.anim-icon--calendar .ico-cal-ring--l {
+    --ring-delay: 0ms;
+}
+
+.anim-icon--calendar .ico-cal-ring--r {
+    --ring-delay: 60ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--1 {
+    --dot-delay: 0ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--2 {
+    --dot-delay: 45ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--3 {
+    --dot-delay: 90ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--4 {
+    --dot-delay: 130ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--5 {
+    --dot-delay: 170ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-body {
+    animation: ico-cal-breathe 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-ring {
+    animation: ico-cal-pin 0.58s var(--app-ease-smooth) var(--ring-delay, 0ms);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-dot {
+    animation: ico-cal-dot-pop 0.62s var(--app-ease-smooth) var(--dot-delay, 0ms);
+}
+
+@keyframes ico-cal-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.035);
+    }
+
+    72% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-cal-pin {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    32% {
+        transform: translateY(-1.5px);
+    }
+
+    58% {
+        transform: translateY(0.4px);
+    }
+
+    82% {
+        transform: translateY(-0.7px);
+    }
+}
+
+@keyframes ico-cal-dot-pop {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    34% {
+        transform: scale(1.45);
+        opacity: 1;
+    }
+
+    64% {
+        transform: scale(0.82);
+        opacity: 0.55;
+    }
+
+    84% {
+        transform: scale(1.12);
+        opacity: 1;
+    }
+}
+
+.anim-icon--funnel .ico-funnel-body {
+    transform-origin: 50% 0%;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--funnel .ico-funnel-body {
+    animation: ico-funnel-squeeze 0.62s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--funnel .ico-funnel-drop {
+    animation: ico-funnel-drop 0.66s var(--app-ease-smooth) 60ms;
+}
+
+@keyframes ico-funnel-squeeze {
+    0%,
+    100% {
+        transform: scaleX(1);
+    }
+
+    34% {
+        transform: scaleX(1.045);
+    }
+
+    62% {
+        transform: scaleX(0.965);
+    }
+
+    82% {
+        transform: scaleX(1.018);
+    }
+}
+
+@keyframes ico-funnel-drop {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    36% {
+        transform: translateY(1.1px) scale(1.16);
+    }
+
+    66% {
+        transform: translateY(-0.3px) scale(0.9);
+    }
+
+    84% {
+        transform: translateY(0.5px) scale(1.04);
+    }
+}
+
+.ico-trend-line,
+.ico-check-circle-mark {
+    stroke-dasharray: 1;
+}
+
+.anim-icon--gauge .ico-gauge-needle {
+    transform-box: view-box;
+    transform-origin: 12px 16.6px;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--trend .ico-trend-line {
+    animation: ico-check-draw 0.68s ease both;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--trend .ico-trend-head {
+    animation: ico-trend-head 0.62s var(--app-ease-smooth) 80ms;
+}
+
+@keyframes ico-trend-head {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(1px, -1px) scale(1.08);
+    }
+
+    64% {
+        transform: translate(-0.3px, 0.3px) scale(0.97);
+    }
+
+    82% {
+        transform: translate(0.5px, -0.4px) scale(1.03);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-frame {
+    animation: ico-term-breathe 0.66s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-prompt {
+    animation: ico-term-prompt 0.62s var(--app-ease-smooth) 30ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-cursor {
+    animation: ico-term-cursor 0.68s steps(2, jump-none) 60ms;
+}
+
+@keyframes ico-term-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    40% {
+        transform: scale(1.03);
+    }
+
+    70% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-term-prompt {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    30% {
+        transform: translate(1.2px, -0.3px);
+    }
+
+    58% {
+        transform: translate(-0.3px, 0.2px);
+    }
+
+    80% {
+        transform: translate(0.6px, 0);
+    }
+}
+
+@keyframes ico-term-cursor {
+    0%,
+    49% {
+        opacity: 1;
+    }
+
+    50%,
+    100% {
+        opacity: 0.18;
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-ring {
+    animation: ico-check-circle-ring 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-mark {
+    animation: ico-check-draw 0.62s ease 80ms both;
+}
+
+@keyframes ico-check-circle-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.07);
+    }
+
+    66% {
+        transform: scale(0.975);
+    }
+
+    84% {
+        transform: scale(1.02);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-tri {
+    animation: ico-warn-tilt 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-bang {
+    animation: ico-warn-bang 0.6s var(--app-ease-smooth) 45ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-dot {
+    animation: ico-warn-dot 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) 70ms;
+}
+
+@keyframes ico-warn-tilt {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(-4deg) scale(1.03);
+    }
+
+    60% {
+        transform: rotate(3deg) scale(0.99);
+    }
+
+    82% {
+        transform: rotate(-1.4deg);
+    }
+}
+
+@keyframes ico-warn-bang {
+    0%,
+    100% {
+        transform: translateY(0) scaleY(1);
+    }
+
+    36% {
+        transform: translateY(-0.9px) scaleY(0.88);
+    }
+
+    64% {
+        transform: translateY(0.3px) scaleY(1.04);
+    }
+}
+
+@keyframes ico-warn-dot {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.45);
+    }
+
+    68% {
+        transform: scale(0.86);
+    }
+
+    86% {
+        transform: scale(1.1);
+    }
+}
+
+.anim-icon--list .ico-ol-dot--1,
+.anim-icon--list .ico-ol-line--1 {
+    --item-delay: 0ms;
+}
+
+.anim-icon--list .ico-ol-dot--2,
+.anim-icon--list .ico-ol-line--2 {
+    --item-delay: 55ms;
+}
+
+.anim-icon--list .ico-ol-dot--3,
+.anim-icon--list .ico-ol-line--3 {
+    --item-delay: 110ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--list .ico-ol-dot {
+    animation: ico-ol-dot-pulse 0.58s var(--app-ease-smooth) var(--item-delay, 0ms);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--list .ico-ol-line {
+    animation: ico-ol-line-slide 0.58s var(--app-ease-smooth) var(--item-delay, 0ms);
+}
+
+@keyframes ico-ol-dot-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.45);
+    }
+
+    66% {
+        transform: scale(0.88);
+    }
+}
+
+@keyframes ico-ol-line-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    36% {
+        transform: translateX(1.5px);
+        opacity: 0.55;
+    }
+
+    68% {
+        transform: translateX(0.2px);
+        opacity: 1;
+    }
+}
+
+.anim-icon .ico-robot-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-head {
+    animation: ico-robot-bob 0.68s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-antenna-tip {
+    animation: ico-robot-antenna 0.64s cubic-bezier(0.34, 1.56, 0.64, 1) 40ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-eye {
+    animation: ico-robot-blink 0.68s ease 90ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-mouth {
+    animation: ico-robot-mouth 0.62s var(--app-ease-smooth) 70ms;
+}
+
+@keyframes ico-robot-bob {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    38% {
+        transform: translateY(-0.8px);
+    }
+
+    64% {
+        transform: translateY(0.3px);
+    }
+
+    84% {
+        transform: translateY(-0.3px);
+    }
+}
+
+@keyframes ico-robot-antenna {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    38% {
+        transform: translateY(-1.6px) scale(1.25);
+    }
+
+    66% {
+        transform: translateY(0.3px) scale(0.88);
+    }
+
+    84% {
+        transform: translateY(-0.5px) scale(1.08);
+    }
+}
+
+@keyframes ico-robot-blink {
+    0%,
+    100% {
+        transform: scaleY(1);
+    }
+
+    38% {
+        transform: scaleY(0.14);
+    }
+
+    58% {
+        transform: scaleY(0.14);
+    }
+
+    82% {
+        transform: scaleY(1.12);
+    }
+}
+
+@keyframes ico-robot-mouth {
+    0%,
+    100% {
+        transform: translateY(0) scaleX(1);
+    }
+
+    40% {
+        transform: translateY(0.4px) scaleX(0.82);
+    }
+
+    68% {
+        transform: translateY(-0.2px) scaleX(1.1);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-arc {
+    animation: ico-gauge-breathe 0.66s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-ticks {
+    animation: ico-gauge-ticks 0.62s ease 40ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-needle {
+    animation: ico-gauge-needle 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ico-gauge-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    44% {
+        transform: scale(1.035);
+    }
+
+    72% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-gauge-ticks {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    45% {
+        opacity: 0.45;
+    }
+
+    74% {
+        opacity: 0.9;
+    }
+}
+
+@keyframes ico-gauge-needle {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(-34deg);
+    }
+
+    56% {
+        transform: rotate(28deg);
+    }
+
+    74% {
+        transform: rotate(-14deg);
+    }
+
+    88% {
+        transform: rotate(7deg);
+    }
+}
+
 /* 桌面端：圆角外框应用壳，侧栏与主区在同一面板内 */
 @media (min-width: 992px) {
     body.app-body {
@@ -1027,6 +2667,29 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     .app-shell .sidebar {
         min-height: auto;
         align-self: stretch;
+    }
+
+    /* 侧栏容器铺满整行高度（含滚动后），内部导航 sticky 跟随视口；
+       用户信息贴底，侧栏背景始终到底 */
+    .app-shell__layout>.sidebar {
+        position: static;
+        align-self: stretch;
+        height: auto;
+        min-height: 0;
+    }
+
+    .sidebar>.position-sticky {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        min-height: calc(100dvh - 1.25rem - 2px);
+        padding-bottom: 1rem;
+    }
+
+    .sidebar-user-block {
+        margin-top: auto;
     }
 
     .app-shell .app-main {
@@ -1219,11 +2882,16 @@ main.app-main>.d-flex:first-child {
 }
 
 .sidebar-user-block {
-    border-color: var(--app-border) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.14) !important;
 }
 
+/* 用户区与导航同一套主题配色：头像跟随主题图标色，用户名用更清晰的次级字色 */
 .sidebar-user-text {
-    color: var(--app-text-muted);
+    color: var(--app-text-dim);
+}
+
+.sidebar-user-block i.sidebar-user-text {
+    color: var(--app-primary-icon);
 }
 
 .stats-label {
@@ -1243,7 +2911,13 @@ main.app-main>.d-flex:first-child {
 }
 
 .card-header-icon {
+    display: inline-block;
     color: var(--app-primary-icon);
+    transition: color 0.2s var(--app-ease-smooth);
+}
+
+.card:hover .card-header-icon {
+    color: var(--app-primary-ink);
 }
 
 .card-header-title {

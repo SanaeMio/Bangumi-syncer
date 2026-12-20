@@ -78,6 +78,60 @@ class TestDashboardRegistry:
             assert card.group in GROUPS
             assert 1 <= card.min_width <= card.width <= GRID_COLUMNS
             assert card.height >= card.min_height >= registry.MIN_CARD_HEIGHT
+            assert card.width_presets
+            assert card.height_presets
+            assert list(card.width_presets) == sorted(set(card.width_presets))
+            assert list(card.height_presets) == sorted(set(card.height_presets))
+            assert card.width in card.width_presets
+            assert card.height in card.height_presets
+            for width in card.width_presets:
+                assert card.min_width <= width <= GRID_COLUMNS
+            for height in card.height_presets:
+                assert height >= card.min_height
+
+    def test_builtin_cards_declare_fixed_size_presets(self):
+        """内置卡片都有明确的宽 / 高预设档位，高度统一按 3rem（48px）行高换算。"""
+        by_id = {card.id: card for card in CARDS}
+        row = registry.height_for_rows
+        for card_id in ("stats-totals", "stats-today", "stats-success", "stats-errors"):
+            assert by_id[card_id].width_presets == (2, 3, 4, 6), card_id
+            assert by_id[card_id].height_presets == (row(3),), card_id
+        for card_id in ("llm-calls", "llm-tokens", "llm-latency", "llm-errors"):
+            assert by_id[card_id].width_presets == (2, 3, 4, 6), card_id
+            assert by_id[card_id].height_presets == (row(3),), card_id
+        assert by_id["llm-trend"].width_presets == (6, 12)
+        assert by_id["llm-trend"].height_presets == (row(7), row(10))
+        assert by_id["sync-timeline"].width_presets == (4, 6, 12)
+        assert by_id["sync-timeline"].height_presets == (row(15),)
+        assert by_id["sync-heatmap"].width_presets == (4, 6, 12)
+        assert by_id["sync-heatmap"].height_presets == (row(5),)
+        assert by_id["sync-daily-trend"].width_presets == (4, 6, 12)
+        assert by_id["sync-daily-trend"].height_presets == (row(7), row(10))
+        for card_id in ("airing-calendar", "scheduler-status"):
+            assert by_id[card_id].width_presets == (4, 6, 12)
+            assert by_id[card_id].height_presets == (row(8), row(10))
+
+    def test_builtin_heights_follow_row_grid_formula(self):
+        """内置卡的高度全部能由整数行换算，行高 48px，实际高度 = 行数 × 48 - 间距。"""
+        assert registry.GRID_ROW_HEIGHT == 48
+        assert registry.height_for_rows(1) == 24
+        assert registry.height_for_rows(3) == 120
+        for card in CARDS:
+            for height in (card.height, *card.height_presets):
+                total = height + registry.GRID_GAP
+                assert total % registry.GRID_ROW_HEIGHT == 0, (card.id, height)
+                rows = total // registry.GRID_ROW_HEIGHT
+                assert registry.height_for_rows(rows) == height
+        # 5 行热力图 + 间距 + 10 行趋势 = 15 行最近同步
+        by_id = {card.id: card for card in CARDS}
+        assert (
+            by_id["sync-heatmap"].height
+            + registry.GRID_GAP
+            + by_id["sync-daily-trend"].height
+            == by_id["sync-timeline"].height
+        )
+        with pytest.raises(ValueError):
+            registry.height_for_rows(0)
 
     def test_llm_cards_hidden_by_default(self):
         for card in CARDS:
@@ -107,15 +161,16 @@ class TestDashboardRegistry:
             assert by_id[card_id].fit_height is False, card_id
 
     def test_activity_default_heights_show_full_content(self):
-        """默认高度贴合内容，右列热力图+趋势与左列齐底。"""
+        """默认高度贴合内容：5 行热力图 + 间距 + 10 行趋势 = 15 行最近同步，齐底。"""
         by_id = {card.id: card for card in CARDS}
-        assert registry.DEFAULT_CARD_HEIGHT == 128
+        row = registry.height_for_rows
+        assert registry.DEFAULT_CARD_HEIGHT == row(3) == 120
         for card in CARDS:
             if card.group == "stats":
                 assert card.height == registry.DEFAULT_CARD_HEIGHT
-        assert by_id["sync-timeline"].height == 688
-        assert by_id["sync-heatmap"].height == 200
-        assert by_id["sync-daily-trend"].height == 464
+        assert by_id["sync-timeline"].height == row(15) == 696
+        assert by_id["sync-heatmap"].height == row(5) == 216
+        assert by_id["sync-daily-trend"].height == row(10) == 456
         assert (
             by_id["sync-heatmap"].height + GRID_GAP + by_id["sync-daily-trend"].height
             == by_id["sync-timeline"].height
@@ -182,11 +237,53 @@ class TestRegisterCard:
                 "min_width": 3,
             },
             {"id": "ok-id", "title": "t", "description": "d", "height": 40},
+            {
+                "id": "ok-id",
+                "title": "t",
+                "description": "d",
+                "width": 3,
+                "width_presets": (2, 4),
+            },
+            {
+                "id": "ok-id",
+                "title": "t",
+                "description": "d",
+                "height": 128,
+                "height_presets": (96, 200),
+            },
+            {
+                "id": "ok-id",
+                "title": "t",
+                "description": "d",
+                "width": 3,
+                "min_width": 2,
+                "width_presets": (1, 3),
+            },
+            {
+                "id": "ok-id",
+                "title": "t",
+                "description": "d",
+                "height": 128,
+                "min_height": 96,
+                "height_presets": (64, 128),
+            },
         ],
     )
     def test_invalid_metadata_rejected(self, kwargs):
         with pytest.raises(ValueError):
             DashboardCard(**kwargs)
+
+    def test_preset_defaults_when_omitted(self):
+        card = DashboardCard(
+            id="plugin-fixed",
+            title="t",
+            description="d",
+            render=lambda: "",
+            width=4,
+            height=200,
+        )
+        assert card.width_presets == (4,)
+        assert card.height_presets == (200,)
 
     def test_template_and_render_are_exclusive(self):
         with pytest.raises(ValueError, match="二选一"):
@@ -297,6 +394,10 @@ class TestDashboardPageRendersCards:
                 continue
             assert f'data-min-width="{item.card.min_width}"' in body
             assert f"--dg-w:{item.w}" in body
+            widths = ",".join(str(w) for w in item.card.width_presets)
+            heights = ",".join(str(h) for h in item.card.height_presets)
+            assert f'data-width-presets="{widths}"' in body, item.card.id
+            assert f'data-height-presets="{heights}"' in body, item.card.id
         assert f"--dg-height: {layout_height(dashboard_layout())}px" in body
 
     def test_fit_height_attribute_rendered(self):
@@ -315,3 +416,11 @@ class TestDashboardPageRendersCards:
         body = _render_dashboard()
         assert 'id="llm-stats-row"' not in body
         assert 'id="llm-trend-row"' not in body
+
+    def test_heatmap_card_is_named_time_capsule(self):
+        """同步热力图卡片更名为「时间胶囊」，注册表与卡片头部保持一致。"""
+        by_id = {card.id: card for card in CARDS}
+        assert by_id["sync-heatmap"].title == "时间胶囊"
+        body = _render_dashboard()
+        assert "时间胶囊" in body
+        assert "同步热力图" not in body

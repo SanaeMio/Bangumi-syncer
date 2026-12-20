@@ -1,0 +1,256 @@
+{# 分层动画图标：所有部件统一继承所在位置的主题图标色（单色），
+   每个 .ico-part 可被 CSS 独立驱动做局部动画，形状统一圆角描边。
+   常用 Bootstrap 图标名通过 alias 映射到同语义的自定义图标。
+   用法：{{ anim_icon('home', 'me-2') }} #}
+{% macro anim_icon(name, extra_class="") %}
+    {%- set alias_map = {
+        "journal-text": "records",
+        "diagram-3": "mappings",
+        "list-check": "candidates",
+        "clock-history": "replay",
+        "clock": "replay",
+        "grid-3x3-gap": "grid",
+        "arrow-repeat": "refresh",
+        "database": "archive",
+        "file-earmark-text": "logs",
+        "calendar-week": "calendar",
+        "calendar-day": "calendar",
+        "graph-up": "trend",
+        "exclamation-triangle": "warning",
+        "list-ol": "list",
+        "speedometer2": "gauge",
+        "box-arrow-right": "logout"
+    } -%}
+    {%- set supported = [
+        "home",
+        "gear",
+        "records",
+        "mappings",
+        "candidates",
+        "activity",
+        "bug",
+        "logs",
+        "archive",
+        "replay",
+        "trakt",
+        "bell",
+        "sliders",
+        "grid",
+        "refresh",
+        "collapse",
+        "sun",
+        "moon",
+        "film",
+        "calendar",
+        "funnel",
+        "trend",
+        "terminal",
+        "check-circle",
+        "warning",
+        "list",
+        "robot",
+        "gauge",
+        "upgrade",
+        "logout",
+        "time-capsule"
+    ] -%}
+    {%- set icon_name = alias_map.get(name, name) -%}
+    {%- if icon_name not in supported -%}
+        <i class="bi bi-{{ name }}{% if extra_class %} {{ extra_class }}{% endif %}"
+           aria-hidden="true"></i>
+    {%- else -%}
+        <i class="anim-icon anim-icon--{{ icon_name }}{% if extra_class %} {{ extra_class }}{% endif %}"
+           aria-hidden="true">
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.9"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 focusable="false">
+                {%- if icon_name == "home" -%}
+                    <path class="ico-part ico-house" d="M5 10.6V19a1.6 1.6 0 0 0 1.6 1.6h10.8A1.6 1.6 0 0 0 19 19v-8.4" />
+                    <path class="ico-part ico-door" d="M9.6 20.6v-4.9a1.4 1.4 0 0 1 1.4-1.4h2a1.4 1.4 0 0 1 1.4 1.4v4.9" />
+                    <path class="ico-part ico-roof" d="M3.3 11.3 12 3.5l8.7 7.8" />
+                    <path class="ico-part ico-chimney" d="M16.7 5.8V3.5h2v4.1" />
+                {%- elif icon_name == "gear" -%}
+                    <g class="ico-part ico-gear">
+                    <circle cx="12" cy="12" r="5.8" />
+                    <path d="M12 2.9v2.2M12 18.9v2.2M2.9 12h2.2M18.9 12h2.2M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" />
+                    </g>
+                    <circle class="ico-part ico-gear-core" cx="12" cy="12" r="2.3" />
+                {%- elif icon_name == "records" -%}
+                    <path class="ico-part ico-doc" d="M13 3.8H8.1A2.1 2.1 0 0 0 6 5.9v12.2a2.1 2.1 0 0 0 2.1 2.1h7.8a2.1 2.1 0 0 0 2.1-2.1V8z" />
+                    <path class="ico-part ico-fold" d="M13.2 3.8v4.3h4.3" />
+                    <path class="ico-part ico-line ico-line--1" d="M9.2 12h6.2" />
+                    <path class="ico-part ico-line ico-line--2" d="M9.2 15.2h4.2" />
+                    <path class="ico-part ico-line ico-line--3" d="M9.2 18.1h5.1" />
+                {%- elif icon_name == "mappings" -%}
+                    <path class="ico-part ico-links" d="M12 7.4v2.6M12 10 6.7 14.4M12 10l5.3 4.4" />
+                    <rect class="ico-part ico-node ico-node--top" x="8.8" y="3.2" width="6.4" height="4.2" rx="1.8" />
+                    <rect class="ico-part ico-node ico-node--left" x="3.2" y="14.8" width="6.2" height="4.2" rx="1.8" />
+                    <rect class="ico-part ico-node ico-node--right" x="14.6" y="14.8" width="6.2" height="4.2" rx="1.8" />
+                {%- elif icon_name == "candidates" -%}
+                    <path class="ico-part ico-list-line ico-list-line--1" d="M4 6.2h10.8" />
+                    <path class="ico-part ico-list-line ico-list-line--2" d="M4 11.5h8.6" />
+                    <path class="ico-part ico-list-line ico-list-line--3" d="M4 16.8h5.8" />
+                    <circle class="ico-part ico-check-ring" cx="17" cy="16.8" r="3.5" />
+                    <path class="ico-part ico-check-mark" pathLength="1" d="M15.4 16.9l1.2 1.1 2-2.2" />
+                {%- elif icon_name == "activity" -%}
+                    <path class="ico-part ico-side ico-side--l" d="M2.8 12h4.4" />
+                    <path class="ico-part ico-side ico-side--r" d="M16.8 12h4.4" />
+                    <path class="ico-part ico-pulse" pathLength="1" d="M7.2 12 9.4 6.6l3.1 10.8 2.3-5.4h2" />
+                {%- elif icon_name == "bug" -%}
+                    <g class="ico-part ico-bug-body">
+                    <path d="M12 8.2c-3 0-5.2 2.4-5.2 5.6 0 3.6 2 6.2 5.2 6.2s5.2-2.6 5.2-6.2c0-3.2-2.2-5.6-5.2-5.6z" />
+                    <path d="M12 8.6v11.2" />
+                    </g>
+                    <path class="ico-part ico-antenna ico-antenna--l" d="M10.2 8.4 8.6 5" />
+                    <path class="ico-part ico-antenna ico-antenna--r" d="M13.8 8.4 15.4 5" />
+                    <path class="ico-part ico-leg ico-leg--l1" d="M7.2 11.2 4.4 10" />
+                    <path class="ico-part ico-leg ico-leg--l2" d="M6.7 14.8H3.8" />
+                    <path class="ico-part ico-leg ico-leg--r1" d="M16.8 11.2l2.8-1.2" />
+                    <path class="ico-part ico-leg ico-leg--r2" d="M17.3 14.8h2.9" />
+                {%- elif icon_name == "logs" -%}
+                    <rect class="ico-part ico-log-page" x="5.2" y="3.4" width="13.6" height="17.2" rx="2.6" />
+                    <path class="ico-part ico-log-line ico-log-line--1" d="M8.4 8h7.2" />
+                    <path class="ico-part ico-log-line ico-log-line--2" d="M8.4 11.6h5.2" />
+                    <path class="ico-part ico-log-line ico-log-line--3" d="M8.4 15.2h7.2" />
+                    <circle class="ico-part ico-log-dot" cx="15.8" cy="17.4" r="1.05" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "archive" -%}
+                    <path class="ico-part ico-db-layer ico-db-top" d="M5 6.2c0-1.6 3.1-2.9 7-2.9s7 1.3 7 2.9-3.1 2.9-7 2.9-7-1.3-7-2.9z" />
+                    <path class="ico-part ico-db-layer ico-db-mid" d="M5 6.2v5.6c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V6.2" />
+                    <path class="ico-part ico-db-layer ico-db-bottom" d="M5 11.8v5.6c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9v-5.6" />
+                {%- elif icon_name == "replay" -%}
+                    <g class="ico-part ico-clock-ring">
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M12 4v1.4M12 18.6V20M4 12h1.4M18.6 12H20" />
+                    </g>
+                    <path class="ico-part ico-hand ico-hand--hour" d="M12 12V8.4" />
+                    <path class="ico-part ico-hand ico-hand--minute" d="M12 12l3.5 2.1" />
+                    <circle class="ico-part ico-clock-pin" cx="12" cy="12" r="1.15" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "trakt" -%}
+                    <g class="ico-part ico-tv-body">
+                    <rect x="3.5" y="7.2" width="17" height="11.8" rx="3" />
+                    <path d="M8.6 21.1h6.8M12 19v2.1" />
+                    </g>
+                    <path class="ico-part ico-antenna ico-antenna--l" d="M8.8 4.3 12 7.2" />
+                    <path class="ico-part ico-antenna ico-antenna--r" d="M15.2 4.3 12 7.2" />
+                    <path class="ico-part ico-play" d="M10.4 10.6 14.6 13.2l-4.2 2.6z" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "bell" -%}
+                    <g class="ico-part ico-bell-shape">
+                    <path d="M6.2 16.8h11.6l-1.4-2.3v-3.4a4.6 4.6 0 0 0-8.8 0v3.4z" />
+                    <path d="M12 3.7v1.3" />
+                    </g>
+                    <path class="ico-part ico-clapper" d="M9.8 19.6a2.3 2.3 0 0 0 4.4 0" />
+                    <path class="ico-part ico-wave ico-wave--l" d="M3.6 10.4a6.5 6.5 0 0 0 0 4.4" />
+                    <path class="ico-part ico-wave ico-wave--r" d="M20.4 10.4a6.5 6.5 0 0 1 0 4.4" />
+                {%- elif icon_name == "sliders" -%}
+                    <path class="ico-part ico-tracks" d="M4 6.5h16M4 12h16M4 17.5h16" />
+                    <circle class="ico-part ico-knob ico-knob--1" cx="8" cy="6.5" r="2" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-knob ico-knob--2" cx="15.6" cy="12" r="2" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-knob ico-knob--3" cx="10.4" cy="17.5" r="2" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "grid" -%}
+                    <rect class="ico-part ico-tile" style="--i:0" x="4" y="4" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:1" x="9.9" y="4" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:2" x="15.8" y="4" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:3" x="4" y="9.9" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:4" x="9.9" y="9.9" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:5" x="15.8" y="9.9" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:6" x="4" y="15.8" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:7" x="9.9" y="15.8" width="4.2" height="4.2" rx="1.4" />
+                    <rect class="ico-part ico-tile" style="--i:8" x="15.8" y="15.8" width="4.2" height="4.2" rx="1.4" />
+                {%- elif icon_name == "time-capsule" -%}
+                    <g transform="rotate(-28 12 12)">
+                    <path class="ico-part ico-capsule-top" d="M7.4 12V8a4.6 4.6 0 0 1 9.2 0v4" />
+                    <path class="ico-part ico-capsule-bottom" d="M7.4 12v4.6a4.6 4.6 0 0 0 9.2 0V12" />
+                    <path class="ico-part ico-capsule-seam" d="M8.4 12h7.2" />
+                    </g>
+                    <path class="ico-part ico-capsule-spark ico-capsule-spark--a" d="M18.6 3.5l.65 1.55 1.55.65-1.55.65-.65 1.55-.65-1.55-1.55-.65 1.55-.65z" fill="currentColor" stroke="none" />
+                    <path class="ico-part ico-capsule-spark ico-capsule-spark--b" d="M5.2 16.9l.55 1.3 1.3.55-1.3.55-.55 1.3-.55-1.3-1.3-.55 1.3-.55z" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "refresh" -%}
+                    <g class="ico-part ico-arrow ico-arrow--top">
+                    <path d="M5 10.4A7.4 7.4 0 0 1 18.2 7" />
+                    <path d="M18.6 3.5v3.9h-3.9" />
+                    </g>
+                    <g class="ico-part ico-arrow ico-arrow--bottom">
+                    <path d="M19 13.6A7.4 7.4 0 0 1 5.8 17" />
+                    <path d="M5.4 20.5v-3.9h3.9" />
+                    </g>
+                {%- elif icon_name == "collapse" -%}
+                    <rect class="ico-part ico-collapse-frame" x="3.2" y="4.4" width="17.6" height="15.2" rx="3.8" />
+                    <path class="ico-part ico-collapse-divider" d="M9.4 4.4v15.2" />
+                    <path class="ico-part ico-chevron ico-chevron--outer" d="M15.8 9.2 13 12l2.8 2.8" />
+                {%- elif icon_name == "sun" -%}
+                    <path class="ico-part ico-sun-rays" d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5" />
+                    <circle class="ico-part ico-sun-core" cx="12" cy="12" r="4.1" />
+                {%- elif icon_name == "moon" -%}
+                    <path class="ico-part ico-moon-crescent" d="M15.6 4.6a7.6 7.6 0 1 0 3.8 10.8 6.2 6.2 0 0 1-3.8-10.8z" />
+                    <path class="ico-part ico-moon-star" d="M17.8 5.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "film" -%}
+                    <g class="ico-part ico-film-strip">
+                    <rect x="3.2" y="5" width="17.6" height="14" rx="2.8" />
+                    <path d="M7.2 5v14M16.8 5v14" />
+                    </g>
+                    <path class="ico-part ico-film-play" d="M10.6 9.7 14.6 12l-4 2.3z" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "calendar" -%}
+                    <rect class="ico-part ico-cal-body" x="3.8" y="5.2" width="16.4" height="14.8" rx="3.4" />
+                    <path class="ico-part ico-cal-ring ico-cal-ring--l" d="M8.2 3.2v3.4" />
+                    <path class="ico-part ico-cal-ring ico-cal-ring--r" d="M15.8 3.2v3.4" />
+                    <path class="ico-part ico-cal-divider" d="M3.8 9.6h16.4" />
+                    <circle class="ico-part ico-cal-dot ico-cal-dot--1" cx="8.2" cy="13.2" r="1.05" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-cal-dot ico-cal-dot--2" cx="12" cy="13.2" r="1.05" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-cal-dot ico-cal-dot--3" cx="15.8" cy="13.2" r="1.05" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-cal-dot ico-cal-dot--4" cx="8.2" cy="16.8" r="1.05" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-cal-dot ico-cal-dot--5" cx="12" cy="16.8" r="1.05" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "funnel" -%}
+                    <path class="ico-part ico-funnel-body" d="M4.4 5.6h15.2a1.2 1.2 0 0 1 1 1.9l-5.9 6.7v4.2a1.2 1.2 0 0 1-.6 1l-2.7 1.6a1.2 1.2 0 0 1-1.8-1v-5.8L3.5 7.5a1.2 1.2 0 0 1 .9-1.9z" />
+                    <circle class="ico-part ico-funnel-drop" cx="12" cy="21.1" r="1.05" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "trend" -%}
+                    <path class="ico-part ico-axis" d="M4 4v16h16" />
+                    <path class="ico-part ico-trend-line" pathLength="1" d="M7 15l3.4-4 3 2.5 4.6-5.5" />
+                    <path class="ico-part ico-trend-head" d="M14.4 8h3.6v3.6" />
+                {%- elif icon_name == "terminal" -%}
+                    <rect class="ico-part ico-term-frame" x="3.4" y="4.6" width="17.2" height="14.8" rx="3.2" />
+                    <path class="ico-part ico-term-prompt" d="M7.2 9.4 10.2 12.1 7.2 14.8" />
+                    <path class="ico-part ico-term-cursor" d="M12.6 15h4.6" />
+                {%- elif icon_name == "check-circle" -%}
+                    <circle class="ico-part ico-check-circle-ring" cx="12" cy="12" r="8.2" />
+                    <path class="ico-part ico-check-circle-mark" pathLength="1" d="M8.3 12.4l2.4 2.4 5.2-5.4" />
+                {%- elif icon_name == "warning" -%}
+                    <path class="ico-part ico-warn-tri" d="M10.7 5.2 3.4 17.9a1.6 1.6 0 0 0 1.4 2.4h14.4a1.6 1.6 0 0 0 1.4-2.4L13.3 5.2a1.5 1.5 0 0 0-2.6 0z" />
+                    <path class="ico-part ico-warn-bang" d="M12 9.4v5.1" />
+                    <circle class="ico-part ico-warn-dot" cx="12" cy="17.2" r="1.05" fill="currentColor" stroke="none" />
+                {%- elif icon_name == "list" -%}
+                    <circle class="ico-part ico-ol-dot ico-ol-dot--1" cx="5.1" cy="7.4" r="1.1" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-ol-dot ico-ol-dot--2" cx="5.1" cy="12" r="1.1" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-ol-dot ico-ol-dot--3" cx="5.1" cy="16.6" r="1.1" fill="currentColor" stroke="none" />
+                    <path class="ico-part ico-ol-line ico-ol-line--1" d="M9 7.4h10.4" />
+                    <path class="ico-part ico-ol-line ico-ol-line--2" d="M9 12h8.2" />
+                    <path class="ico-part ico-ol-line ico-ol-line--3" d="M9 16.6h10.4" />
+                {%- elif icon_name == "robot" -%}
+                    <rect class="ico-part ico-robot-head" x="4.2" y="7.4" width="15.6" height="11.2" rx="3.8" />
+                    <path class="ico-part ico-robot-antenna-stem" d="M12 7.4V4.6" />
+                    <circle class="ico-part ico-robot-antenna-tip" cx="12" cy="3.5" r="1.25" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-robot-eye ico-robot-eye--l" cx="9.3" cy="12.6" r="1.2" fill="currentColor" stroke="none" />
+                    <circle class="ico-part ico-robot-eye ico-robot-eye--r" cx="14.7" cy="12.6" r="1.2" fill="currentColor" stroke="none" />
+                    <path class="ico-part ico-robot-mouth" d="M9.6 15.8h4.8" />
+                {%- elif icon_name == "gauge" -%}
+                    <path class="ico-part ico-gauge-arc" d="M4 16.8a8 8 0 1 1 16 0" />
+                    <path class="ico-part ico-gauge-ticks" d="M12 4.8v2.1M5.7 8.2l1.5 1.5M18.3 8.2 16.8 9.7" />
+                    <g class="ico-part ico-gauge-needle">
+                    <path d="M12 16.6 15.8 10.6" />
+                    <circle cx="12" cy="16.6" r="1.4" fill="currentColor" stroke="none" />
+                    </g>
+                {%- elif icon_name == "upgrade" -%}
+                    <circle class="ico-part ico-upgrade-ring" cx="12" cy="12" r="8.1" />
+                    <path class="ico-part ico-upgrade-arrow" d="M12 16.2V8.1M8.3 11.2 12 7.5l3.7 3.7" />
+                {%- elif icon_name == "logout" -%}
+                    <path class="ico-part ico-logout-door" d="M10.2 4.4H6.8A2.2 2.2 0 0 0 4.6 6.6v10.8a2.2 2.2 0 0 0 2.2 2.2h3.4" />
+                    <path class="ico-part ico-logout-arrow" d="M10.4 12h8.6" />
+                    <path class="ico-part ico-logout-head" d="M15.6 8.2 19.2 12l-3.6 3.8" />
+                {%- endif -%}
+            </svg>
+        </i>
+    {%- endif -%}
+{% endmacro %}

@@ -1,3 +1,4 @@
+{% from "_macros/animated_icons.html" import anim_icon %}
 {# 通用 UI 宏库：卡片头 / 筛选卡 / 分页三件套 / 加载态 / 空态 / 图标 / 模态框。
  * 用法：页面顶部 {% from "_macros/ui.html" import card_header, pagination, ... %}
  * 约束：宏输出的 id / class 必须与现有手抄 HTML 逐字等价（JS 与测试锁定这些锚点），
@@ -12,12 +13,12 @@
    head_wrapper_class 非空时，标题行与 head_extra 包在同一层 flex 容器里（对应原手写的
    card-header py-3 d-flex ... justify-content-between > 内层 d-flex align-items-center）。 #}
 {% macro card_header(icon, title, extra_class="", icon_class="", title_class="", actions="", head_extra="", head_wrapper_class="") %}
+    {%- set _icon_cls = "me-2 card-header-icon" ~ (" " ~ icon_class if icon_class else "") -%}
     <div class="card-header py-3{% if extra_class %} {{ extra_class }}{% endif %}">
         {% if head_wrapper_class %}
             <div class="{{ head_wrapper_class }}">
                 <div class="d-flex align-items-center">
-                    <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
-                       aria-hidden="true"></i>
+                    {{ anim_icon(icon, _icon_cls) }}
                     <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
                     {% if actions %}{{ actions }}{% endif %}
                 </div>
@@ -25,8 +26,7 @@
             </div>
         {% else %}
             <div class="d-flex align-items-center">
-                <i class="bi bi-{{ icon }} me-2 card-header-icon{% if icon_class %} {{ icon_class }}{% endif %}"
-                   aria-hidden="true"></i>
+                {{ anim_icon(icon, _icon_cls) }}
                 <h6 class="m-0 fw-semibold card-header-title{% if title_class %} {{ title_class }}{% endif %}">{{ title }}</h6>
                 {% if actions %}{{ actions }}{% endif %}
             </div>
@@ -42,9 +42,7 @@
         {% if extra_head %}{{ extra_head }}{% endif %}
         <div class="card-body {{ body_class }}">
             <div class="d-flex align-items-center">
-                <div class="stats-icon me-3 {{ icon_class }}">
-                    <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
-                </div>
+                <div class="stats-icon me-3 {{ icon_class }}">{{ anim_icon(icon) }}</div>
                 <div>
                     <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">{{ label }}</div>
                     <div class="h4 mb-0 fw-bold stats-value{% if value_class %} {{ value_class }}{% endif %}"

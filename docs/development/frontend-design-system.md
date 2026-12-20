@@ -182,7 +182,7 @@ View Transition 只用于主题明暗 / 主题色切换的圆形扩散，不用�
 - **确认框**：危险 / 不可逆操作统一 `await appConfirm({ title, message, confirmText, danger: true })`（`static/js/confirm-dialog.js`，随 `base.html` 常驻）。约定：危险操作初始聚焦「取消」；Esc / 关闭按钮 / 遮罩点击都按取消处理；关闭后焦点回到触发元素。同步流程里的轻量确认可用 `confirmAction(message, callback)`（内部优先 `appConfirm`，无实现时退回原生 `confirm`）；配置页脚本用 `common.js` 的 `appConfirmDialog(options)`（同样带退回）。不要再新增裸 `confirm()`。
 
 - **app-select**：`select.form-select` 会被 `static/js/app-select.js` 换成按钮 + 面板的组合框。按钮是 `role="combobox"`（`aria-expanded` / `aria-controls` / `aria-activedescendant`），面板是 `role="listbox"`，选项是 `role="option"` 且带 `aria-selected`。键盘：方向键、Home / End 移动高亮，Enter / Space 在按钮上展开、在面板里选定，Tab 收起，Escape 关闭；这些按键在按钮 / 面板的处理函数里都拦住了冒泡，不会再传到 Bootstrap 挂在 `document` 上的下拉键盘处理。原生 `select` 仍在表单里（`visually-hidden` + `aria-hidden`），`select.value = ''` 这类直接赋值会被 setter 拦截并同步按钮文案；`FormValidator` 写错误态时，`aria-invalid` 与 `aria-describedby` 会镜像到组合框按钮上（原有描述保留，只追加 / 移除本校验器那一个 id）；改了取值后按钮上的 `aria-invalid` 自动清掉。
-- **仪表板键盘操作**：编辑态（点「自定义」进入）下，卡片抓柄和右下角把手才有 `tabindex="0"` 与 `aria-label`。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头按 `HEIGHT_STEP`（8px）改高度。每次操作结果通过 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion` 播报。同一区域里还懒建了一段隐藏的键盘快捷键提示文字 `#dashboardCardHotkeys`（不参与 live 播报）。键盘抓取中按 Esc 只取消这次移动，不会顺带退出编辑态。
+- **仪表板键盘操作**：编辑态（点「自定义」进入）下，卡片抓柄和右下角尺寸把手才有 `tabindex="0"` 与 `aria-label`。右上角 × 按钮也在编辑态可聚焦，回车关闭卡片并把焦点交还「管理卡片」。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头在高度行档位间切换、左 / 右箭头在宽度列档位间切换。每次操作结果通过 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion` 播报。同一区域里还懒建了一段隐藏的键盘快捷键提示文字 `#dashboardCardHotkeys`（不参与 live 播报）。键盘抓取中按 Esc 只取消这次移动，不会顺带退出编辑态。
 
 ## 性能预算
 

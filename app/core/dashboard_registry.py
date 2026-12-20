@@ -12,9 +12,10 @@
 3. 需要额外前端行为时监听 ``document`` 上的 ``dashboard:cards-ready`` 事件
    （detail 为当前布局），不要直接改 ``dashboard-cards.js``。
 
-布局单位：横向以 12 栏栅格计（``GRID_COLUMNS``），纵向以像素计
-（拉伸按 ``HEIGHT_STEP`` 吸附）。默认布局由 :func:`dashboard_layout` 按登记顺序
-做「首次适配」摆放。
+布局单位：横向以 12 栏栅格计（``GRID_COLUMNS``），纵向以像素计；
+卡片不再自由拉伸，每张卡通过 ``width_presets`` / ``height_presets`` 声明允许的
+宽度 / 高度档位（默认尺寸必须在档位内，未声明时只允许默认单档）。
+默认布局由 :func:`dashboard_layout` 按登记顺序做「首次适配」摆放。
 """
 
 from __future__ import annotations
@@ -29,9 +30,25 @@ GRID_COLUMNS = 12
 GRID_GAP = 24
 #: 卡片最小高度（px）。
 MIN_CARD_HEIGHT = 96
-#: 卡片默认高度（px）：统计卡单行完整显示（图标 3.25rem + ``.card-body.p-4``）。
-DEFAULT_CARD_HEIGHT = 128
-#: 前端拉伸时的高度吸附步长（px）；与 ``GRID_GAP`` 成倍数，左右列容易齐底。
+#: 纵向网格行高（px）：1 行 = 3rem = 48px，卡片高度按整数行声明。
+GRID_ROW_HEIGHT = 48
+
+
+def height_for_rows(rows: int) -> int:
+    """把纵向行数换算成卡片像素高度：``rows * 48 - GRID_GAP``。
+
+    用「行高 - 间距」而不是纯行高，是为了让相邻卡片叠放后底边自然对齐：
+    5 行（216px）+ gap 24 + 10 行（456px）= 15 行（696px）。
+    """
+    if rows < 1:
+        raise ValueError("rows 必须 >= 1")
+    return rows * GRID_ROW_HEIGHT - GRID_GAP
+
+
+#: 卡片默认高度（px）：统计卡 3 行（120px），单行完整显示（图标 + ``.card-body``）。
+DEFAULT_CARD_HEIGHT = height_for_rows(3)
+#: 前端拖动换位时行距 / 对齐线兜底的吸附步长（px）；与 `GRID_GAP` 成倍数，左右列容易齐底。
+#: 卡片高度本身只取 `DashboardCard.height_presets` 里的档位（由整数行换算而来）。
 HEIGHT_STEP = 8
 
 #: 卡片分组：统计 / LLM 用量 / 活动可视化。仅用于默认可见性与样式归类。
@@ -49,10 +66,12 @@ class DashboardCard:
     :param render: 返回 HTML 字符串的函数（插件没有模板文件时的入口）；
     :param width: 默认占用的栅格列数（1..12）；
     :param height: 默认高度（px，>= ``min_height``）；
-    :param min_width: 允许拖到的最小列数；
-    :param min_height: 允许拖到的最小高度（px）；
-    :param fit_height: 是否按内容自动长高（只长不缩），用于列表 / 热力图这类
-        内容高度随数据变化的卡片，避免默认高度把内容截断；
+    :param width_presets: 允许的栅格宽度档位（列数）；为空时只允许默认 ``width``；
+    :param height_presets: 允许的高度档位（px）；为空时只允许默认 ``height``；
+    :param min_width: 允许拖到的最小列数（所有宽度档位都必须不小于它）；
+    :param min_height: 允许拖到的最小高度（px，所有高度档位都必须不小于它）；
+    :param fit_height: 是否按内容自动长高（只长不缩，且只跳到 ``height_presets``
+        内更高的档位），用于列表类卡片；纯图表、统计卡与热力图保持 ``False``；
     :param group: 分组，见 :data:`GROUPS`；
     :param default_visible: 首次访问时是否显示（``False`` 的卡不进默认布局）。
     """
@@ -64,6 +83,8 @@ class DashboardCard:
     render: Callable[[], str] | None = None
     width: int = 3
     height: int = DEFAULT_CARD_HEIGHT
+    width_presets: tuple[int, ...] | None = None
+    height_presets: tuple[int, ...] | None = None
     min_width: int = 2
     min_height: int = MIN_CARD_HEIGHT
     fit_height: bool = False
@@ -85,6 +106,26 @@ class DashboardCard:
             raise ValueError(
                 f"{self.id}: height 不能小于 min_height 与 {MIN_CARD_HEIGHT}"
             )
+
+        widths = tuple(
+            sorted({int(item) for item in (self.width_presets or (self.width,))})
+        )
+        heights = tuple(
+            sorted({int(item) for item in (self.height_presets or (self.height,))})
+        )
+        if self.width not in widths:
+            raise ValueError(f"{self.id}: width 必须在 width_presets 内")
+        if self.height not in heights:
+            raise ValueError(f"{self.id}: height 必须在 height_presets 内")
+        if any(item < self.min_width or item > GRID_COLUMNS for item in widths):
+            raise ValueError(
+                f"{self.id}: width_presets 必须位于 min_width..{GRID_COLUMNS}"
+            )
+        if any(item < self.min_height for item in heights):
+            raise ValueError(f"{self.id}: height_presets 不能小于 min_height")
+        object.__setattr__(self, "width_presets", widths)
+        object.__setattr__(self, "height_presets", heights)
+
         if (self.template is None) == (self.render is None):
             raise ValueError(f"{self.id}: template 与 render 必须二选一")
 
@@ -202,6 +243,8 @@ def _register_builtin_cards() -> None:
                 template=f"dashboard/cards/{template}",
                 width=3,
                 height=DEFAULT_CARD_HEIGHT,
+                width_presets=(2, 3, 4, 6),
+                height_presets=(DEFAULT_CARD_HEIGHT,),
             )
         )
 
@@ -227,6 +270,10 @@ def _register_builtin_cards() -> None:
                 title=title,
                 description=description,
                 template=f"dashboard/cards/{template}",
+                width=3,
+                height=DEFAULT_CARD_HEIGHT,
+                width_presets=(2, 3, 4, 6),
+                height_presets=(DEFAULT_CARD_HEIGHT,),
                 group="llm",
                 default_visible=False,
             )
@@ -239,7 +286,9 @@ def _register_builtin_cards() -> None:
             description="Token 用量与匹配质量随时间的变化。",
             template="dashboard/cards/llm_trend.html",
             width=12,
-            height=300,
+            height=height_for_rows(7),
+            width_presets=(6, 12),
+            height_presets=(height_for_rows(7), height_for_rows(10)),
             min_height=200,
             group="llm",
             default_visible=False,
@@ -254,7 +303,9 @@ def _register_builtin_cards() -> None:
             template="dashboard/cards/sync_timeline.html",
             group="activity",
             width=6,
-            height=688,
+            height=height_for_rows(15),
+            width_presets=(4, 6, 12),
+            height_presets=(height_for_rows(15),),
             min_width=3,
             min_height=280,
             fit_height=True,
@@ -263,12 +314,14 @@ def _register_builtin_cards() -> None:
     register_card(
         DashboardCard(
             id="sync-heatmap",
-            title="同步热力图",
+            title="时间胶囊",
             description="按天展示最近一年的同步活跃度。",
             template="dashboard/cards/sync_heatmap.html",
             group="activity",
             width=6,
-            height=200,
+            height=height_for_rows(5),
+            width_presets=(4, 6, 12),
+            height_presets=(height_for_rows(5),),
             min_width=3,
             min_height=140,
         )
@@ -281,7 +334,9 @@ def _register_builtin_cards() -> None:
             template="dashboard/cards/sync_daily_trend.html",
             group="activity",
             width=6,
-            height=464,
+            height=height_for_rows(10),
+            width_presets=(4, 6, 12),
+            height_presets=(height_for_rows(7), height_for_rows(10)),
             min_width=3,
             min_height=280,
         )
@@ -294,7 +349,9 @@ def _register_builtin_cards() -> None:
             template="dashboard/cards/airing_calendar.html",
             group="activity",
             width=6,
-            height=360,
+            height=height_for_rows(8),
+            width_presets=(4, 6, 12),
+            height_presets=(height_for_rows(8), height_for_rows(10)),
             min_width=3,
             default_visible=False,
         )
@@ -307,7 +364,9 @@ def _register_builtin_cards() -> None:
             template="dashboard/cards/scheduler_status.html",
             group="activity",
             width=6,
-            height=360,
+            height=height_for_rows(8),
+            width_presets=(4, 6, 12),
+            height_presets=(height_for_rows(8), height_for_rows(10)),
             min_width=3,
             default_visible=False,
         )
@@ -321,6 +380,7 @@ __all__ = [
     "DEFAULT_CARD_HEIGHT",
     "GRID_COLUMNS",
     "GRID_GAP",
+    "GRID_ROW_HEIGHT",
     "GROUPS",
     "HEIGHT_STEP",
     "MIN_CARD_HEIGHT",
@@ -328,6 +388,7 @@ __all__ = [
     "DashboardCardLayout",
     "dashboard_layout",
     "get_card",
+    "height_for_rows",
     "layout_height",
     "register_card",
     "registered_cards",

@@ -479,16 +479,17 @@ class TestSidebarCollapse:
             return TestClient(app).get("/dashboard", follow_redirects=False).text
 
     def test_dashboard_has_sidebar_toggle(self):
-        """品牌区始终用一个方形图标，折叠按钮在品牌行右端。"""
+        """品牌区始终用一个方形图标，折叠按钮在品牌行右端；品牌图形用 CSS 蒙版随主题色着色。"""
         html = self._dashboard_html()
         assert 'id="sidebarCollapseBtn"' in html
         assert 'class="sidebar-brand__mark"' in html
         assert 'class="sidebar-brand__wordmark"' in html
-        assert "/static/logo-wordmark.png" in html
+        assert 'class="app-brand__mark"' in html
+        assert 'class="app-brand__wordmark"' in html
         assert 'class="app-sidebar-logo"' not in html
-        # 横版组合：方形图标 + logo 里的字标，带字标的整张 logo 不再出现在页面里
-        # 三处：apple-touch-icon 链接、侧栏品牌图标、窄屏顶部导航栏图标
-        assert html.count("/static/apple-touch-icon.png") == 3
+        # 横版组合：方形图标 + logo 里的字标，品牌图形改由 CSS 蒙版加载，HTML 不再直接塞 img
+        assert html.count("/static/apple-touch-icon.png") == 1
+        assert "/static/logo-wordmark.png" not in html
         assert "/static/logo.png" not in html
 
     def test_sidebar_state_applied_before_paint(self):
@@ -506,7 +507,7 @@ class TestSidebarCollapse:
     def test_nav_labels_animate_instead_of_disappearing(self):
         """菜单文字包在 .nav-link__text 里，靠 max-width 过渡滑出。"""
         html = self._dashboard_html()
-        assert '<span class="nav-link__text">仪表板</span>' in html
+        assert '<span class="nav-link__text">数据看板</span>' in html
         css = (_REPO_ROOT / "static/css/theme-base.css").read_text(encoding="utf-8")
         assert ".sidebar .nav-link__text {" in css
         assert "max-width: 12rem" in css

@@ -4,10 +4,13 @@
  * 卡片清单与默认尺寸 / 摆放由后端注册表给出（app/core/dashboard_registry.py），
  * 本文件只做三件事：
  *   1. 把布局写进卡片的 --dg-x/--dg-y/--dg-w/--dg-h 自定义属性（定位交给 CSS）；
- *   2. 拖动换位、拖右下角改尺寸，并把偏好存进 localStorage（不落服务端）；
+ *   2. 拖动换位、拖右下角在预设档位间切换宽高，并把偏好存进 localStorage（不落服务端）；
  *   3. 自定义弹窗里只控制「显示哪些卡片」，顺序与大小在首页拖出来。
  *
- * 布局单位：横向按 12 栏栅格（列），纵向按像素（高度吸附到 HEIGHT_STEP）。
+ * 布局单位：横向按 12 栏栅格（列），纵向按「行」（1 行 = 48px，卡片高度 =
+ * 行数 × 48 - gap）；卡片尺寸不再自由取值，只能吸附到每张卡注册的宽度 / 高度预设档位
+ * （DOM 上的 data-width-presets / data-height-presets，由 app/core/dashboard_registry.py
+ * 换算后下发）。
  * 拖动换位（像编辑手机桌面图标）：拖动开始时把被拖卡从「可见卡片顺序」里取出来，
  * 指针落到某个槽位 → 用 insertIndexFromPointer 算出插入索引 → packClusters 按
  * 12 栏行优先流式重排其余卡片并自动补齐空洞（displayLayout）；其它卡片按顺序滑到新槽位、
@@ -24,19 +27,12 @@
     var FALLBACK_COLUMNS = 12
     // 24px（1.5rem），与注册表 GRID_GAP 一致
     var FALLBACK_GAP = 24
-    var FALLBACK_HEIGHT = 128
-    var LEGACY_DEFAULT_HEIGHT = 106
+    var FALLBACK_HEIGHT = 120
     var FALLBACK_MIN_HEIGHT = 96
     var HEIGHT_STEP = 8
+    // 与注册表 GRID_ROW_HEIGHT 一致：纵向 1 行 = 3rem = 48px，卡片高度 = 行数 × 48 - gap
+    var GRID_ROW_HEIGHT = 48
     var MAX_HEIGHT = 1600
-    var LEGACY_HEIGHT = {
-        'sync-timeline': [780, 736],
-        'sync-heatmap': [280],
-        'sync-daily-trend': [556, 432],
-        'airing-calendar': [432],
-        'scheduler-status': [432],
-        'llm-trend': [432]
-    }
     // 与 CSS max-width: 991.98px 对齐：整数视口宽 ≤991 流式栅格，禁止拖 / 拉
     var MOBILE_MAX_WIDTH = 991
     // 指针移动超过这个距离才开始重排（卡片的视觉位移从按下那刻起就跟手，不等阈值）：
@@ -179,14 +175,6 @@
         return gap
     }
 
-    function snapHeight(value) {
-        return clamp(
-            Math.round(value / HEIGHT_STEP) * HEIGHT_STEP,
-            FALLBACK_MIN_HEIGHT,
-            MAX_HEIGHT
-        )
-    }
-
     /** 指针在栅格里的位置：列按 12 栏（含 gap 的步长）折算，y 相对容器顶边 */
     function pointerOnGrid(event) {
         var m = metrics()
@@ -206,6 +194,110 @@
 
     function minHeightOf(el) {
         return numberAttr(el, 'data-min-height', FALLBACK_MIN_HEIGHT)
+    }
+
+    /** 解析 "2,3,4,6" 这类预设档位列表；去重、升序、非法值忽略 */
+    function numericPresets(raw) {
+        if (!raw) return []
+        var seen = {}
+        return String(raw)
+            .split(',')
+            .map(function (part) {
+                return parseInt(part, 10)
+            })
+            .filter(function (value) {
+                if (isNaN(value) || value <= 0 || seen[value]) return false
+                seen[value] = true
+                return true
+            })
+            .sort(function (a, b) {
+                return a - b
+            })
+    }
+
+    /** 卡片允许的宽度档位（列）；缺省退化为只允许默认宽度 */
+    function widthPresetsOf(el) {
+        var minW = minWidthOf(el)
+        var fallback = clamp(
+            numberAttr(el, 'data-card-width', 3),
+            minW,
+            FALLBACK_COLUMNS
+        )
+        var list = numericPresets(
+            el && el.getAttribute('data-width-presets')
+        ).filter(function (w) {
+            return w >= minW && w <= FALLBACK_COLUMNS
+        })
+        if (!list.length) list = [fallback]
+        return list
+    }
+
+    /** 卡片允许的高度档位（px）；缺省退化为只允许默认高度 */
+    function heightPresetsOf(el) {
+        var minH = minHeightOf(el)
+        var fallback = clamp(
+            numberAttr(el, 'data-card-height', FALLBACK_HEIGHT),
+            minH,
+            MAX_HEIGHT
+        )
+        var list = numericPresets(
+            el && el.getAttribute('data-height-presets')
+        ).filter(function (h) {
+            return h >= minH && h <= MAX_HEIGHT
+        })
+        if (!list.length) list = [fallback]
+        return list
+    }
+
+    function hasResizeOptions(el) {
+        return widthPresetsOf(el).length > 1 || heightPresetsOf(el).length > 1
+    }
+
+    /** 把卡片像素高度换算成纵向行数，供播报 / 提示使用（3 行 = 120px 这类） */
+    function rowsOfHeight(height) {
+        var gap = metrics().gap || FALLBACK_GAP
+        return Math.max(1, Math.round((height + gap) / GRID_ROW_HEIGHT))
+    }
+
+    /** 在预设档位里取离目标值最近的一档；maxValue 限制不能超过可用空间 */
+    function nearestPreset(presets, value, maxValue) {
+        var best = null
+        var bestDiff = Infinity
+        presets.forEach(function (preset) {
+            if (maxValue != null && preset > maxValue) return
+            var diff = Math.abs(preset - value)
+            if (
+                diff < bestDiff - 1e-6 ||
+                (Math.abs(diff - bestDiff) <= 1e-6 &&
+                    (best == null || preset < best))
+            ) {
+                best = preset
+                bestDiff = diff
+            }
+        })
+        if (best != null) return best
+        if (maxValue != null) return Math.max(1, maxValue)
+        return value
+    }
+
+    /** 预设档位按方向（+1 更大 / -1 更小）切到相邻一档，到头或没得选返回 null */
+    function stepPreset(presets, current, direction, maxValue) {
+        var valid = presets.filter(function (preset) {
+            return maxValue == null || preset <= maxValue
+        })
+        if (!valid.length) return null
+        var index = 0
+        var bestDiff = Infinity
+        valid.forEach(function (preset, i) {
+            var diff = Math.abs(preset - current)
+            if (diff < bestDiff - 1e-6) {
+                bestDiff = diff
+                index = i
+            }
+        })
+        var nextIndex = clamp(index + direction, 0, valid.length - 1)
+        if (nextIndex === index) return null
+        return valid[nextIndex]
     }
 
 
@@ -311,18 +403,20 @@
             if (!item) {
                 item = defaults.layout[id] || geometryOf(el)
             }
-            var registeredH = numberAttr(el, 'data-card-height', FALLBACK_HEIGHT)
             var h = clamp(item.h, FALLBACK_MIN_HEIGHT, MAX_HEIGHT)
-            var legacyH = LEGACY_HEIGHT[id]
-            // 仍是旧默认、且登记高度已改时跟着改；用户手动拉过的不改
-            if (h === LEGACY_DEFAULT_HEIGHT && registeredH === FALLBACK_HEIGHT) {
-                h = FALLBACK_HEIGHT
-            }
-            if (legacyH && legacyH.indexOf(h) !== -1) h = registeredH
+            var x = clamp(item.x, 0, FALLBACK_COLUMNS - 1)
+            var y = Math.max(0, item.y)
+            // 卡片尺寸只允许落在当前注册的预设档位（防止偏好里的越界 / 失效值）
+            var w = nearestPreset(
+                widthPresetsOf(el),
+                clamp(item.w, 1, FALLBACK_COLUMNS),
+                Math.max(1, FALLBACK_COLUMNS - x)
+            )
+            h = nearestPreset(heightPresetsOf(el), h)
             result.layout[id] = {
-                x: clamp(item.x, 0, FALLBACK_COLUMNS - 1),
-                y: Math.max(0, item.y),
-                w: clamp(item.w, 1, FALLBACK_COLUMNS),
+                x: x,
+                y: y,
+                w: w,
                 h: h
             }
         })
@@ -618,7 +712,7 @@
         return clamp(Math.round(rawX), 0, Math.max(0, columns - width))
     }
 
-    /** 纵向兜底吸附：与高度拉伸同一套 HEIGHT_STEP 网格 */
+    /** 纵向兜底吸附到 8px 网格（行高 48px 与预设高度都落在这一网格上） */
     function snapToStep(value) {
         return Math.max(0, Math.round(value / HEIGHT_STEP) * HEIGHT_STEP)
     }
@@ -924,40 +1018,6 @@
         })
     }
 
-    /** 默认两列时把较短的一列拉到与对侧齐底（只拉高不压缩） */
-    function alignActivityColumns(gap) {
-        var timeline = state.layout['sync-timeline']
-        var heatmap = state.layout['sync-heatmap']
-        var trend = state.layout['sync-daily-trend']
-        if (!timeline || !heatmap || !trend) return false
-        if (
-            state.hidden.indexOf('sync-timeline') !== -1 ||
-            state.hidden.indexOf('sync-heatmap') !== -1 ||
-            state.hidden.indexOf('sync-daily-trend') !== -1
-        ) {
-            return false
-        }
-        if (Math.abs(timeline.y - heatmap.y) > 0.5) return false
-        if (timeline.x < heatmap.x + heatmap.w && heatmap.x < timeline.x + timeline.w) {
-            return false
-        }
-        if (trend.x !== heatmap.x || trend.w !== heatmap.w) return false
-        if (Math.abs(trend.y - (heatmap.y + heatmap.h + gap)) > 0.5) return false
-        var leftBottom = timeline.y + timeline.h
-        var rightBottom = trend.y + trend.h
-        if (Math.abs(leftBottom - rightBottom) < 0.5) return false
-        if (leftBottom > rightBottom) {
-            var trendH = snapHeight(leftBottom - trend.y)
-            if (trendH < 280 || trendH === trend.h) return false
-            trend.h = Math.min(trendH, MAX_HEIGHT)
-            return true
-        }
-        var timelineH = snapHeight(rightBottom - timeline.y)
-        if (timelineH < 280 || timelineH === timeline.h) return false
-        timeline.h = Math.min(timelineH, MAX_HEIGHT)
-        return true
-    }
-
     function maxBottom() {
         var bottom = 0
         getItems().forEach(function (el) {
@@ -971,8 +1031,9 @@
 
     // ========== 渲染 ==========
 
-    // 内容比默认高度高的卡片（最近同步、热力图）按内容长高，避免默认高度截断内容。
-    // 只长不缩：数据变少时保持用户当前尺寸，重置布局即可回到默认。
+    // 内容比当前高度高的卡片（最近同步）按内容长高：只跳到该卡片高度预设里更高的档位，
+    // 不产生任意像素高度；到最高档仍放不下时由卡片内部滚动，保持整体排版齐整。
+    // 只长不缩：数据变少时保持当前档位，重置布局即可回到默认。
     function fitCardHeight(el, item) {
         var prev = el.style.height
         el.style.height = 'auto'
@@ -980,8 +1041,12 @@
         el.style.height = prev
         if (!natural || natural >= 100000) return false
         if (natural <= item.h) return false
-        var target = Math.ceil(natural / HEIGHT_STEP) * HEIGHT_STEP
-        if (target <= item.h) return false
+        var target = null
+        heightPresetsOf(el).forEach(function (height) {
+            if (height <= item.h || height < natural) return
+            if (target == null || height < target) target = height
+        })
+        if (target == null) return false
         item.h = Math.min(target, MAX_HEIGHT)
         return true
     }
@@ -1003,7 +1068,6 @@
         })
 
         if (changed) compact(gap)
-        if (alignActivityColumns(gap)) changed = true
         if (changed) apply()
     }
 
@@ -1291,21 +1355,19 @@
     }
 
     /**
-     * 拉伸的吸附：宽按列步长、高按 HEIGHT_STEP，夹在最小尺寸与网格边界内。
+     * 拉伸的吸附：宽高分别吸附到该卡片注册的预设档位（宽度按列 / 高度按行换算的像素），
+     * 宽度不超过当前列起点右侧的可用空间；高度档位已经过注册表校验。
      * 跟手预览（resizeFollow）与 rAF 落盘（applyPointer）都用这一套公式。
      */
     function resizeTarget(origin, dx, dy, m) {
+        var el = dragState && dragState.el
+        var available = Math.max(1, m.columns - origin.x)
+        var rawW = Math.round((origin.w * m.stride + dx) / m.stride)
+        var widths = el ? widthPresetsOf(el) : [origin.w]
+        var heights = el ? heightPresetsOf(el) : [origin.h]
         return {
-            w: clamp(
-                Math.round((origin.w * m.stride + dx) / m.stride),
-                dragState.minWidth,
-                m.columns - origin.x
-            ),
-            h: clamp(
-                Math.round((origin.h + dy) / HEIGHT_STEP) * HEIGHT_STEP,
-                dragState.minHeight,
-                MAX_HEIGHT
-            )
+            w: nearestPreset(widths, rawW, available),
+            h: nearestPreset(heights, origin.h + dy)
         }
     }
 
@@ -1377,7 +1439,7 @@
             target.x = dragState.pointer.col - dragState.grabCol
             target.y = Math.max(0, dragState.pointer.y - dragState.grabRow)
         } else {
-            // 拉伸的尺寸吸附：宽按列步长、高按 HEIGHT_STEP（与 pointermove 里跟手的尺寸同一套公式）
+            // 拉伸的尺寸吸附：宽高分别落在该卡片的预设档位上（与 pointermove 里跟手的尺寸同一套公式）
             var resizedTarget = resizeTarget(origin, offset.x, offset.y, m)
             target.w = resizedTarget.w
             target.h = resizedTarget.h
@@ -1478,8 +1540,10 @@
             var cluster = clusters[i]
             var top = slot.y
             cluster.ids.forEach(function (id) {
-                // 成员高度取拖动开始时的快照（多成员簇 = 上下叠放，中间留 gap）
-                var base = dragState && dragState.baseLayout[id]
+                // 成员高度取快照（拖动时是拖动开始时的 baseLayout；关闭卡片补位时退回当前布局）
+                var base =
+                    (dragState && dragState.baseLayout && dragState.baseLayout[id]) ||
+                    state.layout[id]
                 var h = base ? base.h : cluster.h
                 next[id] = { x: slot.x, y: top, w: cluster.w, h: h }
                 top += h + gap
@@ -1505,6 +1569,17 @@
             placed.push(item)
         })
         return next
+    }
+
+    /**
+     * 关闭 / 隐藏卡片后的自动补位：按可见卡片当前的阅读顺序（先上后下、同行左到右，
+     * 同列上下紧贴的卡片仍成簇）复用 packOrder 做 12 栏流式重排 + 向上补位，
+     * 填掉被关闭卡片留下的横向 / 纵向空洞。隐藏卡片坐标保持 0,0，不参与重排。
+     */
+    function reflowVisibleCards(gap) {
+        var clusters = readingOrder(allClusters(state.layout, gap))
+        if (!clusters.length) return
+        assignLayout(packOrder(clusters, gap, metrics().columns))
     }
 
     /**
@@ -1970,7 +2045,11 @@
         var el = event.target.closest('.dashboard-grid__item')
         if (!el || el.classList.contains('dashboard-grid__placeholder')) return
 
+        // 右上角关闭按钮：交给 click 处理，不进入拖动 / 拉伸
+        if (event.target.closest('[data-card-close]')) return
+
         if (event.target.closest('[data-card-resize]')) {
+            if (!hasResizeOptions(el)) return
             startInteraction(event, el, 'resize')
             return
         }
@@ -1984,6 +2063,33 @@
         if (!grip && !header && !statBody) return
         if (event.target.closest('a, button, input, select, textarea') && !grip) return
         startInteraction(event, el, 'move')
+    }
+
+    /** 编辑态点击卡片右上角 ×：隐藏该卡片（与「管理卡片」里关闭开关等价） */
+    function closeCardFromButton(id) {
+        var el = cardElementById(id)
+        if (!el) return
+        var title = cardTitle(el)
+        if (dragState && dragState.id === id) cancelInteraction(false)
+        if (keyboardMove && keyboardMove.id === id) cancelKeyboardMove()
+        setVisible(id, false)
+        announce('已关闭 ' + title + '，可在「管理卡片」重新打开')
+        var focusTarget = manageButton() || customizeButton()
+        if (focusTarget) restoreFocus(focusTarget)
+    }
+
+    function onCardCloseClick(event) {
+        var target = event.target
+        if (!(target instanceof Element)) return
+        var btn = target.closest('[data-card-close]')
+        if (!btn || !editing) return
+        var card = btn.closest('.dashboard-grid__item')
+        if (!card || card.classList.contains('dashboard-grid__placeholder')) return
+        var id = cardId(card)
+        if (!id || !state.layout[id] || state.hidden.indexOf(id) !== -1) return
+        event.preventDefault()
+        event.stopPropagation()
+        closeCardFromButton(id)
     }
 
     // ========== 编辑态键盘操作 ==========
@@ -2035,7 +2141,7 @@
         var box = document.createElement('span')
         box.id = 'dashboardCardHotkeys'
         box.textContent =
-            '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键换位 / 调整高度，' +
+            '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键换位 / 切换宽（列）高（行）档位，' +
             'Home / End 到首尾，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。'
         return box
     }
@@ -2216,12 +2322,20 @@
         announce('已取消移动，' + cardTitle(el) + '回到原位')
     }
 
-    function keyboardResizeCard(id, delta) {
+    function keyboardResizeCard(id, axis, direction) {
         var item = state.layout[id]
-        if (!item || !cardElementById(id)) return false
-        var next = snapHeight(item.h + delta)
-        if (next === item.h) return false
-        item.h = next
+        var el = cardElementById(id)
+        if (!item || !el) return false
+        var isWidth = axis === 'width'
+        var presets = isWidth ? widthPresetsOf(el) : heightPresetsOf(el)
+        var current = isWidth ? item.w : item.h
+        var maxValue = isWidth
+            ? Math.max(1, metrics().columns - item.x)
+            : null
+        var next = stepPreset(presets, current, direction, maxValue)
+        if (next == null || next === current) return false
+        if (isWidth) item.w = next
+        else item.h = next
         pushDown(id, metrics().gap)
         return true
     }
@@ -2264,13 +2378,36 @@
 
     function onResizeKeydown(event, card, id) {
         var key = event.key
-        if (key !== 'ArrowUp' && key !== 'ArrowDown') return
+        // 右下角把手：方向键在预设档位间切换（上/下 = 高度档位，左/右 = 宽度档位）
+        var axis = null
+        var direction = 0
+        if (key === 'ArrowUp') {
+            axis = 'height'
+            direction = 1
+        } else if (key === 'ArrowDown') {
+            axis = 'height'
+            direction = -1
+        } else if (key === 'ArrowRight') {
+            axis = 'width'
+            direction = 1
+        } else if (key === 'ArrowLeft') {
+            axis = 'width'
+            direction = -1
+        } else {
+            return
+        }
         event.preventDefault()
-        // 上箭头 = 变高，与指针拖拽「往下拉 = 变高」相反方向（键盘没有「往下拖」的概念）
-        var delta = key === 'ArrowUp' ? HEIGHT_STEP : -HEIGHT_STEP
-        if (!keyboardResizeCard(id, delta)) return
+        if (!keyboardResizeCard(id, axis, direction)) return
         persist()
-        announce(cardTitle(card) + ' 高度调整为 ' + state.layout[id].h + ' 像素')
+        var sized = state.layout[id]
+        announce(
+            cardTitle(card) +
+                ' 尺寸调整为 宽 ' +
+                sized.w +
+                ' 列、高 ' +
+                rowsOfHeight(sized.h) +
+                ' 行'
+        )
     }
 
     function onCardKeydown(event) {
@@ -2295,6 +2432,7 @@
     function syncKeyboardHandles() {
         getItems().forEach(function (el) {
             var grip = el.querySelector('[data-card-drag]')
+            var close = el.querySelector('[data-card-close]')
             var resize = el.querySelector('[data-card-resize]')
             if (grip) {
                 if (editing) {
@@ -2304,10 +2442,20 @@
                     grip.removeAttribute('tabindex')
                 }
             }
+            if (close) {
+                if (editing) {
+                    close.setAttribute('tabindex', '0')
+                    close.setAttribute('aria-label', cardTitle(el) + '：关闭卡片')
+                } else {
+                    close.setAttribute('tabindex', '-1')
+                }
+            }
             if (resize) {
+                // 只有一档宽高的卡片（插件自带固定尺寸）没有可切换的预设，编辑态也不显示把手
+                resize.hidden = !hasResizeOptions(el)
                 if (editing) {
                     resize.setAttribute('tabindex', '0')
-                    resize.setAttribute('aria-label', cardTitle(el) + '：调整大小')
+                    resize.setAttribute('aria-label', cardTitle(el) + '：切换预设尺寸')
                 } else {
                     resize.removeAttribute('tabindex')
                 }
@@ -2332,7 +2480,7 @@
             '<div class="modal-header dashboard-customize__header">' +
             '<div class="dashboard-customize__head">' +
             '<h5 class="modal-title dashboard-customize__title" id="dashboardCustomizeModalLabel">自定义仪表盘</h5>' +
-            '<div class="dashboard-customize__hint">勾选要显示的卡片。位置和大小在首页点「自定义」后调整：拖动标题栏换位置，拖右下角改大小。偏好只保存在当前浏览器。</div>' +
+            '<div class="dashboard-customize__hint">勾选要显示的卡片。位置和大小在首页点「自定义」后调整：拖动标题栏换位置，拖右下角在预设尺寸间切换（宽按列、高按行），点卡片右上角 × 可关闭卡片。偏好只保存在当前浏览器。</div>' +
             '</div>' +
             '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>' +
             '</div>' +
@@ -2458,9 +2606,13 @@
             }
             pushDown(id, gap)
             compact(gap)
-        } else if (state.layout[id]) {
-            state.layout[id].x = 0
-            state.layout[id].y = 0
+        } else {
+            if (state.layout[id]) {
+                state.layout[id].x = 0
+                state.layout[id].y = 0
+            }
+            // 关闭卡片（编辑态右上角 × / 管理卡片取消勾选）后让可见卡片自动补位
+            reflowVisibleCards(metrics().gap)
         }
         resetHiddenPositions()
         persist()
@@ -2585,7 +2737,6 @@
         // 按 y 重排把拖过的卡片位置改掉，刷新后看起来像没保存）
         if (!stored) compact(gap)
         else resolveOverlaps(gap)
-        alignActivityColumns(gap)
         apply()
 
         var btn = customizeButton()
@@ -2617,6 +2768,7 @@
         })
 
         getGrid().addEventListener('pointerdown', onPointerDown)
+        getGrid().addEventListener('click', onCardCloseClick)
         document.addEventListener('keydown', onCardKeydown)
         window.addEventListener('resize', onResize)
         // 网格宽度变（侧栏折叠 / 容器变化）时也重算缓存：包含 gap 探针只在失效时跑一次

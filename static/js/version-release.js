@@ -93,7 +93,7 @@
         'error',
     ];
 
-    /** 仪表盘标题行胶囊：左侧状态圆标（绿勾 / 黄箭头等） */
+    /** 仪表盘标题行胶囊：左侧状态圆标（预渲染分层 SVG，仅按状态切换显隐） */
     function setHeaderChipVersionIcon(state) {
         var wraps = document.querySelectorAll(
             '.app-version-banner--header-chip .app-version-banner__header-chip-icon',
@@ -101,24 +101,15 @@
         if (!wraps.length) {
             return;
         }
-        var iconByState = {
-            loading: 'bi-arrow-repeat',
-            latest: 'bi-check-lg',
-            upgrade: 'bi-arrow-up-circle-fill',
-            neutral: 'bi-cpu',
-            error: 'bi-exclamation-triangle-fill',
-        };
-        var iconClass = iconByState[state] || iconByState.neutral;
+        if (HEADER_CHIP_ICON_STATES.indexOf(state) === -1) {
+            state = 'neutral';
+        }
         wraps.forEach(function (wrap) {
             HEADER_CHIP_ICON_STATES.forEach(function (s) {
                 wrap.classList.remove('app-version-banner__header-chip-icon--' + s);
             });
             wrap.classList.toggle('app-version-banner__header-chip-icon--spinning', state === 'loading');
             wrap.classList.add('app-version-banner__header-chip-icon--' + state);
-            var i = wrap.querySelector('i');
-            if (i) {
-                i.className = 'bi ' + iconClass;
-            }
         });
     }
 

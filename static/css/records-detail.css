@@ -624,8 +624,25 @@
     color: var(--app-orange-hover);
 }
 
-.record-detail-step--skipped .record-detail-step__index {
-    opacity: 0.82;
+/* 跳过步骤：空心虚线节点 + 虚线连接轨，弱化但不隐藏 */
+.record-detail-step__index--skipped {
+    background: var(--app-bg-card);
+    border: 1px dashed color-mix(in srgb, var(--app-gray) 62%, var(--app-border));
+    color: var(--app-text-muted);
+    box-shadow: none;
+}
+
+.record-detail-step__index--skipped .bi {
+    font-size: 0.72rem;
+    line-height: 1;
+}
+
+.record-detail-step--skipped .record-detail-step__line {
+    background: repeating-linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--app-text-muted) 40%, transparent) 0 3px,
+        transparent 3px 7px
+    );
 }
 
 .record-detail-step__line {
@@ -660,6 +677,14 @@
 
 .record-detail-step--low_confidence .record-detail-step__card {
     border-color: color-mix(in srgb, var(--app-orange) 20%, var(--app-border));
+}
+
+/* 跳过步骤卡片：虚线边框 + 中性底色，保持可读但弱于成功/失败步骤 */
+.record-detail-step--skipped .record-detail-step__card {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--app-border-strong) 72%, transparent);
+    background: color-mix(in srgb, var(--app-gray-soft) 34%, var(--app-bg-card));
+    box-shadow: none;
 }
 
 /* 慢步骤卡片暖色高亮 */
@@ -711,6 +736,10 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     transition: color 0.15s ease;
 }
 
+.record-detail-step--skipped .record-detail-step__name {
+    color: var(--app-text-muted);
+}
+
 .record-detail-step__chevron {
     font-size: 0.66rem;
     color: var(--app-text-muted);
@@ -742,9 +771,14 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     color: var(--app-green-hover);
 }
 
-.record-detail-step__badge--miss,
-.record-detail-step__badge--skipped {
+.record-detail-step__badge--miss {
     background: var(--app-gray-soft);
+    color: var(--app-text-muted);
+}
+
+.record-detail-step__badge--skipped {
+    background: transparent;
+    border: 1px dashed color-mix(in srgb, var(--app-gray) 55%, var(--app-border));
     color: var(--app-text-muted);
 }
 
@@ -936,6 +970,11 @@ summary.record-detail-step__head:hover .record-detail-step__name {
 
 .record-detail-step__dot--low_confidence {
     background: var(--app-orange);
+}
+
+.record-detail-step__dot--skipped {
+    background: transparent;
+    border: 1px dashed color-mix(in srgb, var(--app-gray) 68%, transparent);
 }
 
 .record-detail-step--nested .record-detail-step__card {
@@ -1442,7 +1481,7 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     }
 }
 
-/* ===== 03 精修：首屏可执行操作、原始信息、失败态与切换忙碌 ===== */
+/* ===== 03 精修：首屏可执行操作、失败态与切换忙碌 ===== */
 .record-detail-hero__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1490,160 +1529,6 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     color: var(--app-on-primary);
 }
 
-.record-detail-hero__action.is-copied,
-.record-detail-copy-btn.is-copied {
-    border-color: color-mix(in srgb, var(--app-green) 42%, var(--app-border));
-    background: var(--app-green-soft);
-    color: var(--app-green-hover);
-}
-
-/* 原始信息：沿用画布，不强制暗底；按需展开 */
-.record-detail-raw-info {
-    margin-top: var(--app-space-4);
-    overflow: hidden;
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-card-sm);
-    background: var(--app-bg-card);
-}
-
-.record-detail-raw-info__summary {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.55rem 0.8rem;
-    color: var(--app-text);
-    font-size: var(--app-fs-sm);
-    font-weight: 600;
-    line-height: 1.4;
-    list-style: none;
-    cursor: pointer;
-    user-select: none;
-}
-
-.record-detail-raw-info__summary::-webkit-details-marker {
-    display: none;
-}
-
-.record-detail-raw-info__summary:hover {
-    background: var(--app-bg-hover);
-}
-
-.record-detail-raw-info__summary:focus-visible {
-    outline: 2px solid var(--app-focus-ring);
-    outline-offset: -2px;
-}
-
-.record-detail-raw-info__chevron {
-    display: inline-flex;
-    flex: none;
-    color: var(--app-text-muted);
-    font-size: 0.7rem;
-    transition: transform 0.16s var(--app-ease-out);
-}
-
-.record-detail-raw-info[open] .record-detail-raw-info__chevron {
-    transform: rotate(90deg);
-}
-
-.record-detail-raw-info__hint {
-    margin-left: auto;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
-    font-weight: 400;
-    white-space: nowrap;
-}
-
-.record-detail-raw-info__body {
-    padding: 0.2rem 0.8rem 0.8rem;
-    border-top: 1px solid var(--app-border);
-}
-
-.record-detail-raw-info__grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 0.9rem;
-    margin: 0.55rem 0 0;
-}
-
-.record-detail-raw-info__row {
-    display: flex;
-    gap: 0.5rem;
-    min-width: 0;
-    padding: 0.24rem 0;
-    border-bottom: 1px dashed color-mix(in srgb, var(--app-border) 80%, transparent);
-    font-size: var(--app-fs-xs);
-    line-height: 1.5;
-}
-
-.record-detail-raw-info__row dt {
-    flex: 0 0 6.75rem;
-    color: var(--app-text-muted);
-    font-weight: 400;
-}
-
-.record-detail-raw-info__row dd {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    color: var(--app-text);
-    overflow-wrap: anywhere;
-}
-
-.record-detail-raw-info__json-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    margin-top: 0.7rem;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
-}
-
-.record-detail-copy-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-height: 1.9rem;
-    padding: 0.15rem 0.65rem;
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-pill);
-    background: var(--app-bg-card);
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
-    cursor: pointer;
-    transition: background-color var(--app-duration-fast) var(--app-ease-out),
-        border-color var(--app-duration-fast) var(--app-ease-out),
-        color var(--app-duration-fast) var(--app-ease-out);
-}
-
-.record-detail-copy-btn:hover {
-    border-color: var(--app-border-strong);
-    background: var(--app-bg-hover);
-    color: var(--app-text);
-}
-
-.record-detail-raw-info__json {
-    max-height: 18rem;
-    margin: 0.4rem 0 0;
-    padding: 0.65rem 0.75rem;
-    overflow: auto;
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-sm);
-    background: var(--app-bg-input, var(--app-bg));
-    color: var(--app-text);
-    font-family: var(--app-font-mono);
-    font-size: 0.72rem;
-    line-height: 1.5;
-    white-space: pre;
-    tab-size: 2;
-}
-
-.record-detail-raw-info__json:focus-visible {
-    outline: 2px solid var(--app-focus-ring);
-    outline-offset: 2px;
-}
-
 /* 详情失败态：内联可操作，不靠会消失的 Toast */
 .record-detail-error-state {
     display: flex;
@@ -1688,17 +1573,5 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     .record-detail-hero__action {
         min-height: 2.75rem;
         padding: 0.35rem 0.8rem;
-    }
-
-    .record-detail-raw-info__summary {
-        min-height: 2.75rem;
-    }
-
-    .record-detail-raw-info__grid {
-        grid-template-columns: 1fr;
-    }
-
-    .record-detail-copy-btn {
-        min-height: 2.75rem;
     }
 }

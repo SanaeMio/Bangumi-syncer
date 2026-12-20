@@ -120,7 +120,7 @@
     --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45);
     --app-border-focus: rgba(var(--app-primary-rgb), 0.55);
     /* 侧栏选中 pill（实色浅主题色）：默认值与 theme-base.css 的 :root 保持一致 */
-    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 28%, var(--app-bg-sidebar-start));
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start));
 }
 
 /* 暗色下的阴影分级：用更深的黑色，避免浅色阴影在深底上发灰。 */

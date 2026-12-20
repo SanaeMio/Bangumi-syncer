@@ -20,6 +20,10 @@ def _templates_dir() -> str:
     return str(Path(__file__).resolve().parent.parent.parent / "templates")
 
 
+def _static_root() -> Path:
+    return Path(__file__).resolve().parent.parent.parent / "static"
+
+
 def get_templates() -> Jinja2Templates:
     global _templates
     if _templates is None:
@@ -30,8 +34,18 @@ def get_templates() -> Jinja2Templates:
 
         def _static_v(path: str) -> str:
             base = join_public(path)
+            version = _ver
+            # 开发态静态文件改动时刷新查询版本，避免同版本号下命中 immutable 旧缓存
+            rel = path.lstrip("/").split("?", 1)[0]
+            if rel.startswith("static/"):
+                try:
+                    file_path = _static_root() / rel[len("static/") :]
+                    if file_path.is_file():
+                        version = f"{_ver}.{int(file_path.stat().st_mtime_ns)}"
+                except OSError:
+                    pass
             sep = "&" if "?" in base else "?"
-            return f"{base}{sep}v={_ver}"
+            return f"{base}{sep}v={version}"
 
         env.filters["static_v"] = _static_v
         env.globals["get_public_base_path"] = get_public_base_path

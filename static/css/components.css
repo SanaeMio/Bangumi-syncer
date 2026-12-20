@@ -359,17 +359,18 @@
     container-type: inline-size;
 }
 
-/* 卡片本体里的内容（图标 + 标签/数值）整体水平、垂直居中；
-   上下留白由 grid 自由分配，宽卡不再左上角挤成一团、高卡不再上重下空。
+/* 卡片本体里的内容：图标靠右、标签与大数字靠左拉伸铺满卡片宽度，
+   柔和的主题色光晕填在右上角，宽卡不再中间挤一小团、四周大片留白。
    height: 100% 撑满 card（dashboard 栅格与 logs 栅格列都适用）。 */
 .stats-card > .card-body {
-    --stats-pad: var(--app-space-5);
-    --stats-icon-size: 3.25rem;
-    --stats-icon-font: 1.4rem;
-    --stats-gap: 0.75rem;
+    --stats-pad: 1.15rem 1.35rem;
+    --stats-icon-size: 3rem;
+    --stats-icon-font: 1.35rem;
+    --stats-gap: 0.9rem;
     --stats-label-font: 0.75rem;
-    --stats-value-font: 1.75rem;
+    --stats-value-font: 1.9rem;
     --stats-value-compact-font: 0.95rem;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -379,26 +380,31 @@
     width: 100%;
     height: 100%;
     padding: var(--stats-pad) !important;
+    background:
+        radial-gradient(120% 130% at 100% 0%, rgba(var(--app-primary-rgb), 0.075) 0%, transparent 58%),
+        var(--app-bg-card);
 }
 
 /* 宏里的 d-flex 外层 + 文本包裹层（卡片直接子元素，不含 llm_calls 的绝对定位角标） */
 .stats-card > .card-body > .d-flex {
     display: flex;
+    flex-direction: row-reverse;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: var(--stats-gap);
+    width: 100%;
     min-width: 0;
     max-width: 100%;
-    margin-left: auto;
-    margin-right: auto;
+    margin-left: 0;
+    margin-right: 0;
 }
 
-/* 文本块不撑破卡片；窄卡换行时标签与数值左边缘对齐（flex-start 而不是 text-align，
-   这样换行后的百分比/时间跟首行左对齐，不会缩进到父级居中位置） */
+/* 文本块不撑破卡片；窄卡换行时标签与数值左边缘对齐 */
 .stats-card > .card-body > .d-flex > :last-child:not(.stats-icon) {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 0.15rem;
     min-width: 0;
     text-align: left;
 }
@@ -409,12 +415,15 @@
 
 .stats-card .stats-label {
     font-size: var(--stats-label-font);
+    line-height: 1.35;
+    letter-spacing: 0.04em;
     overflow-wrap: anywhere;
 }
 
 .stats-card .stats-value {
     font-size: var(--stats-value-font);
-    line-height: 1.15;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
     overflow-wrap: anywhere;
     word-break: normal;
 }
@@ -432,14 +441,18 @@
 .stats-icon.bg-primary-soft {
     width: 3.25rem;
     height: 3.25rem;
+    border: 1px solid rgba(var(--app-primary-rgb), 0.16);
     border-radius: var(--app-radius-card-sm);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1.4rem;
     color: var(--app-primary-icon) !important;
-    background: var(--app-primary-soft) !important;
-    background-color: var(--app-primary-soft) !important;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card)),
+        color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card))
+    ) !important;
     box-shadow: none;
     transition: transform var(--app-duration) var(--app-ease-smooth);
 }
@@ -457,12 +470,12 @@
    图标/字号/内边距都从这些变量取值。 */
 @container (max-width: 209.98px) {
     .stats-card > .card-body {
-        --stats-pad: 0.875rem;
-        --stats-icon-size: 2.5rem;
-        --stats-icon-font: 1.1rem;
-        --stats-gap: 0.75rem;
+        --stats-pad: 0.85rem 0.95rem;
+        --stats-icon-size: 2.25rem;
+        --stats-icon-font: 1rem;
+        --stats-gap: 0.65rem;
         --stats-label-font: 0.7rem;
-        --stats-value-font: 1.25rem;
+        --stats-value-font: 1.3rem;
         --stats-value-compact-font: 0.85rem;
     }
 }
@@ -471,6 +484,7 @@
 @container (max-width: 159.98px) {
     .stats-card > .card-body > .d-flex {
         flex-direction: column;
+        justify-content: center;
         text-align: center;
     }
 
@@ -482,32 +496,80 @@
 
 @container (min-width: 360px) {
     .stats-card > .card-body {
-        --stats-pad: 1.5rem;
-        --stats-icon-size: 3.75rem;
+        --stats-pad: 1.2rem 1.4rem;
+        --stats-icon-size: 3.5rem;
         --stats-icon-font: 1.6rem;
         --stats-gap: 1rem;
-        --stats-label-font: 0.8rem;
-        --stats-value-font: 2.125rem;
-        --stats-value-compact-font: 1rem;
+        --stats-label-font: 0.8125rem;
+        --stats-value-font: 2.4rem;
+        --stats-value-compact-font: 1.05rem;
     }
 }
 
 @container (min-width: 560px) {
     .stats-card > .card-body {
-        --stats-pad: 2rem;
-        --stats-icon-size: 4.25rem;
+        --stats-pad: 1.5rem 1.75rem;
+        --stats-icon-size: 4rem;
         --stats-icon-font: 1.8rem;
         --stats-gap: 1.25rem;
-        --stats-label-font: 0.85rem;
-        --stats-value-font: 2.125rem;
-        --stats-value-compact-font: 1.05rem;
+        --stats-label-font: 0.875rem;
+        --stats-value-font: 2.6rem;
+        --stats-value-compact-font: 1.15rem;
     }
 }
 
 .stats-card:hover .stats-icon,
 .card:hover .stats-icon {
-    transform: scale(1.04);
     box-shadow: none;
+    animation: stats-tile-breathe 0.68s var(--app-ease-smooth);
+}
+
+.stats-icon>i:not(.anim-icon) {
+    display: inline-block;
+}
+
+.stats-card:hover .stats-icon>i:not(.anim-icon),
+.card:hover .stats-icon>i:not(.anim-icon) {
+    animation: stats-glyph-float 0.64s var(--app-ease-smooth) 35ms;
+}
+
+/* 分层：底托轻轻呼吸，内部图标独立上浮轻弹，互不同步 */
+@keyframes stats-tile-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.045);
+    }
+
+    64% {
+        transform: scale(0.985);
+    }
+
+    84% {
+        transform: scale(1.015);
+    }
+}
+
+@keyframes stats-glyph-float {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    36% {
+        transform: translateY(-2.2px) scale(1.08);
+    }
+
+    62% {
+        transform: translateY(0.5px) scale(0.96);
+    }
+
+    82% {
+        transform: translateY(-1px) scale(1.03);
+    }
 }
 
 /* 清新的主题色 */
@@ -840,21 +902,32 @@ textarea.form-control:focus {
     box-shadow: var(--app-shadow-lg);
 }
 
-.modal.fade .modal-dialog {
-    transform: translateY(8px) scale(0.99);
-    transition: transform 200ms var(--app-ease-out);
+/* 模态框：遮罩先淡入，对话框再从下方轻托起并缓慢展开到原尺寸
+   打开用柔和的长尾缓出（300ms），关闭更快收回（180ms），保持轻盈不拖沓 */
+.modal.fade {
+    transition: opacity 280ms var(--app-ease-smooth);
 }
 
-.modal.fade:not(.show) .modal-dialog {
-    transition-duration: 140ms;
+.modal.fade:not(.show) {
+    transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal.fade .modal-dialog {
+    transform: translate3d(0, 14px, 0) scale(0.96);
+    opacity: 0;
+    transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .modal.show .modal-dialog {
-    transform: none;
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 220ms var(--app-ease-smooth);
 }
 
 .modal-backdrop {
-    transition: opacity 140ms var(--app-ease-out);
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-select.dropdown-toggle::after,
@@ -1195,15 +1268,19 @@ textarea.form-control:focus {
     }
 }
 
-/* 手机长详情自下方 16px 淡入 220ms（桌面 8px / 200ms） */
+/* 手机：对话框从下方 18px 轻托起，展开与回落节奏略慢一点，仍保持柔和 */
 @media (max-width: 991.98px) {
     .modal.fade .modal-dialog {
-        transform: translateY(16px) scale(0.99);
-        transition-duration: 220ms;
+        transform: translate3d(0, 18px, 0) scale(0.965);
+        transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
+            opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    .modal.fade:not(.show) .modal-dialog {
-        transition-duration: 140ms;
+    .modal.show .modal-dialog {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+        transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+            opacity 240ms var(--app-ease-smooth);
     }
 }
 

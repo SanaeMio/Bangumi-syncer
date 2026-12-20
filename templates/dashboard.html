@@ -1,4 +1,5 @@
 ﻿{% extends "base.html" %}
+{% from "_macros/animated_icons.html" import anim_icon %}
 {% block page_css %}
     <link href="{{ '/static/css/dashboard.css' | static_v }}" rel="stylesheet">
     <link href="{{ '/static/css/version-banner.css' | static_v }}"
@@ -6,8 +7,8 @@
     <link href="{{ '/static/css/records-detail.css' | static_v }}"
           rel="stylesheet">
 {% endblock %}
-{% block title %}仪表板 - Bangumi Syncer{% endblock %}
-{% block page_title %}仪表板{% endblock %}
+{% block title %}数据看板 - Bangumi Syncer{% endblock %}
+{% block page_title %}数据看板{% endblock %}
 {% block page_actions %}
     <button type="button"
             class="inbox-header-chip flex-shrink-0"
@@ -15,9 +16,7 @@
             title="自定义卡片显示与排序"
             aria-haspopup="dialog">
         <span class="inbox-header-chip__track">
-            <span class="inbox-header-chip__icon" aria-hidden="true">
-                <i class="bi bi-sliders" aria-hidden="true"></i>
-            </span>
+            <span class="inbox-header-chip__icon" aria-hidden="true">{{ anim_icon("sliders") }}</span>
             <span class="inbox-header-chip__label d-none d-md-inline">自定义</span>
         </span>
     </button>
@@ -27,9 +26,7 @@
             title="选择要显示的卡片"
             aria-haspopup="dialog">
         <span class="inbox-header-chip__track">
-            <span class="inbox-header-chip__icon" aria-hidden="true">
-                <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
-            </span>
+            <span class="inbox-header-chip__icon" aria-hidden="true">{{ anim_icon("grid") }}</span>
             <span class="inbox-header-chip__label d-none d-md-inline">管理卡片</span>
         </span>
     </button>
@@ -43,11 +40,9 @@
                 aria-label="收件箱"
                 title="公告与通知">
             <span class="inbox-header-chip__track">
-                <span class="inbox-header-chip__icon" aria-hidden="true">
-                    <i class="bi bi-bell" aria-hidden="true"></i>
-                </span>
+                <span class="inbox-header-chip__icon" aria-hidden="true">{{ anim_icon("bell") }}</span>
                 <span class="inbox-header-chip__label d-none d-md-inline">收件箱</span>
-                <span class="inbox-header-chip__badge badge rounded-pill bg-danger d-none"
+                <span class="inbox-header-chip__badge badge rounded-pill d-none"
                       id="inboxBadge">0</span>
             </span>
         </button>
@@ -109,7 +104,11 @@
         <div class="app-version-banner__header-chip-track">
             <span class="app-version-banner__header-chip-icon app-version-banner__header-chip-icon--loading app-version-banner__header-chip-icon--spinning"
                   aria-hidden="true">
-                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <span class="ver-status-icon ver-status-icon--loading">{{ anim_icon("refresh") }}</span>
+                <span class="ver-status-icon ver-status-icon--latest">{{ anim_icon("check-circle") }}</span>
+                <span class="ver-status-icon ver-status-icon--upgrade">{{ anim_icon("upgrade") }}</span>
+                <span class="ver-status-icon ver-status-icon--neutral">{{ anim_icon("robot") }}</span>
+                <span class="ver-status-icon ver-status-icon--error">{{ anim_icon("warning") }}</span>
             </span>
             <span class="app-version-banner__header-chip-label">应用版本</span>
             <span class="app-version-banner__header-chip-version text-truncate js-app-version-pill-label"
@@ -129,9 +128,9 @@
          显示/尺寸/位置偏好由 static/js/dashboard-cards.js 记在 localStorage（不落服务端） -->
     <div class="dashboard-edit-hint" role="status">
         <p class="dashboard-edit-hint__desktop mb-0">
-            拖动换位：指针落在哪张卡上，其它卡片就让开；拉右下角只改这一张的大小，松手后被挡住的卡片才会下移。点「管理卡片」显示或隐藏；Esc 或「完成」退出。
+            拖动换位：指针落在哪张卡上，其它卡片就让开；拖右下角在预设尺寸间切换（宽按列、高按行），松手后被挡住的卡片才会下移。卡片右上角 × 可关闭卡片（可在「管理卡片」重新打开）；Esc 或「完成」退出。
             <br>
-            键盘操作：Tab 聚焦卡片标题或右下角把手，方向键移动或调整高度，Home / End 到边界，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。
+            键盘操作：Tab 聚焦卡片标题或右下角把手，方向键移动或切换尺寸档位，Home / End 到边界，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。
         </p>
         <p class="dashboard-edit-hint__mobile mb-0">窄屏只能通过「管理卡片」显示或隐藏卡片，排版请在电脑上拖动调整。</p>
     </div>
@@ -148,6 +147,8 @@
                  data-card-group="{{ card.group }}"
                  data-card-width="{{ card.width }}"
                  data-card-height="{{ card.height }}"
+                 data-width-presets="{{ card.width_presets | join(',') }}"
+                 data-height-presets="{{ card.height_presets | join(',') }}"
                  data-min-width="{{ card.min_width }}"
                  data-min-height="{{ card.min_height }}"
                  data-fit-height="{{ '1' if card.fit_height else '0' }}"
@@ -161,6 +162,14 @@
                             aria-label="拖动调整位置">
                         <i class="bi bi-grip-vertical" aria-hidden="true"></i>
                     </button>
+                    <button type="button"
+                            class="dashboard-card__close"
+                            data-card-close
+                            tabindex="-1"
+                            title="关闭此卡片"
+                            aria-label="关闭此卡片">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
                 <div class="dashboard-card__body">
                     {% if card.render %}
@@ -173,8 +182,8 @@
                         class="dashboard-card__resize"
                         data-card-resize
                         tabindex="-1"
-                        title="拖动调整大小"
-                        aria-label="调整卡片大小"></button>
+                        title="拖动切换预设尺寸（宽按列 / 高按行）"
+                        aria-label="切换卡片预设尺寸"></button>
             </div>
         {% endfor %}
     </div>

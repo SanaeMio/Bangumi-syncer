@@ -108,8 +108,14 @@
     .heatmap-cell,
     .tl-item,
     .tl-dot,
+    .tl-dot::before,
+    .tl-dot::after,
     .tl-msg,
     .tl-track::before,
+    .anim-icon .ico-part,
+    .inbox-panel__body .tab-pane,
+    .stats-icon,
+    .stats-icon>i,
     .stats-value--updated,
     .tl-item--new::after,
     .dashboard-edit-hint,
@@ -129,12 +135,17 @@
     .form-control,
     .form-select,
     .toast,
+    .modal.fade,
     .modal.fade .modal-dialog,
+    .modal-backdrop,
     .dropdown-menu,
     .collapsing,
     .list-group-item-action,
     .nav-tabs .nav-link,
     .nav-pills .nav-link,
+    .inbox-panel__body .tab-pane,
+    .inbox-panel__body .tab-pane.inbox-pane-leaving,
+    .inbox-panel__body .tab-pane.inbox-pane-entering,
     .table-hover tbody tr,
     .badge {
         transition: none !important;
@@ -147,8 +158,17 @@
     .badge:hover,
     .navbar-nav .nav-link:hover,
     .sidebar-brand__link:hover,
+    .sidebar-brand__link:hover .sidebar-brand__mark,
+    .sidebar-brand__link:focus-visible .sidebar-brand__mark,
+    .sidebar-brand__toggle:hover .sidebar-brand__toggle-icon,
+    .sidebar-brand__toggle:focus-visible .sidebar-brand__toggle-icon,
     .tl-item:hover,
     .tl-item:hover .timeline-poster {
+        transform: none !important;
+    }
+
+    .anim-icon .ico-part {
+        animation: none !important;
         transform: none !important;
     }
 

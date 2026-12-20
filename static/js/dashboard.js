@@ -778,7 +778,7 @@
   function buildTimelinePosterHtml(record, index) {
     return record.subject_id
       ? '<div class="timeline-poster timeline-poster--loading"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-sid="' + record.subject_id + '" data-idx="' + index + '" alt="" loading="lazy"></div>'
-      : '<div class="timeline-poster timeline-poster--placeholder"><i class="bi bi-film"></i></div>'
+      : '<div class="timeline-poster timeline-poster--placeholder"><span class="anim-icon anim-icon--film" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="ico-part ico-film-strip" x="3.2" y="5" width="17.6" height="14" rx="2.8"></rect><path class="ico-part ico-film-strip" d="M7.2 5v14M16.8 5v14"></path><path class="ico-part ico-film-play" d="M10.6 9.7 14.6 12l-4 2.3z" fill="currentColor" stroke="none"></path></svg></span></div>'
   }
 
   // 只改末尾文本节点，保留前面的图标 / 圆点等子元素；聚焦中的节点不会被替换
@@ -806,7 +806,7 @@
   function timelineMessageIcon(status) {
     if (status === 'error') return 'bi-exclamation-triangle-fill'
     if (status === 'ignored') return 'bi-info-circle-fill'
-    return 'bi-check-circle-fill'
+    return ''
   }
 
   function syncTimelineMessage(item, record) {
@@ -825,12 +825,17 @@
     const text = String(record.message)
     msgEl.className = 'tl-msg tl-msg--' + kind
     msgEl.title = text
+    const iconClass = timelineMessageIcon(record.status)
     let icon = msgEl.querySelector('i')
-    if (!icon) {
-      icon = document.createElement('i')
-      msgEl.insertBefore(icon, msgEl.firstChild)
+    if (!iconClass) {
+      if (icon) icon.remove()
+    } else {
+      if (!icon) {
+        icon = document.createElement('i')
+        msgEl.insertBefore(icon, msgEl.firstChild)
+      }
+      icon.className = 'bi ' + iconClass + ' me-1'
     }
-    icon.className = 'bi ' + timelineMessageIcon(record.status) + ' me-1'
     setTrailingText(msgEl, text)
   }
 
@@ -1146,7 +1151,7 @@
             { transform: 'translateY(' + delta + 'px)' },
             { transform: 'translateY(0)' },
           ],
-          { duration: 220, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+          { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
         )
       })
     }
@@ -1156,16 +1161,48 @@
       newIds.forEach(function (id) {
         const node = freshNodes.get(id)
         if (!node) return
-        // 新行淡入 160ms；高亮 class 2 秒后摘掉，避免越攒越多
+        // 新行：从顶部轻轻落下并带一点回弹；封面与节点（CSS）稍后错峰弹入
         if (!reduceMotion && overflow.indexOf(node) === -1) {
           node.animate(
             [
-              { opacity: 0, transform: 'translateY(8px)' },
-              { opacity: 1, transform: 'translateY(0)' },
+              {
+                opacity: 0,
+                transform: 'translateY(-14px) scale(0.985)',
+              },
+              {
+                opacity: 1,
+                transform: 'translateY(3px) scale(1.004)',
+                offset: 0.62,
+              },
+              { opacity: 1, transform: 'translateY(0) scale(1)' },
             ],
-            { duration: 160, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+            { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
           )
+          const poster = node.querySelector('.timeline-poster')
+          if (poster) {
+            poster.animate(
+              [
+                {
+                  opacity: 0,
+                  transform: 'translateY(-3px) scale(0.86)',
+                },
+                {
+                  opacity: 1,
+                  transform: 'translateY(0) scale(1.035)',
+                  offset: 0.62,
+                },
+                { opacity: 1, transform: 'translateY(0) scale(1)' },
+              ],
+              {
+                duration: 660,
+                delay: 110,
+                easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+                fill: 'backwards',
+              }
+            )
+          }
         }
+        // 高亮 class 2 秒后摘掉，避免越攒越多
         window.setTimeout(function () {
           node.classList.remove('tl-item--new')
         }, 2000)
@@ -1288,7 +1325,7 @@
             '</div>'
         } else if (record.status === 'success' || record.status === 'retried') {
           msgHtml =
-            '<div class="tl-msg tl-msg--success" title="' + escapeHtml(record.message) + '"><i class="bi bi-check-circle-fill me-1"></i>' +
+            '<div class="tl-msg tl-msg--success" title="' + escapeHtml(record.message) + '">' +
             escapeHtml(record.message) +
             '</div>'
         } else if (record.status === 'ignored') {
@@ -1641,7 +1678,8 @@
         if (!poster) return
         poster.classList.remove('timeline-poster--loading')
         poster.classList.add('timeline-poster--placeholder')
-        poster.innerHTML = '<i class="bi bi-film"></i>'
+        poster.innerHTML =
+          '<span class="anim-icon anim-icon--film" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="ico-part ico-film-strip" x="3.2" y="5" width="17.6" height="14" rx="2.8"></rect><path class="ico-part ico-film-strip" d="M7.2 5v14M16.8 5v14"></path><path class="ico-part ico-film-play" d="M10.6 9.7 14.6 12l-4 2.3z" fill="currentColor" stroke="none"></path></svg></span>'
       })
   }
 

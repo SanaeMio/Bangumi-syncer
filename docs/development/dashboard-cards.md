@@ -23,27 +23,39 @@ order: 12
 
 ## 布局语义
 
-- **横向**按 12 栏栅格（`GRID_COLUMNS`），拉伸时宽度按整列吸附。
-- **纵向**按像素，拉伸时高度按 `HEIGHT_STEP = 8` 吸附；间距 `GRID_GAP = 24`。
-- 默认活动区左右两列等高：热力图 200 + 缝 24 + 趋势 464 = 最近同步 688。
+- **横向**按 12 栏栅格（`GRID_COLUMNS`），**纵向**按像素，间距 `GRID_GAP = 24`。
+- **固定尺寸档位**：每张卡在注册表里用 `width_presets` / `height_presets` 声明允许的
+  宽度（列）与高度（行）档位，默认尺寸 `width` / `height` 必须在档位内；未声明时只允许
+  默认单档。前端编辑态拖右下角不再自由改像素，而是在这些档位间吸附；方向键也能在
+  宽（列）/ 高（行）档位间切换，卡片始终落在固定尺寸上，整体排版更齐整。
+  高度按统一行高换算：**1 行 = `GRID_ROW_HEIGHT = 48px`（3rem），实际高度 = 行数 × 48 − 间距 24**。
+  内置档位（行）：统计卡 `3 行`；时间胶囊 `5 行`；趋势 / LLM 趋势 `7 / 10 行`；
+  放送 / 调度器 `8 / 10 行`；最近同步 `15 行`。因此默认布局天然对齐：
+  热力图 5 行 + 间距 + 趋势 10 行 = 最近同步 15 行。
+- 默认活动区左右两列等高：热力图 5 行（216px）+ 缝 24 + 趋势 10 行（456px）= 最近同步 15 行（696px）。
 - 卡片位置写成 `--dg-x` / `--dg-y` / `--dg-w` / `--dg-h` 四个自定义属性，
   服务端在 `style` 里给出默认值，**没有 JS 也能正确落位**；前端只负责改写它们。
 - 默认摆放由 `dashboard_layout()` 按登记顺序做「首次适配」：先从左到右排满一行，
   再往下找第一个放得下的位置，效果与旧版两列仪表盘一致
   （最近同步占左 6 列，热力图 + 趋势叠在右 6 列）。
 - 用户拖动后按「重力」向上压缩，不留悬空缝隙；偏好存 `localStorage`
-  的 `app-dashboard-cards`（`{version: 2, layout, hidden}`），不落服务端。
+  的 `app-dashboard-cards`（`{version: 2, layout, hidden}`），不落服务端。读取时
+  宽高会按当前卡片档位校验并就近归整。
 - **编辑态**：点顶栏「自定义」才进入编辑态（按钮变成「完成」、卡片显示虚线框、
-  拖动与右下角拉伸把手可用；拖动按主屏幕方式插入、行满换行；拉伸只改当前卡片，松手后才把挡住的卡往下推），此时才出现「管理卡片」按钮打开显隐弹窗；
+  拖动与右下角尺寸把手可用；拖动按主屏幕方式插入、行满换行；拉伸只在预设档位间切换，
+  松手后才把挡住的卡往下推），此时才出现「管理卡片」按钮打开显隐弹窗；
+  每张卡右上角同时出现拖动把手与 × 关闭按钮，点 × 等价于在「管理卡片」里关闭该卡片
+  （只隐藏卡片、不改数据，可随时重新打开），焦点会回到「管理卡片」按钮并播报；
+  拖动 / 尺寸把手只对当前卡片生效。
   进入后栅格上方会出现操作说明（桌面与窄屏文案不同）。
   点「完成」或按 `Esc` 退出并保存。平时卡片不可拖动、不可拉伸，避免误操作。
 - 宽度 `< 992px` 时降级为单列堆叠（表单式阅读），拖动与拉伸自动禁用。
 - **取消语义**：拖动 / 拉伸在按下时保存整份布局快照（顺序、尺寸、位置）与焦点元素；拖拽监听挂到 `window` 的捕获阶段，只认与本次 `pointerId` 匹配的 `pointerup` 提交并落盘。以下情况一律撤销本次操作：`pointercancel`、并非正常释放后的 `lostpointercapture`、拖动 / 拉伸中按 `Esc`、拖动中跨入单列断点（与 `MOBILE_MAX_WIDTH` 同一媒体条件）——停掉 rAF、移除占位框与 `is-dragging` / `is-resizing` / `is-interacting` / `is-dropped` 类、把快照写回并 `apply()`、恢复焦点；`localStorage` 与 `window.dashboardCards.layout` 都保持拖动前。正常松手后再来的 `lostpointercapture` 因会话已清空会被忽略，不会二次撤销。
-- `fit_height=True` 的卡片（最近同步）在数据渲染后按内容高度自动长高
-  （只长不缩），避免默认高度把内容截断；用户手动改过尺寸后仍以用户值为准。
-  默认两列时趋势图会跟着时间线齐底。
-- **键盘操作**：编辑态下卡片抓柄（右上角）与右下角拉伸把手会被加上 `tabindex="0"` 和 `aria-label`（非编辑态移除）。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手按上下方向键以 `HEIGHT_STEP`（8px）为单位改高度。每次移动 / 拉伸的结果写进 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion`，读屏会念「XXX 移到第 N 行第 M 列」「高度调整为 N 像素」。
-  键盘换位复用指针拖拽的 `layoutDragMove`，拉伸复用 `pushDown` + `persist`，两条路径不会分叉。键盘抓取中按 Esc 只回滚这次移动，不退出编辑态。播报区首次播报时会在同一节点里顺带建出隐藏的快捷键提示文字 `#dashboardCardHotkeys`，只供查阅，不进 live 播报。
+- `fit_height=True` 的卡片（最近同步）在数据渲染后按内容高度自动长高，但只跳到该卡
+  `height_presets` 里更高的档位；到最高档仍放不下时由卡片内部滚动，不再产生任意高度。
+  默认档位已保证两列齐底，因此不再自动拉伸某张卡去凑列高。
+- **键盘操作**：编辑态下卡片抓柄（右上角）与右下角尺寸把手会被加上 `tabindex="0"` 和 `aria-label`（非编辑态移除）。卡片右上角另有 × 关闭按钮（编辑态可 Tab 聚焦，回车隐藏卡片并把焦点交还「管理卡片」）。方向键按阅读顺序换位，Enter / Space 进入拖动模式再按一次放下，Esc 取消，Home / End 直接移到首尾；右下角把手用上 / 下箭头在高度档位间切换、左 / 右箭头在宽度档位间切换（不越界）。每次移动 / 换档的结果写进 `role="status" aria-live="polite"` 的 `#dashboardCardLiveRegion`，读屏会念「XXX 移到第 N 行第 M 列」「尺寸调整为 宽 N 列、高 N 行」。
+  键盘换位复用指针拖拽的 `layoutDragMove`，换档复用 `pushDown` + `persist`，两条路径不会分叉。键盘抓取中按 Esc 只回滚这次移动，不退出编辑态。播报区首次播报时会在同一节点里顺带建出隐藏的快捷键提示文字 `#dashboardCardHotkeys`，只供查阅，不进 live 播报。
 - **脚本依赖**：`records-detail.js` 的候选表渲染在 `table-utils.js` 里，dashboard 分支先加载 `table-utils.js` 再加载 `records-detail.js`。
 
 ## 新增内置卡片
@@ -58,6 +70,8 @@ order: 12
 2. 在 `app/core/dashboard_registry.py` 的 `_register_builtin_cards()` 里登记：
 
 ```python
+from app.core.dashboard_registry import DashboardCard, height_for_rows, register_card
+
 register_card(
     DashboardCard(
         id="sync-weekly-report",          # 小写 kebab-case，前端偏好以此为准，发布后不要改
@@ -65,9 +79,10 @@ register_card(
         description="按周汇总的同步成功与失败数量。",
         template="dashboard/cards/sync_weekly_report.html",
         width=6,                           # 默认占 6 列（一半）
-        height=360,                        # 默认高度（px）
-        min_height=200,                    # 允许拖到的最小高度
-        fit_height=True,                   # 内容比默认高度高时按内容长高
+        height=height_for_rows(8),         # 默认高度按行声明：8 行 = 8×48 − 24 = 360px
+        width_presets=(4, 6, 12),          # 编辑态允许切换的宽度档位（列）
+        height_presets=(height_for_rows(8), height_for_rows(10)),  # 8 / 10 行
+        fit_height=True,                   # 内容更高时跳到更高的预设档位
         group="activity",                  # stats / llm / activity
     )
 )
@@ -119,8 +134,13 @@ register_card(
 
 - `id`：非空小写 kebab-case，**全局唯一**（重复登记直接报错），建议加插件名前缀；
 - `width`：`1..12`，且 `min_width <= width`；`height >= min_height >= 96`；
+- `width_presets` / `height_presets`：编辑态可切换的宽度（列）/ 高度档位，必须包含默认
+  `width` / `height`，宽度不小于 `min_width` 且不超过 12 列，高度不小于 `min_height`；
+  内置卡片高度统一用 `height_for_rows(n)` 按 48px 行高换算；不声明时默认只有
+  `(width,)` / `(height,)` 单档（前端编辑态不显示该卡尺寸把手）；
 - `fit_height`：内容高度随数据变化（列表、日历一类）时设 `True`，
-  前端渲染后会按内容把卡片长高；纯图表、统计数字、格子尺寸固定的热力图保持 `False`；
+  前端渲染后会按内容跳到更高的 `height_presets` 档位；纯图表、统计数字、格子尺寸固定的
+  热力图保持 `False`；
 - `group`：只能是 `stats` / `llm` / `activity`；
 - `template` 与 `render` 必须且只能提供一个；
 - `default_visible=False` 的卡片同样会渲染进 DOM（自定义弹窗要能列出它），
@@ -133,12 +153,14 @@ register_card(
 | --- | --- | --- |
 | `GRID_COLUMNS` | `app/core/dashboard_registry.py` | `12`（与 CSS `--dg-cols`、JS `COLUMNS` 一致） |
 | `GRID_GAP` | `app/core/dashboard_registry.py` | `24`（px，与 `--dg-gap` 一致） |
-| `HEIGHT_STEP` | `app/core/dashboard_registry.py` | `8`（px，拉伸与键盘调高度的吸附步长） |
+| `GRID_ROW_HEIGHT` | `app/core/dashboard_registry.py` | `48`（px，1 行 = 3rem；卡片高度 = 行数 × 48 − 24） |
+| `height_for_rows()` | `app/core/dashboard_registry.py` | 行数 → 卡片像素高度（内置卡片高度都用它换算） |
+| `HEIGHT_STEP` | `app/core/dashboard_registry.py` | `8`（px，拖动换位时 y 对齐网格步长；卡片高度只取预设行档） |
 | `MIN_CARD_HEIGHT` | `app/core/dashboard_registry.py` | `96`（px） |
-| `DEFAULT_CARD_HEIGHT` | `app/core/dashboard_registry.py` | `128`（px，单行统计卡高度） |
+| `DEFAULT_CARD_HEIGHT` | `app/core/dashboard_registry.py` | `height_for_rows(3)` = `120`（px，统计卡 3 行） |
 | `DashboardCard.min_width` / `min_height` 默认 | `app/core/dashboard_registry.py` | `2` / `96`（min_height 取 `MIN_CARD_HEIGHT`） |
 | `STORAGE_VERSION` / `STORAGE_KEY` | `static/js/dashboard-cards.js` | `2` / `app-dashboard-cards` |
-| `FALLBACK_HEIGHT` / `LEGACY_DEFAULT_HEIGHT` | `static/js/dashboard-cards.js` | `128` / `106`（旧版迁移用） |
+| `FALLBACK_HEIGHT` | `static/js/dashboard-cards.js` | `120`（px，统计卡 3 行默认高度兜底） |
 | `MAX_HEIGHT` | `static/js/dashboard-cards.js` | `1600`（px） |
 | `MOBILE_MAX_WIDTH` | `static/js/dashboard-cards.js` | `991`（与 CSS `max-width: 991.98px` 对齐，窄屏禁用拖动） |
 

@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -17,6 +19,7 @@ from app.core.cached_static import (
 )
 
 _CSS_PATH = ("/static", "css/theme-base.css")
+_REPO = Path(__file__).resolve().parents[2]
 
 
 def _client() -> TestClient:
@@ -75,3 +78,14 @@ def test_missing_static_file_still_404():
     """缓存处理只作用在正常响应上，不存在的文件依旧 404。"""
     resp = _client().get("/static/css/not-exist.css?v=1.2.3")
     assert resp.status_code == 404
+
+
+def test_static_v_query_includes_file_mtime():
+    """开发态静态文件改动后查询版本随 mtime 变化，避免 immutable 旧缓存。"""
+    from app.core.web_templates import get_templates
+
+    static_v = get_templates().env.filters["static_v"]
+    url = static_v("/static/css/theme-base.css")
+    asset = _REPO / "static" / "css" / "theme-base.css"
+    assert "?v=" in url
+    assert url.endswith(f".{asset.stat().st_mtime_ns}")

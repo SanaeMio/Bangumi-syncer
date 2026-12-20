@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -435,6 +436,10 @@ def test_resize_commit_persists(authed_page, base_url: str):
         committed["cards"]["stats-totals"]["geom"]
         != initial["cards"]["stats-totals"]["geom"]
     )
+    # 统计卡只能切到预设档位：宽度落在 2/3/4/6 列，高度固定 3 行（120px，不再自由拉高）
+    geom = committed["cards"]["stats-totals"]["geom"]
+    assert geom[2] in ("2", "3", "4", "6"), geom
+    assert geom[3] == "120px", geom
     assert committed["cards"]["stats-totals"]["dragging"] is False
     assert committed["placeholder"] is False
     assert committed["interacting"] is False
@@ -564,3 +569,23 @@ def test_keyboard_grab_enter_commits(authed_page, base_url: str):
     assert committed["interacting"] is False
     assert committed["editing"] is True
     assert committed["active"] == "grip:stats-totals"
+
+
+# ========== 编辑态关闭卡片 ==========
+
+
+def test_card_close_button_hides_card_in_edit_mode(authed_page, base_url: str):
+    """编辑态点卡片右上角 ×：隐藏该卡片、落盘到 hidden，焦点回到「管理卡片」。"""
+    page = authed_page
+    initial = _open_dashboard(page, base_url)
+
+    page.click('[data-dashboard-card="stats-totals"] [data-card-close]')
+    closed = _settle(page)
+
+    assert closed["cards"]["stats-totals"]["hidden"] is True
+    assert closed["editing"] is True
+    assert closed["active"] == "#dashboardManageCardsBtn"
+    assert closed["storage"] != initial["storage"]
+    stored = json.loads(closed["storage"])
+    assert "stats-totals" in stored["hidden"]
+    assert "stats-totals" in stored["layout"]

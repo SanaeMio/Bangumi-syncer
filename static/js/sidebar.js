@@ -58,11 +58,6 @@
             var label = collapsed ? '展开侧栏' : '收起侧栏';
             btn.setAttribute('aria-label', label);
             btn.setAttribute('title', label);
-            var icon = btn.querySelector('.sidebar-brand__toggle-icon');
-            if (icon) {
-                icon.classList.toggle('bi-chevron-double-left', !collapsed);
-                icon.classList.toggle('bi-chevron-double-right', collapsed);
-            }
         }
         syncNavTitles(collapsed);
     }
