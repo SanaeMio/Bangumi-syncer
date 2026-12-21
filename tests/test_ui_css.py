@@ -338,21 +338,28 @@ class TestDashboardRealtime:
         assert "anim.onfinish = function () {" in js
 
     def test_stat_values_animate_on_change(self):
-        """数字变化才触发动画，值没变不动。"""
+        """数字变化通过逐帧数字补间展现；共用 rAF 调度，值没变不动。"""
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
         assert "function setStatValue(id, value)" in js
-        assert "el.classList.add('stats-value--updated')" in js
-        # 首屏数字从 0 累加，更新时从当前值补间
         assert "function animateStatNumber(el, value)" in js
-        assert "el._statRaf = requestAnimationFrame(tick)" in js
+        assert "const statAnimations = new Map()" in js
+        assert "statAnimRaf = requestAnimationFrame(statAnimTick)" in js
+        assert "function statAnimationDuration(from, to)" in js
+        assert "Math.min(300, Math.log10(delta + 1) * 100)" in js
+        assert "if (existing && existing.targetText === nextText) return" in js
+        # 不再使用瞬间替换 + CSS 缩放闪烁
+        assert "el.classList.add('stats-value--updated')" not in js
+        # 首屏数字从 0 累加
         assert (
             "animateStatNumber(\n            document.getElementById('total-syncs'),"
             in js
         )
+        # 实时更新同样从当前显示值补间到新值
+        assert "animateStatNumber(el, value)" in js
 
         css = _css("dashboard.css")
-        assert "animation: stats-value-bump" in _block(css, ".stats-value--updated")
-        assert "@keyframes stats-value-bump {" in css
+        assert "stats-value--updated" not in css
+        assert "stats-value-bump" not in css
         assert "animation: tl-item-sheen" in _block(css, ".tl-item--new::after")
 
     def test_modal_transition_is_soft_rise_and_faster_close(self):
@@ -455,7 +462,6 @@ class TestDashboardRealtime:
             _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
         for selector in (
-            ".stats-value--updated",
             ".tl-dot::before",
             ".tl-item--new::after",
             ".dashboard-edit-hint",
@@ -463,6 +469,9 @@ class TestDashboardRealtime:
             assert selector in block
 
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "function prefersReducedMotionForStats()" in js
+        assert "prefersReducedMotionForStats() || document.hidden" in js
+        assert "finishStatAnimations()" in js
         assert "function chartAnimationDuration()" in js
         assert "animation: { duration: chartAnimationDuration() }" in js
         assert "animation: { duration: 200 }" not in js
@@ -1625,12 +1634,16 @@ class TestSidebarNavSlider:
         js = (_REPO_ROOT / "static/js/sidebar.js").read_text(encoding="utf-8")
         assert "is-sidebar-anim" in js
 
-    def test_stats_bump_does_not_flash_theme_color(self):
-        """数字弹跳只改缩放，不改颜色；等宽数字避免滚动时抖动。"""
+    def test_stats_numbers_keep_tabular_nums_without_scale_bump(self):
+        """数字逐帧滚动只改 textContent，不再用缩放闪烁；等宽数字避免抖动。"""
         css = _css("dashboard.css")
-        frames = css.split("@keyframes stats-value-bump {", 1)[1].split("\n@", 1)[0]
-        assert "color:" not in frames
-        assert "scale(1.035)" in frames
+        assert "stats-value-bump" not in css
+        assert "scale(1.035)" not in css
+
+        js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "el.textContent = text" in js
+        assert "formatStatFrame(" in js
+        assert "el.classList.add('stats-value--updated')" not in js
 
         base = _css("theme-base.css")
         assert "font-variant-numeric: tabular-nums" in _block(base, ".stats-value")
@@ -1753,6 +1766,7 @@ class TestPageCssScoping:
         "theme-base.css",
         "states.css",
         "components.css",
+        "toast.css",
         "pages.css",
         "app-anim.css",
         "effects.css",
@@ -1784,7 +1798,7 @@ class TestPageCssScoping:
         return [re.search(r"([\w.-]+\.css)", href).group(1) for href in hrefs]
 
     def test_base_common_css_is_fixed(self):
-        """base.html 常驻 12 个文件，且不再无条件引仪表板 / 详情弹窗样式。"""
+        """base.html 常驻 13 个文件，且不再无条件引仪表板 / 详情弹窗样式。"""
         base = self._template("base.html")
         assert set(self._css_links(base)) == self.BASE_COMMON
         for name in ("dashboard.css", "version-banner.css", "records-detail.css"):
@@ -2905,8 +2919,10 @@ class TestConfigPagePolish:
         assert "function scheduleAutoSave" in ui
         assert "function runAutoSave" in ui
         assert "function flushAutoSave" in ui
-        assert "config-autosave-status" in self._tpl("config.html")
-        assert "config-autosave-status" in _css("config.css")
+        # 右下角自动保存胶囊已移除，反馈统一走顶部 toast
+        assert "config-autosave-status" not in self._tpl("config.html")
+        assert "config-autosave-status" not in _css("config.css")
+        assert "config-autosave-status" not in ui
 
         form = (_REPO_ROOT / "static/js/config-form.js").read_text(encoding="utf-8")
         assert "document.querySelectorAll('#config-form [name]')" in form
@@ -2921,7 +2937,7 @@ class TestConfigPagePolish:
         assert 'name="bangumi_archive.enabled"' in archive
 
     def test_autosave_success_suppresses_duplicate_toast(self):
-        """自动保存成功仅更新右上角状态；失败/显式操作 toast 保留。"""
+        """自动保存成功由页面层统一提示；通用保存层静默成功，避免重复 toast。"""
         common = (_REPO_ROOT / "static/js/config/common.js").read_text(encoding="utf-8")
         assert "async function saveConfig(options = {})" in common
         assert "async function saveConfigFlow(options = {})" in common
@@ -2946,6 +2962,7 @@ class TestConfigPagePolish:
         assert (
             "window.handleConfigSaveStatusAction(action, { silentSuccess: true })" in ui
         )
+        assert "window.showAlert('配置已自动保存', 'success', 1800)" in ui
 
         llm = (_REPO_ROOT / "static/js/config/llm.js").read_text(encoding="utf-8")
         assert "保存成功，连接测试通过" in llm

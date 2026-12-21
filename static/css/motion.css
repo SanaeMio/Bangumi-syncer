@@ -112,7 +112,6 @@
     .inbox-panel__body .tab-pane,
     .stats-icon,
     .stats-icon>i,
-    .stats-value--updated,
     .tl-item--new::after,
     .dashboard-edit-hint,
     #records-table tbody tr.records-table-row--enter,
@@ -130,7 +129,6 @@
     .btn-close,
     .form-control,
     .form-select,
-    .toast,
     .modal.fade,
     .modal.fade .modal-dialog,
     .modal-backdrop,
@@ -231,5 +229,19 @@
 
     .app-version-banner--loading .app-version-banner__update.app-version-banner__update--busy {
         animation: none !important;
+    }
+
+    /* Toast 横幅入场/离场动画降级 */
+    .app-toast,
+    .app-toast--entering,
+    .app-toast--leaving {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+
+    .app-toast--leaving {
+        display: none !important;
     }
 }

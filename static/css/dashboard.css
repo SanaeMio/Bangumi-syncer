@@ -960,24 +960,7 @@
 
 /* ========== 实时更新动效 ========== */
 
-/* 统计数字变化时轻弹一下（由 dashboard.js 的 applyDashboardPayload 触发） */
-.stats-value--updated {
-    animation: stats-value-bump 0.55s var(--app-ease-smooth);
-}
-
-@keyframes stats-value-bump {
-    0% {
-        transform: scale(1);
-    }
-
-    35% {
-        transform: scale(1.035);
-    }
-
-    100% {
-        transform: scale(1);
-    }
-}
+/* 统计数字由 dashboard.js 逐帧数字补间呈现，不再用缩放闪烁 */
 
 /* 实时插入的新条目：扫光掠过、节点光环扩散、封面轻弹，配合下方 JS 的弹性落位 */
 .tl-item--new {

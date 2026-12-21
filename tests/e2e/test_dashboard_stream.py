@@ -129,6 +129,36 @@ FAKE_STREAM_INIT_SCRIPT = r"""
 """
 
 
+STAT_TEXT_OBSERVER_INIT_SCRIPT = r"""
+(() => {
+  window.__statTexts = [];
+  const start = () => {
+    const el = document.getElementById('total-syncs');
+    if (!el) {
+      requestAnimationFrame(start);
+      return;
+    }
+    window.__statTexts.push({
+      text: el.textContent.trim(),
+      at: performance.now(),
+    });
+    window.__statObserver = new MutationObserver(() => {
+      window.__statTexts.push({
+        text: el.textContent.trim(),
+        at: performance.now(),
+      });
+    });
+    window.__statObserver.observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  };
+  document.addEventListener('DOMContentLoaded', start);
+})();
+"""
+
+
 # ---------------------------------------------------------------------------
 # 固定/可变的后端数据
 # ---------------------------------------------------------------------------
@@ -286,6 +316,109 @@ def _items(page) -> list[str]:
 # ---------------------------------------------------------------------------
 # 用例
 # ---------------------------------------------------------------------------
+
+
+def test_stat_numbers_tween_on_load_and_realtime_update(authed_page, base_url):
+    """首屏与实时 SSE 更新都通过逐帧数字变化到目标值，而不是瞬间替换。"""
+    page = authed_page
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    state = DashboardState(
+        stats=_stats(total=1200, success=1000, error=200, today=30, rate=83.3),
+        heatmap=_heatmap(2),
+        records=[_record(101, title="数字作品")],
+    )
+    _install_dashboard(page, state)
+    page.add_init_script(STAT_TEXT_OBSERVER_INIT_SCRIPT)
+    _goto_dashboard(page, base_url)
+
+    page.wait_for_function(
+        """() => {
+            const el = document.getElementById('total-syncs');
+            return el && el.textContent.trim() === '1200';
+        }""",
+        timeout=5000,
+    )
+    load_samples = page.evaluate("() => window.__statTexts.slice()")
+    load_values = {s["text"] for s in load_samples}
+    assert len(load_values) >= 3, f"首屏数字应逐帧变化，实际仅 {load_values}"
+    assert "1200" in load_values
+
+    page.evaluate("() => { window.__statTexts = []; }")
+    new_stats = _stats(total=3600, success=3000, error=600, today=90, rate=83.3)
+    _emit(
+        page,
+        {"stats": new_stats, "heatmap": state.heatmap, "records": state.records},
+    )
+    page.wait_for_function(
+        """() => {
+            const el = document.getElementById('total-syncs');
+            return el && el.textContent.trim() === '3600';
+        }""",
+        timeout=5000,
+    )
+    update_samples = page.evaluate("() => window.__statTexts.slice()")
+    update_values = {s["text"] for s in update_samples}
+    assert len(update_values) >= 3, f"实时更新数字应逐帧变化，实际仅 {update_values}"
+    assert "3600" in update_values
+    if len(update_samples) >= 2:
+        assert update_samples[-1]["at"] - update_samples[0]["at"] >= 400
+    assert errors == []
+
+
+def test_stat_numbers_set_final_immediately_with_reduced_motion(authed_page, base_url):
+    """prefers-reduced-motion: reduce 下直接落最终值，不做数字滚动。"""
+    page = authed_page
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.emulate_media(reduced_motion="reduce")
+
+    state = DashboardState(
+        stats=_stats(total=1234, success=1000, error=234, today=30, rate=83.3),
+        heatmap=_heatmap(2),
+        records=[_record(101, title="减少动效")],
+    )
+    _install_dashboard(page, state)
+    page.add_init_script(STAT_TEXT_OBSERVER_INIT_SCRIPT)
+    page.goto(f"{base_url}/dashboard")
+    page.wait_for_function(
+        """() => window.__streamStats
+            && window.__streamStats.instances.length >= 1
+            && window.__streamStats.instances[0].readyState === 1
+            && document.getElementById('total-syncs')
+            && document.getElementById('total-syncs').textContent.trim() === '1234'""",
+        timeout=10000,
+    )
+    page.wait_for_timeout(150)
+    samples = page.evaluate("() => window.__statTexts.slice()")
+    values = [s["text"] for s in samples]
+    assert "1234" in values
+    intermediate = [v for v in values if v not in ("-", "", "1234")]
+    assert intermediate == [], f"减少动效时不应逐帧滚动：{values}"
+
+    page.evaluate("() => { window.__statTexts = []; }")
+    _emit(
+        page,
+        {
+            "stats": _stats(total=5678, success=5000, error=678, today=50, rate=83.3),
+            "heatmap": state.heatmap,
+            "records": state.records,
+        },
+    )
+    page.wait_for_function(
+        """() => {
+            const el = document.getElementById('total-syncs');
+            return el && el.textContent.trim() === '5678';
+        }""",
+        timeout=5000,
+    )
+    page.wait_for_timeout(120)
+    update_samples = page.evaluate("() => window.__statTexts.slice()")
+    update_values = [s["text"] for s in update_samples]
+    assert "5678" in update_values
+    assert [v for v in update_values if v not in ("", "5678")] == []
+    assert errors == []
 
 
 def test_timeline_reconciles_in_place_and_skips_duplicate_packets(

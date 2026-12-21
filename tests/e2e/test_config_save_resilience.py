@@ -162,7 +162,7 @@ def _add_account(page, username: str, token: str = _TOKEN) -> None:
 
 
 def _wait_saved_toast(page, text: str = "账号与配置已保存") -> None:
-    expect(page.locator("#toast-container")).to_contain_text(text, timeout=10000)
+    expect(page.locator("#app-toast-stack")).to_contain_text(text, timeout=10000)
 
 
 def test_account_saved_config_500_shows_persistent_notice_and_retries_config_only(
@@ -307,18 +307,20 @@ def test_config_saved_but_account_list_refresh_failure_shows_persistent_notice(
 def test_account_autosave_success_updates_status_without_duplicate_toast(
     authed_page, base_url: str
 ):
-    """账号卡片修改触发自动保存成功：右上角状态已保存，不弹重复成功 toast。"""
+    """账号卡片修改触发自动保存成功：仅弹一条顶部自动保存 toast，胶囊已移除。"""
     page = authed_page
     mock = ConfigSaveMock(fail_config_times=0)
     mock.install(page)
     _open_config_page(page, base_url)
+    assert page.locator("#config-autosave-status").count() == 0
 
     _add_account(page, "e2e_autosave_silent")
-    page.wait_for_function(
-        "() => document.querySelector('#config-autosave-status')?.dataset.state === 'saved'",
-        timeout=10000,
+    success_toasts = page.locator(
+        "#app-toast-stack .app-toast--success", has_text="配置已自动保存"
     )
-    expect(page.locator("#config-autosave-status")).to_contain_text("已保存")
-    assert page.locator("#toast-container .toast").count() == 0
+    expect(success_toasts).to_contain_text("配置已自动保存", timeout=10000)
+    page.wait_for_timeout(200)
+    expect(success_toasts).to_have_count(1)
+    assert page.locator("#config-autosave-status").count() == 0
     assert len(mock.bulk_posts) == 1
     assert len(mock.config_posts) == 1

@@ -46,7 +46,7 @@ def test_login_wrong_password(page, base_url: str):
             const alert = document.getElementById('alert-container');
             if (alert && alert.textContent.trim()) return true;
             // 也检查 toast 类提示
-            const toasts = document.querySelectorAll('.toast-body, .alert-danger');
+            const toasts = document.querySelectorAll('.app-toast__text, .alert-danger');
             return Array.from(toasts).some(t => t.textContent.trim());
         }"""
     )

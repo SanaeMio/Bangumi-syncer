@@ -1,8 +1,8 @@
 /* ==========================================================================
    06 配置管理页（templates/config.html）专属样式
    - 页头：高级设置开关 + 备份 / 恢复操作与页面标题同行靠右，配置表单占满整行
-   - 高级设置展开 / 收起动画、自动保存状态提示
-   - 仅作用域在 .config-page / .config-autosave-status 之下
+   - 高级设置展开 / 收起动画
+   - 仅作用域在 .config-page 之下
    - 依赖 tokens.css / theme-base.css 的 --app-* 变量，深色主题自动跟随
    ========================================================================== */
 
@@ -288,107 +288,6 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-/* 页头右侧承载操作按钮时，将配置页的 toast 下移，避免遮住「备份 / 恢复」按钮 */
-body:has(.config-page) #toast-container {
-  top: 7rem !important;
-}
-
-@media (max-width: 991.98px) {
-  body:has(.config-page) #toast-container {
-    top: 13.5rem !important;
-  }
-}
-
-/* 自动保存状态提示（固定右下角，所有视口可见） */
-.config-autosave-status {
-  position: fixed;
-  right: 1rem;
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-  z-index: 1030;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: min(22rem, calc(100vw - 2rem));
-  padding: 0.45rem 0.8rem;
-  font-size: var(--app-fs-sm);
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--app-text-dim);
-  background: rgba(var(--app-bg-card-rgb), 0.96);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-pill);
-  box-shadow: var(--app-shadow-elevated);
-  transition:
-    opacity 0.2s var(--app-ease-smooth),
-    transform 0.2s var(--app-ease-smooth),
-    color 0.2s var(--app-ease-smooth),
-    border-color 0.2s var(--app-ease-smooth);
-}
-
-.config-autosave-status[data-state="idle"] {
-  display: none;
-}
-
-.config-autosave-status[data-state="pending"] {
-  color: var(--app-text-dim);
-}
-
-.config-autosave-status[data-state="blocked"] {
-  color: var(--app-orange);
-  border-color: rgba(245, 158, 11, 0.35);
-}
-
-.config-autosave-status[data-state="saved"] {
-  color: var(--app-green, #16a34a);
-  border-color: rgba(var(--app-primary-rgb), 0.35);
-}
-
-.config-autosave-status[data-state="error"] {
-  color: var(--app-red);
-  border-color: rgba(var(--app-red-rgb), 0.45);
-  border-radius: var(--app-radius-card-sm);
-}
-
-.config-autosave-status__spinner {
-  display: none;
-  flex: 0 0 auto;
-  width: 0.85em;
-  height: 0.85em;
-  border: 2px solid rgba(var(--app-primary-rgb), 0.22);
-  border-top-color: var(--app-primary);
-  border-radius: 50%;
-  animation: configDockSpin 0.8s linear infinite;
-}
-
-.config-autosave-status[data-state="saving"] .config-autosave-status__spinner {
-  display: inline-block;
-}
-
-.config-autosave-status__retry {
-  flex: 0 0 auto;
-  padding: 0.1rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--app-on-primary, #fff);
-  background: var(--app-red);
-  border: 0;
-  border-radius: var(--app-radius-pill);
-  cursor: pointer;
-}
-
-.config-autosave-status__retry[hidden] {
-  display: none;
-}
-
-@media (max-width: 575.98px) {
-  .config-autosave-status {
-    right: 0.5rem;
-    bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 /* 底部保存栏出现时给页面底部留出空间（末字段不被遮挡、软键盘可滚到底） */
@@ -1654,19 +1553,11 @@ body:has(.config-page) #toast-container {
   }
 }
 
-@keyframes configDockSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .config-reveal,
   .config-reveal *,
   .config-page--basic .config-reveal--advanced-section,
   .config-page--basic .config-reveal--advanced-item,
-  .config-autosave-status,
-  .config-autosave-status__spinner,
   .config-locate-flash,
   .config-collapse-toggle .bi,
   .config-page .bangumi-account-card,

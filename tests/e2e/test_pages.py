@@ -81,7 +81,7 @@ def test_config_page_toolbar_controls(authed_page, base_url: str):
 
 
 def test_config_page_save_button(authed_page, base_url: str):
-    """配置页已改为自动保存：不渲染旧版手动保存按钮，展示自动保存状态容器。"""
+    """配置页已改为自动保存：不渲染手动保存按钮与右下角胶囊，仅保留常驻失败提示位。"""
     page = authed_page
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("load")
@@ -90,9 +90,12 @@ def test_config_page_save_button(authed_page, base_url: str):
         timeout=10000,
     )
 
-    status = page.locator("#config-autosave-status")
-    assert status.count() == 1, "缺少自动保存状态提示容器"
-    assert status.get_attribute("data-state") == "idle"
+    assert page.locator("#config-autosave-status").count() == 0, (
+        "右下角自动保存胶囊应已移除"
+    )
+    assert page.locator("#config-save-status").count() == 0, (
+        "正常加载时不应出现失败提示"
+    )
     assert page.locator("#save-config").count() == 0
     assert page.locator('button[onclick="saveConfig()"]').count() == 0
     assert page.locator("[data-action='save']").count() == 0

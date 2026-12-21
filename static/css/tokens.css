@@ -80,7 +80,7 @@
     --app-shadow-xl: 0 8px 28px rgba(28, 32, 30, 0.06), 0 2px 8px rgba(28, 32, 30, 0.03);
 
     /* z-index 分层。约束：Toast 须高于 modal（tests/api/test_pages.py
-       断言 .toast-container 的 z-index > 1055），故 z-toast 取 1080。 */
+       断言 #app-toast-stack 引用的 z-toast > 1055），故 z-toast 取 1080。 */
     --app-z-base: 0;
     --app-z-raised: 10;
     --app-z-sticky: 100;

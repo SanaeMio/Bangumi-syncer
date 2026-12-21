@@ -69,7 +69,7 @@ def test_save_creates_job_with_memory_fields(authed_page, base_url: str):
     assert body["related_limit"] == 2
 
     # 回显验证：编辑该任务时开关开启、条数=3
-    page.wait_for_selector(".toast", timeout=5000)
+    page.wait_for_selector(".app-toast", timeout=5000)
     page.locator("#summary-jobs-list .card", has_text="E2E记忆任务").get_by_role(
         "button", name="编辑"
     ).click()
@@ -92,7 +92,7 @@ def test_clear_memory_button_confirms_and_posts(authed_page, base_url: str):
         page.get_by_role("button", name="保存", exact=True).click()
 
     # 新建态清空按钮禁用 → 编辑已存在任务后可用
-    page.wait_for_selector(".toast", timeout=5000)
+    page.wait_for_selector(".app-toast", timeout=5000)
     btn = page.locator("#summary-job-clear-memory-btn")
     assert btn.is_disabled()
     page.locator("#summary-jobs-list .card", has_text="E2E清空任务").get_by_role(

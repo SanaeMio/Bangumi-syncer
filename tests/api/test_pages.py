@@ -434,12 +434,13 @@ class TestSharedModals:
 
     def test_toast_container_above_modal(self):
         """Toast 容器层级须高于 Bootstrap modal（1055）。"""
-        css = (Path(__file__).resolve().parents[2] / "static/css/pages.css").read_text(
-            encoding="utf-8"
-        )
-        block = css.split(".toast-container {", 1)[1].split("}", 1)[0]
-        match = re.search(r"z-index:\s*(\d+)", block)
-        assert match, "toast-container 未声明 z-index"
+        root = Path(__file__).resolve().parents[2]
+        css = (root / "static/css/toast.css").read_text(encoding="utf-8")
+        block = css.split("#app-toast-stack {", 1)[1].split("}", 1)[0]
+        assert "z-index: var(--app-z-toast" in block, "Toast 容器未引用 --app-z-toast"
+        tokens = (root / "static/css/tokens.css").read_text(encoding="utf-8")
+        match = re.search(r"--app-z-toast:\s*(\d+)", tokens)
+        assert match, "未声明 --app-z-toast"
         assert int(match.group(1)) > 1055
 
     def test_bangumi_replay_detail_modal_does_not_collide_with_base(self):

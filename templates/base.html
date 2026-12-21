@@ -63,6 +63,7 @@
         <link href="{{ '/static/css/theme-base.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/states.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/components.css' | static_v }}" rel="stylesheet">
+        <link href="{{ '/static/css/toast.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/pages.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/app-anim.css' | static_v }}" rel="stylesheet">
         <link href="{{ '/static/css/effects.css' | static_v }}" rel="stylesheet">
@@ -389,11 +390,6 @@
                     {% block content %}{% endblock %}
                 </main>
             </div>
-        </div>
-        <!-- Toast通知容器 -->
-        <div id="toast-container"
-             class="toast-container position-fixed top-0 end-0 p-3">
-            <!-- Toast通知将在这里动态添加 -->
         </div>
         <!-- 同步记录详情（records / dashboard 共用） -->
         <div class="modal fade record-detail-modal"

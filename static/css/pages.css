@@ -66,46 +66,6 @@
     width: 100%;
 }
 
-/* Toast 样式 */
-.toast-container {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    /* 高于 Bootstrap modal（1055），与 --bs-toast-zindex 一致，避免被弹窗遮挡 */
-    z-index: 1090;
-}
-
-.toast {
-    border-radius: var(--app-radius-sm);
-    box-shadow: var(--app-shadow-md);
-    border: 1px solid var(--app-border);
-    background-color: var(--app-bg-card);
-}
-
-.toast.bg-success {
-    background-color: var(--app-green) !important;
-    border-color: var(--app-green);
-    color: #ffffff;
-}
-
-.toast.bg-danger {
-    background-color: var(--app-red) !important;
-    border-color: var(--app-red);
-    color: #ffffff;
-}
-
-.toast.bg-warning {
-    background-color: var(--app-orange) !important;
-    border-color: var(--app-orange);
-    color: #ffffff;
-}
-
-.toast.bg-info {
-    background-color: var(--app-cyan) !important;
-    border-color: var(--app-cyan);
-    color: #ffffff;
-}
-
 /* 模态框样式 */
 .modal-backdrop {
     backdrop-filter: blur(8px);

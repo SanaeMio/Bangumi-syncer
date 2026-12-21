@@ -1378,72 +1378,173 @@
     return reconcileTimeline(records, true)
   }
 
-  // 数字滚动：首屏从 0 累加，实时更新从当前显示值补间过去（reduced-motion 直接落值）
+  // 数字滚动：首屏从 0 累加，实时更新从当前显示值补间到新值（reduced-motion 直接落值）。
+  // 所有数字共用一条 requestAnimationFrame 调度队列，每帧只写 textContent，避免布局抖动。
+  const statAnimations = new Map()
+  let statAnimRaf = 0
+
+  function prefersReducedMotionForStats() {
+    try {
+      if (typeof window.prefersReducedMotion === 'function') {
+        return !!window.prefersReducedMotion()
+      }
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    } catch (e) {
+      return false
+    }
+  }
+
+  // 解析 "123" / "1.2K" / "83.3%" / "120ms" 等展示文本；非数字返回 null
+  function parseStatValue(text) {
+    const raw = text == null ? '' : String(text).trim()
+    if (!raw) return null
+    const matched = raw.match(/^(-?\d+(?:\.\d+)?)(.*)$/)
+    if (!matched) return null
+    const num = parseFloat(matched[1])
+    if (!isFinite(num)) return null
+    const suffix = matched[2] || ''
+    const unit = suffix.charAt(0)
+    const multiplier =
+      unit === 'K' ? 1e3 : unit === 'M' ? 1e6 : unit === 'B' ? 1e9 : 1
+    const decimals = (matched[1].split('.')[1] || '').length
+    return {
+      num: num,
+      suffix: suffix,
+      multiplier: multiplier,
+      decimals: decimals,
+      actual: num * multiplier,
+    }
+  }
+
+  // 变化幅度越大给的时间越久，但控制在 700–1000ms，肉眼能看清又不拖慢加载
+  function statAnimationDuration(from, to) {
+    const delta = Math.abs(to - from)
+    if (delta <= 0) return 700
+    return Math.round(700 + Math.min(300, Math.log10(delta + 1) * 100))
+  }
+
+  function formatStatFrame(value, decimals, suffix) {
+    if (decimals > 0) {
+      const text = value.toFixed(decimals)
+      return (text === '-' + (0).toFixed(decimals) ? (0).toFixed(decimals) : text) + suffix
+    }
+    return String(Math.round(value) || 0) + suffix
+  }
+
+  function cancelStatAnimation(el) {
+    if (!el) return
+    statAnimations.delete(el)
+    if (statAnimations.size === 0 && statAnimRaf) {
+      cancelAnimationFrame(statAnimRaf)
+      statAnimRaf = 0
+    }
+  }
+
+  function finishStatAnimations() {
+    if (statAnimRaf) {
+      cancelAnimationFrame(statAnimRaf)
+      statAnimRaf = 0
+    }
+    statAnimations.forEach(function (anim) {
+      anim.el.textContent = anim.targetText
+    })
+    statAnimations.clear()
+  }
+
+  function statAnimTick(now) {
+    statAnimRaf = 0
+    if (document.hidden) {
+      finishStatAnimations()
+      return
+    }
+    statAnimations.forEach(function (anim, el) {
+      const progress = Math.min(1, (now - anim.startedAt) / anim.duration)
+      if (progress >= 1) {
+        el.textContent = anim.targetText
+        anim.currentActual = anim.targetActual
+        statAnimations.delete(el)
+        return
+      }
+      // easeOutCubic：起步就能看到数字变化，收尾平稳停在目标值
+      const eased = 1 - Math.pow(1 - progress, 3)
+      const actualValue =
+        anim.fromActual + (anim.targetActual - anim.fromActual) * eased
+      anim.currentActual = actualValue
+      const text = formatStatFrame(
+        actualValue / anim.suffixMultiplier,
+        anim.decimals,
+        anim.suffix,
+      )
+      if (text !== anim.lastText) {
+        anim.lastText = text
+        el.textContent = text
+      }
+    })
+    if (statAnimations.size > 0) {
+      statAnimRaf = requestAnimationFrame(statAnimTick)
+    }
+  }
+
   function animateStatNumber(el, value) {
     if (!el) return
 
-    const nextText = String(value)
-    const matched = nextText.match(/^(-?\d+(?:\.\d+)?)(.*)$/)
-    if (!matched) {
+    const nextText = value == null ? '' : String(value)
+    const parsedTarget = parseStatValue(nextText)
+    if (!parsedTarget) {
+      cancelStatAnimation(el)
       el.textContent = nextText
       return
     }
 
-    const target = parseFloat(matched[1])
-    const suffix = matched[2] || ''
-    const decimals = (matched[1].split('.')[1] || '').length
+    const existing = statAnimations.get(el)
+    if (existing && existing.targetText === nextText) return
 
-    const current = String(el.textContent || '').match(/-?\d+(?:\.\d+)?/)
-    const from = current ? parseFloat(current[0]) : 0
+    const parsedFrom = parseStatValue(el.textContent)
+    const fromActual = existing
+      ? existing.currentActual
+      : parsedFrom
+        ? parsedFrom.actual
+        : 0
+    const targetActual = parsedTarget.actual
 
-    const reduceMotion = window.prefersReducedMotion()
-    if (reduceMotion || from === target) {
+    if (prefersReducedMotionForStats() || document.hidden || fromActual === targetActual) {
+      cancelStatAnimation(el)
       el.textContent = nextText
       return
     }
 
-    if (el._statRaf) cancelAnimationFrame(el._statRaf)
-
-    const duration = 720
-    const startedAt = performance.now()
-    function tick(now) {
-      const progress = Math.min(1, (now - startedAt) / duration)
-      // 缓入缓出：起步和收尾都更柔和，数字不会先窜后顿
-      const eased =
-        progress < 0.5
-          ? 4 * progress * progress * progress
-          : 1 - Math.pow(-2 * progress + 2, 3) / 2
-      const currentValue = from + (target - from) * eased
-      el.textContent =
-        (decimals
-          ? currentValue.toFixed(decimals)
-          : String(Math.round(currentValue))) + suffix
-      if (progress < 1) {
-        el._statRaf = requestAnimationFrame(tick)
-      } else {
-        el.textContent = nextText
-        el._statRaf = null
-      }
+    const anim = {
+      el: el,
+      fromActual: fromActual,
+      targetActual: targetActual,
+      currentActual: fromActual,
+      suffix: parsedTarget.suffix,
+      suffixMultiplier: parsedTarget.multiplier,
+      decimals: parsedTarget.decimals,
+      targetText: nextText,
+      startedAt: performance.now(),
+      duration: statAnimationDuration(fromActual, targetActual),
+      lastText: el.textContent,
     }
-    el._statRaf = requestAnimationFrame(tick)
+    statAnimations.set(el, anim)
+    if (!statAnimRaf) {
+      statAnimRaf = requestAnimationFrame(statAnimTick)
+    }
   }
 
-  // 实时数字直接用绝对值，不做滚动；值没变不动
+  // 实时/兜底数字更新：从当前显示值平滑补间到新值；值没变不动
   function setStatValue(id, value) {
     const el = document.getElementById(id)
     if (!el) return false
 
-    const next = String(value)
-    if (el.textContent === next && !el._statRaf) return false
-
-    if (el._statRaf) {
-      cancelAnimationFrame(el._statRaf)
-      el._statRaf = null
+    const next = value == null ? '' : String(value)
+    const existing = statAnimations.get(el)
+    if (existing) {
+      if (existing.targetText === next) return false
+    } else if (el.textContent === next) {
+      return false
     }
-    el.textContent = next
-    el.classList.remove('stats-value--updated')
-    void el.offsetWidth
-    el.classList.add('stats-value--updated')
+    animateStatNumber(el, value)
     return true
   }
 
@@ -1563,6 +1664,8 @@
     if (document.hidden) {
       closeDashboardStream()
       pendingStreamPayload = null
+      // 隐藏时不空转数字动画，直接落到最终值，恢复后等新快照刷新
+      finishStatAnimations()
       return
     }
     if (!dashboardLoaded) return

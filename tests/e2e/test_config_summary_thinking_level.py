@@ -90,7 +90,7 @@ def test_编辑弹窗回填思考强度(authed_page, base_url: str):
         page.get_by_role("button", name="保存", exact=True).click()
 
     # 等待保存成功 toast，并确保模态框完全关闭（动画结束）再操作列表
-    page.wait_for_selector(".toast", timeout=5000)
+    page.wait_for_selector(".app-toast", timeout=5000)
     page.wait_for_function(
         "() => !document.getElementById('summaryJobModal').classList.contains('show')"
     )

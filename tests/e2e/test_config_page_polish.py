@@ -354,33 +354,37 @@ def _mock_config_posts(page, *, fail_times: int = 0) -> list[dict]:
 
 
 def test_config_autosave_debounced_and_no_initial_trigger(authed_page, base_url: str):
-    """初始加载不触发自动保存；用户输入防抖后自动提交并给出状态反馈。"""
+    """初始加载不触发自动保存；用户输入防抖后自动提交，仅用顶部 toast 反馈。"""
     page = authed_page
     posts = _mock_config_posts(page)
     _open_config(page, base_url)
     page.wait_for_timeout(1200)
     assert posts == [], "初始加载不应触发自动保存"
+    assert page.locator("#config-autosave-status").count() == 0
 
     _enable_advanced(page)
     log_file = page.locator("#log-file")
     log_file.fill("first")
     page.wait_for_timeout(150)
     log_file.fill("second")
-    expect(page.locator("#config-autosave-status")).to_be_visible()
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(200)
+    assert page.locator("#config-autosave-status").count() == 0
+    autosave_toast = page.locator(
+        "#app-toast-stack .app-toast--success", has_text="配置已自动保存"
+    )
+    # 防抖等待期间不弹成功 toast，保存完成后只弹顶部 toast
+    expect(autosave_toast).to_have_count(0)
+    expect(autosave_toast).to_contain_text("配置已自动保存", timeout=5000)
+    page.wait_for_timeout(200)
 
     assert len(posts) == 1, "连续输入应合并为一次保存"
     assert posts[0]["dev"]["log_file"] == "second"
-    expect(page.locator("#config-autosave-status")).to_contain_text("已保存")
-    assert page.locator("#toast-container .toast").count() == 0, (
-        "自动保存成功不应再弹右下角重复 toast"
-    )
 
 
 def test_config_autosave_failure_keeps_input_and_allows_retry(
     authed_page, base_url: str
 ):
-    """自动保存失败：保留输入、展示失败状态并提供重试。"""
+    """自动保存失败：保留输入、展示常驻失败提示并提供重试，不再出现右下角胶囊。"""
     page = authed_page
     posts = _mock_config_posts(page, fail_times=1)
     _open_config(page, base_url)
@@ -391,21 +395,24 @@ def test_config_autosave_failure_keeps_input_and_allows_retry(
     status = page.locator("#config-save-status")
     status.wait_for(state="visible", timeout=10000)
     expect(status).to_contain_text("配置未保存")
-    expect(page.locator("#toast-container")).to_contain_text(
+    expect(page.locator("#app-toast-stack")).to_contain_text(
         "配置保存失败", timeout=5000
     )
     assert log_file.input_value() == "./retry.log"
-    expect(page.locator("#config-autosave-status")).to_contain_text("保存失败")
-    expect(page.locator(".config-autosave-status__retry")).to_be_visible()
+    assert page.locator("#config-autosave-status").count() == 0
+    expect(status.get_by_role("button", name="仅重试配置")).to_be_visible()
 
-    page.locator(".config-autosave-status__retry").click()
+    status.get_by_role("button", name="仅重试配置").click()
     page.wait_for_timeout(1200)
     expect(page.locator("#config-save-status")).to_have_count(0)
     assert len(posts) == 2
     assert posts[1]["dev"]["log_file"] == "./retry.log"
     assert log_file.input_value() == "./retry.log"
-    expect(page.locator("#config-autosave-status")).to_contain_text("已保存")
-    toast_text = page.locator("#toast-container").text_content() or ""
+    success_toasts = page.locator(
+        "#app-toast-stack .app-toast--success", has_text="配置已自动保存"
+    )
+    expect(success_toasts).to_contain_text("配置已自动保存", timeout=5000)
+    toast_text = " ".join(success_toasts.all_text_contents())
     assert "配置保存成功" not in toast_text
     assert "账号与配置已保存" not in toast_text
 
@@ -891,8 +898,10 @@ def test_config_toolbar_backup_and_restore_actions(authed_page, base_url: str):
     _enable_advanced(page)
     page.locator("#log-file").fill("./toolbar-backup.log")
     page.locator(".config-toolbar").get_by_role("button", name="备份配置").click()
-    page.wait_for_function("() => !!document.querySelector('.toast')", timeout=10000)
-    expect(page.locator("#toast-container")).to_contain_text("配置备份成功")
+    page.wait_for_function(
+        "() => !!document.querySelector('.app-toast')", timeout=10000
+    )
+    expect(page.locator("#app-toast-stack")).to_contain_text("配置备份成功")
     assert len(posts) == 1, "备份前应先落盘自动保存的修改"
     assert posts[0]["dev"]["log_file"] == "./toolbar-backup.log"
     assert len(backup_posts) == 1

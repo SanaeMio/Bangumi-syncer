@@ -17,7 +17,6 @@
   const ACCOUNT_CARD_SELECTOR =
     '#bangumi-accounts-container > [id^="bangumi-account-"]'
   const AUTO_SAVE_DELAY_MS = 650
-  const SAVED_STATUS_MS = 2200
   const ADVANCED_REVEAL_MS = 280
   const ACCOUNT_COLLAPSE_MS = 260
 
@@ -34,7 +33,7 @@
     autoSaveRunning: false,
     autoSavePaused: false,
     editedDuringSave: false,
-    savedHideTimer: 0,
+    autoSaveStatus: 'idle',
     revealTimer: 0,
   }
 
@@ -128,8 +127,6 @@
 
   function resetAfterPopulate() {
     cancelAutoSaveTimer()
-    clearTimeout(state.savedHideTimer)
-    state.savedHideTimer = 0
     state.userInteracted = false
     state.autoSaveForce = false
     state.autoSaveRunning = false
@@ -374,30 +371,16 @@
   }
 
   // ---------- 自动保存 ----------
-  function getAutoSaveStatusEl() {
-    return document.getElementById('config-autosave-status')
-  }
-
+  // 自动保存反馈统一走顶部 toast；失败/未知结果仍由 common.js 的常驻 #config-save-status 承载。
   function setAutoSaveStatus(status, text) {
-    const el = getAutoSaveStatusEl()
-    if (!el) return
-    if (state.savedHideTimer) {
-      clearTimeout(state.savedHideTimer)
-      state.savedHideTimer = 0
-    }
-    el.dataset.state = status || 'idle'
-    const textEl = el.querySelector('.config-autosave-status__text')
-    if (textEl) textEl.textContent = text || ''
-    const retry = el.querySelector('.config-autosave-status__retry')
-    if (retry) retry.hidden = status !== 'error'
+    state.autoSaveStatus = status || 'idle'
+    if (typeof window.showAlert !== 'function') return
     if (status === 'saved') {
-      state.savedHideTimer = window.setTimeout(function () {
-        state.savedHideTimer = 0
-        const current = getAutoSaveStatusEl()
-        if (current && current.dataset.state === 'saved') {
-          current.dataset.state = 'idle'
-        }
-      }, SAVED_STATUS_MS)
+      window.showAlert('配置已自动保存', 'success', 1800)
+    } else if (status === 'error') {
+      window.showAlert(text || '自动保存失败，可点击重试', 'danger', 0)
+    } else if (status === 'blocked') {
+      window.showAlert(text || '请先补全账号信息后再保存', 'warning', 5000)
     }
   }
 
@@ -447,8 +430,7 @@
     state.autoSaveForce = false
     if (!force && !computeDirty()) {
       if (!isSaveInFlight() && !state.autoSaveRunning) {
-        const el = getAutoSaveStatusEl()
-        if (el && el.dataset.state === 'pending') setAutoSaveStatus('idle')
+        if (state.autoSaveStatus === 'pending') setAutoSaveStatus('idle')
       }
       return true
     }
@@ -828,19 +810,11 @@
       form.addEventListener('change', onFormMutated)
       form.addEventListener(
         'click',
-        function (event) {
+        function () {
           state.userInteracted = true
-          const retryBtn =
-            event.target.closest &&
-            event.target.closest('.config-autosave-status__retry')
-          if (retryBtn) retryAutoSave()
         },
         true,
       )
-    }
-    const retryBtn = document.querySelector('.config-autosave-status__retry')
-    if (retryBtn) {
-      retryBtn.addEventListener('click', retryAutoSave)
     }
 
     const accounts = document.getElementById('bangumi-accounts-container')

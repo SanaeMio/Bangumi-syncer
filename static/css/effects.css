@@ -55,6 +55,28 @@
     box-shadow: var(--app-shadow-elevated);
 }
 
+/* 模态框：对话框主体优雅入场 */
+@keyframes modal-dialog-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.modal.show .modal-dialog {
+    animation: modal-dialog-enter 0.28s var(--app-ease-out) both;
+}
+
+/* 避免重复触发（模态框关闭时不播放反向动画，Bootstrap 已处理 fade） */
+.modal:not(.show) .modal-dialog {
+    animation: none;
+}
+
 .dropdown-menu {
     border: 1px solid var(--app-glass-border);
     border-radius: var(--app-radius-md);

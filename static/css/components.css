@@ -907,7 +907,7 @@ textarea.form-control:focus {
     font-size: var(--app-fs-base);
 }
 
-/* 丝滑：关闭按钮、Toast、Modal、折叠、下拉 */
+/* 丝滑：关闭按钮、Modal、折叠、下拉 */
 .btn-close {
     transition: opacity 0.2s ease, transform 0.26s var(--app-ease-smooth), filter 0.2s ease;
 }
@@ -915,11 +915,6 @@ textarea.form-control:focus {
 .btn-close:hover {
     opacity: 0.88;
     transform: scale(1.1) rotate(90deg);
-}
-
-.toast {
-    transition: transform 0.42s var(--app-ease-smooth), opacity 0.35s ease, box-shadow 0.28s ease;
-    box-shadow: var(--app-shadow-lg);
 }
 
 /* 模态框：遮罩先淡入，对话框再从下方轻托起并缓慢展开到原尺寸
@@ -1341,4 +1336,124 @@ textarea.form-control:focus {
 /* 筛选卡与列表卡贴在一起后，卡片头与筛选区之间用留白分区，不再出现第二道边框 */
 .app-main > .filter-card + .card > .card-header {
     border-radius: 0 !important;
+}
+
+/* ========== 全站组件精修 ========== */
+
+/* 卡片：hover 阴影过渡 */
+.card {
+    transition: box-shadow var(--app-duration) var(--app-ease-smooth);
+}
+
+.card:hover {
+    box-shadow: var(--app-shadow-card-hover);
+}
+
+/* card-header 底部分隔线用更淡的 divider 色 */
+.card > .card-header {
+    border-bottom-color: var(--app-divider);
+}
+
+/* app-subcard：hover 保持无阴影，但加 focus-within 细环 */
+.app-subcard:focus-within {
+    box-shadow: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.22);
+}
+
+/* 表单控件：统一 hover/focus 状态 */
+.form-control,
+.form-select {
+    transition:
+        border-color var(--app-duration-fast) var(--app-ease-smooth),
+        box-shadow var(--app-duration-fast) var(--app-ease-smooth),
+        background-color var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.form-control:hover:not(:focus):not(:disabled),
+.form-select:hover:not(:focus):not(:disabled) {
+    border-color: var(--app-border-strong);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--app-border-focus);
+    box-shadow: 0 0 0 3px var(--app-state-focus);
+    outline: 0;
+}
+
+.form-control::placeholder {
+    color: var(--app-text-muted);
+    opacity: 0.72;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+    background-color: var(--app-bg-hover);
+    opacity: 0.72;
+}
+
+/* 按钮：全局 active 微压缩（btn-primary 已有，统一到所有 .btn） */
+.btn:active:not(:disabled):not(.disabled) {
+    transform: scale(0.983);
+    transition-duration: var(--app-duration-fast);
+}
+
+.btn:disabled,
+.btn.disabled {
+    opacity: 0.48;
+}
+
+/* outline-secondary 精修 */
+.btn-outline-secondary {
+    --bs-btn-hover-bg: var(--app-surface-hover);
+    --bs-btn-hover-border-color: var(--app-border-strong);
+    --bs-btn-active-bg: var(--app-state-pressed);
+}
+
+/* outline-danger 精修 */
+.btn-outline-danger {
+    --bs-btn-hover-bg: rgba(var(--app-red-rgb), 0.08);
+    --bs-btn-hover-border-color: var(--app-red);
+    --bs-btn-hover-color: var(--app-red);
+}
+
+/* Badge：语义色使用 soft 底 + ink 文字，增加字间距 */
+.badge {
+    letter-spacing: 0.012em;
+    transition: opacity var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.badge.bg-success,
+.badge.text-bg-success {
+    background-color: var(--app-green-soft) !important;
+    color: var(--app-green) !important;
+}
+
+.badge.bg-danger,
+.badge.text-bg-danger {
+    background-color: var(--app-red-soft) !important;
+    color: var(--app-red) !important;
+}
+
+.badge.bg-warning,
+.badge.text-bg-warning {
+    background-color: var(--app-orange-soft) !important;
+    color: var(--app-orange) !important;
+}
+
+.badge.bg-info,
+.badge.text-bg-info {
+    background-color: var(--app-cyan-soft) !important;
+    color: var(--app-cyan) !important;
+}
+
+.badge.bg-primary,
+.badge.text-bg-primary {
+    background-color: var(--app-primary-soft) !important;
+    color: var(--app-primary-ink) !important;
+}
+
+.badge.bg-secondary,
+.badge.text-bg-secondary {
+    background-color: var(--app-gray-soft) !important;
+    color: var(--app-gray) !important;
 }

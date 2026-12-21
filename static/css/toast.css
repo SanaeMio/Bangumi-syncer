@@ -1,0 +1,169 @@
+/* 全局顶部横幅式 Toast：队列堆叠、主题色联动 */
+
+#app-toast-stack {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--app-z-toast, 1080);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    pointer-events: none;
+}
+
+.app-toast {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    padding: 0 1.25rem;
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-base);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--app-text);
+    /* 提示本身不拦截页面点击，仅关闭按钮可交互，避免常驻 toast 遮住下方操作 */
+    pointer-events: none;
+    border-left: 4px solid var(--app-primary);
+    background: color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card));
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.app-toast + .app-toast {
+    border-top: 1px solid var(--app-divider);
+}
+
+.app-toast__icon {
+    flex: 0 0 auto;
+    font-size: 0.95rem;
+    color: var(--app-primary);
+}
+
+.app-toast__text {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+.app-toast__close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    opacity: 0.5;
+    transition:
+        opacity var(--app-duration-fast) var(--app-ease-smooth),
+        background-color var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.app-toast__close:hover {
+    opacity: 0.85;
+    background: var(--app-surface-hover);
+}
+
+.app-toast__close:focus-visible {
+    opacity: 0.85;
+    outline: 2px solid var(--app-primary);
+    outline-offset: 2px;
+}
+
+/* 语义变体 */
+.app-toast--success {
+    border-left-color: var(--app-green);
+    background: color-mix(in srgb, var(--app-green) 8%, var(--app-bg-card));
+    color: color-mix(in srgb, var(--app-green) 70%, var(--app-text));
+}
+
+.app-toast--success .app-toast__icon {
+    color: var(--app-green);
+}
+
+.app-toast--danger {
+    border-left-color: var(--app-red);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
+    color: color-mix(in srgb, var(--app-red) 70%, var(--app-text));
+}
+
+.app-toast--danger .app-toast__icon {
+    color: var(--app-red);
+}
+
+.app-toast--warning {
+    border-left-color: var(--app-orange);
+    background: color-mix(in srgb, var(--app-orange) 8%, var(--app-bg-card));
+    color: color-mix(in srgb, var(--app-orange) 70%, var(--app-text));
+}
+
+.app-toast--warning .app-toast__icon {
+    color: var(--app-orange);
+}
+
+.app-toast--info {
+    border-left-color: var(--app-primary);
+    background: color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card));
+    color: var(--app-primary-ink);
+}
+
+.app-toast--info .app-toast__icon {
+    color: var(--app-primary);
+}
+
+/* 入场 / 离场动画 */
+@keyframes toast-slide-in {
+    from {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes toast-slide-out {
+    from {
+        transform: translateY(0);
+        opacity: 1;
+        max-height: 80px;
+    }
+
+    to {
+        transform: translateY(-10px);
+        opacity: 0;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+}
+
+.app-toast--entering {
+    animation: toast-slide-in 0.28s var(--app-ease-out) forwards;
+}
+
+.app-toast--leaving {
+    overflow: hidden;
+    animation: toast-slide-out 0.2s var(--app-ease-in) forwards;
+}
+
+/* 暗色：玻璃模糊与阴影加深 */
+[data-theme="dark"] .app-toast {
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.32), 0 1px 4px rgba(0, 0, 0, 0.24);
+}

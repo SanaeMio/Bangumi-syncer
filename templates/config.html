@@ -46,15 +46,6 @@
 {% endblock %}
 {% block content %}
     <div class="config-page config-page--basic">
-        <div id="config-autosave-status"
-             class="config-autosave-status"
-             role="status"
-             aria-live="polite"
-             data-state="idle">
-            <span class="config-autosave-status__spinner" aria-hidden="true"></span>
-            <span class="config-autosave-status__text"></span>
-            <button type="button" class="config-autosave-status__retry" hidden>重试</button>
-        </div>
         <div class="row g-3">
             <div class="col-12 config-main-col">
                 <form id="config-form" class="config-form" autocomplete="off">
@@ -606,7 +597,7 @@
                     <div class="modal-header channel-config-modal__header">
                         <div class="channel-config-modal__heading">
                             <span class="channel-config-modal__icon" aria-hidden="true">
-                                <i class="bi bi-sliders"></i>
+                                <i class="bi bi-sliders" aria-hidden="true"></i>
                             </span>
                             <div class="channel-config-modal__heading-text">
                                 <h4 class="modal-title" id="channelConfigModalLabel">渠道配置</h4>
@@ -686,7 +677,7 @@
                                     <div class="channel-pane__header">
                                         <div class="channel-pane__heading">
                                             <span class="channel-pane__icon" aria-hidden="true">
-                                                <i class="bi bi-send"></i>
+                                                <i class="bi bi-send" aria-hidden="true"></i>
                                             </span>
                                             <h5 class="channel-pane__title">Webhook 配置列表</h5>
                                         </div>
@@ -808,7 +799,7 @@
                                     <div class="channel-pane__header">
                                         <div class="channel-pane__heading">
                                             <span class="channel-pane__icon" aria-hidden="true">
-                                                <i class="bi bi-envelope"></i>
+                                                <i class="bi bi-envelope" aria-hidden="true"></i>
                                             </span>
                                             <h5 class="channel-pane__title">邮件配置列表</h5>
                                         </div>
@@ -1009,7 +1000,7 @@
                                     <div class="channel-pane__header">
                                         <div class="channel-pane__heading">
                                             <span class="channel-pane__icon" aria-hidden="true">
-                                                <i class="bi bi-chat-dots"></i>
+                                                <i class="bi bi-chat-dots" aria-hidden="true"></i>
                                             </span>
                                             <h5 class="channel-pane__title">企业微信配置列表</h5>
                                         </div>
@@ -1100,7 +1091,7 @@
                                     <div class="channel-pane__header">
                                         <div class="channel-pane__heading">
                                             <span class="channel-pane__icon" aria-hidden="true">
-                                                <i class="bi bi-chat-left-text"></i>
+                                                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                                             </span>
                                             <h5 class="channel-pane__title">钉钉配置列表</h5>
                                         </div>
