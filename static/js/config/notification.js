@@ -408,7 +408,124 @@ async function deleteNotificationRule() {
 
 // ========== 渠道配置模态框 ==========
 
+function bindChannelConfigTabSlide() {
+  const modal = document.getElementById('channelConfigModal')
+  if (!modal || modal.dataset.tabsBound === '1') return
+  const tablist = modal.querySelector('#channelConfigTabs')
+  const container = modal.querySelector('#channelConfigTabContent')
+  if (!tablist || !container) return
+  modal.dataset.tabsBound = '1'
+
+  const tabs = Array.from(tablist.querySelectorAll('[data-bs-toggle="tab"]'))
+  const panes = Array.from(container.querySelectorAll('.tab-pane'))
+  const body = modal.querySelector('.modal-body')
+  let cleanupTimer = null
+  let activeSlide = null
+
+  function syncTabAria(activeTab) {
+    tabs.forEach((tab) => {
+      const selected = tab === activeTab
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false')
+      tab.tabIndex = selected ? 0 : -1
+    })
+  }
+
+  function finishSlide() {
+    if (cleanupTimer) {
+      window.clearTimeout(cleanupTimer)
+      cleanupTimer = null
+    }
+    container.classList.remove(
+      'is-tab-switching',
+      'is-sliding-left',
+      'is-sliding-right',
+    )
+    container.style.height = ''
+    container
+      .querySelectorAll('.channel-pane-leaving, .channel-pane-entering')
+      .forEach((pane) => {
+        pane.classList.remove('channel-pane-leaving', 'channel-pane-entering')
+      })
+    activeSlide = null
+  }
+
+  function onShowTab(event) {
+    const tab = event.target
+    if (!tab) return
+    syncTabAria(tab)
+    const selector = tab.getAttribute('data-bs-target')
+    if (!selector) return
+    const nextPane = container.querySelector(selector)
+    if (!nextPane) return
+    const prevPane = container.querySelector('.tab-pane.active')
+    if (!prevPane || prevPane === nextPane) return
+    finishSlide()
+    if (body) body.scrollTop = 0
+    if (prefersReducedMotion()) return
+
+    const fromIndex = panes.indexOf(prevPane)
+    const toIndex = panes.indexOf(nextPane)
+    if (fromIndex < 0 || toIndex < 0) return
+    const direction = toIndex > fromIndex ? 'left' : 'right'
+    container.style.height = container.getBoundingClientRect().height + 'px'
+    container.classList.add(
+      'is-tab-switching',
+      direction === 'left' ? 'is-sliding-left' : 'is-sliding-right',
+    )
+    prevPane.classList.add('channel-pane-leaving')
+    nextPane.classList.add('channel-pane-entering')
+    activeSlide = nextPane
+    const done = () => {
+      if (activeSlide === nextPane) finishSlide()
+    }
+    nextPane.addEventListener('animationend', done, { once: true })
+    // 兜底：后台标签页等 animationend 未触发时也恢复面板高度与临时类
+    cleanupTimer = window.setTimeout(done, 300)
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('show.bs.tab', onShowTab)
+  })
+
+  const initialTab =
+    tabs.find((tab) => tab.classList.contains('active')) || tabs[0]
+  if (initialTab) syncTabAria(initialTab)
+
+  tablist.addEventListener('keydown', (event) => {
+    const key = event.key
+    if (
+      key !== 'ArrowLeft' &&
+      key !== 'ArrowRight' &&
+      key !== 'Home' &&
+      key !== 'End'
+    ) {
+      return
+    }
+    const currentIndex = tabs.indexOf(document.activeElement)
+    if (currentIndex < 0) return
+    event.preventDefault()
+    let nextIndex = currentIndex
+    if (key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length
+    } else if (key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % tabs.length
+    } else if (key === 'Home') {
+      nextIndex = 0
+    } else if (key === 'End') {
+      nextIndex = tabs.length - 1
+    }
+    const nextTab = tabs[nextIndex]
+    if (nextTab) {
+      nextTab.focus()
+      nextTab.click()
+    }
+  })
+
+  modal.addEventListener('hidden.bs.modal', finishSlide)
+}
+
 function showChannelConfigModal() {
+  bindChannelConfigTabSlide()
   showModal('channelConfigModal')
   loadChannelConfigList()
 }
@@ -541,9 +658,9 @@ async function loadNotificationTypes(containerId, prefix) {
 function renderWebhookListInChannelModal(webhooks, container) {
   if (!webhooks || webhooks.length === 0) {
     container.innerHTML = `
-          <div class="app-empty-state app-empty-state--sm">
-              <i class="bi bi-inbox app-empty-state__icon"></i>
-              <p class="text-muted mt-2 mb-0">暂无 Webhook 配置</p>
+          <div class="app-empty-state app-empty-state--sm channel-pane__empty">
+              <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+              <p>暂无 Webhook 配置</p>
           </div>
       `
     return
@@ -552,20 +669,21 @@ function renderWebhookListInChannelModal(webhooks, container) {
   webhooks.forEach((wh) => {
     html += `
           <div class="col-md-6">
-              <div class="card border ${wh.enabled ? 'border-primary' : 'border-secondary'}">
-                  <div class="card-body py-2 px-3">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                          <span class="fw-semibold small">Webhook #${wh.id}</span>
-                          <div class="form-check form-switch form-check-sm">
+              <div class="card channel-item ${wh.enabled ? 'channel-item--enabled' : ''}">
+                  <div class="card-body channel-item__body">
+                      <div class="channel-item__head">
+                          <span class="channel-item__title"><span class="channel-item__dot" aria-hidden="true"></span>Webhook #${wh.id}</span>
+                          <div class="form-check form-switch channel-item__switch">
                               <input class="form-check-input" type="checkbox" ${wh.enabled ? 'checked' : ''}
+                                     aria-label="启用 Webhook 配置 #${wh.id}"
                                      onchange="toggleWebhookEnabled(${wh.id}, this.checked)">
                           </div>
                       </div>
-                      <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(wh.url)}">${escapeHtml(wh.url)}</p>
-                      <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" title="编辑 Webhook" aria-label="编辑 Webhook" onclick="showEditWebhookEditor(${wh.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" title="测试 Webhook" aria-label="测试 Webhook" onclick="testWebhook(${wh.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" title="删除 Webhook" aria-label="删除 Webhook" onclick="deleteWebhookInline(${wh.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                      <p class="channel-item__meta text-truncate" title="${escapeHtml(wh.url)}">${escapeHtml(wh.url)}</p>
+                      <div class="channel-item__actions">
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="编辑 Webhook" aria-label="编辑 Webhook" onclick="showEditWebhookEditor(${wh.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="测试 Webhook" aria-label="测试 Webhook" onclick="testWebhook(${wh.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-danger" title="删除 Webhook" aria-label="删除 Webhook" onclick="deleteWebhookInline(${wh.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -593,9 +711,9 @@ async function loadEmailListInChannelModal() {
 function renderEmailListInChannelModal(emails, container) {
   if (!emails || emails.length === 0) {
     container.innerHTML = `
-          <div class="app-empty-state app-empty-state--sm">
-              <i class="bi bi-inbox app-empty-state__icon"></i>
-              <p class="text-muted mt-2 mb-0">暂无邮件配置</p>
+          <div class="app-empty-state app-empty-state--sm channel-pane__empty">
+              <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+              <p>暂无邮件配置</p>
           </div>
       `
     return
@@ -604,21 +722,22 @@ function renderEmailListInChannelModal(emails, container) {
   emails.forEach((em) => {
     html += `
           <div class="col-md-6">
-              <div class="card border ${em.enabled ? 'border-success' : 'border-secondary'}">
-                  <div class="card-body py-2 px-3">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                          <span class="fw-semibold small">邮件 #${em.id}</span>
-                          <div class="form-check form-switch form-check-sm">
+              <div class="card channel-item ${em.enabled ? 'channel-item--enabled' : ''}">
+                  <div class="card-body channel-item__body">
+                      <div class="channel-item__head">
+                          <span class="channel-item__title"><span class="channel-item__dot" aria-hidden="true"></span>邮件 #${em.id}</span>
+                          <div class="form-check form-switch channel-item__switch">
                               <input class="form-check-input" type="checkbox" ${em.enabled ? 'checked' : ''}
+                                     aria-label="启用邮件配置 #${em.id}"
                                      onchange="toggleEmailEnabled(${em.id}, this.checked)">
                           </div>
                       </div>
-                      <p class="small text-muted mb-1">${escapeHtml(em.email_to)}</p>
-                      <p class="small text-muted mb-2">${escapeHtml(em.smtp_server)}:${em.smtp_port}</p>
-                      <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" title="编辑邮箱" aria-label="编辑邮箱" onclick="showEditEmailEditor(${em.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" title="测试邮箱" aria-label="测试邮箱" onclick="testEmail(${em.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" title="删除邮箱" aria-label="删除邮箱" onclick="deleteEmailInline(${em.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                      <p class="channel-item__meta">${escapeHtml(em.email_to)}</p>
+                      <p class="channel-item__meta channel-item__meta--sub">${escapeHtml(em.smtp_server)}:${em.smtp_port}</p>
+                      <div class="channel-item__actions">
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="编辑邮箱" aria-label="编辑邮箱" onclick="showEditEmailEditor(${em.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="测试邮箱" aria-label="测试邮箱" onclick="testEmail(${em.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-danger" title="删除邮箱" aria-label="删除邮箱" onclick="deleteEmailInline(${em.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -648,9 +767,9 @@ function renderWeComConfigs(wecoms) {
   const container = document.getElementById('channel-wecom-list')
   if (!wecoms || wecoms.length === 0) {
     container.innerHTML = `
-          <div class="app-empty-state app-empty-state--sm">
-              <i class="bi bi-inbox app-empty-state__icon"></i>
-              <p class="text-muted mt-2 mb-0">暂无企业微信配置</p>
+          <div class="app-empty-state app-empty-state--sm channel-pane__empty">
+              <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+              <p>暂无企业微信配置</p>
           </div>
       `
     return
@@ -659,20 +778,21 @@ function renderWeComConfigs(wecoms) {
   wecoms.forEach((wc) => {
     html += `
           <div class="col-md-6">
-              <div class="card border ${wc.enabled ? 'border-info' : 'border-secondary'}">
-                  <div class="card-body py-2 px-3">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                          <span class="fw-semibold small">企业微信 #${wc.id}</span>
-                          <div class="form-check form-switch form-check-sm">
+              <div class="card channel-item ${wc.enabled ? 'channel-item--enabled' : ''}">
+                  <div class="card-body channel-item__body">
+                      <div class="channel-item__head">
+                          <span class="channel-item__title"><span class="channel-item__dot" aria-hidden="true"></span>企业微信 #${wc.id}</span>
+                          <div class="form-check form-switch channel-item__switch">
                               <input class="form-check-input" type="checkbox" ${wc.enabled ? 'checked' : ''}
+                                     aria-label="启用企业微信配置 #${wc.id}"
                                      onchange="toggleWeComEnabled(${wc.id}, this.checked)">
                           </div>
                       </div>
-                      <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(wc.key)}">Key: ${escapeHtml(wc.key)}</p>
-                      <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" title="编辑企业微信" aria-label="编辑企业微信" onclick="showEditWeComEditor(${wc.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" title="测试企业微信" aria-label="测试企业微信" onclick="testWeCom(${wc.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" title="删除企业微信" aria-label="删除企业微信" onclick="deleteWeComInline(${wc.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                      <p class="channel-item__meta text-truncate" title="${escapeHtml(wc.key)}">Key: ${escapeHtml(wc.key)}</p>
+                      <div class="channel-item__actions">
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="编辑企业微信" aria-label="编辑企业微信" onclick="showEditWeComEditor(${wc.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="测试企业微信" aria-label="测试企业微信" onclick="testWeCom(${wc.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-danger" title="删除企业微信" aria-label="删除企业微信" onclick="deleteWeComInline(${wc.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -743,9 +863,9 @@ function renderDingTalkConfigs(dingtalks) {
   const container = document.getElementById('channel-dingtalk-list')
   if (!dingtalks || dingtalks.length === 0) {
     container.innerHTML = `
-          <div class="app-empty-state app-empty-state--sm">
-              <i class="bi bi-inbox app-empty-state__icon"></i>
-              <p class="text-muted mt-2 mb-0">暂无钉钉配置</p>
+          <div class="app-empty-state app-empty-state--sm channel-pane__empty">
+              <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+              <p>暂无钉钉配置</p>
           </div>
       `
     return
@@ -754,20 +874,21 @@ function renderDingTalkConfigs(dingtalks) {
   dingtalks.forEach((dt) => {
     html += `
           <div class="col-md-6">
-              <div class="card border ${dt.enabled ? 'border-info' : 'border-secondary'}">
-                  <div class="card-body py-2 px-3">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                          <span class="fw-semibold small">钉钉 #${dt.id}</span>
-                          <div class="form-check form-switch form-check-sm">
+              <div class="card channel-item ${dt.enabled ? 'channel-item--enabled' : ''}">
+                  <div class="card-body channel-item__body">
+                      <div class="channel-item__head">
+                          <span class="channel-item__title"><span class="channel-item__dot" aria-hidden="true"></span>钉钉 #${dt.id}</span>
+                          <div class="form-check form-switch channel-item__switch">
                               <input class="form-check-input" type="checkbox" ${dt.enabled ? 'checked' : ''}
+                                     aria-label="启用钉钉配置 #${dt.id}"
                                      onchange="toggleDingTalkEnabled(${dt.id}, this.checked)">
                           </div>
                       </div>
-                      <p class="small text-muted mb-2 text-truncate" title="${escapeHtml(dt.access_token)}">Token: ${escapeHtml(dt.access_token)}</p>
-                      <div class="d-flex gap-1">
-                          <button class="btn btn-xs btn-outline-primary" title="编辑钉钉" aria-label="编辑钉钉" onclick="showEditDingTalkEditor(${dt.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-primary" title="测试钉钉" aria-label="测试钉钉" onclick="testDingTalk(${dt.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
-                          <button class="btn btn-xs btn-outline-danger" title="删除钉钉" aria-label="删除钉钉" onclick="deleteDingTalkInline(${dt.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                      <p class="channel-item__meta text-truncate" title="${escapeHtml(dt.access_token)}">Token: ${escapeHtml(dt.access_token)}</p>
+                      <div class="channel-item__actions">
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="编辑钉钉" aria-label="编辑钉钉" onclick="showEditDingTalkEditor(${dt.id})"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-primary" title="测试钉钉" aria-label="测试钉钉" onclick="testDingTalk(${dt.id})"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                          <button type="button" class="btn btn-xs btn-outline-danger" title="删除钉钉" aria-label="删除钉钉" onclick="deleteDingTalkInline(${dt.id})"><i class="bi bi-trash" aria-hidden="true"></i></button>
                       </div>
                   </div>
               </div>
@@ -1427,4 +1548,10 @@ async function deleteDingTalkInline(dingtalkId) {
     console.error('删除钉钉配置失败:', error)
     showAlert('删除失败', 'danger')
   }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindChannelConfigTabSlide)
+} else {
+  bindChannelConfigTabSlide()
 }

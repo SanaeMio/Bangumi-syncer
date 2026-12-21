@@ -65,6 +65,14 @@ def test_notification_types_grouped_by_category(authed_page, base_url: str):
     page = authed_page
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
+    # 通知配置卡片属于高级分区，测试中先展开高级设置
+    if not page.locator("#config-show-advanced").is_checked():
+        page.locator("#config-show-advanced").check()
+    page.wait_for_function(
+        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
+        timeout=5000,
+    )
 
     # 点击"新增规则"按钮打开 modal（_notify.html 中的按钮调用 showNotificationRuleModal()）
     add_btn = page.locator('button[onclick="showNotificationRuleModal()"]').first

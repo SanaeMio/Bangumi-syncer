@@ -45,9 +45,9 @@ def _fetch_config_html():
 
 
 def _mcp_segment(text):
-    """截取 mcp-base-url 字段（label 起）到下一个字段（bgm-api-proxy）之间的片段。"""
+    """截取 mcp-base-url 字段（label 起）到下一个字段（ech-mode）之间的片段。"""
     start = text.index('for="mcp-base-url"')
-    end = text.index('id="bgm-api-proxy"')
+    end = text.index('id="ech-mode"')
     return text[start:end]
 
 
@@ -104,6 +104,20 @@ def test_mcp_base_url_existing_tooltip_keeps_priority_and_restart_info():
     assert "OAuth issuer" in seg, "tooltip 应保留『OAuth issuer』说明"
     assert "重启服务才生效" in seg, "tooltip 应保留『修改后需要重启服务才生效』说明"
     assert "MCP_BASE_URL" in seg, "tooltip 应保留环境变量优先级说明"
+
+
+def test_mcp_base_url_form_text_moved_into_accessible_tooltip():
+    """底部说明收进标题旁问号 tooltip，并带键盘 focus 所需属性。"""
+    seg = _mcp_segment(_fetch_config_html())
+    assert '<div class="form-text">' not in seg, (
+        "底部单独的 MCP 长说明 form-text 应移除"
+    )
+    assert 'data-bs-toggle="tooltip"' in seg
+    assert 'data-bs-container="body"' in seg
+    assert 'tabindex="0"' in seg, "tooltip 触发器需可键盘聚焦"
+    assert 'role="img"' in seg
+    assert 'aria-label="' in seg
+    assert 'title="' in seg and "MCP 客户端将通过该地址访问" in seg
 
 
 # ---------------------------------------------------------------------------

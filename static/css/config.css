@@ -1,6 +1,6 @@
 /* ==========================================================================
    06 配置管理页（templates/config.html）专属样式
-   - 顶部：高级设置开关 + 备份 / 恢复操作工具栏，配置表单占满整行
+   - 页头：高级设置开关 + 备份 / 恢复操作与页面标题同行靠右，配置表单占满整行
    - 高级设置展开 / 收起动画、自动保存状态提示
    - 仅作用域在 .config-page / .config-autosave-status 之下
    - 依赖 tokens.css / theme-base.css 的 --app-* 变量，深色主题自动跟随
@@ -16,7 +16,8 @@
   opacity: 1;
   transition:
     grid-template-rows var(--config-reveal-duration) var(--app-ease-smooth),
-    opacity var(--config-reveal-duration) var(--app-ease-smooth);
+    opacity var(--config-reveal-duration) var(--app-ease-smooth),
+    margin-top var(--config-reveal-duration) var(--app-ease-smooth);
 }
 
 .config-reveal__inner {
@@ -33,7 +34,13 @@
   transition:
     grid-template-rows var(--config-reveal-duration) var(--app-ease-smooth),
     opacity var(--config-reveal-duration) var(--app-ease-smooth),
-    visibility 0s linear var(--config-reveal-duration);
+    visibility 0s linear var(--config-reveal-duration),
+    margin-top var(--config-reveal-duration) var(--app-ease-smooth);
+}
+
+/* 高级字段本身是栅格列时，折叠态不占行间距，避免下方留下空白 */
+.config-page--basic .row > .config-reveal--advanced-item {
+  margin-top: 0;
 }
 
 /* 折叠态与动画进行中裁切溢出内容，展开静止后恢复 visible 避免裁掉阴影/焦点环 */
@@ -48,24 +55,51 @@
   transition: none !important;
 }
 
-/* 网络配置：高级字段组与下方常规反向代理字段之间的间距随展开高度一起出现 */
-.config-network-advanced {
-  padding-bottom: 1rem;
+/* 网络配置：MCP 公共 URL 独立高级项 */
+.config-network-mcp {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  background: color-mix(in srgb, var(--app-bg-card) 96%, var(--app-primary-soft));
+  border: 1px solid var(--app-divider);
+  border-radius: var(--app-radius-card-sm);
+  transition:
+    background-color 0.2s var(--app-ease-smooth),
+    border-color 0.2s var(--app-ease-smooth);
 }
 
-/* ---------- 顶部工具栏：高级设置开关 + 横向备份 / 恢复 ---------- */
+.config-network-mcp:focus-within {
+  border-color: var(--app-border-focus);
+}
+
+.config-network-mcp .form-text {
+  margin-bottom: 0;
+}
+
+/* ---------- 页头标题与工具栏同一水平中线 ----------
+   h1 继承 Bootstrap 的 margin-bottom: .5rem，外层 flex 以 margin box 居中时
+   会把标题内容整体向上顶 4px；去掉页头标题下边距，标题与右侧控件共用同一中线，
+   窄屏纵向堆叠时也只保留外层 gap，不再叠加额外底部空隙。 */
+body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
+  margin-bottom: 0;
+}
+
+/* ---------- 页头工具栏：与「配置管理」标题同行靠右，高级设置开关 + 备份 / 恢复 ---------- */
 .config-toolbar {
-  margin: 0 0 1rem;
-  border-radius: var(--app-radius-card);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .config-toolbar__inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.65rem 1rem;
-  padding: 0.65rem 0.9rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .config-advanced-toggle {
@@ -90,22 +124,63 @@
 }
 
 .config-toolbar__actions .btn {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
-@media (max-width: 575.98px) {
+/* 页头在 992px 以下改为上下排布：工具栏占满一行并保持靠右，窄屏下自动折行 */
+@media (max-width: 991.98px) {
+  .config-toolbar,
   .config-toolbar__inner {
-    padding: 0.7rem 0.75rem;
+    width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  /* 窄屏收紧为单行紧凑工具条：开关在左、操作按钮靠右，空间不足时整体换行 */
+  .config-toolbar__inner {
+    justify-content: space-between;
+    gap: 0.5rem 0.6rem;
+  }
+
+  .config-advanced-toggle .form-check.form-switch {
+    min-height: 2.75rem;
+    gap: 0.45rem;
+  }
+
+  .config-advanced-toggle .form-check-label {
+    font-size: var(--app-fs-xs);
+  }
+
+  .config-advanced-toggle__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+
+  .config-advanced-toggle .config-tooltip-trigger .bi {
+    margin-left: 0 !important;
   }
 
   .config-toolbar__actions {
-    width: 100%;
-    justify-content: stretch;
+    width: auto;
+    margin-left: auto;
+    justify-content: flex-end;
+    gap: 0.375rem;
   }
 
   .config-toolbar__actions .btn {
-    flex: 1 1 0;
+    flex: 0 0 auto;
+    padding: 0.35rem 0.5rem;
+    font-size: var(--app-fs-xs);
+  }
+
+  .config-toolbar__actions .btn > .bi {
+    margin-right: 0.28rem !important;
+    font-size: 0.9em;
   }
 }
 
@@ -203,6 +278,27 @@
 .config-tooltip-trigger:focus-visible {
   outline: 2px solid var(--app-primary);
   outline-offset: 2px;
+}
+
+/* 配置说明类长 tooltip：展开宽度并允许换行，避免窄条挤成高柱 */
+.config-help-tooltip .tooltip-inner {
+  max-width: min(27rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.8rem;
+  line-height: var(--app-lh-base);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 页头右侧承载操作按钮时，将配置页的 toast 下移，避免遮住「备份 / 恢复」按钮 */
+body:has(.config-page) #toast-container {
+  top: 7rem !important;
+}
+
+@media (max-width: 991.98px) {
+  body:has(.config-page) #toast-container {
+    top: 13.5rem !important;
+  }
 }
 
 /* 自动保存状态提示（固定右下角，所有视口可见） */
@@ -362,26 +458,146 @@
     0 0 0 4px rgba(var(--app-red-rgb), 0.45) !important;
 }
 
-/* ---------- 账号卡 ---------- */
+/* ---------- 账号卡：头像 + 用户名身份区，默认折叠字段，悬停与展开带过渡 ---------- */
 .config-page .bangumi-account-card {
-  padding: 1rem 1.1rem !important;
-  background: var(--app-bg-card);
+  padding: 0.95rem 1.05rem !important;
+  background-color: var(--app-bg-card);
   border-color: var(--app-border) !important;
-  border-radius: var(--app-radius-card) !important;
+  border-radius: var(--app-radius-card-sm) !important;
+  box-shadow: 0 1px 2px rgba(28, 32, 30, 0.02);
   transition:
-    border-color 0.18s var(--app-ease-smooth),
-    box-shadow 0.18s var(--app-ease-smooth);
+    background-color 0.2s var(--app-ease-smooth),
+    border-color 0.2s var(--app-ease-smooth),
+    box-shadow 0.24s var(--app-ease-smooth),
+    transform 0.22s var(--app-ease-smooth);
+}
+
+.config-page .bangumi-account-card:hover {
+  background-color: color-mix(in srgb, var(--app-bg-card) 96%, var(--app-primary-soft));
+  border-color: rgba(var(--app-primary-rgb), 0.32) !important;
+  box-shadow: var(--app-shadow-card-hover);
+  transform: translateY(-1px);
 }
 
 .config-page .bangumi-account-card:focus-within {
   border-color: var(--app-border-focus) !important;
-  box-shadow: var(--app-shadow-sm);
+  box-shadow: var(--app-shadow-card-hover);
+  transform: none;
 }
 
-.config-page .bangumi-account-card .account-title-row h6 {
+.config-page .bangumi-account-head {
+  min-width: 0;
+}
+
+.config-page .bangumi-account-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.config-page .bangumi-account-heading {
+  min-width: 0;
+}
+
+.config-page .bangumi-account-controls {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.config-page .bangumi-account-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  color: var(--app-on-primary, #fff);
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--app-primary), var(--app-primary-hover));
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(var(--app-primary-rgb), 0.28),
+    0 4px 10px rgba(var(--app-primary-rgb), 0.2);
+  transition:
+    box-shadow 0.2s var(--app-ease-smooth),
+    transform 0.2s var(--app-ease-smooth);
+}
+
+.config-page a.bangumi-account-avatar:hover,
+.config-page a.bangumi-account-avatar:focus-visible {
+  text-decoration: none;
+  box-shadow:
+    0 0 0 2px rgba(var(--app-primary-rgb), 0.45),
+    0 6px 14px rgba(var(--app-primary-rgb), 0.26);
+  transform: scale(1.04);
+}
+
+.config-page a.bangumi-account-avatar:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.config-page .bangumi-account-avatar__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.config-page .bangumi-account-avatar__initial {
+  position: relative;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.config-page .bangumi-account-avatar__initial[hidden] {
+  display: none;
+}
+
+.config-page .bangumi-account-name {
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--app-fs-base);
   font-weight: 600;
+  line-height: 1.35;
   color: var(--app-text);
+}
+
+.config-page .bangumi-account-name-link,
+.config-page .bangumi-account-name-text {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--app-text);
+  text-decoration: none;
+}
+
+.config-page .bangumi-account-name-link {
+  transition: color 0.18s var(--app-ease-smooth);
+}
+
+.config-page .bangumi-account-name-link:hover,
+.config-page .bangumi-account-name-link:focus-visible {
+  color: var(--app-primary-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.config-page .bangumi-account-name-link:focus-visible {
+  border-radius: var(--app-radius-sm);
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.config-page .bangumi-account-name-text--empty {
+  font-weight: 500;
+  color: var(--app-text-muted);
 }
 
 .config-page .bangumi-account-card .account-title-row .badge {
@@ -391,16 +607,35 @@
   border-radius: var(--app-radius-pill);
 }
 
+.config-page .bangumi-account-subline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  min-height: 1.2rem;
+  margin-top: 0.15rem;
+}
+
+.config-page .bangumi-account-index {
+  font-size: 0.72rem;
+  color: var(--app-text-muted);
+  letter-spacing: 0.02em;
+}
+
 .config-page .bangumi-account-alias {
   max-width: 100%;
   padding: 0.1rem 0.5rem;
   overflow-wrap: anywhere;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   line-height: 1.4;
   color: var(--app-text-muted);
   background: var(--app-bg-input);
   border: 1px solid var(--app-divider);
   border-radius: var(--app-radius-pill);
+}
+
+.config-page .bangumi-account-alias:empty {
+  display: none;
 }
 
 .config-page .bangumi-account-collapse-btn {
@@ -410,16 +645,23 @@
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 0.65rem;
   font-size: var(--app-fs-sm);
+  font-weight: 500;
   color: var(--app-text-dim);
   text-decoration: none;
-  border-radius: var(--app-radius-sm);
+  border: 1px solid transparent;
+  border-radius: var(--app-radius-pill);
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth);
 }
 
 .config-page .bangumi-account-collapse-btn:hover {
   color: var(--app-text);
   background: var(--app-state-hover);
+  border-color: var(--app-divider);
 }
 
 .config-page .bangumi-account-collapse-btn:focus-visible {
@@ -427,12 +669,34 @@
   outline-offset: 2px;
 }
 
-.config-page .bangumi-account-card--collapsed > div:first-child {
-  margin-bottom: 0 !important;
+.config-page .bangumi-account-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.26s var(--app-ease-smooth),
+    opacity 0.26s var(--app-ease-smooth);
 }
 
-.config-page .bangumi-account-card--collapsed .bangumi-account-fields {
-  display: none;
+.config-page .bangumi-account-body__inner {
+  min-height: 0;
+  overflow: visible;
+}
+
+.config-page .bangumi-account-card--collapsed .bangumi-account-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.26s var(--app-ease-smooth),
+    opacity 0.26s var(--app-ease-smooth),
+    visibility 0s linear 0.26s;
+}
+
+.config-page .bangumi-account-card--collapsed .bangumi-account-body__inner,
+.config-page .bangumi-account-card--animating .bangumi-account-body__inner {
+  overflow: hidden;
 }
 
 .config-page .bangumi-account-fields {
@@ -440,6 +704,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem 1rem;
   align-items: start;
+  margin-top: 0.85rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--app-divider);
 }
 
 .config-page .bangumi-account-field {
@@ -490,6 +757,11 @@
     padding: 0.85rem 0.85rem !important;
   }
 
+  .config-page .bangumi-account-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
   .config-page .bangumi-account-fields {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.7rem;
@@ -512,18 +784,7 @@
   transform: translateY(0) scale(0.985);
 }
 
-/* 配置页按钮统一用更轻的主题浅染，避免大块深色实底显得过重 */
-.config-page .btn-primary {
-  background: color-mix(in srgb, var(--app-primary) 70%, var(--app-bg-card)) !important;
-  color: var(--app-on-primary) !important;
-}
-
-.config-page .btn-primary:hover,
-.config-page .btn-primary:focus {
-  background: color-mix(in srgb, var(--app-primary) 86%, var(--app-bg-card)) !important;
-  color: var(--app-on-primary) !important;
-}
-
+/* 配置页按钮统一复用全局主题浅染样式（主按钮浅底墨字、次按钮浅描边） */
 .config-page .btn-outline-primary {
   background: color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card)) !important;
   border-color: rgba(var(--app-primary-rgb), 0.24) !important;
@@ -550,6 +811,61 @@
   color: var(--app-text) !important;
 }
 
+/* 配置卡片头 / 操作区的小按钮：统一胶囊高度、图标间距、悬停轻抬与柔和描边 */
+.config-page .config-card .btn-sm:not(.btn-link):not(.btn-light) {
+  display: inline-flex;
+  gap: 0.32rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  border-radius: var(--app-radius-pill);
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.config-page .config-card .btn-sm:not(.btn-link):not(.btn-light) > .bi {
+  margin-right: 0 !important;
+}
+
+.config-page .config-card .btn-sm:not(.btn-link):not(.btn-light):hover:not(:disabled) {
+  box-shadow: 0 3px 10px rgba(var(--app-primary-rgb), 0.14) !important;
+  transform: translateY(-1px);
+}
+
+.config-page .config-card .btn-sm:not(.btn-link):not(.btn-light):active:not(:disabled) {
+  box-shadow: none !important;
+  transform: translateY(0) scale(0.98);
+}
+
+.config-page .config-card .btn-sm.btn-outline-success:not(.btn-link),
+.config-page .config-card .btn-sm.btn-outline-danger:not(.btn-link),
+.config-page .config-card .btn-sm.btn-outline-warning:not(.btn-link),
+.config-page .config-card .btn-sm.btn-outline-info:not(.btn-link) {
+  border-color: color-mix(in srgb, currentColor 24%, transparent) !important;
+  background-color: color-mix(in srgb, currentColor 8%, var(--app-bg-card)) !important;
+}
+
+.config-page .config-card .btn-sm.btn-outline-success:not(.btn-link):hover,
+.config-page .config-card .btn-sm.btn-outline-success:not(.btn-link):focus,
+.config-page .config-card .btn-sm.btn-outline-danger:not(.btn-link):hover,
+.config-page .config-card .btn-sm.btn-outline-danger:not(.btn-link):focus,
+.config-page .config-card .btn-sm.btn-outline-warning:not(.btn-link):hover,
+.config-page .config-card .btn-sm.btn-outline-warning:not(.btn-link):focus,
+.config-page .config-card .btn-sm.btn-outline-info:not(.btn-link):hover,
+.config-page .config-card .btn-sm.btn-outline-info:not(.btn-link):focus {
+  border-color: color-mix(in srgb, currentColor 36%, transparent) !important;
+  background-color: color-mix(in srgb, currentColor 14%, var(--app-bg-card)) !important;
+}
+
 /* 配置页统一触摸尺寸（手机） */
 @media (max-width: 991.98px) {
   .config-page .btn:not(.btn-link):not(.btn-sm),
@@ -559,6 +875,746 @@
   .config-page .input-group > .input-group-text,
   .config-page .config-form .form-check.form-switch {
     min-height: 44px;
+  }
+}
+
+/* 安全配置标题旁紧凑提醒：直接展示简明提醒，悬停 / 聚焦查看完整说明，替代整行警告条 */
+.config-auth-safety-tip {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.2rem 0.55rem;
+  font-size: var(--app-fs-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--app-text-dim);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: help;
+  user-select: none;
+  background: var(--app-orange-soft);
+  border: 1px solid rgba(var(--app-orange-rgb), 0.28);
+  border-radius: var(--app-radius-pill);
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth);
+}
+
+.config-auth-safety-tip .bi {
+  flex: 0 0 auto;
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--app-orange);
+}
+
+.config-auth-safety-tip:hover,
+.config-auth-safety-tip:focus-visible {
+  color: var(--app-text);
+  background: rgba(var(--app-orange-rgb), 0.18);
+  border-color: rgba(var(--app-orange-rgb), 0.42);
+}
+
+.config-auth-safety-tip:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 渠道配置模态框（Webhook / 邮件 / 企业微信 / 钉钉） ---------- */
+.channel-config-modal .modal-dialog {
+  width: calc(100% - 2rem);
+  max-width: 1040px;
+  margin: 1rem auto;
+}
+
+.channel-config-modal .modal-content {
+  overflow: hidden;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+  box-shadow: var(--app-shadow-xl);
+}
+
+.channel-config-modal .modal-header.channel-config-modal__header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--app-bg-card) 94%, var(--app-primary-soft)),
+    var(--app-bg-card)
+  );
+  border-bottom: 1px solid var(--app-divider);
+}
+
+.channel-config-modal__heading {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.channel-config-modal__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  font-size: 1.05rem;
+  color: var(--app-primary-ink);
+  background: var(--app-primary-soft);
+  border: 1px solid rgba(var(--app-primary-rgb), 0.22);
+  border-radius: var(--app-radius-sm);
+}
+
+.channel-config-modal__heading-text {
+  min-width: 0;
+}
+
+.channel-config-modal__header .modal-title {
+  color: var(--app-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.channel-config-modal__subtitle {
+  margin-top: 0.15rem;
+  font-size: var(--app-fs-xs);
+  line-height: 1.4;
+  color: var(--app-text-muted);
+}
+
+.channel-config-modal__header .btn-close {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.channel-config-modal .modal-body.channel-config-modal__body {
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--app-bg-card);
+}
+
+/* 顶部分段式渠道标签：与浅染卡片同一套圆角与选中底色 */
+.channel-config-modal .channel-config-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  padding: 0.25rem;
+  background: var(--app-bg-card-header);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+}
+
+.channel-config-modal .channel-config-tabs .nav-item {
+  min-width: 0;
+}
+
+.channel-config-modal .channel-config-tabs .nav-link {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  font-family: var(--app-font-display);
+  font-size: var(--app-fs-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+  background: transparent;
+  border: 0 !important;
+  border-radius: calc(var(--app-radius-sm) - 2px);
+  transition:
+    background-color 0.2s var(--app-ease-smooth),
+    color 0.2s var(--app-ease-smooth),
+    box-shadow 0.2s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.channel-config-modal .channel-config-tabs .nav-link i {
+  flex: 0 0 auto;
+  font-size: 0.9em;
+  opacity: 0.72;
+  transition:
+    color 0.18s var(--app-ease-smooth),
+    opacity 0.18s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.channel-config-modal .channel-config-tabs .nav-link:hover:not(.active) {
+  color: var(--app-text);
+  background: var(--app-state-hover);
+}
+
+.channel-config-modal .channel-config-tabs .nav-link:hover:not(.active) i {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.channel-config-modal .channel-config-tabs .nav-link.active {
+  font-weight: 600;
+  color: var(--app-primary-ink);
+  background: var(--app-bg-card);
+  box-shadow:
+    0 0 0 1px rgba(var(--app-primary-rgb), 0.22),
+    var(--app-shadow-xs);
+}
+
+.channel-config-modal .channel-config-tabs .nav-link.active i {
+  color: var(--app-primary-icon);
+  opacity: 1;
+}
+
+.channel-config-modal .channel-config-tabs .nav-link:active {
+  transform: scale(0.985);
+}
+
+/* 标签切换：离场 / 入场两张面板叠放左右滑动，与收件箱左右切换同一节奏 */
+.channel-config-modal .channel-config-panes {
+  position: relative;
+}
+
+.channel-config-modal .channel-config-panes .tab-pane.fade {
+  transition: none;
+}
+
+.channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,
+.channel-config-modal .channel-config-panes .tab-pane.channel-pane-entering {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: block !important;
+  pointer-events: none;
+  opacity: 1;
+  will-change: transform, opacity;
+}
+
+.channel-config-modal .channel-config-panes.is-tab-switching {
+  overflow: hidden;
+}
+
+.channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-leaving {
+  animation: channel-pane-out-left 0.22s var(--app-ease-smooth) both;
+}
+
+.channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-entering {
+  animation: channel-pane-in-left 0.22s var(--app-ease-smooth) both;
+}
+
+.channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-leaving {
+  animation: channel-pane-out-right 0.22s var(--app-ease-smooth) both;
+}
+
+.channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-entering {
+  animation: channel-pane-in-right 0.22s var(--app-ease-smooth) both;
+}
+
+.channel-config-modal .channel-pane {
+  min-width: 0;
+}
+
+.channel-config-modal .channel-pane__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.channel-config-modal .channel-pane__heading {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.channel-config-modal .channel-pane__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.85rem;
+  color: var(--app-primary-ink);
+  background: var(--app-primary-soft);
+  border-radius: var(--app-radius-xs);
+}
+
+.channel-config-modal .channel-pane__title {
+  margin: 0;
+  font-size: var(--app-fs-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--app-text);
+}
+
+.channel-config-modal .btn-sm {
+  display: inline-flex;
+  gap: 0.32rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.35rem 0.8rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  border-radius: var(--app-radius-pill);
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.channel-config-modal .btn-sm > .bi {
+  margin-right: 0 !important;
+}
+
+.channel-config-modal .btn-sm:hover:not(:disabled):not(.disabled) {
+  box-shadow: 0 3px 10px rgba(var(--app-primary-rgb), 0.14) !important;
+  transform: translateY(-1px);
+}
+
+.channel-config-modal .btn-sm:active:not(:disabled):not(.disabled) {
+  box-shadow: none !important;
+  transform: translateY(0) scale(0.98);
+}
+
+.channel-config-modal .btn-outline-primary {
+  color: var(--app-primary-ink) !important;
+  background: color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card)) !important;
+  border-color: rgba(var(--app-primary-rgb), 0.24) !important;
+}
+
+.channel-config-modal .btn-outline-primary:hover,
+.channel-config-modal .btn-outline-primary:focus {
+  color: var(--app-primary-ink) !important;
+  background: color-mix(in srgb, var(--app-primary) 14%, var(--app-bg-card)) !important;
+  border-color: rgba(var(--app-primary-rgb), 0.36) !important;
+}
+
+.channel-config-modal .btn-outline-danger {
+  color: var(--app-red-hover) !important;
+  background: var(--app-red-soft) !important;
+  border-color: rgba(var(--app-red-rgb), 0.24) !important;
+}
+
+.channel-config-modal .btn-outline-danger:hover,
+.channel-config-modal .btn-outline-danger:focus {
+  color: var(--app-red-hover) !important;
+  background: rgba(var(--app-red-rgb), 0.18) !important;
+  border-color: rgba(var(--app-red-rgb), 0.36) !important;
+}
+
+/* 列表：配置卡、启用态、空态与加载占位 */
+.channel-config-modal .channel-pane__list .row {
+  --bs-gutter-x: 0.85rem;
+  --bs-gutter-y: 0.85rem;
+}
+
+.channel-config-modal .channel-pane__loading,
+.channel-config-modal .channel-pane__empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  padding: 1.75rem 1rem;
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  color: var(--app-text-muted);
+  text-align: center;
+  background: color-mix(in srgb, var(--app-bg-card-header) 55%, var(--app-bg-card));
+  border: 1px dashed var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+}
+
+.channel-config-modal .channel-pane__loading p,
+.channel-config-modal .channel-pane__empty p {
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  color: var(--app-text-muted);
+}
+
+.channel-config-modal .channel-pane__empty .app-empty-state__icon {
+  margin: 0;
+  font-size: 1.75rem;
+  color: var(--app-text-muted);
+  opacity: 0.55;
+}
+
+.channel-config-modal .channel-pane__list > p.text-muted {
+  padding: 1.25rem;
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  text-align: center;
+  border: 1px dashed var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+}
+
+.channel-config-modal .channel-item {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--app-bg-card) 96%, var(--app-bg-card-header));
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+  box-shadow: none;
+  transition:
+    background-color 0.2s var(--app-ease-smooth),
+    border-color 0.2s var(--app-ease-smooth),
+    box-shadow 0.2s var(--app-ease-smooth),
+    transform 0.2s var(--app-ease-smooth);
+}
+
+.channel-config-modal .channel-item:hover {
+  background: color-mix(in srgb, var(--app-bg-card) 96%, var(--app-primary-soft));
+  border-color: rgba(var(--app-primary-rgb), 0.32);
+  box-shadow: var(--app-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.channel-config-modal .channel-item--enabled {
+  background: color-mix(in srgb, var(--app-bg-card) 95%, var(--app-primary-soft));
+  border-color: rgba(var(--app-primary-rgb), 0.26);
+}
+
+.channel-config-modal .channel-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.8rem 0.9rem 0.85rem;
+}
+
+.channel-config-modal .channel-item__head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.channel-config-modal .channel-item__title {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--app-font-display);
+  font-size: var(--app-fs-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--app-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-config-modal .channel-item__dot {
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--app-gray);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(var(--app-gray-rgb), 0.14);
+}
+
+.channel-config-modal .channel-item--enabled .channel-item__dot {
+  background: var(--app-green);
+  box-shadow: 0 0 0 3px rgba(var(--app-green-rgb), 0.14);
+}
+
+.channel-config-modal .channel-item__switch .form-switch {
+  min-height: 1.5rem;
+  margin-bottom: 0;
+}
+
+.channel-config-modal .channel-item__meta {
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  line-height: 1.45;
+  color: var(--app-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.channel-config-modal .channel-item__meta--sub {
+  font-size: var(--app-fs-xs);
+  color: var(--app-text-muted);
+}
+
+.channel-config-modal .channel-item__actions {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: flex-end;
+  margin-top: 0.15rem;
+}
+
+.channel-config-modal .btn-xs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1;
+  border-radius: var(--app-radius-pill) !important;
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.channel-config-modal .btn-xs > .bi {
+  margin: 0 !important;
+}
+
+.channel-config-modal .btn-xs:hover:not(:disabled):not(.disabled) {
+  box-shadow: 0 3px 8px rgba(var(--app-primary-rgb), 0.12) !important;
+  transform: translateY(-1px);
+}
+
+.channel-config-modal .btn-xs:active:not(:disabled):not(.disabled) {
+  box-shadow: none !important;
+  transform: translateY(0) scale(0.96);
+}
+
+/* 内联编辑表单：浅染分区面板、紧凑字段与等宽高级模板 */
+.channel-config-modal .channel-editor {
+  padding: 1rem;
+  margin-top: 1rem;
+  background: color-mix(in srgb, var(--app-bg-card-header) 60%, var(--app-bg-card));
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+  animation: channel-editor-in 0.22s var(--app-ease-smooth) both;
+}
+
+.channel-config-modal .channel-editor__title {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0 0 0.85rem;
+  font-size: var(--app-fs-base);
+  line-height: 1.35;
+  color: var(--app-text);
+}
+
+.channel-config-modal .channel-editor__title > .bi {
+  font-size: 0.95em;
+  color: var(--app-primary-icon);
+}
+
+.channel-config-modal .channel-editor .row {
+  --bs-gutter-x: 0.85rem;
+  --bs-gutter-y: 0.85rem;
+}
+
+.channel-config-modal .channel-editor__form > .mb-3,
+.channel-config-modal .channel-editor__form > .row.mb-3 {
+  margin-bottom: 0.85rem !important;
+}
+
+.channel-config-modal .channel-editor .form-label {
+  margin-bottom: 0.35rem;
+  font-size: var(--app-fs-sm);
+  color: var(--app-text-dim);
+}
+
+.channel-config-modal .channel-editor .form-check.form-switch {
+  gap: 0.65rem;
+  min-height: var(--app-field-h);
+  margin-bottom: 0;
+}
+
+.channel-config-modal .channel-editor__switch-col {
+  display: flex;
+  align-items: flex-end;
+}
+
+.channel-config-modal .channel-editor .form-check-label {
+  font-size: var(--app-fs-sm);
+  color: var(--app-text-dim);
+}
+
+.channel-config-modal .channel-editor .form-text {
+  margin-top: 0.35rem;
+  font-size: var(--app-fs-xs);
+  line-height: 1.55;
+  color: var(--app-text-muted);
+}
+
+.channel-config-modal .channel-editor .form-text strong {
+  font-weight: 600;
+  color: var(--app-text-dim);
+}
+
+.channel-config-modal .channel-editor textarea.form-control {
+  resize: vertical;
+}
+
+.channel-config-modal #inline-webhook-headers,
+.channel-config-modal #inline-webhook-template,
+.channel-config-modal #inline-wecom-template,
+.channel-config-modal #inline-dingtalk-template {
+  font-family: var(--app-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.channel-config-modal .channel-editor__preview {
+  border-color: var(--app-border) !important;
+  border-radius: var(--app-radius-sm) !important;
+}
+
+.channel-config-modal .channel-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.channel-config-modal .modal-footer {
+  padding: 0.75rem 1.25rem;
+  background: color-mix(in srgb, var(--app-bg-card-header) 45%, var(--app-bg-card));
+  border-top: 1px solid var(--app-divider);
+}
+
+.channel-config-modal .modal-footer .btn {
+  min-width: 5rem;
+}
+
+@keyframes channel-pane-out-left {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+
+  to {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes channel-pane-in-left {
+  from {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes channel-pane-out-right {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+
+  to {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes channel-pane-in-right {
+  from {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes channel-editor-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .channel-config-modal .modal-dialog {
+    width: calc(100% - 0.75rem);
+    margin: 0.375rem auto;
+  }
+
+  .channel-config-modal .modal-header.channel-config-modal__header {
+    gap: 0.5rem;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .channel-config-modal__icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.95rem;
+  }
+
+  .channel-config-modal__header .modal-title {
+    font-size: 1rem;
+  }
+
+  .channel-config-modal__subtitle {
+    font-size: 0.7rem;
+  }
+
+  .channel-config-modal .modal-body.channel-config-modal__body {
+    padding: 0.85rem 0.9rem 1rem;
+  }
+
+  .channel-config-modal .channel-config-tabs {
+    gap: 0.15rem;
+    padding: 0.2rem;
+  }
+
+  .channel-config-modal .channel-config-tabs .nav-link {
+    gap: 0.22rem;
+    padding: 0.42rem 0.25rem;
+    font-size: 0.74rem;
+  }
+
+  .channel-config-modal .channel-config-tabs .nav-link i {
+    font-size: 0.82em;
+  }
+
+  .channel-config-modal .channel-pane__header {
+    margin-bottom: 0.7rem;
+  }
+
+  .channel-config-modal .channel-editor {
+    padding: 0.85rem;
+  }
+
+  .channel-config-modal .modal-footer {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .channel-config-modal .modal-footer .btn {
+    flex: 1 1 auto;
   }
 }
 
@@ -606,13 +1662,51 @@
 
 @media (prefers-reduced-motion: reduce) {
   .config-reveal,
+  .config-reveal *,
   .config-page--basic .config-reveal--advanced-section,
   .config-page--basic .config-reveal--advanced-item,
   .config-autosave-status,
   .config-autosave-status__spinner,
   .config-locate-flash,
-  .config-collapse-toggle .bi {
+  .config-collapse-toggle .bi,
+  .config-page .bangumi-account-card,
+  .config-page .bangumi-account-avatar,
+  .config-page .bangumi-account-name-link,
+  .config-page .bangumi-account-collapse-btn,
+  .config-page .bangumi-account-body {
     animation: none !important;
     transition: none !important;
+  }
+
+  .config-page .bangumi-account-card:hover,
+  .config-page a.bangumi-account-avatar:hover,
+  .config-page a.bangumi-account-avatar:focus-visible,
+  .config-page .config-card .btn-sm:hover,
+  .config-page .config-card .btn-sm:active {
+    transform: none !important;
+  }
+
+  .config-page .config-card .btn-sm,
+  .config-network-mcp,
+  .config-auth-safety-tip,
+  .channel-config-modal .channel-config-tabs .nav-link,
+  .channel-config-modal .channel-config-tabs .nav-link i,
+  .channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,
+  .channel-config-modal .channel-config-panes .tab-pane.channel-pane-entering,
+  .channel-config-modal .channel-item,
+  .channel-config-modal .btn-sm,
+  .channel-config-modal .btn-xs,
+  .channel-config-modal .channel-editor {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .channel-config-modal .channel-item:hover,
+  .channel-config-modal .btn-sm:hover:not(:disabled):not(.disabled),
+  .channel-config-modal .btn-xs:hover:not(:disabled):not(.disabled),
+  .channel-config-modal .btn-xs:active:not(:disabled):not(.disabled),
+  .channel-config-modal .channel-config-tabs .nav-link:hover:not(.active) i,
+  .channel-config-modal .channel-config-tabs .nav-link:active {
+    transform: none !important;
   }
 }

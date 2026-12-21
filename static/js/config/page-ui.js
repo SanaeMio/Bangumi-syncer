@@ -19,6 +19,7 @@
   const AUTO_SAVE_DELAY_MS = 650
   const SAVED_STATUS_MS = 2200
   const ADVANCED_REVEAL_MS = 280
+  const ACCOUNT_COLLAPSE_MS = 260
 
   const state = {
     dirty: false,
@@ -186,9 +187,8 @@
 
   function expandCardIfCollapsed(card) {
     if (!card || !card.classList.contains('bangumi-account-card--collapsed')) return
-    card.classList.remove('bangumi-account-card--collapsed')
     const toggle = card.querySelector('.bangumi-account-collapse-btn')
-    if (toggle) setAccountToggleState(toggle, true)
+    setAccountCollapsed(card, toggle, false, false)
   }
 
   function expandAncestors(el) {
@@ -557,7 +557,7 @@
     runAutoSave()
   }
 
-  // ---------- 账号卡：折叠摘要（别名 · 状态） ----------
+  // ---------- 账号卡：折叠摘要（用户名头像 · 媒体 / 保存状态） ----------
   function accountSummaryText(card) {
     const username = (
       card.querySelector('.bangumi-account-username')?.value || ''
@@ -565,18 +565,116 @@
     const media = (
       card.querySelector('.bangumi-account-media-username')?.value || ''
     ).trim()
-    let name = username || media
-    if (!name) name = '未填写用户名'
-    if (card.dataset.isNew === '1') name += ' · 未保存'
-    return name
+    const parts = []
+    if (media) parts.push('媒体库用户名：' + media)
+    if (card.dataset.isNew === '1') parts.push('未保存')
+    if (!username && !media && card.dataset.isNew !== '1') {
+      parts.push('未填写用户名')
+    }
+    return parts.join(' · ')
+  }
+
+  function updateAccountIdentity(card) {
+    if (!card) return
+    const usernameInput = card.querySelector('.bangumi-account-username')
+    const username = (usernameInput?.value || '').trim()
+    const profileSource = (card.dataset.profileUsername || '').trim()
+    const profileMatches =
+      !!username && profileSource.toLowerCase() === username.toLowerCase()
+    const nickname = profileMatches
+      ? (card.dataset.nickname || '').trim()
+      : ''
+    const avatarUrl = profileMatches ? (card.dataset.avatar || '').trim() : ''
+
+    const nameEl = card.querySelector('.bangumi-account-name')
+    if (nameEl && typeof bangumiAccountNameHtml === 'function') {
+      const renderedKey = username + '\u0001' + nickname
+      if (nameEl.dataset.renderedIdentity !== renderedKey) {
+        nameEl.innerHTML = bangumiAccountNameHtml(username, nickname)
+        nameEl.dataset.renderedIdentity = renderedKey
+      }
+    }
+
+    const avatarEl = card.querySelector('.bangumi-account-avatar')
+    if (!avatarEl || typeof bangumiAccountAvatarHtml !== 'function') return
+    const avatarKey = username + '\u0001' + avatarUrl
+    if (avatarEl.dataset.renderedAvatar !== avatarKey) {
+      avatarEl.outerHTML = bangumiAccountAvatarHtml(username, avatarUrl, nickname)
+      const nextAvatar = card.querySelector('.bangumi-account-avatar')
+      if (nextAvatar) nextAvatar.dataset.renderedAvatar = avatarKey
+      return
+    }
+
+    const url =
+      typeof bangumiUserProfileUrl === 'function'
+        ? bangumiUserProfileUrl(username)
+        : ''
+    const displayName =
+      typeof bangumiAccountDisplayName === 'function'
+        ? bangumiAccountDisplayName(username, nickname)
+        : nickname || username
+    const linkLabel =
+      typeof bangumiAccountProfileLabel === 'function'
+        ? bangumiAccountProfileLabel(username, nickname)
+        : displayName
+    if (avatarEl.tagName === 'A') {
+      if (url) {
+        avatarEl.setAttribute('href', url)
+        avatarEl.setAttribute('title', `打开 Bangumi 用户主页：@${username}`)
+      }
+      if (linkLabel) {
+        avatarEl.setAttribute(
+          'aria-label',
+          `打开 ${linkLabel} 的 Bangumi 用户主页`,
+        )
+      }
+    }
+    const img = avatarEl.querySelector('.bangumi-account-avatar__img')
+    if (img) {
+      img.setAttribute('alt', `${displayName || 'Bangumi 用户'} 的 Bangumi 头像`)
+    }
+    const initialEl = avatarEl.querySelector('.bangumi-account-avatar__initial')
+    if (initialEl && typeof bangumiAccountInitial === 'function') {
+      const initial = bangumiAccountInitial(displayName)
+      if (initial) {
+        initialEl.textContent = initial
+        initialEl.classList.remove('bi', 'bi-person-fill')
+      } else {
+        initialEl.textContent = ''
+        initialEl.className = 'bi bi-person-fill bangumi-account-avatar__initial'
+      }
+    }
   }
 
   function updateAccountSummary(card) {
     if (!card) return
     const summary = card.querySelector('.bangumi-account-alias')
-    if (!summary) return
-    const text = accountSummaryText(card)
-    if (summary.textContent !== text) summary.textContent = text
+    if (summary) {
+      const text = accountSummaryText(card)
+      if (summary.textContent !== text) summary.textContent = text
+    }
+    updateAccountIdentity(card)
+  }
+
+  function setAccountCollapsed(card, toggle, collapsed, animate) {
+    if (!card) return
+    const reduceMotion = prefersReducedMotion()
+    if (!animate || reduceMotion) {
+      if (card._accountCollapseTimer) {
+        clearTimeout(card._accountCollapseTimer)
+        card._accountCollapseTimer = 0
+      }
+      card.classList.remove('bangumi-account-card--animating')
+    } else {
+      if (card._accountCollapseTimer) clearTimeout(card._accountCollapseTimer)
+      card.classList.add('bangumi-account-card--animating')
+      card._accountCollapseTimer = window.setTimeout(function () {
+        card._accountCollapseTimer = 0
+        card.classList.remove('bangumi-account-card--animating')
+      }, ACCOUNT_COLLAPSE_MS + 40)
+    }
+    card.classList.toggle('bangumi-account-card--collapsed', collapsed)
+    if (toggle) setAccountToggleState(toggle, !collapsed)
   }
 
   function setAccountToggleState(toggle, expanded) {
@@ -603,8 +701,9 @@
           card.classList.add('bangumi-account-card')
           const titleRow = card.querySelector('.account-title-row')
           const fields = card.querySelector('.bangumi-account-fields')
-          if (titleRow) {
-            const alias = document.createElement('span')
+          let alias = card.querySelector('.bangumi-account-alias')
+          if (!alias && titleRow) {
+            alias = document.createElement('span')
             alias.className = 'bangumi-account-alias'
             const heading = titleRow.querySelector('h6')
             if (heading && heading.parentNode === titleRow) {
@@ -612,19 +711,23 @@
             } else {
               titleRow.appendChild(alias)
             }
-            if (fields) {
-              const toggle = document.createElement('button')
-              toggle.type = 'button'
-              toggle.className = 'btn btn-link btn-sm bangumi-account-collapse-btn'
-              setAccountToggleState(toggle, true)
-              toggle.addEventListener('click', function () {
-                const collapsed = card.classList.toggle(
-                  'bangumi-account-card--collapsed',
-                )
-                setAccountToggleState(toggle, !collapsed)
-              })
-              titleRow.appendChild(toggle)
-            }
+          }
+          if (fields) {
+            // 已保存账号默认折叠，进入页面只展示身份摘要；手动新增卡片保持展开便于填写
+            const collapsed = card.dataset.isNew !== '1'
+            card.classList.toggle('bangumi-account-card--collapsed', collapsed)
+            const toggle = document.createElement('button')
+            toggle.type = 'button'
+            toggle.className = 'btn btn-link btn-sm bangumi-account-collapse-btn'
+            setAccountToggleState(toggle, !collapsed)
+            toggle.addEventListener('click', function () {
+              const nextCollapsed = !card.classList.contains(
+                'bangumi-account-card--collapsed',
+              )
+              setAccountCollapsed(card, toggle, nextCollapsed, true)
+            })
+            const host = card.querySelector('.bangumi-account-controls') || titleRow
+            if (host) host.appendChild(toggle)
           }
         }
         updateAccountSummary(card)
@@ -642,7 +745,16 @@
         state.touched.add(target)
         if (target.closest && target.closest('#bangumi-accounts-container')) {
           const card = target.closest(ACCOUNT_CARD_SELECTOR)
-          if (card) updateAccountSummary(card)
+          if (card) {
+            updateAccountSummary(card)
+            if (
+              event.type === 'input' &&
+              target.matches('.bangumi-account-username') &&
+              typeof scheduleBangumiAccountProfileFetch === 'function'
+            ) {
+              scheduleBangumiAccountProfileFetch(card, { debounce: true })
+            }
+          }
         }
       }
     }
@@ -670,6 +782,10 @@
       if (state.dirty && state.userInteracted && !state.autoSavePaused) {
         scheduleAutoSave()
       }
+    })
+    document.addEventListener('config:account-profile-updated', function (event) {
+      const card = event.detail && event.detail.card
+      if (card) updateAccountSummary(card)
     })
     document.addEventListener('config:saved', function () {
       const hadEdits =

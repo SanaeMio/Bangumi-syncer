@@ -8,6 +8,15 @@
                         <div class="d-flex align-items-center">
                             <i class="bi bi-database-fill me-2 card-header-icon" aria-hidden="true"></i>
                             <h5 class="m-0 fw-semibold card-header-title">Bangumi Archive 离线查询层</h5>
+                            <span class="config-tooltip-trigger"
+                                  data-bs-toggle="tooltip"
+                                  data-bs-container="body"
+                                  data-bs-custom-class="config-help-tooltip"
+                                  title="说明：本功能可以大幅减少对bangumi的api请求，提升对条目的匹配准确性。启用后首次需手动触发导入（约 3-8 分钟，下载 ~400MB 全量数据）。数据每周三 05:00 由 Bangumi 官方发布，本项目 08:00 开始自动拉取。"
+                                  tabindex="0"
+                                  role="img"
+                                  aria-label="说明：本功能可以大幅减少对bangumi的api请求，提升对条目的匹配准确性。启用后首次需手动触发导入（约 3-8 分钟，下载 ~400MB 全量数据）。数据每周三 05:00 由 Bangumi 官方发布，本项目 08:00 开始自动拉取。"><i class="bi bi-question-circle ms-1 text-muted"
+                                  aria-hidden="true"></i></span>
                         </div>
                     </div>
                     <div class="card-body">
@@ -144,12 +153,6 @@
                                 <div class="alert alert-warning mt-3">
                                     <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                                     <strong>警告：</strong>此功能占用的磁盘较大，约需要占用1.5GB大小，请确认是否启用。
-                                </div>
-                                <div class="alert alert-info mb-0 d-flex align-items-center">
-                                    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-                                    <strong>说明：</strong>本功能可以大幅减少对bangumi的api请求，提升对条目的匹配准确性。启用后首次需手动触发导入（约
-                                    3-8 分钟，下载 ~400MB 全量数据）。 数据每周三 05:00 由 Bangumi
-                                    官方发布，本项目 08:00 开始自动拉取。
                                 </div>
                             </div>
                         </div>

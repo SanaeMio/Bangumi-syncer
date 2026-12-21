@@ -8,6 +8,15 @@
                         <div class="d-flex align-items-center">
                             <i class="bi bi-tv me-2 card-header-icon" aria-hidden="true"></i>
                             <h5 class="m-0 fw-semibold card-header-title">fongmi 局域网同步</h5>
+                            <span class="config-tooltip-trigger"
+                                  data-bs-toggle="tooltip"
+                                  data-bs-container="body"
+                                  data-bs-custom-class="config-help-tooltip"
+                                  title="提示：需先在 fongmi APP 中开启局域网控制（设置 → 关于 → 本地地址），可访问 http://设备IP:9978/media 确认返回 JSON。Docker 部署需使用 network_mode: host，否则无法扫描到局域网设备。"
+                                  tabindex="0"
+                                  role="img"
+                                  aria-label="提示：需先在 fongmi APP 中开启局域网控制（设置 → 关于 → 本地地址），可访问 http://设备IP:9978/media 确认返回 JSON。Docker 部署需使用 network_mode: host，否则无法扫描到局域网设备。"><i class="bi bi-question-circle ms-1 text-muted"
+                                  aria-hidden="true"></i></span>
                         </div>
                     </div>
                     <div class="card-body">
@@ -108,15 +117,6 @@
                                        value="*/3 * * * *"
                                        data-cron-preview
                                        autocomplete="off">
-                            </div>
-                            <div class="col-12">
-                                <div class="alert alert-info mb-0">
-                                    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-                                    <strong>提示：</strong>需先在 fongmi APP
-                                    中开启局域网控制（设置 → 关于 → 本地地址），可访问
-                                    <code>http://设备IP:9978/media</code> 确认返回 JSON。Docker
-                                    部署需使用 <code>network_mode: host</code>，否则无法扫描到局域网设备。
-                                </div>
                             </div>
                         </div>
                     </div>

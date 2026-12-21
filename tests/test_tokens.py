@@ -163,6 +163,40 @@ class TestWcagContrast:
                 canvas,
             )
 
+    def test_primary_button_text_reaches_aa_across_all_themes_and_states(self):
+        """主按钮浅染底 + 混色文字在 14 组主题 × 常态/悬停/按下/禁用均 ≥ 4.5:1。
+
+        对应 theme-base.css `.btn-primary`：底 = primary 混入 bg-card，
+        字 = primary-ink 混入正文色；比例变化时此测试先红。
+        """
+        sys.path.insert(0, str(_REPO))
+        from tools.wcag_contrast import AA, collect_groups, contrast, mix_srgb
+
+        # (状态, 底色 primary 占比 %, 文字 primary-ink 占比 %)
+        states = (
+            ("normal", 18, 38),
+            ("hover", 26, 44),
+            ("active", 22, 42),
+            ("focus-visible", 26, 44),
+        )
+        for g in collect_groups():
+            for name, bg_pct, ink_pct in states:
+                bg = mix_srgb(g["--app-primary"], g["--app-bg-card"], bg_pct / 100)
+                fg = mix_srgb(g["--app-primary-ink"], g["--app-text"], ink_pct / 100)
+                assert contrast(fg, bg) >= AA, (
+                    g["theme"],
+                    g["mode"],
+                    name,
+                    round(contrast(fg, bg), 3),
+                )
+            disabled_bg = mix_srgb(g["--app-primary"], g["--app-bg-card"], 0.10)
+            assert contrast(g["--app-text-muted"], disabled_bg) >= AA, (
+                g["theme"],
+                g["mode"],
+                "disabled",
+                round(contrast(g["--app-text-muted"], disabled_bg), 3),
+            )
+
     def test_primary_icon_reaches_graphic_threshold(self):
         """14 组 primary-icon（纯图形/图标，不承担正文）对卡片底与画布均 ≥ 3:1。"""
         sys.path.insert(0, str(_REPO))

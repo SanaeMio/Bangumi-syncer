@@ -3,9 +3,20 @@
     <div class="col-12">
         <div id="config-section-auth" class="card mb-4">
             <div class="card-header py-3">
-                <div class="d-flex align-items-center">
+                <div class="d-flex flex-wrap align-items-center">
                     <i class="bi bi-shield-lock me-2 card-header-icon" aria-hidden="true"></i>
                     <h5 class="m-0 fw-semibold card-header-title">安全配置</h5>
+                    <span class="config-auth-safety-tip config-tooltip-trigger ms-2"
+                          data-bs-toggle="tooltip"
+                          data-bs-container="body"
+                          data-bs-custom-class="config-help-tooltip"
+                          title="安全提醒：在外网环境下强烈建议启用认证功能。修改密码后需要重新登录。"
+                          tabindex="0"
+                          role="img"
+                          aria-label="安全提醒：在外网环境下强烈建议启用认证功能。修改密码后需要重新登录。">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <span class="config-auth-safety-tip__label">外网环境建议启用认证，修改密码后需重新登录</span>
+                    </span>
                 </div>
             </div>
             <div class="card-body">
@@ -220,10 +231,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="alert alert-warning mt-3">
-                    <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-                    <strong>安全提醒：</strong>在外网环境下强烈建议启用认证功能。修改密码后需要重新登录。
                 </div>
             </div>
         </div>

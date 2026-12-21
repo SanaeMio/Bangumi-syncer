@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import httpx
 
@@ -110,6 +111,38 @@ class SearchMixin:
                 os.startfile(f"{self.next_base}/demo/access-token")
             raise ValueError("BangumiApi: 未授权, access_token不正确或未设置")
         return res.json()
+
+    def get_user_public(
+        self, username: str, *, timeout: float = 3.0
+    ) -> dict[str, Any] | None:
+        """读取 Bangumi 用户公开资料（``/v0/users/{username}``）。
+
+        用于配置页异步补齐头像/昵称：不带令牌、单次请求、短超时；失败仅返回
+        ``None``，不触发全局 API 不可达标记与通知，避免资料查询阻塞主流程。
+        """
+        name = str(username or "").strip()
+        if not name:
+            return None
+        url = f"{self.host}/users/{quote(name, safe='')}"
+        try:
+            res = self._req_not_auth.get(url, timeout=timeout)
+        except Exception as e:
+            logger.warning(f"Bangumi 用户资料查询失败（{name}）: {e}")
+            return None
+        if res.status_code != 200:
+            logger.debug(f"Bangumi 用户资料查询返回 HTTP {res.status_code}: {name}")
+            return None
+        try:
+            data = res.json()
+        except ValueError as e:
+            logger.warning(f"Bangumi 用户资料 JSON 解析失败（{name}）: {e}")
+            return None
+        if not isinstance(data, dict):
+            logger.warning(
+                f"Bangumi 用户资料响应格式异常（{name}）: {type(data).__name__}"
+            )
+            return None
+        return data
 
     def search(
         self,

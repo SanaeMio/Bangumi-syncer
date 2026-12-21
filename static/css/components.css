@@ -715,14 +715,16 @@ textarea.form-control:focus {
 }
 
 .btn-primary {
-    background-color: var(--app-primary);
-    border-color: var(--app-primary);
-    color: var(--app-on-primary);
+    background-color: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card));
+    border-color: color-mix(in srgb, var(--app-primary) 42%, transparent);
+    color: color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text));
 }
 
-.btn-primary:hover {
-    background-color: var(--app-primary-hover);
-    border-color: var(--app-primary-hover);
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: color-mix(in srgb, var(--app-primary) 26%, var(--app-bg-card));
+    border-color: color-mix(in srgb, var(--app-primary) 58%, transparent);
+    color: color-mix(in srgb, var(--app-primary-ink) 44%, var(--app-text));
 }
 
 .btn-secondary,

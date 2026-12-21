@@ -487,4 +487,4 @@ E5、E6 都指向 Bangumi 第 5 集时，无论先看完哪一集，另一集再
 - 没写过正则，想先学会 → [正则入门（新手）](./regex-guide)
 - 同步仍失败？看 [排错说明](/troubleshooting) 第 4、5 节。
 - 想理解程序为何没匹配上？在 **「同步记录」** 详情查看完整匹配过程（含搜索参数、候选列表、各阶段耗时），或在 **「调试工具」** 发起测试匹配。
-- API 不可达时想仍能匹配新条目？看 [🔄 Bangumi Replay 待同步队列补发](/config/bangumi-replay) 与 [🗄️ Bangumi Archive 离线查询层](/config/bangumi-archive)。
+- API 不可达时想仍能匹配新条目？看 [🔄 Bangumi Replay 自动补发](/config/bangumi-replay) 与 [🗄️ Bangumi Archive 离线查询层](/config/bangumi-archive)。

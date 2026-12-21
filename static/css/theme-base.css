@@ -245,14 +245,14 @@
     --bs-dropdown-link-active-bg: var(--app-primary);
 }
 
-/* btn-primary 跟随主题色：扁平纯色，无投影 */
+/* btn-primary 跟随主题色：柔和浅染底 + 主题墨字 + 细描边，清爽不厚重 */
 .btn-primary {
-    /* 主色背景上的前景用 --app-on-primary（对 --app-primary / -hover 均 ≥4.5:1），
-       color / hover / active / disabled 四态同步，避免回到 Bootstrap 默认白字。 */
-    --bs-btn-color: var(--app-on-primary);
-    --bs-btn-hover-color: var(--app-on-primary);
-    --bs-btn-active-color: var(--app-on-primary);
-    --bs-btn-disabled-color: var(--app-on-primary);
+    /* 文字用 primary-ink 与正文色混合，对浅染底与 hover/active 浅染底均保持 ≥4.5:1 */
+    --bs-btn-color: color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text));
+    --bs-btn-hover-color: color-mix(in srgb, var(--app-primary-ink) 44%, var(--app-text));
+    --bs-btn-active-color: color-mix(in srgb, var(--app-primary-ink) 42%, var(--app-text));
+    --bs-btn-disabled-color: var(--app-text-muted);
+    --bs-btn-disabled-opacity: 1;
     --bs-btn-bg: transparent;
     --bs-btn-border-color: transparent;
     --bs-btn-hover-bg: transparent;
@@ -260,33 +260,54 @@
     --bs-btn-focus-shadow-rgb: var(--app-primary-rgb);
     --bs-btn-active-bg: transparent;
     --bs-btn-active-border-color: transparent;
-    --bs-btn-disabled-bg: rgba(var(--app-primary-rgb), 0.45);
+    --bs-btn-disabled-bg: transparent;
     --bs-btn-disabled-border-color: transparent;
-    background: var(--app-primary) !important;
-    border: none !important;
-    box-shadow: none;
+    color: var(--bs-btn-color) !important;
+    background-color: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card)) !important;
+    background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 42%, transparent) !important;
+    box-shadow: 0 1px 2px rgba(var(--app-primary-rgb), 0.12);
     filter: none;
     transition: background-color var(--app-duration) var(--app-ease-smooth),
+        border-color var(--app-duration) var(--app-ease-smooth),
         color var(--app-duration) var(--app-ease-smooth),
         box-shadow var(--app-duration) var(--app-ease-smooth),
         transform var(--app-duration-fast) var(--app-ease-smooth);
 }
 
-.btn-primary:hover,
-.btn-primary:focus {
-    background: var(--app-primary-hover) !important;
+.btn-primary:hover:not(:disabled):not(.disabled) {
+    color: var(--bs-btn-hover-color) !important;
+    background-color: color-mix(in srgb, var(--app-primary) 26%, var(--app-bg-card)) !important;
+    border-color: color-mix(in srgb, var(--app-primary) 58%, transparent) !important;
+    box-shadow: 0 3px 10px rgba(var(--app-primary-rgb), 0.16);
     filter: none;
-    box-shadow: none;
-    transform: none;
 }
 
-.btn-primary:active {
-    transform: scale(0.97);
+.btn-primary:active:not(:disabled):not(.disabled) {
+    color: var(--bs-btn-active-color) !important;
+    background-color: color-mix(in srgb, var(--app-primary) 22%, var(--app-bg-card)) !important;
+    border-color: color-mix(in srgb, var(--app-primary) 56%, transparent) !important;
+    box-shadow: inset 0 1px 2px rgba(var(--app-primary-rgb), 0.14) !important;
     filter: none;
+    transform: scale(0.985);
 }
 
 .btn-primary:focus-visible {
-    box-shadow: var(--app-ring);
+    color: var(--bs-btn-hover-color) !important;
+    background-color: color-mix(in srgb, var(--app-primary) 26%, var(--app-bg-card)) !important;
+    border-color: color-mix(in srgb, var(--app-primary) 62%, transparent) !important;
+    box-shadow: var(--app-ring) !important;
+}
+
+.btn-primary:disabled,
+.btn-primary.disabled {
+    color: var(--app-text-muted) !important;
+    background-color: color-mix(in srgb, var(--app-primary) 10%, var(--app-bg-card)) !important;
+    border-color: color-mix(in srgb, var(--app-primary) 22%, transparent) !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    transform: none !important;
 }
 
 /* btn-outline-primary 跟随主题色（柔和描边） */
@@ -606,7 +627,16 @@
 }
 
 [data-theme="dark"] .btn-primary {
-    box-shadow: none;
+    border-color: color-mix(in srgb, var(--app-primary) 52%, transparent) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled):not(.disabled) {
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="dark"] .btn-primary:focus-visible {
+    box-shadow: var(--app-ring) !important;
 }
 
 [data-theme="dark"] .sidebar .nav-link.active {

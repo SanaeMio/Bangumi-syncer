@@ -13,7 +13,7 @@ order: 30
 下面这些卡片的内容较多，已单独成篇，本页只做指引：
 
 - **Bangumi Archive** → [🗄️ Bangumi Archive 离线查询层](./bangumi-archive)
-- **Bangumi Replay** → [🔄 Bangumi Replay 待同步队列补发](./bangumi-replay)
+- **Bangumi Replay** → [🔄 Bangumi Replay 自动补发](./bangumi-replay)
 - **通知配置** → [🔔 通知系统配置](./notification-configuration)
 - **ECH 进阶用法** → [🛠️ 自建 ECH DoH（进阶）](./self-hosted-doh)
 - **AI 追番总结的记忆功能** → [🧠 AI 追番总结 · 记忆功能](./summary-memory)

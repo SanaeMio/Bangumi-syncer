@@ -783,3 +783,113 @@ def test_config_page_saves_accounts_with_config():
     assert "saveBangumiAccounts(" in html, "保存配置应调用批量保存接口"
     assert "/api/bangumi/accounts/bulk" in html, "账号批量保存应请求 bulk 接口"
     assert "saveBangumiAccountRow" not in html, "账号条目不应再有独立的保存逻辑"
+
+
+@pytest.mark.asyncio
+async def test_get_account_profile_returns_public_fields(app_with_auth):
+    """资料接口只返回公开字段，支持按用户名查询。"""
+    profile = {
+        "username": "alice",
+        "nickname": "Alice",
+        "avatar": "https://img.example/a.png",
+    }
+    with patch(
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile",
+        return_value=profile,
+    ) as mock_get:
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.get(
+                "/api/bangumi/accounts/profile", params={"username": " alice "}
+            )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body == {"status": "success", "data": profile}
+    assert set(body["data"]) == {"username", "nickname", "avatar"}
+    mock_get.assert_called_once_with("alice")
+
+
+@pytest.mark.asyncio
+async def test_get_account_profile_rejects_empty_username(app_with_auth):
+    """缺少或仅空白用户名时返回 400，不触发远程查询。"""
+    with patch(
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile"
+    ) as mock_get:
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            missing = await client.get("/api/bangumi/accounts/profile")
+            blank = await client.get(
+                "/api/bangumi/accounts/profile", params={"username": "   "}
+            )
+
+    assert missing.status_code == 400
+    assert blank.status_code == 400
+    mock_get.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_get_account_profile_degrades_on_lookup_failure(app_with_auth):
+    """远程资料查询失败时返回空昵称/头像，前端可继续使用首字母占位。"""
+    with patch(
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile",
+        return_value={"username": "ghost", "nickname": "", "avatar": ""},
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.get(
+                "/api/bangumi/accounts/profile", params={"username": "ghost"}
+            )
+
+    assert resp.status_code == 200
+    assert resp.json()["data"] == {
+        "username": "ghost",
+        "nickname": "",
+        "avatar": "",
+    }
+
+
+@pytest.mark.asyncio
+async def test_list_accounts_rewrites_avatar_with_image_proxy(app_with_auth):
+    """账号列表返回的头像地址按现有 [dev] bgm_image_proxy 约定改写。"""
+    account = {
+        "section_name": "bangumi-alice",
+        "username": "alice",
+        "media_server_usernames": [],
+        "auth_method": "oauth",
+        "nickname": "Alice",
+        "avatar": "https://lain.bgm.tv/pic/user/l/000/00/00/1.png",
+        "bangumi_user_id": "1",
+        "expires_at": 9999999999,
+        "private": False,
+        "is_primary": True,
+        "enabled": True,
+        "access_token": "AT",
+    }
+    with (
+        patch("app.api.bangumi_accounts.list_bangumi_accounts", return_value=[account]),
+        patch(
+            "app.api.bangumi_accounts.get_primary_bangumi_account",
+            return_value=account,
+        ),
+        patch(
+            "app.api.bangumi_accounts.config_manager.get",
+            return_value="https://img.example.com",
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.get("/api/bangumi/accounts")
+
+    assert resp.status_code == 200
+    data = resp.json()["data"][0]
+    assert data["avatar"] == "https://img.example.com/pic/user/l/000/00/00/1.png"
+    assert data["nickname"] == "Alice"

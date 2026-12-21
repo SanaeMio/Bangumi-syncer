@@ -217,19 +217,23 @@ class TestActionCapsule:
         assert "--app-capsule-padding-x: 0.375rem" in media
 
     def test_config_toolbar_actions_are_horizontal(self):
-        """备份 / 恢复操作位于表单上方顶行工具栏，横向并排而非纵向堆叠。"""
+        """备份 / 恢复操作位于页头（与配置管理标题同行右侧），横向并排而非纵向堆叠。"""
         html = self._template("config.html")
         assert "配置操作" not in html
         assert 'id="config-section-actions"' not in html
         form_start = html.index('<form id="config-form"')
         toolbar = html[:form_start]
-        assert 'class="card config-toolbar"' in toolbar
+        assert 'class="card config-toolbar"' not in html
+        assert 'class="config-toolbar"' in toolbar
         assert "backupConfig()" in toolbar
         assert "showRestoreModal()" in toolbar
         assert 'class="config-toolbar__actions"' in toolbar
-        toolbar_block = html[html.index('class="card config-toolbar"') : form_start]
+        toolbar_block = html[html.index('class="config-toolbar"') : form_start]
         assert "d-grid" not in toolbar_block
         assert toolbar_block.count("btn-outline-primary") == 2
+        page_actions_start = html.index("{% block page_actions %}")
+        content_start = html.index("{% block content %}")
+        assert page_actions_start < html.index('class="config-toolbar"') < content_start
         css = _css("config.css")
         actions = _block(css, ".config-toolbar__actions")
         assert "display: flex;" in actions
@@ -1640,15 +1644,61 @@ class TestAppSelectAndFlatControls:
         root = _block(css, ":root")
         assert "--app-radius-btn: var(--app-radius-pill)" in root
 
-    def test_primary_button_is_flat_solid(self):
-        block = _block(_css("theme-base.css"), ".btn-primary")
-        assert "background: var(--app-primary)" in block
-        assert "var(--app-gradient-primary)" not in block
-        # 主色背景上的前景用 on-primary（白字在 14 组里 13 组不足 AA）
-        assert "--bs-btn-color: var(--app-on-primary)" in block
-        assert "color: var(--app-on-primary)" in _block(
-            _css("components.css"), ".btn-primary"
+    def test_primary_button_is_soft_tinted(self):
+        """主按钮统一为浅染底 + 主题墨字 + 细描边，补齐各状态与暗色/减少动效。"""
+        theme = _css("theme-base.css")
+        block = _block(theme, ".btn-primary")
+        assert (
+            "background-color: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card)) !important"
+            in block
         )
+        assert (
+            "border: 1px solid color-mix(in srgb, var(--app-primary) 42%, transparent) !important"
+            in block
+        )
+        assert (
+            "--bs-btn-color: color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text));"
+            in block
+        )
+        assert "color: var(--bs-btn-color) !important;" in block
+        assert "var(--app-gradient-primary)" not in block
+        assert (
+            "--bs-btn-hover-color: color-mix(in srgb, var(--app-primary-ink) 44%, var(--app-text));"
+            in block
+        )
+        assert (
+            "--bs-btn-active-color: color-mix(in srgb, var(--app-primary-ink) 42%, var(--app-text));"
+            in block
+        )
+        assert "--bs-btn-disabled-color: var(--app-text-muted);" in block
+        assert "--bs-btn-disabled-opacity: 1;" in block
+        hover = _block(theme, ".btn-primary:hover:not(:disabled):not(.disabled)")
+        assert "color: var(--bs-btn-hover-color) !important;" in hover
+        assert "26%" in hover and "58%" in hover
+        active = _block(theme, ".btn-primary:active:not(:disabled):not(.disabled)")
+        assert "color: var(--bs-btn-active-color) !important;" in active
+        assert "22%" in active and "56%" in active
+        focus = _block(theme, ".btn-primary:focus-visible")
+        assert "box-shadow: var(--app-ring) !important;" in focus
+        disabled = _block(theme, ".btn-primary:disabled,\n.btn-primary.disabled")
+        assert "color: var(--app-text-muted) !important;" in disabled
+        assert "10%" in disabled and "22%" in disabled
+        assert "opacity: 1 !important;" in disabled
+        dark = _block(theme, '[data-theme="dark"] .btn-primary')
+        assert "box-shadow:" in dark and "52%" in dark
+        dark_focus = _block(theme, '[data-theme="dark"] .btn-primary:focus-visible')
+        assert "box-shadow: var(--app-ring) !important;" in dark_focus
+        components = _block(_css("components.css"), ".btn-primary")
+        assert (
+            "color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text))"
+            in components
+        )
+        assert "var(--app-on-primary)" not in components
+        reduced = _last_media_block(
+            _css("motion.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".btn-primary:hover" in reduced
+        assert ".btn," in reduced and "transition: none !important;" in reduced
 
     def test_app_select_script_is_wired(self):
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
@@ -2554,11 +2604,9 @@ class TestConfigPagePolish:
 
     def test_config_buttons_use_softer_theme_tints(self):
         css = _css("config.css")
-        primary = _block(css, ".config-page .btn-primary")
-        assert (
-            "color-mix(in srgb, var(--app-primary) 70%, var(--app-bg-card))" in primary
-        )
-        assert "color: var(--app-on-primary) !important;" in primary
+        # 主按钮不再在配置页单独覆盖，统一复用全局浅染样式
+        assert ".config-page .btn-primary" not in css
+        assert ".config-page .config-card .btn-sm.btn-primary" not in css
         outline = _block(css, ".config-page .btn-outline-primary")
         assert (
             "color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card))" in outline
@@ -2579,6 +2627,8 @@ class TestConfigPagePolish:
         assert "alert alert-warning" not in replay
         assert "启用 Replay" not in replay
         assert "启用自动补发" in replay
+        assert "Bangumi Replay 自动补发" in replay
+        assert "待同步队列补发" not in replay
 
         airing = self._tpl("config/_airing_today.html")
         assert "alert alert-info" not in airing
@@ -2590,6 +2640,31 @@ class TestConfigPagePolish:
         assert 'data-bs-toggle="tooltip"' in matching
         assert "默认关闭。" in matching
         assert "实测取舍" in matching
+
+        notify = self._tpl("config/_notify.html")
+        assert "alert alert-info" not in notify
+        assert 'data-bs-toggle="tooltip"' in notify
+        assert "规则按顺序匹配" in notify
+        assert "60秒冷却时间" in notify
+
+        fongmi = self._tpl("config/_fongmi.html")
+        assert "alert alert-info" not in fongmi
+        assert 'data-bs-toggle="tooltip"' in fongmi
+        assert "http://设备IP:9978/media" in fongmi
+        assert "network_mode: host" in fongmi
+
+        archive = self._tpl("config/_bangumi_archive.html")
+        assert "alert alert-info" not in archive
+        assert 'data-bs-toggle="tooltip"' in archive
+        assert "大幅减少对bangumi的api请求" in archive
+        # 磁盘占用警告保留
+        assert "alert alert-warning" in archive
+        assert "此功能占用的磁盘较大" in archive
+
+        oauth = self._tpl("config/_bangumi_oauth.html")
+        assert "应用凭证已内置" in oauth
+        assert 'data-bs-toggle="tooltip"' in oauth
+        assert 'class="text-muted small mb-3"' not in oauth
 
     def test_private_state_text_and_advanced_collapse_removed(self):
         accounts = (_REPO_ROOT / "static/js/config/accounts.js").read_text(
@@ -2685,6 +2760,7 @@ class TestConfigPagePolish:
         ):
             assert needle not in visible_row, needle
         assert "安全提醒" in auth
+        assert "外网环境建议启用认证，修改密码后需重新登录" in auth
 
         # 网络配置：三组严格按 HTTP 代理 → 反向代理 → ECH 排列
         network = self._tpl("config/_advanced.html")
@@ -2718,14 +2794,39 @@ class TestConfigPagePolish:
             "dev.bgm_image_proxy",
         ):
             assert needle in reverse_group, needle
-        group_start = reverse_group.index(
-            "config-advanced-item config-network-advanced"
+        # 反代字段顺序：API → Next → 图片 → Web 对外路径前缀（位于图片反代右侧）
+        for first, second in (
+            ("dev.bgm_api_proxy", "dev.bgm_next_proxy"),
+            ("dev.bgm_next_proxy", "dev.bgm_image_proxy"),
+            ("dev.bgm_image_proxy", "web.base_path"),
+            ("web.base_path", "dev.mcp_base_url"),
+        ):
+            assert reverse_group.index(first) < reverse_group.index(second), (
+                first,
+                second,
+            )
+        assert reverse_group.count("config-reveal--advanced-item") == 2
+        web_base_start = reverse_group.index("web.base_path")
+        web_wrapper = reverse_group.rindex(
+            "col-12 col-md-6 config-reveal config-reveal--advanced-item",
+            0,
+            web_base_start,
         )
-        group_end = reverse_group.index("dev.bgm_api_proxy")
-        group = reverse_group[group_start:group_end]
-        assert "web.base_path" in group
-        assert "dev.mcp_base_url" in group
-        assert "config-reveal--advanced-item" in network
+        assert web_wrapper < web_base_start
+
+        # MCP 服务公共 URL 拆成独立分组，长说明收进问号 tooltip
+        mcp_start = reverse_group.index("dev.mcp_base_url")
+        mcp_wrapper = reverse_group.rindex(
+            "config-reveal config-reveal--advanced-item", 0, mcp_start
+        )
+        ech_section_start = reverse_group.index(
+            '<div class="config-subsection mt-3">', mcp_wrapper
+        )
+        mcp_block = reverse_group[mcp_wrapper:ech_section_start]
+        assert "config-advanced-item config-network-mcp" in mcp_block
+        assert "MCP 客户端将通过该地址访问" in mcp_block
+        assert "config-subsection" not in mcp_block
+        assert "config-network-advanced" not in network
 
         ech_group = network[positions[2] :]
         for needle in (
@@ -2761,7 +2862,6 @@ class TestConfigPagePolish:
             "_bangumi_data",
             "_llm",
             "_summary",
-            "_notify",
             "_feiniu",
             "_fongmi",
             "_bangumi_archive",
@@ -2773,6 +2873,17 @@ class TestConfigPagePolish:
             card = self._tpl(f"config/{name}.html")
             assert "config-section--advanced" in card, name
             assert "config-reveal config-reveal--advanced-section" in card, name
+
+        # 通知配置已移出高级分区，作为基础配置直接可见（位于日志配置之后）
+        notify = self._tpl("config/_notify.html")
+        assert 'id="config-section-notify"' in notify
+        assert "config-section--advanced" not in notify
+        assert "config-reveal--advanced-section" not in notify
+        assert "config-reveal" not in notify
+        assert html.index("config/_logs.html") < html.index("config/_notify.html")
+        assert html.index("config/_notify.html") < html.index(
+            "config/_blocked_keywords.html"
+        )
 
     def test_advanced_toggle_keeps_hidden_fields_serializable(self):
         """隐藏只是 CSS 隐藏卡片，不 disable / 不改 name，保存仍收集全部配置项。"""
@@ -2860,12 +2971,13 @@ class TestConfigPagePolish:
             ".config-page--advanced.config-reveal--animating .config-reveal > .config-reveal__inner"
             in css
         )
-        assert ".config-network-advanced" in css
+        assert ".config-network-mcp" in css
 
         reduced = _last_media_block(
             _css("config.css"), "(prefers-reduced-motion: reduce)"
         )
         assert ".config-reveal," in reduced
+        assert ".config-reveal *," in reduced
         assert "transition: none !important;" in reduced
 
         ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
@@ -2897,7 +3009,12 @@ class TestConfigPagePolish:
         assert "config-sidebar" not in html
 
         form_start = html.index('<form id="config-form"')
-        toolbar = html[html.index('class="card config-toolbar"') : form_start]
+        assert 'class="card config-toolbar"' not in html
+        page_actions_start = html.index("{% block page_actions %}")
+        content_start = html.index("{% block content %}")
+        toolbar_pos = html.index('class="config-toolbar"')
+        assert page_actions_start < toolbar_pos < content_start < form_start
+        toolbar = html[toolbar_pos:form_start]
         assert 'id="config-show-advanced"' in toolbar
         assert 'for="config-show-advanced"' in toolbar
         assert 'data-bs-toggle="tooltip"' in toolbar
@@ -2905,23 +3022,226 @@ class TestConfigPagePolish:
         assert 'class="config-toolbar__actions"' in toolbar
         assert toolbar.count('class="btn btn-outline-primary"') == 2
         assert "d-grid" not in toolbar
+        # 原独立工具栏卡片已移除，页头工具栏不占 config-page 内容顶部空间
+        page_content = html[content_start:form_start]
+        assert "config-toolbar" not in page_content
 
         css = _css("config.css")
+        toolbar_block = _block(css, ".config-toolbar")
+        assert "display: flex;" in toolbar_block
+        assert "justify-content: flex-end;" in toolbar_block
+        assert "margin: 0 0 1rem;" not in toolbar_block
+        title_rule = _block(
+            css,
+            "body:has(.config-page) main.app-main > .d-flex:first-child > "
+            ".app-page-title",
+        )
+        assert "margin-bottom: 0;" in title_rule
         inner = _block(css, ".config-toolbar__inner")
         assert "display: flex;" in inner
         assert "flex-wrap: wrap;" in inner
         assert "align-items: center;" in inner
-        assert "justify-content: space-between;" in inner
+        assert "justify-content: flex-end;" in inner
         assert "gap: 0.65rem 1rem;" in inner
         actions = _block(css, ".config-toolbar__actions")
         assert "display: flex;" in actions
         assert "flex-wrap: wrap;" in actions
         assert "gap: 0.5rem;" in actions
         action_btn = _block(css, ".config-toolbar__actions .btn")
+        assert "display: inline-flex;" in action_btn
+        assert "align-items: center;" in action_btn
+        assert "justify-content: center;" in action_btn
         assert "flex: 0 0 auto;" in action_btn
         assert "white-space: nowrap;" in action_btn
-        assert ".config-toolbar__actions {\n    width: 100%;" in css
-        assert ".config-toolbar__actions .btn {\n    flex: 1 1 0;" in css
+        assert (
+            ".config-toolbar__inner {\n    justify-content: space-between;\n"
+            "    gap: 0.5rem 0.6rem;" in css
+        )
+        assert (
+            ".config-advanced-toggle .form-check.form-switch {\n"
+            "    min-height: 2.75rem;\n"
+            "    gap: 0.45rem;\n"
+            "  }" in css
+        )
+        assert ".config-toolbar__actions {\n    width: auto;" in css
+        assert ".config-toolbar__actions .btn {\n    flex: 0 0 auto;\n" in css
+        assert ".config-toolbar__actions .btn {\n    flex: 1 1 0;" not in css
+        assert ".config-toolbar__actions {\n    width: 100%;" not in css
+
+    def test_logs_and_manual_ech_fields_are_advanced_options(self):
+        """日志后两项与手动 ECH 配置归入高级设置，折叠不 disable 字段。"""
+        logs = self._tpl("config/_logs.html")
+        assert logs.count("col-12 col-md-6 col-xl-3") == 4
+        assert logs.count("config-reveal config-reveal--advanced-item") == 2
+        basic_logs = logs.split("config-reveal--advanced-item", 1)[0]
+        for needle in ("dev.debug", "dev.log_level"):
+            assert needle in basic_logs, needle
+        for needle in ("dev.log_file", "dev.sync_records_retention_days"):
+            assert needle not in basic_logs, needle
+        advanced_logs = logs.split("config-reveal--advanced-item", 1)[1]
+        for needle in ("dev.log_file", "dev.sync_records_retention_days"):
+            assert needle in advanced_logs, needle
+        assert "disabled" not in logs
+
+        adv = self._tpl("config/_advanced.html")
+        ech_group = adv[adv.index(">ECH<") :]
+        manual_idx = ech_group.index("dev.ech_ech_config")
+        assert "config-reveal config-reveal--advanced-item" in ech_group[:manual_idx]
+        reveal_start = ech_group.index("config-reveal config-reveal--advanced-item")
+        assert "config-reveal__inner" in ech_group[reveal_start:manual_idx]
+        assert "disabled" not in ech_group[reveal_start:manual_idx]
+        assert "dev.ech_ech_config" in ech_group
+        assert "dev.ech_mode" in ech_group
+        for needle in ("dev.ech_doh_url", "dev.ech_doh_use_proxy", "dev.ech_hosts"):
+            assert needle in ech_group, needle
+
+        css = _css("config.css")
+        basic_col = _block(
+            css, ".config-page--basic .row > .config-reveal--advanced-item"
+        )
+        assert "margin-top: 0;" in basic_col
+        reveal = _block(css, ".config-reveal")
+        assert "margin-top var(--config-reveal-duration)" in reveal
+
+    def test_account_cards_profile_collapse_and_motion_contract(self):
+        """账号卡默认折叠：真实昵称/头像链接、首字母降级、资料异步补齐与减少动效。"""
+        accounts = (_REPO_ROOT / "static/js/config/accounts.js").read_text(
+            encoding="utf-8"
+        )
+        assert "https://bgm.tv/user/" in accounts
+        assert "encodeURIComponent(name)" in accounts
+        assert "bangumiAccountAvatarHtml" in accounts
+        assert "bangumiAccountNameHtml" in accounts
+        assert "bangumiAccountDisplayName" in accounts
+        assert "bangumiAccountProfileLabel" in accounts
+        assert "bangumi-account-avatar__img" in accounts
+        assert 'referrerpolicy="no-referrer"' in accounts
+        assert "const fallbackHidden = avatar ? ' hidden' : ''" in accounts
+        assert (
+            'onerror="this.nextElementSibling.hidden=false;this.remove()"' in accounts
+        )
+        assert "alt=" in accounts and "的 Bangumi 头像" in accounts
+        assert "bangumi-account-card--collapsed" in accounts
+        assert "bangumi-account-subline" in accounts
+        assert "bangumi-account-name-link" in accounts
+        assert "bi-box-arrow-up-right" not in accounts
+        assert "${escapeHtml(displayName)}</a>" in accounts
+        # 资料异步查询：接口、编码、防抖、缓存与竞态保护
+        assert "/api/bangumi/accounts/profile?username=" in accounts
+        assert "encodeURIComponent(name)" in accounts
+        assert "BANGUMI_ACCOUNT_PROFILE_DEBOUNCE_MS = 500" in accounts
+        assert "scheduleBangumiAccountProfileFetch" in accounts
+        assert "profileFetchedFor" in accounts
+        assert "profileUsername" in accounts
+        assert "current.toLowerCase() !== key" in accounts
+        assert "config:account-profile-updated" in accounts
+
+        ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
+        assert "const collapsed = card.dataset.isNew !== '1'" in ui
+        assert "function setAccountCollapsed" in ui
+        assert "bangumi-account-card--animating" in ui
+        assert "updateAccountIdentity(card)" in ui
+        assert "ACCOUNT_COLLAPSE_MS" in ui
+        assert "媒体库用户名：" in ui
+        assert "媒体：" not in ui.replace("媒体库用户名：", "")
+        assert "config:account-profile-updated" in ui
+        assert "profileSource.toLowerCase() === username.toLowerCase()" in ui
+        assert "bangumiAccountNameHtml(username, nickname)" in ui
+
+        css = _css("config.css")
+        card = _block(css, ".config-page .bangumi-account-card")
+        assert "border-radius: var(--app-radius-card-sm) !important;" in card
+        assert "transition:" in card
+        hover = _block(css, ".config-page .bangumi-account-card:hover")
+        assert "transform: translateY(-1px);" in hover
+        avatar = _block(css, ".config-page .bangumi-account-avatar")
+        assert "border-radius: 50%;" in avatar
+        avatar_initial_hidden = _block(
+            css, ".config-page .bangumi-account-avatar__initial[hidden]"
+        )
+        assert "display: none;" in avatar_initial_hidden
+        assert ".config-page .bangumi-account-name-link .bi" not in css
+        body = _block(css, ".config-page .bangumi-account-body")
+        assert "display: grid;" in body
+        assert "grid-template-rows: 1fr;" in body
+        collapsed_body = _block(
+            css, ".config-page .bangumi-account-card--collapsed .bangumi-account-body"
+        )
+        assert "grid-template-rows: 0fr;" in collapsed_body
+        assert "opacity: 0;" in collapsed_body
+        assert "visibility: hidden;" in collapsed_body
+        assert "display: none" not in collapsed_body
+        reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
+        assert ".config-page .bangumi-account-card," in reduced
+        assert ".config-page .bangumi-account-body {" in reduced
+        assert "transform: none !important;" in reduced
+
+    def test_config_help_tooltips_accessible_and_unified_small_buttons(self):
+        """新说明类 tooltip 可键盘聚焦并支持长文案换行；卡片头/操作区小按钮样式统一。"""
+        css = _css("config.css")
+        trigger = _block(css, ".config-tooltip-trigger")
+        assert "display: inline-flex;" in trigger
+        assert "align-items: center;" in trigger
+        focus = _block(css, ".config-tooltip-trigger:focus-visible")
+        assert "outline: 2px solid var(--app-primary);" in focus
+        tooltip = _block(css, ".config-help-tooltip .tooltip-inner")
+        assert "max-width: min(27rem, calc(100vw - 2rem));" in tooltip
+        assert "white-space: normal;" in tooltip
+        assert "text-align: left;" in tooltip
+
+        mcp = _block(css, ".config-network-mcp")
+        assert "margin-top: 1rem;" in mcp
+        assert "border-radius: var(--app-radius-card-sm);" in mcp
+
+        btn = _block(
+            css, ".config-page .config-card .btn-sm:not(.btn-link):not(.btn-light)"
+        )
+        assert "display: inline-flex;" in btn
+        assert "gap: 0.32rem;" in btn
+        assert "min-height: 2rem;" in btn
+        assert "font-weight: 600;" in btn
+        assert "border-radius: var(--app-radius-pill);" in btn
+        btn_hover = _block(
+            css,
+            ".config-page .config-card .btn-sm:not(.btn-link):not(.btn-light):hover:not(:disabled)",
+        )
+        assert "transform: translateY(-1px);" in btn_hover
+        assert ".config-page .config-card .btn-sm.btn-primary" not in css
+        reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
+        assert ".config-page .config-card .btn-sm:hover," in reduced
+        assert ".config-page .config-card .btn-sm," in reduced
+
+        # 新增的说明类 tooltip 均为可聚焦问号组件（内层图标 aria-hidden），带容器/长文案样式与 title/aria-label
+        tip_re = re.compile(
+            r"<span\b"
+            r"(?=[^>]*\bconfig-tooltip-trigger\b)"
+            r'(?=[^>]*data-bs-toggle="tooltip")'
+            r'(?=[^>]*data-bs-container="body")'
+            r'(?=[^>]*data-bs-custom-class="config-help-tooltip")'
+            r'(?=[^>]*\btabindex="0")'
+            r'(?=[^>]*\brole="img")'
+            r'[^>]*\btitle="([^"]*)"'
+            r'[^>]*\baria-label="([^"]*)"[^>]*>'
+            r'\s*<i\b[^>]*\bbi-question-circle\b[^>]*\baria-hidden="true"',
+            re.S,
+        )
+        expectations = (
+            ("config/_advanced.html", "MCP 客户端将通过该地址访问"),
+            ("config/_advanced.html", "反代 / 局域网 / 域名部署请填此处"),
+            ("config/_notify.html", "规则按顺序匹配"),
+            ("config/_bangumi_oauth.html", "应用凭证已内置"),
+            ("config/_bangumi_oauth.html", "BANGUMI_OAUTH_CLIENT_ID"),
+            ("config/_fongmi.html", "http://设备IP:9978/media"),
+            ("config/_fongmi.html", "network_mode: host"),
+            ("config/_bangumi_archive.html", "大幅减少对bangumi的api请求"),
+            ("config/_bangumi_archive.html", "3-8 分钟"),
+        )
+        for path, key in expectations:
+            matches = tip_re.findall(self._tpl(path))
+            assert any(key in title and key in aria for title, aria in matches), (
+                path,
+                key,
+            )
 
     def test_form_control_height_token_and_alignment_rules(self):
         """输入框 / 原生 select / app-select / 输入组按钮共用高度，开关列同高居中。"""
@@ -2962,3 +3282,152 @@ class TestConfigPagePolish:
         assert "align-items: center;" in switch_rule
         label_rule = _block(config, ".config-page .config-form .form-label")
         assert "display: block;" in label_rule
+
+    def test_auth_safety_reminder_inline_tooltip_after_title(self):
+        """安全提醒在安全配置标题旁直接简要展示，并保留可聚焦 tooltip 完整说明。"""
+        auth = self._tpl("config/_auth.html")
+        full = "安全提醒：在外网环境下强烈建议启用认证功能。修改密码后需要重新登录。"
+        short = "外网环境建议启用认证，修改密码后需重新登录"
+        assert "alert alert-warning" not in auth
+        assert full in auth
+        header = auth.split('<div class="card-body">', 1)[0]
+        assert ">安全配置</h5>" in header
+        assert "config-auth-safety-tip" in header
+        assert "安全提醒" in header
+        assert f">{short}</span>" in header
+        for attr in (
+            'data-bs-toggle="tooltip"',
+            'data-bs-container="body"',
+            'data-bs-custom-class="config-help-tooltip"',
+            'tabindex="0"',
+            'role="img"',
+            f'title="{full}"',
+            f'aria-label="{full}"',
+        ):
+            assert attr in header, attr
+        assert (
+            auth.index("安全配置")
+            < auth.index("config-auth-safety-tip")
+            < auth.index('<div class="card-body">')
+        )
+
+        css = _css("config.css")
+        tip = _block(css, ".config-auth-safety-tip")
+        assert "display: inline-flex;" in tip
+        assert "align-items: center;" in tip
+        assert "max-width: 100%;" in tip
+        assert "font-size: var(--app-fs-xs);" in tip
+        assert "white-space: normal;" in tip
+        assert "overflow-wrap: anywhere;" in tip
+        assert "border-radius: var(--app-radius-pill);" in tip
+        assert "var(--app-orange-soft)" in tip
+        assert ".config-auth-safety-tip:focus-visible" in css
+        reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
+        assert ".config-auth-safety-tip," in reduced
+
+    def test_channel_config_modal_layout_tabs_and_slide_contract(self):
+        """渠道配置弹窗：宽屏不再退回 500px、分段标签、左右滑动切换与减少动效降级。"""
+        html = self._tpl("config.html")
+        modal = html.split('id="channelConfigModal"', 1)[1].split("{% endblock %}", 1)[
+            0
+        ]
+        assert "modal fade channel-config-modal" in html
+        for token in (
+            'class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"',
+            'id="channelConfigTabs"',
+            'class="nav nav-tabs channel-config-tabs"',
+            'id="channelConfigTabContent"',
+            'class="tab-content channel-config-panes"',
+            'class="modal-header channel-config-modal__header"',
+            'class="modal-body channel-config-modal__body"',
+            'aria-controls="channel-webhook-pane"',
+            'aria-labelledby="tab-webhook"',
+            'tabindex="0"',
+        ):
+            assert token in html, token
+        assert modal.count('role="tab"') == 4
+        assert modal.count('role="tabpanel"') == 4
+        assert modal.count('aria-selected="true"') == 1
+        assert modal.count('aria-selected="false"') == 3
+        assert "channel-pane-leaving" not in modal
+        assert "channel-pane-entering" not in modal
+        for needle in (
+            'id="inline-webhook-url"',
+            'id="inline-webhook-template"',
+            'id="inline-email-smtp-password"',
+            'id="inline-email-template-preview"',
+            'id="inline-wecom-key"',
+            'id="inline-dingtalk-access-token"',
+            'onclick="showAddWebhookEditor()"',
+            'onclick="saveWebhookInline()"',
+            'onclick="showAddEmailEditor()"',
+            'onclick="showAddWeComEditor()"',
+            'onclick="showAddDingTalkEditor()"',
+            'data-bs-dismiss="modal"',
+        ):
+            assert needle in modal, needle
+
+        css = _css("config.css")
+        dialog = _block(css, ".channel-config-modal .modal-dialog")
+        assert "width: calc(100% - 2rem);" in dialog
+        assert "max-width: 1040px;" in dialog
+        tabs = _block(css, ".channel-config-modal .channel-config-tabs")
+        assert "display: grid;" in tabs
+        assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in tabs
+        panes = _block(css, ".channel-config-modal .channel-config-panes")
+        assert "position: relative;" in panes
+        fade_rule = _block(
+            css, ".channel-config-modal .channel-config-panes .tab-pane.fade"
+        )
+        assert "transition: none;" in fade_rule
+        for selector in (
+            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,\n"
+            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-entering",
+            ".channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-leaving",
+            ".channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-entering",
+            ".channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-leaving",
+            ".channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-entering",
+        ):
+            assert selector in css, selector
+        for keyframe in (
+            "@keyframes channel-pane-out-left {",
+            "@keyframes channel-pane-in-left {",
+            "@keyframes channel-pane-out-right {",
+            "@keyframes channel-pane-in-right {",
+        ):
+            assert keyframe in css, keyframe
+        out_left = css.split("@keyframes channel-pane-out-left {", 1)[1].split(
+            "\n}", 1
+        )[0]
+        assert "translate3d(-100%, 0, 0)" in out_left
+        in_left = css.split("@keyframes channel-pane-in-left {", 1)[1].split("\n}", 1)[
+            0
+        ]
+        assert "translate3d(100%, 0, 0)" in in_left
+        reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
+        assert ".channel-config-modal .channel-config-tabs .nav-link," in reduced
+        assert (
+            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,"
+            in reduced
+        )
+        assert ".channel-config-modal .channel-editor {" in reduced
+
+        js = (_REPO_ROOT / "static/js/config/notification.js").read_text(
+            encoding="utf-8"
+        )
+        for needle in (
+            "function bindChannelConfigTabSlide()",
+            "show.bs.tab",
+            "channel-pane-leaving",
+            "channel-pane-entering",
+            "is-sliding-left",
+            "is-sliding-right",
+            "prefersReducedMotion()",
+            "aria-selected",
+            "ArrowLeft",
+            "ArrowRight",
+            "channel-item--enabled",
+            "channel-pane__empty",
+            'aria-label="启用 Webhook 配置 #${wh.id}"',
+        ):
+            assert needle in js, needle

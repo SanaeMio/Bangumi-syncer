@@ -45,38 +45,42 @@
                             <option value="ERROR">ERROR（仅错误）</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <label for="log-file" class="form-label fw-semibold">
-                            <i class="bi bi-file-earmark-text me-1 text-secondary"
-                               aria-hidden="true"></i>日志文件路径
-                            <i class="bi bi-question-circle ms-1 text-muted"
-                               data-bs-toggle="tooltip"
-                               title="日志文件路径，可填 ./log.txt 或绝对路径。超过10MB时会重置。留空则禁用文件日志。"
-                               aria-hidden="true"></i>
-                        </label>
-                        <input type="text"
-                               class="form-control"
-                               id="log-file"
-                               name="dev.log_file"
-                               placeholder="如：./log.txt，留空则禁用"
-                               autocomplete="off">
+                    <div class="col-12 col-md-6 col-xl-3 config-reveal config-reveal--advanced-item">
+                        <div class="config-reveal__inner">
+                            <label for="log-file" class="form-label fw-semibold">
+                                <i class="bi bi-file-earmark-text me-1 text-secondary"
+                                   aria-hidden="true"></i>日志文件路径
+                                <i class="bi bi-question-circle ms-1 text-muted"
+                                   data-bs-toggle="tooltip"
+                                   title="日志文件路径，可填 ./log.txt 或绝对路径。超过10MB时会重置。留空则禁用文件日志。"
+                                   aria-hidden="true"></i>
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="log-file"
+                                   name="dev.log_file"
+                                   placeholder="如：./log.txt，留空则禁用"
+                                   autocomplete="off">
+                        </div>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <label for="sync-records-retention-days" class="form-label fw-semibold">
-                            <i class="bi bi-clock-history me-1 text-info" aria-hidden="true"></i>同步记录保留天数
-                            <i class="bi bi-question-circle ms-1 text-muted"
-                               data-bs-toggle="tooltip"
-                               title="sync_records 表保留天数，超过此天数的记录会在启动时自动清理。0 表示永不清理（保留全部历史，数据库体积会持续增长）。建议生产环境 30-90，调试环境 7-14。"
-                               aria-hidden="true"></i>
-                        </label>
-                        <input type="number"
-                               class="form-control"
-                               data-type="number"
-                               id="sync-records-retention-days"
-                               name="dev.sync_records_retention_days"
-                               min="0"
-                               placeholder="0 表示永不清理"
-                               autocomplete="off">
+                    <div class="col-12 col-md-6 col-xl-3 config-reveal config-reveal--advanced-item">
+                        <div class="config-reveal__inner">
+                            <label for="sync-records-retention-days" class="form-label fw-semibold">
+                                <i class="bi bi-clock-history me-1 text-info" aria-hidden="true"></i>同步记录保留天数
+                                <i class="bi bi-question-circle ms-1 text-muted"
+                                   data-bs-toggle="tooltip"
+                                   title="sync_records 表保留天数，超过此天数的记录会在启动时自动清理。0 表示永不清理（保留全部历史，数据库体积会持续增长）。建议生产环境 30-90，调试环境 7-14。"
+                                   aria-hidden="true"></i>
+                            </label>
+                            <input type="number"
+                                   class="form-control"
+                                   data-type="number"
+                                   id="sync-records-retention-days"
+                                   name="dev.sync_records_retention_days"
+                                   min="0"
+                                   placeholder="0 表示永不清理"
+                                   autocomplete="off">
+                        </div>
                     </div>
                 </div>
             </div>

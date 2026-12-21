@@ -30,6 +30,7 @@ class ConfigSaveMock:
         self.account_gets = 0
 
     def install(self, page) -> None:
+        page.route("**/api/bangumi/accounts/profile**", self._handle_profile)
         page.route("**/api/bangumi/accounts", self._handle_accounts_get)
         page.route("**/api/bangumi/accounts/bulk", self._handle_bulk)
         page.route("**/api/config", self._handle_config)
@@ -40,6 +41,17 @@ class ConfigSaveMock:
             status=status,
             content_type="application/json",
             body=json.dumps(payload, ensure_ascii=False),
+        )
+
+    def _handle_profile(self, route) -> None:
+        """账号资料查询返回空结果，避免 E2E 触碰真实外网。"""
+        self._fulfill(
+            route,
+            200,
+            {
+                "status": "success",
+                "data": {"username": "", "nickname": "", "avatar": ""},
+            },
         )
 
     def _handle_accounts_get(self, route) -> None:

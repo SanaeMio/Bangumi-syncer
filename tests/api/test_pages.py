@@ -571,10 +571,11 @@ class TestConfigConsoleErrors:
         assert opens == closes, f"配置表单区域 div 未配平：{opens} 开 / {closes} 闭"
 
     def test_config_toolbar_outside_form_and_directory_removed(self):
-        """备份/恢复与高级开关位于表单上方顶行工具栏；目录/侧栏节点全部移除。"""
+        """备份/恢复与高级开关位于页头（表单上方）；目录/侧栏节点全部移除。"""
         html = self._config_html()
         form_start = html.index('<form id="config-form"')
-        toolbar = html[html.index('class="card config-toolbar"') : form_start]
+        assert 'class="card config-toolbar"' not in html
+        toolbar = html[html.index('class="config-toolbar"') : form_start]
         assert 'class="config-toolbar__inner"' in toolbar
         assert 'class="config-toolbar__actions"' in toolbar
         assert "backupConfig()" in toolbar
@@ -583,6 +584,10 @@ class TestConfigConsoleErrors:
         assert toolbar.count('class="btn btn-outline-primary"') == 2
         assert '<div class="col-12 config-main-col">' in html
         assert 'id="config-section-actions"' not in html
+        # 工具栏已并入页头 page_actions，不再位于 .config-page 内容区
+        main_start = html.index('<main id="mainContent"')
+        page_start = html.index('<div class="config-page config-page--basic">')
+        assert main_start < html.index('class="config-toolbar"') < page_start
 
         for removed in (
             "config-sidebar",

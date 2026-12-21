@@ -11,9 +11,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..core.accounts import (
@@ -26,7 +27,10 @@ from ..core.accounts import (
     set_enabled_bangumi_account,
     set_primary_bangumi_account,
 )
+from ..core.config import config_manager
 from ..core.logging import logger
+from ..services.bangumi.profile import bangumi_profile_service
+from ..utils.bgm_image_url import rewrite_bgm_image_url
 from .deps import get_current_user_flexible
 
 router = APIRouter(prefix="/api/bangumi/accounts", tags=["bangumi-accounts"])
@@ -64,6 +68,19 @@ class AccountsListResponse(BaseModel):
     status: str = "success"
     data: list[AccountInfo] = Field(default_factory=list)
     primary: Optional[str] = Field(None, description="当前首选账号段名")
+
+
+class AccountProfileInfo(BaseModel):
+    """Bangumi 公开用户资料（配置页异步补齐昵称 / 头像，不含任何令牌）。"""
+
+    username: str = Field(default="", description="查询的 Bangumi 用户名")
+    nickname: str = Field(default="", description="Bangumi 昵称")
+    avatar: str = Field(default="", description="头像 URL（按图片反代配置改写）")
+
+
+class AccountProfileResponse(BaseModel):
+    status: str = "success"
+    data: AccountProfileInfo
 
 
 class AccountUpsertRequest(BaseModel):
@@ -118,6 +135,19 @@ class AccountBulkResponse(BaseModel):
 # ── 辅助函数 ──────────────────────────────────────────────────────
 
 
+def _resolve_avatar_url(avatar: Any) -> str:
+    """把账号头像按现有 ``[dev] bgm_image_proxy`` 约定改写为可访问地址。"""
+    url = str(avatar or "").strip()
+    if not url:
+        return ""
+    if url.startswith("//"):
+        url = "https:" + url
+    image_proxy = str(
+        config_manager.get("dev", "bgm_image_proxy", fallback="") or ""
+    ).strip()
+    return rewrite_bgm_image_url(url, image_proxy)
+
+
 def _account_to_info(acc: dict[str, Any]) -> AccountInfo:
     """把 DB 账号行转为 API 响应模型（不暴露 token）。"""
     return AccountInfo(
@@ -126,7 +156,7 @@ def _account_to_info(acc: dict[str, Any]) -> AccountInfo:
         media_server_usernames=list(acc.get("media_server_usernames") or []),
         auth_method=acc.get("auth_method", "manual"),
         nickname=acc.get("nickname", ""),
-        avatar=acc.get("avatar", ""),
+        avatar=_resolve_avatar_url(acc.get("avatar", "")),
         bangumi_user_id=acc.get("bangumi_user_id", ""),
         expires_at=acc.get("expires_at"),
         private=bool(acc.get("private")),
@@ -228,6 +258,29 @@ async def get_accounts(
     primary_acc = get_primary_bangumi_account()
     primary = primary_acc.get("section_name") if primary_acc else None
     return AccountsListResponse(data=accounts, primary=primary)
+
+
+@router.get("/profile", response_model=AccountProfileResponse)
+async def get_account_profile(
+    username: str = Query(default="", description="Bangumi 用户名或 UID"),
+    _current_user: dict = Depends(get_current_user_flexible),
+) -> AccountProfileResponse:
+    """查询公开用户资料（昵称 / 头像），供配置页异步补齐账号卡片。
+
+    只返回公开资料，不读取或暴露任何访问令牌；远程查询失败时返回空昵称/头像，
+    前端继续使用用户名与首字母占位。
+    """
+    name = (username or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="用户名不能为空")
+    profile = await asyncio.to_thread(bangumi_profile_service.get_profile, name)
+    return AccountProfileResponse(
+        data=AccountProfileInfo(
+            username=str(profile.get("username") or name),
+            nickname=str(profile.get("nickname") or ""),
+            avatar=str(profile.get("avatar") or ""),
+        )
+    )
 
 
 @router.post("", response_model=AccountActionResponse)
