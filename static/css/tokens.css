@@ -72,10 +72,12 @@
     --app-radius-md: 14px;
 
     /* 阴影分级。
-       T3 风：中性灰黑（不再是暖棕），卡片上几乎看不见，只留一丝浮起感。 */
-    --app-shadow-xs: 0 1px 2px rgba(28, 32, 30, 0.03);
-    --app-shadow-sm: 0 1px 3px rgba(28, 32, 30, 0.035), 0 4px 12px rgba(28, 32, 30, 0.03);
-    --app-shadow-md: 0 2px 6px rgba(28, 32, 30, 0.04), 0 8px 22px rgba(28, 32, 30, 0.035);
+       T3 风：中性灰黑（不再是暖棕）。分级与 theme-base.css 的
+       --app-shadow-card / -hover / -strong 同步加重（0.03 → 0.07 档），
+       卡面浮起感肉眼可辨；tokens 侧 xs/sm/md/lg/xl 逐级上浮。 */
+    --app-shadow-xs: 0 1px 3px rgba(28, 32, 30, 0.07), 0 1px 2px rgba(28, 32, 30, 0.05);
+    --app-shadow-sm: 0 4px 16px rgba(28, 32, 30, 0.10), 0 1px 4px rgba(28, 32, 30, 0.07);
+    --app-shadow-md: 0 8px 28px rgba(28, 32, 30, 0.12), 0 2px 8px rgba(28, 32, 30, 0.08);
     --app-shadow-lg: 0 4px 14px rgba(28, 32, 30, 0.05), 0 14px 36px rgba(28, 32, 30, 0.04);
     --app-shadow-xl: 0 8px 28px rgba(28, 32, 30, 0.06), 0 2px 8px rgba(28, 32, 30, 0.03);
 
@@ -110,7 +112,7 @@
     /* 颜色新增：主题色深色版（作文字色）、主题色图标色（纯图形，对卡片底 ≥3:1）、
        主色背景上的前景、状态层与 focus ring。默认值对应 sakura 亮色（:root 取值）。
        其余主题与暗色的取值随 commit 2 写入 theme-base.css 各自的主题块。 */
-    --app-primary-ink: #c84850;
+    --app-primary-ink: #c6464e;
     --app-primary-icon: #eb6670;
     --app-on-primary: #7d1018;
     --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
@@ -125,9 +127,9 @@
 
 /* 暗色下的阴影分级：用更深的黑色，避免浅色阴影在深底上发灰。 */
 [data-theme="dark"] {
-    --app-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
-    --app-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.22);
-    --app-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.26);
-    --app-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.3);
-    --app-shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.36);
+    --app-shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --app-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.30);
+    --app-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.34);
+    --app-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.38);
+    --app-shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.44);
 }

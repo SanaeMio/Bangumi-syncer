@@ -10,6 +10,75 @@ def _css(name: str) -> str:
     return (_REPO_ROOT / "static/css" / name).read_text(encoding="utf-8")
 
 
+def test_dark_sidebar_tinted_deeper_than_canvas():
+    """暗色侧栏底色调深至 #0d0e14 96%（原 #101217 94%），与画布 #191a22 分层。
+
+    侧栏 token 是 color-mix 字面量，被改回旧值时此断言先红。
+    """
+    css = _css("theme-base.css")
+    dark_block = css.split('[data-theme="dark"] {', 1)[1].split("}", 1)[0]
+    assert (
+        "--app-bg-sidebar-start: color-mix(in srgb, #0d0e14 96%, var(--app-primary));"
+        in dark_block
+    )
+    assert (
+        "--app-bg-sidebar-mid: color-mix(in srgb, #0d0e14 96%, var(--app-primary));"
+        in dark_block
+    )
+    assert (
+        "--app-bg-sidebar-end: color-mix(in srgb, #0d0e14 96%, var(--app-primary));"
+        in dark_block
+    )
+
+
+def test_dark_shadow_tokens_are_amplified():
+    """暗色卡片阴影加重（0.28/0.36/0.42），与浅色新分级保持同一分量档。"""
+    css = _css("theme-base.css")
+    dark_block = css.split('[data-theme="dark"] {', 1)[1].split("}", 1)[0]
+    assert "--app-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);" in dark_block
+    assert "--app-shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.36);" in dark_block
+    assert "--app-shadow-card-strong: 0 8px 28px rgba(0, 0, 0, 0.42);" in dark_block
+
+
+def test_light_surface_layers_and_pill_locked():
+    """浅色三层表面与选中 pill 的混色比例锁定（93/90/86/36）。
+
+    画布 93% 白、卡片头 90% 白（对 --app-primary-soft 混合）、侧栏 86% 白，
+    pill 36% 主题色混入侧栏浅面；改回旧值时此断言先红。
+    """
+    css = _css("theme-base.css")
+    root = css.split(":root {", 1)[1].split("}", 1)[0]
+    assert "--app-bg: color-mix(in srgb, #ffffff 93%, var(--app-primary));" in root
+    assert (
+        "--app-bg-shell: color-mix(in srgb, #ffffff 93%, var(--app-primary));" in root
+    )
+    assert (
+        "--app-bg-card-header: color-mix(in srgb, #ffffff 90%, var(--app-primary-soft));"
+        in root
+    )
+    assert (
+        "--app-bg-sidebar-start: color-mix(in srgb, #ffffff 86%, var(--app-primary));"
+        in root
+    )
+    assert (
+        "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, "
+        "var(--app-bg-sidebar-start));" in root
+    )
+    # 浅色卡片阴影同步加重的档位值
+    assert (
+        "--app-shadow-card: 0 1px 3px rgba(28, 32, 30, 0.07), "
+        "0 1px 2px rgba(28, 32, 30, 0.05);" in root
+    )
+    assert (
+        "--app-shadow-card-hover: 0 4px 16px rgba(28, 32, 30, 0.10), "
+        "0 1px 4px rgba(28, 32, 30, 0.07);" in root
+    )
+    assert (
+        "--app-shadow-card-strong: 0 8px 28px rgba(28, 32, 30, 0.12), "
+        "0 2px 8px rgba(28, 32, 30, 0.08);" in root
+    )
+
+
 def test_dark_theme_defines_tertiary_bg():
     """bg-body-tertiary 依赖 tertiary 变量，暗色下需覆盖避免白底。
 

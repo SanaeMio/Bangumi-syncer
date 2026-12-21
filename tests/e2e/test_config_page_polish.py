@@ -1807,10 +1807,10 @@ def test_config_account_profile_lookup_real_nickname_avatar_and_debounce(
     assert page_errors == []
 
 
-def test_primary_buttons_soft_global_consistency_and_dark_contrast(
+def test_primary_buttons_solid_global_consistency_and_dark_contrast(
     authed_page, base_url: str
 ):
-    """主按钮全局同一套浅染样式：配置页/其他页面一致、亮暗主题 AA、悬停可辨。"""
+    """主按钮全局同一套实色样式：配置页/其他页面一致、亮暗主题 AA、悬停可辨。"""
     page = authed_page
     page.set_viewport_size({"width": 1440, "height": 900})
     _open_config(page, base_url)
@@ -1820,7 +1820,8 @@ def test_primary_buttons_soft_global_consistency_and_dark_contrast(
     light = config_btn.evaluate(_BUTTON_STYLE_JS)
     assert light["contrast"] >= 4.5, light
     assert light["backgroundImage"] == "none", light
-    assert light["bgLuminance"] > 0.6, light
+    # 实色主色填充（不再是近白浅染），亮色下亮度明显低于原浅染底
+    assert light["bgLuminance"] < 0.6, light
 
     config_btn.hover()
     page.wait_for_timeout(250)
@@ -1847,7 +1848,8 @@ def test_primary_buttons_soft_global_consistency_and_dark_contrast(
     page.wait_for_timeout(120)
     dark = logs_btn.evaluate(_BUTTON_STYLE_JS)
     assert dark["contrast"] >= 4.5, dark
-    assert dark["bgLuminance"] < 0.3, dark
+    # 暗色主色同样为实色填充，亮度低于浅色主色（不再是近白浅染）
+    assert dark["bgLuminance"] < 0.4, dark
     logs_btn.hover()
     page.wait_for_timeout(250)
     dark_hover = logs_btn.evaluate(_BUTTON_STYLE_JS)

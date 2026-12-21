@@ -1,7 +1,7 @@
 """主题色对比度校验：7 主题 × 明暗 共 14 组，校验 on-primary / primary-ink / 图标色达标。
 
 判定标准：
-- on-primary 对 --app-primary 与 --app-primary-hover ≥ 4.5:1（按钮文字，AA 正文）；
+- on-primary 对 --app-primary 与 --app-primary-hover ≥ 4.5:1（实色主按钮文字，AA 正文）；
 - --app-primary-ink 对 --app-bg-card 与 --app-bg（画布）≥ 4.5:1（作正文/链接/标签文字）；
 - --app-primary-icon 对 --app-bg-card 与 --app-bg ≥ 3.0:1（纯图形/图标，WCAG 1.4.11）；
 - 亮色与暗色的三级文字（text / dim / muted）对所在画布与卡片底 ≥ 4.5:1。

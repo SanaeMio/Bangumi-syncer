@@ -1601,7 +1601,7 @@ class TestSidebarNavSlider:
         css = _css("theme-base.css")
         root = _block(css, ":root")
         assert (
-            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, "
+            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, "
             "var(--app-bg-sidebar-start));" in root
         )
         # 侧栏本身是纯色浅面（不是 transparent），否则 pill 没有承托的底色
@@ -1657,56 +1657,39 @@ class TestAppSelectAndFlatControls:
         root = _block(css, ":root")
         assert "--app-radius-btn: var(--app-radius-pill)" in root
 
-    def test_primary_button_is_soft_tinted(self):
-        """主按钮统一为浅染底 + 主题墨字 + 细描边，补齐各状态与暗色/减少动效。"""
+    def test_primary_button_is_solid_filled(self):
+        """主按钮统一为实色底（--app-primary）+ --app-on-primary 深字，补齐各状态与暗色/减少动效。"""
         theme = _css("theme-base.css")
         block = _block(theme, ".btn-primary")
-        assert (
-            "background-color: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card)) !important"
-            in block
-        )
-        assert (
-            "border: 1px solid color-mix(in srgb, var(--app-primary) 42%, transparent) !important"
-            in block
-        )
-        assert (
-            "--bs-btn-color: color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text));"
-            in block
-        )
+        assert "background-color: var(--app-primary) !important" in block
+        assert "border: 1px solid var(--app-primary-hover) !important" in block
+        assert "--bs-btn-color: var(--app-on-primary);" in block
         assert "color: var(--bs-btn-color) !important;" in block
         assert "var(--app-gradient-primary)" not in block
-        assert (
-            "--bs-btn-hover-color: color-mix(in srgb, var(--app-primary-ink) 44%, var(--app-text));"
-            in block
-        )
-        assert (
-            "--bs-btn-active-color: color-mix(in srgb, var(--app-primary-ink) 42%, var(--app-text));"
-            in block
-        )
-        assert "--bs-btn-disabled-color: var(--app-text-muted);" in block
+        assert "--bs-btn-hover-color: var(--app-on-primary);" in block
+        assert "--bs-btn-active-color: var(--app-on-primary);" in block
         assert "--bs-btn-disabled-opacity: 1;" in block
         hover = _block(theme, ".btn-primary:hover:not(:disabled):not(.disabled)")
         assert "color: var(--bs-btn-hover-color) !important;" in hover
-        assert "26%" in hover and "58%" in hover
+        assert "background-color: var(--app-primary-hover) !important" in hover
         active = _block(theme, ".btn-primary:active:not(:disabled):not(.disabled)")
         assert "color: var(--bs-btn-active-color) !important;" in active
-        assert "22%" in active and "56%" in active
+        assert "90%" in active
         focus = _block(theme, ".btn-primary:focus-visible")
         assert "box-shadow: var(--app-ring) !important;" in focus
         disabled = _block(theme, ".btn-primary:disabled,\n.btn-primary.disabled")
-        assert "color: var(--app-text-muted) !important;" in disabled
-        assert "10%" in disabled and "22%" in disabled
-        assert "opacity: 1 !important;" in disabled
+        # 禁用态用 opacity 表达，不再混色；opacity: 0.55 保留在 CSS 中
+        assert "opacity: 0.55 !important;" in disabled
         dark = _block(theme, '[data-theme="dark"] .btn-primary')
-        assert "box-shadow:" in dark and "52%" in dark
+        assert "box-shadow:" in dark
         dark_focus = _block(theme, '[data-theme="dark"] .btn-primary:focus-visible')
         assert "box-shadow: var(--app-ring) !important;" in dark_focus
         components = _block(_css("components.css"), ".btn-primary")
+        assert "var(--app-primary) !important" in components
         assert (
             "color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text))"
-            in components
+            not in components
         )
-        assert "var(--app-on-primary)" not in components
         reduced = _last_media_block(
             _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
@@ -2112,11 +2095,11 @@ class TestDashboardThemePolish:
         css = _css("theme-base.css")
         root = _block(css, ":root")
         assert (
-            "--app-bg-sidebar-start: color-mix(in srgb, #ffffff 93%, "
+            "--app-bg-sidebar-start: color-mix(in srgb, #ffffff 86%, "
             "var(--app-primary));" in root
         )
         assert (
-            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, "
+            "--app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, "
             "var(--app-bg-sidebar-start));" in root
         )
         sidebar = _block(css, ".sidebar")

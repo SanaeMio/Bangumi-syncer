@@ -192,6 +192,9 @@
                                     title="收起侧栏">{{ anim_icon('collapse', 'sidebar-brand__toggle-icon') }}</button>
                         </div>
                         <ul class="nav flex-column px-2 sidebar-nav">
+                            <li class="nav-section-label">
+                                <span>总览</span>
+                            </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
                                    href="{{ '/dashboard' | p }}">
@@ -199,12 +202,18 @@
                                     <span class="nav-link__text">数据看板</span>
                                 </a>
                             </li>
+                            <li class="nav-section-label">
+                                <span>配置</span>
+                            </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
                                    href="{{ '/config' | p }}">
                                     {{ anim_icon('gear', 'me-2') }}
                                     <span class="nav-link__text">配置管理</span>
                                 </a>
+                            </li>
+                            <li class="nav-section-label">
+                                <span>同步管理</span>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
@@ -225,27 +234,6 @@
                                    href="{{ '/pending-candidates' | p }}">
                                     {{ anim_icon('candidates', 'me-2') }}
                                     <span class="nav-link__text">候选确认</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
-                                   href="{{ '/agent-runs' | p }}">
-                                    {{ anim_icon('activity', 'me-2') }}
-                                    <span class="nav-link__text">运行观测</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
-                                   href="{{ '/debug' | p }}">
-                                    {{ anim_icon('bug', 'me-2') }}
-                                    <span class="nav-link__text">调试工具</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
-                                   href="{{ '/logs' | p }}">
-                                    {{ anim_icon('logs', 'me-2') }}
-                                    <span class="nav-link__text">日志管理</span>
                                 </a>
                             </li>
                             {% if archive_enabled() %}
@@ -271,6 +259,30 @@
                                    href="{{ '/trakt/config' | p }}">
                                     {{ anim_icon('trakt', 'me-2') }}
                                     <span class="nav-link__text">Trakt 同步</span>
+                                </a>
+                            </li>
+                            <li class="nav-section-label">
+                                <span>调试管理</span>
+                            </li>
+                            <li class="nav-item mb-1">
+                                <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
+                                   href="{{ '/agent-runs' | p }}">
+                                    {{ anim_icon('activity', 'me-2') }}
+                                    <span class="nav-link__text">运行观测</span>
+                                </a>
+                            </li>
+                            <li class="nav-item mb-1">
+                                <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
+                                   href="{{ '/debug' | p }}">
+                                    {{ anim_icon('bug', 'me-2') }}
+                                    <span class="nav-link__text">调试工具</span>
+                                </a>
+                            </li>
+                            <li class="nav-item mb-1">
+                                <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
+                                   href="{{ '/logs' | p }}">
+                                    {{ anim_icon('logs', 'me-2') }}
+                                    <span class="nav-link__text">日志管理</span>
                                 </a>
                             </li>
                         </ul>

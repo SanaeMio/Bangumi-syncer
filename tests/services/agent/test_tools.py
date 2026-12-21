@@ -1193,6 +1193,9 @@ async def test_recorder_并行串行时序_并行重叠_串行有序():
 
     async def make_handler():
         async def handler(args):
+            # 让出一次控制点：保证并行段的 span 在时间轴上真正交错
+            # （无 await 的协程会一次跑完，start/end 连续自增导致区间不重叠）
+            await asyncio.sleep(0)
             return "ok"
 
         return handler

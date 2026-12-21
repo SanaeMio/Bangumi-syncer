@@ -110,11 +110,11 @@
     --app-switch-off-bg-hover: #d9dde3;
     --app-switch-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.5' fill='%23ffffff' stroke='%23000000' stroke-opacity='0.14' stroke-width='1'/%3E%3C/svg%3E");
     /* 语义别名指向 tokens.css 的阴影分级（暗色分级由 tokens.css [data-theme="dark"] 覆盖）。
-       门槛压到几乎看不见：卡面靠 1px 淡描边与纯白底色分层，阴影只留一丝浮起感（T3 风），
-       hover 也只是略增一点扩散，不做厚重投影。 */
-    --app-shadow-card: 0 1px 2px rgba(28, 32, 30, 0.03);
-    --app-shadow-card-hover: 0 1px 3px rgba(28, 32, 30, 0.04), 0 4px 12px rgba(28, 32, 30, 0.035);
-    --app-shadow-card-strong: 0 2px 6px rgba(28, 32, 30, 0.045), 0 10px 26px rgba(28, 32, 30, 0.045);
+       浅色卡片阴影恢复分量：叠两层（贴地细影 + 外扩柔影），hover/strong 逐级上浮，
+       避免原先 0.03 透明度形同虚设、卡面浮起感缺失的问题。 */
+    --app-shadow-card: 0 1px 3px rgba(28, 32, 30, 0.07), 0 1px 2px rgba(28, 32, 30, 0.05);
+    --app-shadow-card-hover: 0 4px 16px rgba(28, 32, 30, 0.10), 0 1px 4px rgba(28, 32, 30, 0.07);
+    --app-shadow-card-strong: 0 8px 28px rgba(28, 32, 30, 0.12), 0 2px 8px rgba(28, 32, 30, 0.08);
     --app-shadow-elevated: var(--app-shadow-lg);
     --app-blur: blur(10px);
     --app-brand-logo-height: 32px;
@@ -133,7 +133,7 @@
        纯图形用的中调图标色（比 ink 亮、对白底/画布 ≥3:1）、
        主色背景上的前景（主色色相的深色而非近黑，对 --app-primary 与 -hover 均 ≥4.5:1），
        以及交互状态层与 focus ring。12 组取值由 tools/wcag_contrast.py 校验。 */
-    --app-primary-ink: #c84850;
+    --app-primary-ink: #c6464e;
     --app-primary-icon: #eb6670;
     --app-on-primary: #7d1018;
     --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
@@ -152,28 +152,28 @@
     --app-glass-bg: rgba(255, 255, 255, 0.94);
     --app-glass-border: rgba(34, 38, 36, 0.13);
 
-    /* 浅色模式：三层表面 + 白色卡片（T3 风）
-       - 画布 --app-bg：比卡片略深一点，只带一丝主题色温
+    /* 浅色模式：三层表面 + 白色卡片
+       - 画布 --app-bg：比卡片深一档（93% 白 + 7% 主题色），与纯白卡片拉开肉眼可见的层次
        - 卡片 --app-bg-card：纯白
-       - 侧栏 --app-bg-sidebar-*：近白浅面混 7% 主题色，比画布深一档且不再发灰
-       画布白度卡在 97%：再低一档（如 93%）sakuragi/hatsune/tianyi 的 --app-primary-ink
-       对画布就跌破 4.5:1，而那批主色语义值不能动（tools/wcag_contrast.py 逐套校验）。
-       视觉层次靠纯白卡片 + 深一档的侧栏 + 1px 淡描边拉起，不靠把画布压黑。 */
-    --app-bg: color-mix(in srgb, #ffffff 97%, var(--app-primary));
+       - 侧栏 --app-bg-sidebar-*：86% 白 + 14% 主题色，比画布再深一档，形成「画布 → 卡片头 → 侧栏」三级分层
+       画布白度从 97% 压到 93%：与纯白卡片、90% 卡片头之间形成肉眼可辨的色差，
+       层次不再靠 1px 描边硬拉。 --app-primary-ink / muted 对画布仍 ≥4.5:1，
+       由 tools/wcag_contrast.py 逐主题校验。 */
+    --app-bg: color-mix(in srgb, #ffffff 93%, var(--app-primary));
     --app-bg-card: #ffffff;
-    --app-bg-shell: color-mix(in srgb, #ffffff 97%, var(--app-primary));
+    --app-bg-shell: color-mix(in srgb, #ffffff 93%, var(--app-primary));
     --app-bg-card-rgb: 255, 255, 255;
-    --app-bg-sidebar-start: color-mix(in srgb, #ffffff 93%, var(--app-primary));
-    --app-bg-sidebar-mid: color-mix(in srgb, #ffffff 93%, var(--app-primary));
-    --app-bg-sidebar-end: color-mix(in srgb, #ffffff 93%, var(--app-primary));
+    --app-bg-sidebar-start: color-mix(in srgb, #ffffff 86%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #ffffff 86%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #ffffff 86%, var(--app-primary));
     --app-bg-sidebar-surface: transparent;
-    --app-bg-card-header: color-mix(in srgb, #ffffff 96%, var(--app-primary-soft));
+    --app-bg-card-header: color-mix(in srgb, #ffffff 90%, var(--app-primary-soft));
     --app-bg-hover: rgba(var(--app-primary-rgb), 0.06);
     --app-bg-input: color-mix(in srgb, #ffffff 99%, var(--app-primary));
     /* 文字三级：柔和暖灰主文字 / 浅灰次要 / 介于两者之间（dim 比 muted 深，别再倒挂）
-       对比度：text 对白底 9.3、dim 6.6、muted 5.6；对画布 text 9.2、dim 6.8、muted 5.5；
-       侧栏（中性灰 95% + 主题 5%）上 text 7.8–8.1、muted 4.7–4.9，均达人。
-       muted 比上一版（#736d77）略深一档，为的是把侧栏压到比画布深一档后仍过 AA。 */
+       对比度：text 对白底 9.3、dim 6.6、muted 5.6；
+       侧栏（86% 白 + 主题 14%）上 text 7.5–8.0、muted 4.7–4.9，均达人，
+       由 tools/wcag_contrast.py 逐主题校验。 */
     --app-text: #4b454d;
     --app-text-muted: #6b6570;
     --app-text-dim: #5f5961;
@@ -182,8 +182,9 @@
     --app-border-strong: rgba(34, 38, 36, 0.18);
     --app-divider: rgba(34, 38, 36, 0.08);
     --app-surface-hover: rgba(34, 38, 36, 0.04);
-    /* 侧栏选中 pill：实色浅主题色（24% 主题混入侧栏浅面），比 28% 更轻柔通透 */
-    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start));
+    /* 侧栏选中 pill：实色浅主题色（36% 主题混入侧栏浅面），比 24% 更有分量感，
+       与画布 / 侧栏两级底色间形成清晰可辨的选中反馈 */
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, var(--app-bg-sidebar-start));
 
     /* 语义色彩（柔和，与主题按钮风格一致） */
     --app-green: #52a67d;
@@ -245,13 +246,16 @@
     --bs-dropdown-link-active-bg: var(--app-primary);
 }
 
-/* btn-primary 跟随主题色：柔和浅染底 + 主题墨字 + 细描边，清爽不厚重 */
+/* btn-primary 跟随主题色：实色填充（主色底 + --app-on-primary 深字），
+   告别幽灵浅染，分量感十足；对比度由 tools/wcag_contrast.py 校验全部 7 主题 ≥4.5:1 */
 .btn-primary {
-    /* 文字用 primary-ink 与正文色混合，对浅染底与 hover/active 浅染底均保持 ≥4.5:1 */
-    --bs-btn-color: color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text));
-    --bs-btn-hover-color: color-mix(in srgb, var(--app-primary-ink) 44%, var(--app-text));
-    --bs-btn-active-color: color-mix(in srgb, var(--app-primary-ink) 42%, var(--app-text));
-    --bs-btn-disabled-color: var(--app-text-muted);
+    /* 文字用 --app-on-primary：对各主题 --app-primary 与 -hover 均 ≥4.5:1（浅色），
+       暗色同理。浅色主色普遍偏亮（sakura/amber/sanae 等），白字达不到 AA，
+       故统一改深字方案，保持 7 主题视觉策略一致。 */
+    --bs-btn-color: var(--app-on-primary);
+    --bs-btn-hover-color: var(--app-on-primary);
+    --bs-btn-active-color: var(--app-on-primary);
+    --bs-btn-disabled-color: var(--app-on-primary);
     --bs-btn-disabled-opacity: 1;
     --bs-btn-bg: transparent;
     --bs-btn-border-color: transparent;
@@ -263,10 +267,10 @@
     --bs-btn-disabled-bg: transparent;
     --bs-btn-disabled-border-color: transparent;
     color: var(--bs-btn-color) !important;
-    background-color: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card)) !important;
+    background-color: var(--app-primary) !important;
     background-image: none !important;
-    border: 1px solid color-mix(in srgb, var(--app-primary) 42%, transparent) !important;
-    box-shadow: 0 1px 2px rgba(var(--app-primary-rgb), 0.12);
+    border: 1px solid var(--app-primary-hover) !important;
+    box-shadow: 0 1px 3px rgba(var(--app-primary-rgb), 0.30);
     filter: none;
     transition: background-color var(--app-duration) var(--app-ease-smooth),
         border-color var(--app-duration) var(--app-ease-smooth),
@@ -277,36 +281,36 @@
 
 .btn-primary:hover:not(:disabled):not(.disabled) {
     color: var(--bs-btn-hover-color) !important;
-    background-color: color-mix(in srgb, var(--app-primary) 26%, var(--app-bg-card)) !important;
-    border-color: color-mix(in srgb, var(--app-primary) 58%, transparent) !important;
-    box-shadow: 0 3px 10px rgba(var(--app-primary-rgb), 0.16);
+    background-color: var(--app-primary-hover) !important;
+    border-color: var(--app-primary-hover) !important;
+    box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.38);
     filter: none;
 }
 
 .btn-primary:active:not(:disabled):not(.disabled) {
     color: var(--bs-btn-active-color) !important;
-    background-color: color-mix(in srgb, var(--app-primary) 22%, var(--app-bg-card)) !important;
-    border-color: color-mix(in srgb, var(--app-primary) 56%, transparent) !important;
-    box-shadow: inset 0 1px 2px rgba(var(--app-primary-rgb), 0.14) !important;
+    background-color: color-mix(in srgb, var(--app-primary-hover) 90%, #000) !important;
+    border-color: var(--app-primary-hover) !important;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18) !important;
     filter: none;
     transform: scale(0.985);
 }
 
 .btn-primary:focus-visible {
     color: var(--bs-btn-hover-color) !important;
-    background-color: color-mix(in srgb, var(--app-primary) 26%, var(--app-bg-card)) !important;
-    border-color: color-mix(in srgb, var(--app-primary) 62%, transparent) !important;
+    background-color: var(--app-primary-hover) !important;
+    border-color: var(--app-primary-hover) !important;
     box-shadow: var(--app-ring) !important;
 }
 
 .btn-primary:disabled,
 .btn-primary.disabled {
-    color: var(--app-text-muted) !important;
-    background-color: color-mix(in srgb, var(--app-primary) 10%, var(--app-bg-card)) !important;
-    border-color: color-mix(in srgb, var(--app-primary) 22%, transparent) !important;
+    background-color: var(--app-primary) !important;
+    border-color: var(--app-primary) !important;
+    color: var(--app-on-primary) !important;
     box-shadow: none !important;
     filter: none !important;
-    opacity: 1 !important;
+    opacity: 0.55 !important;
     transform: none !important;
 }
 
@@ -334,7 +338,7 @@
     --app-primary-soft: rgba(243, 162, 168, 0.12);
     --app-primary-hover: #e89098;
     --theme-dot-color: #f3a2a8;
-    --app-primary-ink: #c84850;
+    --app-primary-ink: #c6464e;
     --app-primary-icon: #eb6670;
     --app-on-primary: #7d1018;
     --app-ambient-a: rgba(243, 162, 168, 0.035);
@@ -348,7 +352,7 @@
     --app-primary-soft: rgba(247, 140, 80, 0.1);
     --app-primary-hover: #e67a40;
     --theme-dot-color: #f78c50;
-    --app-primary-ink: #b35c2b;
+    --app-primary-ink: #af5827;
     --app-primary-icon: #ed681e;
     --app-on-primary: #522309;
     --app-ambient-a: rgba(247, 140, 80, 0.035);
@@ -362,7 +366,7 @@
     --app-primary-soft: rgba(233, 72, 94, 0.1);
     --app-primary-hover: #d63d52;
     --theme-dot-color: #e9485e;
-    --app-primary-ink: #d13b50;
+    --app-primary-ink: #cb354a;
     --app-primary-icon: #ec5d71;
     --app-on-primary: #070202;
     --app-ambient-a: rgba(233, 72, 94, 0.035);
@@ -376,7 +380,7 @@
     --app-primary-soft: rgba(140, 180, 140, 0.12);
     --app-primary-hover: #7aa37a;
     --theme-dot-color: #8cb48c;
-    --app-primary-ink: #228622;
+    --app-primary-ink: #208420;
     --app-primary-icon: #37a546;
     --app-on-primary: #113911;
     --app-ambient-a: rgba(140, 180, 140, 0.035);
@@ -390,7 +394,7 @@
     --app-primary-soft: rgba(57, 197, 187, 0.1);
     --app-primary-hover: #2eb3a9;
     --theme-dot-color: #39c5bb;
-    --app-primary-ink: #20817a;
+    --app-primary-ink: #1e7f78;
     --app-primary-icon: #2ea098;
     --app-on-primary: #123f3c;
     --app-ambient-a: rgba(57, 197, 187, 0.035);
@@ -404,7 +408,7 @@
     --app-primary-soft: rgba(0, 162, 255, 0.1);
     --app-primary-hover: #0090e8;
     --theme-dot-color: #00a2ff;
-    --app-primary-ink: #2a7aa9;
+    --app-primary-ink: #2676a5;
     --app-primary-icon: #1296e2;
     --app-on-primary: #06273a;
     --app-ambient-a: rgba(0, 162, 255, 0.035);
@@ -432,14 +436,15 @@
 [data-theme="dark"] {
     color-scheme: dark;
 
-    /* 暗色三层：画布最深 → 卡片亮一档 → 侧栏介于两者之间（比卡片深一档、比画布亮一档） */
+    /* 暗色三层：画布最深 → 卡片亮一档 → 侧栏介于两者之间（比卡片深一档、比画布亮一档）
+       侧栏底色调深至 #0d0e14 96%（原 #101217 94%），与画布 #191a22 形成更清晰的分隔 */
     --app-bg: #191a22;
     --app-bg-card: #23252e;
     --app-bg-shell: #191a22;
     --app-bg-card-rgb: 35, 37, 46;
-    --app-bg-sidebar-start: color-mix(in srgb, #101217 94%, var(--app-primary));
-    --app-bg-sidebar-mid: color-mix(in srgb, #101217 94%, var(--app-primary));
-    --app-bg-sidebar-end: color-mix(in srgb, #101217 94%, var(--app-primary));
+    --app-bg-sidebar-start: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
     --app-bg-card-header: #2c2e38;
     --app-bg-hover: rgba(255, 255, 255, 0.07);
     --app-bg-input: rgba(255, 255, 255, 0.07);
@@ -455,12 +460,13 @@
     --app-divider: rgba(255, 255, 255, 0.07);
     --app-surface-hover: rgba(255, 255, 255, 0.06);
     /* 暗色选中 pill：同样是在侧栏浅面上叠一层主题色，不是主色实底 */
-    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 24%, var(--app-bg-sidebar-start));
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, var(--app-bg-sidebar-start));
     --app-bg-sidebar-surface: transparent;
-    --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.18);
-    --app-shadow-card-hover: 0 2px 8px rgba(0, 0, 0, 0.24);
-    --app-shadow-card-strong: 0 4px 16px rgba(0, 0, 0, 0.28);
-    --app-shadow-elevated: 0 10px 32px rgba(0, 0, 0, 0.32);
+    /* 暗色阴影：加重透明度，与深色背景形成可见的层次感 */
+    --app-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --app-shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.36);
+    --app-shadow-card-strong: 0 8px 28px rgba(0, 0, 0, 0.42);
+    --app-shadow-elevated: 0 10px 32px rgba(0, 0, 0, 0.44);
 
     /* 暗色交互状态层与 focus ring（基于暗色 --app-primary-rgb） */
     --app-state-hover: rgba(var(--app-primary-rgb), 0.12);
@@ -627,12 +633,13 @@
 }
 
 [data-theme="dark"] .btn-primary {
-    border-color: color-mix(in srgb, var(--app-primary) 52%, transparent) !important;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    /* 暗色主色普遍为中亮值（c88692 / d08858 等），--app-on-primary 暗色版为深调，
+       仍满足 ≥4.5:1；box-shadow 加重以在深色背景上维持浮起感 */
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
 [data-theme="dark"] .btn-primary:hover:not(:disabled):not(.disabled) {
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.46);
 }
 
 [data-theme="dark"] .btn-primary:focus-visible {
@@ -1170,6 +1177,30 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
 
 .sidebar .nav-link.active i.anim-icon {
     color: var(--app-primary-ink) !important;
+}
+
+/* 侧栏导航分组小标签：组名文字全大写、小号、muted 色；不响应点击 */
+.nav-section-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--app-text-muted);
+    padding: 1rem 0.75rem 0.25rem;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    list-style: none;
+}
+
+/* 折叠态：隐藏文字，压缩标签行高避免撑开布局 */
+[data-sidebar="collapsed"] .nav-section-label {
+    padding: 0.35rem 0.5rem 0.15rem;
+    font-size: 0;
+}
+
+[data-sidebar="collapsed"] .nav-section-label span {
+    display: none;
 }
 
 .app-mobile-navbar .nav-link i.anim-icon {
