@@ -28,8 +28,10 @@ order: 6
 | `redirect_path` | `str` | 回调路径 |
 | `scopes` | `list[str]` | OAuth scopes |
 | `extra_auth_params` | `dict` | 额外授权参数 |
-| `get_credentials` | `Callable[[], tuple[str, str]]` | 返回 `(client_id, client_secret)` |
+| `get_credentials` | `Callable[[], tuple[str, str]]` | 返回 `(client_id, client_secret)`（PKCE 公开客户端可返回空 `client_secret`） |
 | `get_redirect_uri` | `Callable[[], str]` | 返回默认回调地址 |
+| `use_pkce` | `bool` | 是否启用 PKCE（RFC 7636 S256），默认 `False`；Trakt 已启用 |
+| `token_content_type` | `str` | 令牌端点请求体格式：`"form"`（默认）或 `"json"` |
 
 `get_credentials` / `get_redirect_uri` 以可调用形式提供，便于延迟导入，避免与具体媒体源模块形成循环依赖。内置提供方在 `app/services/oauth/providers.py` 登记：
 

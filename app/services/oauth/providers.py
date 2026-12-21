@@ -45,11 +45,13 @@ def _trakt_redirect():
 
 TRAKT_PROVIDER = OAuthProvider(
     name="trakt",
-    authorize_url="https://trakt.tv/oauth/authorize",
-    token_url="https://trakt.tv/oauth/access_token",
-    redirect_path="/api/oauth/trakt/callback",
-    scopes=[],
+    authorize_url="https://auth.trakt.tv/oauth/authorize",
+    token_url="https://auth.trakt.tv/oauth/token",
+    redirect_path="/api/trakt/auth/callback",
+    scopes=["public", "offline_access"],
     extra_auth_params={"response_type": "code"},
     get_credentials=_trakt_credentials,
     get_redirect_uri=_trakt_redirect,
+    use_pkce=True,
+    token_content_type="json",
 )

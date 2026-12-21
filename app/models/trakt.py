@@ -214,7 +214,13 @@ class TraktApiConfigUpdateRequest(BaseModel):
     """Trakt API 配置更新请求模型"""
 
     client_id: str | None = Field(None, description="Trakt Client ID")
-    client_secret: str | None = Field(None, description="Trakt Client Secret")
+    client_secret: str | None = Field(
+        None, description="Trakt Client Secret（可选，新版 PKCE 应用无需填写）"
+    )
+    clear_client_secret: bool = Field(
+        False,
+        description="是否清空已保存的 Client Secret（切换至新版 PKCE 应用时使用）",
+    )
     redirect_uri: str | None = Field(None, description="OAuth 回调 URL")
 
 

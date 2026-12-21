@@ -71,17 +71,32 @@ async def init_trakt_auth(
 
 @router.get("/auth/callback")
 async def trakt_auth_callback(
-    code: str,
+    code: str | None = None,
     state: str | None = None,
+    error: str | None = None,
+    error_description: str | None = None,
 ) -> RedirectResponse:
     """Trakt OAuth 回调处理"""
     try:
+        if error:
+            detail = error_description or error
+            return redirect_public(
+                "/trakt/auth?status=error&message=" + quote(detail, safe="")
+            )
+
+        if not code:
+            return redirect_public(
+                "/trakt/auth?status=error&message="
+                + quote("缺少授权码 code 参数", safe="")
+            )
+
         if state is None:
             return redirect_public(
                 "/trakt/auth?status=error&message=" + quote("缺少 state 参数", safe="")
             )
 
-        user_id = trakt_auth_service.extract_user_id_from_state(state)
+        state_info = trakt_auth_service.consume_oauth_state(state)
+        user_id = state_info.get("account_key") if state_info else None
         if not user_id:
             # state 无效/过期/已消费：直接拒绝，避免用占位用户写库
             return redirect_public(
@@ -91,7 +106,10 @@ async def trakt_auth_callback(
 
         callback_request = TraktCallbackRequest(code=code, state=state or "")
         callback_response = await trakt_auth_service.handle_callback(
-            callback_request, user_id
+            callback_request,
+            user_id,
+            code_verifier=state_info.get("code_verifier") or None,
+            redirect_uri=state_info.get("redirect_uri") or None,
         )
 
         if callback_response.success:
@@ -378,7 +396,10 @@ async def update_trakt_api_config(
             trakt_config["client_id"] = update_request.client_id
             config_manager.set("trakt", "client_id", update_request.client_id)
 
-        if update_request.client_secret is not None:
+        if update_request.clear_client_secret:
+            trakt_config["client_secret"] = ""
+            config_manager.set("trakt", "client_secret", "")
+        elif update_request.client_secret is not None:
             if str(update_request.client_secret).strip() == "":
                 pass
             else:
