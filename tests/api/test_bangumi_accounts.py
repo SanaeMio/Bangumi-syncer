@@ -428,14 +428,14 @@ def test_config_page_account_toggle_shares_field_row():
     """「观看记录仅自己可见」开关与三个输入框同排，且和其它配置项一样占两行。
 
     字段行是网格：三个输入 + 开关。开关自身也是「标签 + 控件」两行，
-    控件高度与输入框一致，右侧文字随勾选在开启/关闭之间切换。
+    控件高度与输入框一致；开关状态直接由滑块表达，不再额外显示开启/关闭文字。
     """
     html = _config_scripts()
     assert '<div class="bangumi-account-fields">' in html, "字段行应使用网格容器"
     assert "bangumi-account-field--switch" in html, "开关应作为字段行的一员"
     assert ">观看记录仅自己可见</label>" in html, "开关上方应有字段标签"
-    assert "js-private-state" in html, "开关右侧应显示开启/关闭状态文字"
-    assert "this.checked ? '开启' : '关闭'" in html, "勾选后状态文字应即时切换"
+    assert "js-private-state" not in html, "开关右侧不再显示重复的状态文字"
+    assert "this.checked ? '开启' : '关闭'" not in html, "不再同步多余的开关状态文字"
 
 
 def test_config_page_account_labels_stay_single_line():

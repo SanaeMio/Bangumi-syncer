@@ -14,10 +14,6 @@
         scroll-behavior: auto !important;
     }
 
-    .config-sidebar {
-        position: static;
-    }
-
     /* 全局降级：动画与过渡压到一帧内完成，错峰延迟归零 */
     *,
     *::before,

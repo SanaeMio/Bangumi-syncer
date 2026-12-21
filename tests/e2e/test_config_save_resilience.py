@@ -13,7 +13,6 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.e2e
 
 _TOKEN = "e2eToken0123456789abcdef"
-_SAVE_BUTTON = 'button[onclick="saveConfig()"]'
 
 
 class ConfigSaveMock:
@@ -133,6 +132,13 @@ def _open_config_page(page, base_url: str) -> None:
         "() => { const el = document.querySelector('#match-confidence-threshold');"
         " return !!el && el.value !== '' && !!document.querySelector('#bangumi-accounts-container'); }"
     )
+    # 置信度阈值等属于高级项，打开高级设置后可见
+    if not page.locator("#config-show-advanced").is_checked():
+        page.locator("#config-show-advanced").check()
+    page.wait_for_function(
+        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
+        timeout=5000,
+    )
 
 
 def _add_account(page, username: str, token: str = _TOKEN) -> None:
@@ -160,10 +166,8 @@ def test_account_saved_config_500_shows_persistent_notice_and_retries_config_onl
     threshold = page.locator("#match-confidence-threshold")
     threshold.fill("0.13")
 
-    page.locator(_SAVE_BUTTON).first.click()
-
     status = page.locator("#config-save-status")
-    status.wait_for(state="visible")
+    status.wait_for(state="visible", timeout=10000)
     expect(status).to_contain_text("账号已保存，其他配置未保存")
     expect(status.get_by_role("button", name="仅重试配置")).to_be_visible()
     # 用户输入保留
@@ -198,23 +202,20 @@ def test_double_trigger_sends_single_bulk_and_config(authed_page, base_url: str)
 
     _add_account(page, "e2e_double_click")
 
-    disabled_during = page.evaluate(
+    page.evaluate(
         """() => {
             window.saveConfig();
-            const disabled = document.querySelector('button[onclick="saveConfig()"]').disabled;
             window.saveConfig();
             window.saveConfig();
-            return disabled;
         }"""
     )
-    assert disabled_during is True
 
     _wait_saved_toast(page)
     page.wait_for_function(
         "() => { const c = document.querySelector('#bangumi-accounts-container > "
         "[id^=\"bangumi-account-\"]'); return c && c.dataset.sectionName === 'bangumi-e2e_double_click'; }"
     )
-    expect(page.locator(_SAVE_BUTTON).first).to_be_enabled()
+    page.wait_for_timeout(900)
     assert len(mock.bulk_posts) == 1
     assert len(mock.config_posts) == 1
     assert mock.state["accounts"] and len(mock.state["accounts"]) == 1
@@ -228,9 +229,8 @@ def test_account_changed_after_failure_resaves_new_diff(authed_page, base_url: s
     _open_config_page(page, base_url)
 
     _add_account(page, "e2e_first")
-    page.locator(_SAVE_BUTTON).first.click()
     status = page.locator("#config-save-status")
-    status.wait_for(state="visible")
+    status.wait_for(state="visible", timeout=10000)
     expect(status).to_contain_text("账号已保存，其他配置未保存")
 
     # 失败后新增第二个账号，再点「仅重试配置」
@@ -270,10 +270,9 @@ def test_config_saved_but_account_list_refresh_failure_shows_persistent_notice(
     _open_config_page(page, base_url)
 
     _add_account(page, "e2e_refresh_fail")
-    page.locator(_SAVE_BUTTON).first.click()
 
     status = page.locator("#config-save-status")
-    status.wait_for(state="visible")
+    status.wait_for(state="visible", timeout=10000)
     expect(status).to_contain_text("已保存，列表刷新失败")
     expect(status.get_by_role("button", name="重新加载列表")).to_be_visible()
     assert len(mock.config_posts) == 1
@@ -291,3 +290,23 @@ def test_config_saved_but_account_list_refresh_failure_shows_persistent_notice(
     )
     assert len(mock.config_posts) == 1
     assert len(mock.bulk_posts) == 1
+
+
+def test_account_autosave_success_updates_status_without_duplicate_toast(
+    authed_page, base_url: str
+):
+    """账号卡片修改触发自动保存成功：右上角状态已保存，不弹重复成功 toast。"""
+    page = authed_page
+    mock = ConfigSaveMock(fail_config_times=0)
+    mock.install(page)
+    _open_config_page(page, base_url)
+
+    _add_account(page, "e2e_autosave_silent")
+    page.wait_for_function(
+        "() => document.querySelector('#config-autosave-status')?.dataset.state === 'saved'",
+        timeout=10000,
+    )
+    expect(page.locator("#config-autosave-status")).to_contain_text("已保存")
+    assert page.locator("#toast-container .toast").count() == 0
+    assert len(mock.bulk_posts) == 1
+    assert len(mock.config_posts) == 1

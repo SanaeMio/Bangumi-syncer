@@ -1,5 +1,5 @@
 /**
- * 配置页公共脚本：配置 schema、全局状态、表单填充与保存、备份恢复与清理、本页目录。
+ * 配置页公共脚本：配置 schema、全局状态、表单填充与保存、备份恢复与清理。
  * 依赖 base.html 已加载的 api-utils / toast-ui / ui-utils 与先加载的 config-form.js。
  */
 
@@ -68,68 +68,6 @@ function isLooseTrue(v) {
   )
 }
 
-function scrollConfigSection(targetId) {
-  const el = document.getElementById(targetId)
-  if (!el) {
-    return
-  }
-  const smooth = !window.prefersReducedMotion()
-  const behavior = smooth ? 'smooth' : 'auto'
-  const offset = parseFloat(getComputedStyle(el).scrollMarginTop) || 16
-  const shell = document.querySelector('.app-shell')
-  const useShellScroller =
-    shell &&
-    window.matchMedia('(min-width: 768px)').matches &&
-    shell.scrollHeight > shell.clientHeight
-
-  if (useShellScroller) {
-    const top =
-      shell.scrollTop +
-      el.getBoundingClientRect().top -
-      shell.getBoundingClientRect().top -
-      offset
-    shell.scrollTo({ top: Math.max(0, top), behavior: behavior })
-  } else {
-    const top = window.scrollY + el.getBoundingClientRect().top - offset
-    window.scrollTo({ top: Math.max(0, top), behavior: behavior })
-  }
-
-  if (history.replaceState) {
-    history.replaceState(null, '', '#' + targetId)
-  } else {
-    location.hash = targetId
-  }
-}
-
-/** 生成本页目录，展示所有配置区块（账号列表化后无需单/多用户切换） */
-function refreshConfigPageToc() {
-  const wrap = document.getElementById('config-page-toc-links')
-  if (!wrap) {
-    return
-  }
-  wrap.replaceChildren()
-  const form = document.getElementById('config-form')
-  if (!form) {
-    return
-  }
-  const cards = form.querySelectorAll('[id^="config-section-"]')
-  cards.forEach(function (target) {
-    const titleEl = target.querySelector('.card-header-title')
-    const label =
-      target.dataset.tocLabel ||
-      (titleEl ? titleEl.textContent.trim() : target.id)
-    const a = document.createElement('a')
-    a.className = 'config-page-toc__link'
-    a.href = '#' + target.id
-    a.textContent = label
-    a.addEventListener('click', function (event) {
-      event.preventDefault()
-      scrollConfigSection(target.id)
-    })
-    wrap.appendChild(a)
-  })
-}
-
 async function loadConfig(showToast = true) {
   try {
     const data = await apiFetch('/api/config', {
@@ -145,7 +83,10 @@ async function loadConfig(showToast = true) {
       // 加载通知规则
       loadNotificationRules()
       // 加载 LLM 和追番总结配置
-      loadLLMConfig()
+      loadLLMConfig().then(function () {
+        // 程序化回填完成后刷新一次基线，避免把默认回填写成“用户修改”
+        document.dispatchEvent(new CustomEvent('config:baseline-refresh'))
+      })
       // 加载「匹配增强（LLM）」开关的条件渲染（复用已加载的 /api/config 数据）
       loadLLMMatchAssist(currentConfig)
       loadSummaryJobs()
@@ -211,7 +152,7 @@ function populateForm(config) {
     BlockedKeywords.initChips('blocked-keywords-chips')
   }
 
-  // 通知页面层：表单已完成填充（用于记录未保存基线/刷新目录状态）
+  // 通知页面层：表单已完成填充（用于记录未保存基线）
   document.dispatchEvent(new CustomEvent('config:populated'))
 }
 
@@ -376,11 +317,8 @@ function showConfigSaveStatus({ title, message, actions = [], tone = 'danger' })
     box.appendChild(bar)
   }
 
-  const dockSlot = document.getElementById('config-save-dock-status')
   const form = document.getElementById('config-form')
-  if (dockSlot) {
-    dockSlot.appendChild(box)
-  } else if (form && form.parentNode) {
+  if (form && form.parentNode) {
     form.parentNode.insertBefore(box, form)
   } else {
     document.querySelector('.config-main-col')?.prepend(box)
@@ -389,19 +327,19 @@ function showConfigSaveStatus({ title, message, actions = [], tone = 'danger' })
   return box
 }
 
-function handleConfigSaveStatusAction(action) {
+function handleConfigSaveStatusAction(action, options = {}) {
   switch (action) {
     case 'retry-config':
-      return retryConfigOnly()
+      return retryConfigOnly(options)
     case 'recheck-config':
-      return recheckConfigSaveState()
+      return recheckConfigSaveState(options)
     case 'recheck-accounts':
-      return recheckAccountSaveState()
+      return recheckAccountSaveState(options)
     case 'reload-accounts':
       return reloadBangumiAccountsAfterSave()
     case 'save-all':
       clearConfigSaveStatus()
-      return saveConfig()
+      return saveConfig(options)
     default:
       return undefined
   }
@@ -472,7 +410,8 @@ function currentAccountFingerprint() {
   }
 }
 
-async function handleConfigSaved(attempt) {
+async function handleConfigSaved(attempt, options = {}) {
+  const silentSuccess = !!(options && options.silentSuccess)
   const accountChanged = !!(attempt.accountState && attempt.accountState.changed)
   clearConfigSaveStatus()
   configSaveState.lastAttempt = null
@@ -499,10 +438,12 @@ async function handleConfigSaved(attempt) {
     }
   }
 
-  showAlert(
-    accountChanged ? '账号与配置已保存' : '配置保存成功',
-    'success',
-  )
+  if (!silentSuccess) {
+    showAlert(
+      accountChanged ? '账号与配置已保存' : '配置保存成功',
+      'success',
+    )
+  }
 
   // 如果修改了密码，提示需要重新登录
   if (attempt.authPassword && attempt.authPassword.trim() !== '') {
@@ -581,11 +522,11 @@ function showConfigSaveUnknown(attempt, reason) {
 }
 
 // 配置阶段：提交配置；结果未知时先查回状态，不自动重发写操作
-async function saveConfigStage(attempt) {
+async function saveConfigStage(attempt, options = {}) {
   setConfigSaveStage('config')
   const result = await postConfigPayload(attempt.configData)
   if (result.outcome === 'success') {
-    await handleConfigSaved(attempt)
+    await handleConfigSaved(attempt, options)
     return true
   }
   if (result.outcome === 'failed') {
@@ -594,7 +535,7 @@ async function saveConfigStage(attempt) {
   }
   const checked = await checkConfigSaveApplied(attempt.configData)
   if (checked.state === 'applied') {
-    await handleConfigSaved(attempt)
+    await handleConfigSaved(attempt, options)
     return true
   }
   if (checked.state === 'not_applied') {
@@ -606,7 +547,7 @@ async function saveConfigStage(attempt) {
 }
 
 // 一次完整的「账号 → 配置」保存；返回 true 表示需要重新执行保存流程
-async function saveConfigFlow() {
+async function saveConfigFlow(options = {}) {
   clearConfigSaveStatus()
   // 上次账号结果未知且用户直接再次保存：先查回服务端已创建的账号并同步标识，
   // 避免把服务端其实已保存的新账号再新增一遍。
@@ -690,7 +631,7 @@ async function saveConfigFlow() {
   }
 
   // 2. 再提交配置
-  await saveConfigStage(attempt)
+  await saveConfigStage(attempt, options)
   return false
 }
 
@@ -711,14 +652,14 @@ async function reconcileAccountsAfterUnknown(attempt) {
   }
 }
 
-async function saveConfig() {
+async function saveConfig(options = {}) {
   if (configSaveState.inFlight) {
     // 连点/重复触发：忽略，不发起第二次写入
     return false
   }
   setConfigSaveBusy(true)
   try {
-    await saveConfigFlow()
+    await saveConfigFlow(options)
   } catch (error) {
     console.error('保存配置失败:', error)
     showAlert('保存配置失败', 'danger')
@@ -729,10 +670,10 @@ async function saveConfig() {
 }
 
 // 仅重试配置：只提交配置，不重复提交账号；若失败后账号又被修改，则重新校验并按新差异保存
-async function retryConfigOnly() {
+async function retryConfigOnly(options = {}) {
   if (configSaveState.inFlight) return false
   const attempt = configSaveState.lastAttempt
-  if (!attempt) return saveConfig()
+  if (!attempt) return saveConfig(options)
 
   setConfigSaveBusy(true)
   let rerunFull = false
@@ -761,7 +702,7 @@ async function retryConfigOnly() {
       attempt.configData = configPayload.configData
       attempt.authPassword = configPayload.authPassword
       clearConfigSaveStatus()
-      await saveConfigStage(attempt)
+      await saveConfigStage(attempt, options)
     }
   } catch (error) {
     console.error('重试配置失败:', error)
@@ -769,16 +710,16 @@ async function retryConfigOnly() {
   } finally {
     setConfigSaveBusy(false)
   }
-  if (rerunFull) return saveConfig()
+  if (rerunFull) return saveConfig(options)
   return false
 }
 
 // 结果未确认后手动查回配置状态
-async function recheckConfigSaveState() {
+async function recheckConfigSaveState(options = {}) {
   if (configSaveState.inFlight) return
   const attempt = configSaveState.lastAttempt
   if (!attempt) {
-    await saveConfig()
+    await saveConfig(options)
     return
   }
   setConfigSaveBusy(true)
@@ -789,7 +730,7 @@ async function recheckConfigSaveState() {
     setConfigSaveBusy(false)
   }
   if (checked.state === 'applied') {
-    await handleConfigSaved(attempt)
+    await handleConfigSaved(attempt, options)
   } else if (checked.state === 'not_applied') {
     showConfigNotSaved(attempt, '重新检查后确认尚未保存')
   } else {
@@ -798,11 +739,11 @@ async function recheckConfigSaveState() {
 }
 
 // 账号结果未确认后手动查回账号状态；确认已保存后继续仅重试配置
-async function recheckAccountSaveState() {
+async function recheckAccountSaveState(options = {}) {
   if (configSaveState.inFlight) return
   const attempt = configSaveState.lastAttempt
   if (!attempt || !attempt.accounts || !attempt.accounts.length) {
-    await saveConfig()
+    await saveConfig(options)
     return
   }
   setConfigSaveBusy(true)
@@ -826,8 +767,10 @@ async function recheckAccountSaveState() {
     return
   }
   attempt.accountState = { changed: true }
-  showAlert('账号已保存，继续保存配置', 'success')
-  await retryConfigOnly()
+  if (!(options && options.silentSuccess)) {
+    showAlert('账号已保存，继续保存配置', 'success')
+  }
+  await retryConfigOnly(options)
 }
 
 async function reloadBangumiAccountsAfterSave() {
@@ -855,6 +798,17 @@ async function reloadBangumiAccountsAfterSave() {
 // 备份配置
 
 async function backupConfig() {
+  // 先落盘待自动保存的修改，避免备份到旧配置
+  if (
+    window.ConfigPageUI &&
+    typeof window.ConfigPageUI.flushAutoSave === 'function'
+  ) {
+    const saved = await window.ConfigPageUI.flushAutoSave()
+    if (!saved) {
+      showAlert('当前修改尚未保存成功，请先处理保存提示后再备份', 'warning')
+      return
+    }
+  }
   try {
     const data = await apiFetch('/api/config/backup', {
       method: 'POST',
@@ -1052,6 +1006,14 @@ async function confirmRestore() {
     return
   }
 
+  // 恢复会覆盖配置：暂停自动保存，避免旧表单的待保存修改覆盖恢复结果
+  if (
+    window.ConfigPageUI &&
+    typeof window.ConfigPageUI.pauseAutoSave === 'function'
+  ) {
+    window.ConfigPageUI.pauseAutoSave()
+  }
+
   try {
     const data = await apiFetch(
       `/api/config/restore/${selectedBackupFile.filename}`,
@@ -1069,22 +1031,26 @@ async function confirmRestore() {
       }
       showAlert('配置已恢复，正在重新加载...', 'success')
 
-      // 延迟重新加载配置
+      // 延迟重新加载配置（populate 后会自动解除暂停并重建基线）
       setTimeout(() => {
         loadConfig(true)
-        // 恢复成功后提醒用户保存配置
-        setTimeout(() => {
-          showAlert(
-            '配置已恢复成功！请记得点击"保存配置"按钮保存当前设置，避免丢失恢复的配置。',
-            'warning',
-            8000,
-          )
-        }, 1500)
       }, 1000)
     } else {
+      if (
+        window.ConfigPageUI &&
+        typeof window.ConfigPageUI.resumeAutoSave === 'function'
+      ) {
+        window.ConfigPageUI.resumeAutoSave()
+      }
       showAlert('恢复配置失败: ' + data.message, 'danger')
     }
   } catch (error) {
+    if (
+      window.ConfigPageUI &&
+      typeof window.ConfigPageUI.resumeAutoSave === 'function'
+    ) {
+      window.ConfigPageUI.resumeAutoSave()
+    }
     console.error('恢复配置失败:', error)
     showAlert('恢复配置失败', 'danger')
   }
@@ -1136,7 +1102,6 @@ async function confirmCleanup() {
 // ========== 页面初始化入口 ==========
 
 document.addEventListener('DOMContentLoaded', function () {
-  refreshConfigPageToc()
   // 展示当前访问地址，供「MCP 服务公共 URL」一键填入
   initMcpDetectedOrigin()
   // 工具提示改为 ui-utils.js 的事件委托惰性初始化（首次 hover/focus 才建实例），
@@ -1185,7 +1150,7 @@ document.addEventListener('DOMContentLoaded', function () {
   } else {
     console.error('找不到恢复配置模态框元素')
   }
-  // Bangumi OAuth 授权交互（授权入口在「Bangumi 账号配置」卡片头部）
+  // Bangumi OAuth 授权交互（授权入口在「账号配置」卡片头部）
   document
     .getElementById('bangumi-oauth-connect')
     ?.addEventListener('click', startBangumiOAuth)

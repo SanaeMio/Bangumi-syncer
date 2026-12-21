@@ -1,4 +1,9 @@
-                <div id="config-section-feiniu" class="card mb-4 config-card">
+<div class="config-reveal config-reveal--advanced-section">
+    <div class="config-reveal__inner">
+        <div class="row">
+            <div class="col-12">
+                <div id="config-section-feiniu"
+                     class="card mb-4 config-card config-section--advanced">
                     <div class="card-header py-3">
                         <div class="d-flex align-items-center">
                             <i class="bi bi-hdd-network me-2 card-header-icon" aria-hidden="true"></i>
@@ -17,7 +22,8 @@
                                         启用飞牛同步
                                         <i class="bi bi-question-circle ms-1 text-muted"
                                            data-bs-toggle="tooltip"
-                                           title="默认关闭。开启并保存后会写入同步起点水位，仅处理此后在飞牛库中有更新的观看记录，不会把启用前的历史存量批量推到 Bangumi。关闭并保存会清除水位。" aria-hidden="true"></i>
+                                           title="默认关闭。开启并保存后会写入同步起点水位，仅处理此后在飞牛库中有更新的观看记录，不会把启用前的历史存量批量推到 Bangumi。关闭并保存会清除水位。"
+                                           aria-hidden="true"></i>
                                     </label>
                                 </div>
                             </div>
@@ -26,20 +32,23 @@
                                     数据库路径 (trimmedia.db)
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="只读打开飞牛的 trimmedia.db，填本机或容器内可访问的绝对路径。Docker 常见为挂载后的路径（见 README 示例）。Windows 建议用正斜杠，如 D:/path/trimmedia.db。" aria-hidden="true"></i>
+                                       title="只读打开飞牛的 trimmedia.db，填本机或容器内可访问的绝对路径。Docker 常见为挂载后的路径（见 README 示例）。Windows 建议用正斜杠，如 D:/path/trimmedia.db。"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="feiniu-db-path"
                                        name="feiniu.db_path"
-                                       placeholder="/app/data/feiniu-db/trimmedia.db" autocomplete="off">
+                                       placeholder="/app/data/feiniu-db/trimmedia.db"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="feiniu-min-percent" class="form-label fw-semibold">
                                     视为看完的最低进度 (%)
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="播放进度达到该百分比即参与同步；飞牛已标记看完视为 100%。默认 85%，与飞牛「标记看完」习惯类似。" aria-hidden="true"></i>
+                                       title="播放进度达到该百分比即参与同步；飞牛已标记看完视为 100%。默认 85%，与飞牛「标记看完」习惯类似。"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -48,29 +57,36 @@
                                        name="feiniu.min_percent"
                                        min="1"
                                        max="100"
-                                       value="85" autocomplete="off">
+                                       value="85"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="feiniu-user-filter" class="form-label fw-semibold">
                                     飞牛用户
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="填 all 表示不过滤；否则填飞牛用户的 guid。可在已登录 Web 时于调试页请求 GET /api/feiniu/users 查看列表。" aria-hidden="true"></i>
+                                       title="填 all 表示不过滤；否则填飞牛用户的 guid。可在已登录 Web 时于调试页请求 GET /api/feiniu/users 查看列表。"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="feiniu-user-filter"
                                        name="feiniu.user_filter"
-                                       placeholder="all 或用户 guid" autocomplete="off">
+                                       placeholder="all 或用户 guid"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="feiniu-time-range" class="form-label fw-semibold">
                                     时间范围
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="在同步起点水位之上，再限制只处理最近一段时间内有更新的播放记录；选「全部」则不做该维度的过滤。" aria-hidden="true"></i>
+                                       title="在同步起点水位之上，再限制只处理最近一段时间内有更新的播放记录；选「全部」则不做该维度的过滤。"
+                                       aria-hidden="true"></i>
                                 </label>
-                                <select class="form-select" id="feiniu-time-range" name="feiniu.time_range" autocomplete="off">
+                                <select class="form-select"
+                                        id="feiniu-time-range"
+                                        name="feiniu.time_range"
+                                        autocomplete="off">
                                     <option value="all">全部</option>
                                     <option value="1day">最近 1 天</option>
                                     <option value="1week">最近 1 周</option>
@@ -82,21 +98,24 @@
                                     定时 Cron
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="五段式 Cron，默认每 15 分钟扫描一次：*/15 * * * *" aria-hidden="true"></i>
+                                       title="五段式 Cron，默认每 15 分钟扫描一次：*/15 * * * *"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="feiniu-sync-interval"
                                        name="feiniu.sync_interval"
                                        placeholder="*/15 * * * *"
-                                       data-cron-preview autocomplete="off">
+                                       data-cron-preview
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-6">
                                 <label for="feiniu-limit" class="form-label fw-semibold">
                                     单次扫描最大条数
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="单次定时任务从飞牛库中最多拉取多少条候选记录，用于控制单次扫描耗时与负载。" aria-hidden="true"></i>
+                                       title="单次定时任务从飞牛库中最多拉取多少条候选记录，用于控制单次扫描耗时与负载。"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -105,13 +124,13 @@
                                        name="feiniu.limit"
                                        min="1"
                                        max="500"
-                                       value="100" autocomplete="off">
+                                       value="100"
+                                       autocomplete="off">
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <!-- fongmi -->
-        <div class="row">
-            <div class="col-12">
+    </div>
+</div>

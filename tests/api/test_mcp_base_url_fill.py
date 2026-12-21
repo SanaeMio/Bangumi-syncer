@@ -5,9 +5,8 @@
 ``window.location.origin`` 填入输入框，不自动保存、不自动覆盖已有值。
 
 参照项目既有模式：HTML partial（``templates/config/_advanced.html``）里放
-按钮与 ``onclick``，全局函数定义在 ``templates/config.html`` 的脚本区
-（同 ``showProxyHelper`` / ``testHostConnectivity``），现已外链到
-``static/js/config/oauth.js``。测试以页面渲染结果为准做静态校验
+按钮与 ``onclick``，全局函数外部定义在 ``static/js/config/oauth.js``。
+测试以页面渲染结果为准做静态校验
 （与 ``test_config_page_comments.py`` 同风格）。
 """
 

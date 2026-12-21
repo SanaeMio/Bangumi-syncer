@@ -1,34 +1,45 @@
-/* 配置页交互增强（06）：目录搜索/定位/高亮、分区折叠、未保存修改与底部保存栏。
+/* 配置页交互增强：高级设置显隐、账号卡片折叠与修改后自动保存。
  *
  * 行为边界：
- * - 保存流程、账号分步提交、失败重试与 `#config-save-status` 常驻提示仍归
- *   `config/common.js` 与 `config/accounts.js`；本文件只监听它们派发的事件
- *   （config:populated / config:saved / config:save-stage / config:accounts-loaded /
- *   config:save-status-changed）与既有 DOM 锚点，不重写保存逻辑，也不额外发请求。
- * - 不把任何凭据/表单值写入 URL、localStorage 或日志；仅做内存快照对比。
+ * - 保存流程仍复用 `config/common.js` 的 `saveConfig()` / `retryConfigOnly()` 与既有
+ *   `/api/config`、`/api/bangumi/accounts/bulk` 接口；本文件只在用户实际修改表单后
+ *   做防抖触发，并通过事件与常驻提示展示「正在保存 / 已保存 / 保存失败」。
+ * - 初始加载 / 恢复配置后的程序化填充不会触发自动保存；隐藏的高级字段保留在
+ *   DOM 与表单中，序列化时照常提交。
+ * - 不把任何凭据/表单值写入 URL、localStorage 或日志；localStorage 仅存高级模式偏好。
  */
 (function () {
   'use strict'
 
   const SECTION_SELECTOR = '[id^="config-section-"]'
+  const ADVANCED_STORAGE_KEY = 'app-config-show-advanced'
   const FIELD_SELECTOR = 'input[name], select[name], textarea[name]'
-  const ACCOUNT_CARD_SELECTOR = '#bangumi-accounts-container > [id^="bangumi-account-"]'
-  const LOCATE_FLASH_MS = 1700
+  const ACCOUNT_CARD_SELECTOR =
+    '#bangumi-accounts-container > [id^="bangumi-account-"]'
+  const AUTO_SAVE_DELAY_MS = 650
+  const SAVED_STATUS_MS = 2200
+  const ADVANCED_REVEAL_MS = 280
 
   const state = {
     dirty: false,
     stage: '',
     validationArmed: false,
     touched: new WeakSet(),
-    activeSectionId: '',
     refreshTimer: 0,
-    scrollRaf: 0,
+    userInteracted: false,
+    accountsLoading: false,
+    autoSaveTimer: 0,
+    autoSaveForce: false,
+    autoSaveRunning: false,
+    autoSavePaused: false,
+    editedDuringSave: false,
+    savedHideTimer: 0,
+    revealTimer: 0,
   }
 
   let fieldBaseline = null // { map: Map<Element, string>, snapshot: string }
   let accountsBaseline = ''
   let accountsBaselineReady = false
-  let lastAccountSummarySig = ''
 
   // ---------- 小工具 ----------
   function getForm() {
@@ -58,12 +69,6 @@
     }
   }
 
-  function cleanLabel(text) {
-    return String(text || '')
-      .replace(/\s+/g, ' ')
-      .trim()
-  }
-
   function fieldValue(el) {
     if (el.type === 'checkbox' || el.type === 'radio') {
       return el.checked ? '1' : '0'
@@ -79,9 +84,7 @@
   function namedFields() {
     const form = getForm()
     if (!form) return []
-    return Array.from(form.querySelectorAll(FIELD_SELECTOR)).filter(
-      (el) => !el.closest('.config-mobile-toc, .config-toc-filter'),
-    )
+    return Array.from(form.querySelectorAll(FIELD_SELECTOR))
   }
 
   // ---------- 基线快照与未保存判断 ----------
@@ -123,12 +126,23 @@
   }
 
   function resetAfterPopulate() {
+    cancelAutoSaveTimer()
+    clearTimeout(state.savedHideTimer)
+    state.savedHideTimer = 0
+    state.userInteracted = false
+    state.autoSaveForce = false
+    state.autoSaveRunning = false
+    state.autoSavePaused = false
+    state.editedDuringSave = false
+    state.stage = ''
+    fieldBaseline = null
     captureFieldBaseline()
     accountsBaseline = accountsSnapshot()
     accountsBaselineReady = true
     state.validationArmed = false
     state.touched = new WeakSet()
     recomputeDirty()
+    setAutoSaveStatus('idle')
   }
 
   function resetAfterSaved() {
@@ -142,8 +156,7 @@
 
   function recomputeDirty() {
     state.dirty = computeDirty()
-    updateTocState()
-    syncDock()
+    markValidation()
   }
 
   function scheduleRefresh() {
@@ -154,267 +167,21 @@
     }, 100)
   }
 
-  // ---------- 目录：构建 / 标记 / 搜索 / 定位 ----------
-  function sectionTitle(section) {
-    if (!section) return ''
-    const titleEl = section.querySelector('.card-header-title')
-    const text = titleEl ? cleanLabel(titleEl.textContent) : ''
-    return text || section.dataset.tocLabel || section.id
-  }
-
-  function sections() {
-    const form = getForm()
-    return form ? Array.from(form.querySelectorAll(SECTION_SELECTOR)) : []
-  }
-
-  function wrapTocLinks() {
-    const wrap = document.getElementById('config-page-toc-links')
-    if (!wrap) return
-    wrap.querySelectorAll('.config-page-toc__link').forEach((link) => {
-      if (link.dataset.tocReady === '1') return
-      link.dataset.tocReady = '1'
-      const targetId = (link.getAttribute('href') || '').replace(/^#/, '')
-      if (!targetId) return
-      const label = cleanLabel(link.textContent)
-      link.dataset.tocTarget = targetId
-      link.dataset.tocLabel = label
-      link.textContent = ''
-      link.classList.add('config-toc-link')
-      const labelEl = document.createElement('span')
-      labelEl.className = 'config-page-toc__label'
-      labelEl.textContent = label
-      const markers = document.createElement('span')
-      markers.className = 'config-page-toc__markers'
-      markers.setAttribute('aria-hidden', 'true')
-      markers.innerHTML =
-        '<span class="config-toc-mark config-toc-mark--dirty" title="有未保存修改"><i class="bi bi-pencil-square"></i></span>' +
-        '<span class="config-toc-mark config-toc-mark--error" title="有校验错误"><i class="bi bi-exclamation-triangle-fill"></i></span>'
-      link.append(labelEl, markers)
-    })
-  }
-
-  function buildMobileLinks() {
-    const src = document.getElementById('config-page-toc-links')
-    const dst = document.getElementById('config-mobile-toc-links')
-    if (!src || !dst) return
-    dst.replaceChildren()
-    src.querySelectorAll('.config-page-toc__link').forEach((link) => {
-      const targetId = link.dataset.tocTarget
-      if (!targetId) return
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'config-mobile-toc__link'
-      btn.dataset.tocTarget = targetId
-      const labelEl = document.createElement('span')
-      labelEl.className = 'config-page-toc__label'
-      labelEl.textContent = link.dataset.tocLabel || ''
-      const markers = document.createElement('span')
-      markers.className = 'config-page-toc__markers'
-      markers.setAttribute('aria-hidden', 'true')
-      markers.innerHTML =
-        '<span class="config-toc-mark config-toc-mark--dirty" title="有未保存修改"><i class="bi bi-pencil-square"></i></span>' +
-        '<span class="config-toc-mark config-toc-mark--error" title="有校验错误"><i class="bi bi-exclamation-triangle-fill"></i></span>'
-      btn.append(labelEl, markers)
-      btn.addEventListener('click', function () {
-        closeMobileToc()
-        expandSectionById(targetId)
-        scrollToPosition(document.getElementById(targetId), getStickyOffset())
-      })
-      dst.appendChild(btn)
-    })
-  }
-
-  function allTocTargets() {
-    return Array.from(
-      document.querySelectorAll(
-        '#config-page-toc-links .config-page-toc__link, #config-mobile-toc-links .config-mobile-toc__link',
-      ),
-    )
-  }
-
-  function findFieldLabel(el) {
-    const form = getForm()
-    if (!form) return ''
-    if (el.id) {
-      let escaped
-      if (window.CSS && typeof window.CSS.escape === 'function') {
-        escaped = window.CSS.escape(el.id)
-      } else {
-        escaped = el.id.replace(/["\\]/g, '\\$&')
-      }
-      const direct = form.querySelector('label[for="' + escaped + '"]')
-      if (direct) {
-        const text = cleanLabel(direct.textContent)
-        if (text) return text
-      }
+  // ---------- 高级模式偏好 ----------
+  function readAdvancedPreference() {
+    try {
+      return window.localStorage.getItem(ADVANCED_STORAGE_KEY) === '1'
+    } catch (e) {
+      return false
     }
-    let node = el.parentElement
-    let depth = 0
-    while (node && node !== form && depth < 6) {
-      if (node.matches && node.matches(SECTION_SELECTOR)) break
-      const label = node.querySelector('label, .form-label')
-      if (label) {
-        const text = cleanLabel(label.textContent)
-        if (text) return text
-      }
-      node = node.parentElement
-      depth += 1
+  }
+
+  function writeAdvancedPreference(show) {
+    try {
+      window.localStorage.setItem(ADVANCED_STORAGE_KEY, show ? '1' : '0')
+    } catch (e) {
+      // 隐私模式等写入失败时只影响持久化，当前页面仍即时生效
     }
-    return cleanLabel(
-      el.getAttribute('aria-label') ||
-        el.getAttribute('placeholder') ||
-        el.title ||
-        '',
-    )
-  }
-
-  function searchEntries() {
-    const out = []
-    namedFields().forEach((el) => {
-      const type = (el.type || '').toLowerCase()
-      if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'file') {
-        return
-      }
-      const key = el.name || ''
-      if (!key) return
-      const section = el.closest(SECTION_SELECTOR)
-      out.push({
-        el: el,
-        label: findFieldLabel(el) || key,
-        key: key,
-        sectionId: section ? section.id : '',
-        sectionTitle: section ? sectionTitle(section) : '',
-      })
-    })
-    return out
-  }
-
-  function buildSearchResults(query) {
-    const raw = query.trim().toLowerCase()
-    if (!raw) return []
-    const tokens = raw.split(/\s+/).filter(Boolean)
-    const results = []
-
-    sections().forEach((section) => {
-      const title = sectionTitle(section)
-      const lower = title.toLowerCase()
-      if (tokens.every((t) => lower.includes(t))) {
-        results.push({ type: 'section', id: section.id, title: title, score: 4 })
-      }
-    })
-
-    searchEntries().forEach((entry) => {
-      const label = entry.label.toLowerCase()
-      const key = entry.key.toLowerCase()
-      const hay = label + ' ' + key + ' ' + entry.sectionTitle.toLowerCase()
-      if (!tokens.every((t) => hay.includes(t))) return
-      let score = 4
-      if (key === raw) score = 0
-      else if (key.includes(raw)) score = 1
-      else if (label.startsWith(raw)) score = 2
-      else if (label.includes(raw)) score = 3
-      results.push({
-        type: 'field',
-        entry: entry,
-        label: entry.label,
-        key: entry.key,
-        sectionTitle: entry.sectionTitle,
-        score: score,
-      })
-    })
-
-    results.sort((a, b) => a.score - b.score)
-    return results.slice(0, 40)
-  }
-
-  function buildResultButton(item) {
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = 'config-toc-result'
-    const label = document.createElement('span')
-    label.className = 'config-toc-result__label'
-    const meta = document.createElement('span')
-    meta.className = 'config-toc-result__meta'
-    if (item.type === 'section') {
-      label.textContent = item.title
-      meta.textContent = '跳转到分区'
-    } else {
-      label.textContent = item.label
-      const code = document.createElement('code')
-      code.textContent = item.key
-      meta.appendChild(code)
-      if (item.sectionTitle) {
-        const tail = document.createElement('span')
-        tail.textContent = '· ' + item.sectionTitle
-        meta.appendChild(tail)
-      }
-    }
-    btn.append(label, meta)
-    btn.addEventListener('click', function () {
-      if (item.type === 'section') {
-        expandSectionById(item.id)
-        scrollToPosition(document.getElementById(item.id), getStickyOffset())
-        if (history.replaceState) history.replaceState(null, '', '#' + item.id)
-      } else {
-        locateFieldEntry(item.entry)
-      }
-    })
-    return btn
-  }
-
-  function bindTocSearch(opts) {
-    const input = document.getElementById(opts.inputId)
-    const resultsEl = document.getElementById(opts.resultsId)
-    const emptyEl = document.getElementById(opts.emptyId)
-    const linksEl = document.getElementById(opts.linksId)
-    if (!input || !resultsEl) return
-
-    function clearQuery() {
-      input.value = ''
-      render()
-    }
-
-    function render() {
-      const query = input.value.trim()
-      const hasQuery = query.length > 0
-      resultsEl.replaceChildren()
-      resultsEl.hidden = !hasQuery
-      if (emptyEl) emptyEl.hidden = true
-      if (linksEl) linksEl.hidden = hasQuery
-      if (!hasQuery) return
-      const items = buildSearchResults(query)
-      if (!items.length) {
-        if (emptyEl) emptyEl.hidden = false
-        return
-      }
-      const frag = document.createDocumentFragment()
-      items.forEach((item) => frag.appendChild(buildResultButton(item)))
-      resultsEl.appendChild(frag)
-    }
-
-    input.addEventListener('input', render)
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') {
-        if (input.value) {
-          event.stopPropagation()
-          clearQuery()
-          if (opts.onEscape) opts.onEscape()
-        }
-      } else if (event.key === 'Enter') {
-        event.preventDefault()
-        const first = resultsEl.querySelector('.config-toc-result')
-        if (first) first.click()
-      }
-    })
-    input._configTocClear = clearQuery
-    input._configTocRender = render
-  }
-
-  function clearAllSearches() {
-    ;['config-toc-search', 'config-mobile-toc-search'].forEach((id) => {
-      const input = document.getElementById(id)
-      if (input && input._configTocClear) input._configTocClear()
-    })
   }
 
   function expandCardIfCollapsed(card) {
@@ -442,36 +209,6 @@
     if (!section) return null
     section.querySelectorAll('[data-config-collapse]').forEach(revealCollapse)
     return section
-  }
-
-  function locateFieldEntry(entry) {
-    const el = entry.el
-    if (!el || !document.contains(el)) return
-    expandAncestors(el)
-    const section = el.closest(SECTION_SELECTOR)
-    if (section) expandSectionById(section.id)
-    const target =
-      el.closest(
-        '.bangumi-account-field, .form-group, .mb-3, .mb-2, .col-12, .col-md-6, .col-md-4, .col-md-3, .col-md-8',
-      ) || el
-    scrollToPosition(target, getStickyOffset() + 4)
-    flashElement(target)
-    if (entry.sectionId && history.replaceState) {
-      history.replaceState(null, '', '#' + entry.sectionId)
-    }
-    if (window.matchMedia('(max-width: 991.98px)').matches) closeMobileToc()
-    clearAllSearches()
-  }
-
-  function flashElement(el) {
-    if (!el || prefersReducedMotion()) return
-    el.classList.remove('config-locate-flash')
-    // 强制重排以便重复命中同一字段时动画可重播
-    void el.offsetWidth
-    el.classList.add('config-locate-flash')
-    window.setTimeout(function () {
-      el.classList.remove('config-locate-flash')
-    }, LOCATE_FLASH_MS)
   }
 
   // ---------- 校验错误标记 ----------
@@ -543,63 +280,58 @@
     return errorSections
   }
 
-  // ---------- 目录状态（当前分组 / 修改 / 校验错误 / 分区折叠） ----------
-  function sectionDirtySet() {
-    const set = new Set()
-    if (fieldBaseline) {
-      namedFields().forEach((el) => {
-        const section = el.closest(SECTION_SELECTOR)
-        if (!section) return
-        const base = fieldBaseline.map.get(el)
-        if (base === undefined || base !== fieldValue(el)) {
-          set.add(section.id)
-        }
-      })
-    }
-    if (isAccountsDirty()) set.add('config-section-bgm')
-    return set
-  }
-
-  function syncTocLinkState(target, flags) {
-    if (!target) return
-    target.classList.toggle('has-dirty', flags.dirty)
-    target.classList.toggle('has-error', flags.error)
-    target.classList.toggle('is-current', flags.current)
-    if (flags.current) {
-      target.setAttribute('aria-current', 'true')
-    } else {
-      target.removeAttribute('aria-current')
-    }
-    const label = target.dataset.tocLabel || ''
-    const notes = []
-    if (flags.dirty) notes.push('有未保存修改')
-    if (flags.error) notes.push('有校验错误')
-    if (flags.current) notes.push('当前分组')
-    if (label && notes.length) {
-      target.setAttribute('aria-label', label + '，' + notes.join('，'))
-      target.title = notes.join('，')
-    } else if (label) {
-      target.removeAttribute('aria-label')
-      target.removeAttribute('title')
+  // ---------- 常用 / 高级配置显隐（带展开 / 收起过渡） ----------
+  function clearRevealTimer() {
+    if (state.revealTimer) {
+      clearTimeout(state.revealTimer)
+      state.revealTimer = 0
     }
   }
 
-  function updateTocState() {
-    const errorSections = markValidation()
-    const dirtySections = sectionDirtySet()
-    allTocTargets().forEach((target) => {
-      const id = target.dataset.tocTarget
-      if (!id) return
-      if (target.dataset.tocLabel === undefined) {
-        target.dataset.tocLabel = cleanLabel(
-          target.querySelector('.config-page-toc__label')?.textContent || '',
-        )
-      }
-      syncTocLinkState(target, {
-        dirty: dirtySections.has(id),
-        error: errorSections.has(id),
-        current: id === state.activeSectionId,
-      })
+  function applyAdvancedMode(show, options) {
+    const page = getPage()
+    if (!page) return
+    const animate = !!(options && options.animate)
+    const targetBasic = !show
+    const modeChanged = page.classList.contains('config-page--basic') !== targetBasic
+    const reducedMotion = prefersReducedMotion()
+
+    if (!animate || reducedMotion) {
+      // 首次渲染 / 偏好恢复 / 减少动效：关闭过渡后直接切换，不播放动画
+      clearRevealTimer()
+      page.classList.remove('config-reveal--animating')
+      page.classList.add('config-advanced-no-anim')
+      page.classList.toggle('config-page--basic', targetBasic)
+      page.classList.toggle('config-page--advanced', !!show)
+      // 强制一次样式计算，确保移除 no-anim 后不会补播过渡
+      void page.offsetHeight
+      page.classList.remove('config-advanced-no-anim')
+    } else if (modeChanged) {
+      // 连续快速切换：清除旧计时器，保持 animating 类，让 CSS 过渡从当前插值位置反向
+      clearRevealTimer()
+      page.classList.add('config-reveal--animating')
+      page.classList.toggle('config-page--basic', targetBasic)
+      page.classList.toggle('config-page--advanced', !!show)
+      state.revealTimer = window.setTimeout(function () {
+        state.revealTimer = 0
+        page.classList.remove('config-reveal--animating')
+      }, ADVANCED_REVEAL_MS + 40)
+    }
+
+    const toggle = document.querySelector('[data-config-advanced-toggle]')
+    if (toggle) toggle.checked = !!show
+  }
+
+  function setupAdvancedToggle() {
+    const page = getPage()
+    if (!page) return
+    // 初始渲染不播放展开/收起动画
+    applyAdvancedMode(readAdvancedPreference(), { animate: false })
+    const toggle = document.querySelector('[data-config-advanced-toggle]')
+    if (!toggle) return
+    toggle.addEventListener('change', function () {
+      writeAdvancedPreference(toggle.checked)
+      applyAdvancedMode(toggle.checked, { animate: true })
     })
   }
 
@@ -641,140 +373,188 @@
     })
   }
 
-  // ---------- 位置与滚动 ----------
-  function isVisible(el) {
-    if (!el) return false
-    if (el.hidden) return false
-    const style = getComputedStyle(el)
-    return style.display !== 'none' && style.visibility !== 'hidden'
+  // ---------- 自动保存 ----------
+  function getAutoSaveStatusEl() {
+    return document.getElementById('config-autosave-status')
   }
 
-  function navbarHeight() {
-    const navbar = document.querySelector('.navbar.fixed-top')
-    if (!isVisible(navbar)) return 0
-    return navbar.getBoundingClientRect().height || 0
-  }
-
-  function stickyBarHeight() {
-    const bar = document.getElementById('config-mobile-bar')
-    if (!isVisible(bar)) return 0
-    return bar.getBoundingClientRect().height || 0
-  }
-
-  function getStickyOffset() {
-    return navbarHeight() + stickyBarHeight() + 16
-  }
-
-  function measureChrome() {
-    const page = getPage()
-    if (!page) return
-    page.style.setProperty('--config-mobile-navbar-h', navbarHeight() + 'px')
-    page.style.setProperty('--config-mobile-bar-h', stickyBarHeight() + 'px')
-    updateDockHeight()
-  }
-
-  // 桌面端（>=992px）由 .app-shell 作为滚动容器（theme-base.css），与 common.js 的滚动定位保持一致
-  function getShellScroller() {
-    const shell = document.querySelector('.app-shell')
-    if (!shell) return null
-    if (!window.matchMedia('(min-width: 768px)').matches) return null
-    return shell.scrollHeight > shell.clientHeight + 1 ? shell : null
-  }
-
-  function scrollToPosition(el, offset) {
+  function setAutoSaveStatus(status, text) {
+    const el = getAutoSaveStatusEl()
     if (!el) return
-    const gap = offset == null ? 16 : offset
-    const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
-    const shell = getShellScroller()
-    if (shell) {
-      const top =
-        shell.scrollTop +
-        el.getBoundingClientRect().top -
-        shell.getBoundingClientRect().top -
-        gap
-      shell.scrollTo({ top: Math.max(0, top), behavior: behavior })
-    } else {
-      const top = window.scrollY + el.getBoundingClientRect().top - gap
-      window.scrollTo({ top: Math.max(0, top), behavior: behavior })
+    if (state.savedHideTimer) {
+      clearTimeout(state.savedHideTimer)
+      state.savedHideTimer = 0
+    }
+    el.dataset.state = status || 'idle'
+    const textEl = el.querySelector('.config-autosave-status__text')
+    if (textEl) textEl.textContent = text || ''
+    const retry = el.querySelector('.config-autosave-status__retry')
+    if (retry) retry.hidden = status !== 'error'
+    if (status === 'saved') {
+      state.savedHideTimer = window.setTimeout(function () {
+        state.savedHideTimer = 0
+        const current = getAutoSaveStatusEl()
+        if (current && current.dataset.state === 'saved') {
+          current.dataset.state = 'idle'
+        }
+      }, SAVED_STATUS_MS)
     }
   }
 
-  function updateActiveSection() {
-    const list = sections()
-    if (!list.length) return
-    const shell = getShellScroller()
-    const baseTop = shell ? shell.getBoundingClientRect().top : 0
-    const probe = baseTop + getStickyOffset() + 24
-    let current = list[0]
-    for (let i = 0; i < list.length; i += 1) {
-      if (list[i].getBoundingClientRect().top <= probe) {
-        current = list[i]
-      } else {
-        break
+  function cancelAutoSaveTimer() {
+    if (state.autoSaveTimer) {
+      clearTimeout(state.autoSaveTimer)
+      state.autoSaveTimer = 0
+    }
+  }
+
+  function canAutoSaveNow() {
+    if (state.accountsLoading) {
+      return { ok: false, reason: '正在加载账号信息…', retryAfterLoad: true }
+    }
+    try {
+      if (typeof collectBangumiAccounts === 'function') {
+        collectBangumiAccounts()
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        reason: (error && error.message) || '请先补全账号信息',
       }
     }
-    if (current.id !== state.activeSectionId) {
-      state.activeSectionId = current.id
-      const currentEl = document.getElementById('config-current-section')
-      if (currentEl) currentEl.textContent = sectionTitle(current)
+    return { ok: true }
+  }
+
+  function scheduleAutoSave(force) {
+    if (state.autoSavePaused) return
+    if (!state.userInteracted && !force) return
+    if (force) state.autoSaveForce = true
+    cancelAutoSaveTimer()
+    if (force) {
+      setAutoSaveStatus('pending', '即将自动保存…')
+    } else if (computeDirty()) {
+      setAutoSaveStatus('pending', '即将自动保存…')
     }
-    updateTocState()
+    state.autoSaveTimer = window.setTimeout(function () {
+      state.autoSaveTimer = 0
+      runAutoSave()
+    }, AUTO_SAVE_DELAY_MS)
   }
 
-  function scheduleScrollSpy() {
-    if (state.scrollRaf) return
-    state.scrollRaf = window.requestAnimationFrame(function () {
-      state.scrollRaf = 0
-      updateActiveSection()
-    })
+  async function runAutoSave() {
+    if (state.autoSavePaused) return false
+    const force = state.autoSaveForce
+    state.autoSaveForce = false
+    if (!force && !computeDirty()) {
+      if (!isSaveInFlight() && !state.autoSaveRunning) {
+        const el = getAutoSaveStatusEl()
+        if (el && el.dataset.state === 'pending') setAutoSaveStatus('idle')
+      }
+      return true
+    }
+    const check = canAutoSaveNow()
+    if (!check.ok) {
+      setAutoSaveStatus('blocked', check.reason || '请先补全账号信息')
+      return false
+    }
+    if (isSaveInFlight()) {
+      // 保存进行中：完成后由 config:saved 继续检查脏状态
+      state.autoSaveForce = state.autoSaveForce || force
+      return false
+    }
+    setAutoSaveStatus('saving', '正在保存…')
+    state.autoSaveRunning = true
+    state.stage = ''
+    try {
+      if (typeof window.saveConfig === 'function') {
+        await window.saveConfig({ silentSuccess: true })
+      }
+    } catch (error) {
+      console.error('自动保存失败:', error)
+    }
+    state.autoSaveRunning = false
+
+    const errorBox = document.getElementById('config-save-status')
+    if (errorBox) {
+      setAutoSaveStatus('error', '保存失败，可重试')
+      return false
+    }
+    if (state.editedDuringSave) {
+      state.autoSaveForce = true
+      scheduleAutoSave(true)
+      return false
+    }
+    if (computeDirty()) {
+      scheduleAutoSave()
+      return false
+    }
+    setAutoSaveStatus('saved', '已保存')
+    return true
   }
 
-  // ---------- 手机目录面板 ----------
-  function openMobileToc() {
-    const panel = document.getElementById('config-mobile-toc')
-    const btn = document.getElementById('config-mobile-toc-btn')
-    if (!panel) return
-    panel.hidden = false
-    document.body.classList.add('config-mobile-toc-open')
-    if (btn) btn.setAttribute('aria-expanded', 'true')
-    const search = document.getElementById('config-mobile-toc-search')
-    if (search) {
-      window.setTimeout(function () {
-        search.focus({ preventScroll: true })
-      }, 30)
+  function handleUserEdit() {
+    state.userInteracted = true
+    if (isSaveInFlight() || state.autoSaveRunning) {
+      state.editedDuringSave = true
+    }
+    scheduleRefresh()
+    scheduleAutoSave()
+  }
+
+  async function flushAutoSave() {
+    cancelAutoSaveTimer()
+    if (!computeDirty() && !state.autoSaveForce) {
+      if (!isSaveInFlight()) return true
+    }
+    if (isSaveInFlight()) {
+      // 等待当前保存结束（轮询状态，最多 20 秒）
+      const started = Date.now()
+      while (isSaveInFlight() && Date.now() - started < 20000) {
+        await new Promise((resolve) => window.setTimeout(resolve, 100))
+      }
+    }
+    if (!computeDirty() && !state.autoSaveForce) {
+      return !document.getElementById('config-save-status')
+    }
+    const ok = await runAutoSave()
+    return ok && !document.getElementById('config-save-status')
+  }
+
+  function pauseAutoSave() {
+    state.autoSavePaused = true
+    cancelAutoSaveTimer()
+    state.autoSaveForce = false
+    state.editedDuringSave = false
+  }
+
+  function resumeAutoSave() {
+    state.autoSavePaused = false
+    if (computeDirty()) {
+      state.autoSaveForce = true
+      scheduleAutoSave(true)
     }
   }
 
-  function closeMobileToc() {
-    const panel = document.getElementById('config-mobile-toc')
-    const btn = document.getElementById('config-mobile-toc-btn')
-    if (!panel || panel.hidden) return
-    panel.hidden = true
-    document.body.classList.remove('config-mobile-toc-open')
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'false')
-      btn.focus({ preventScroll: true })
-    }
-    clearAllSearches()
-  }
-
-  function setupMobileToc() {
-    const btn = document.getElementById('config-mobile-toc-btn')
-    const panel = document.getElementById('config-mobile-toc')
-    if (!btn || !panel) return
-    btn.addEventListener('click', function () {
-      if (panel.hidden) openMobileToc()
-      else closeMobileToc()
-    })
-    panel.addEventListener('click', function (event) {
+  function retryAutoSave() {
+    const primary = document.querySelector(
+      '#config-save-status button[data-config-save-action]',
+    )
+    if (primary) {
+      const action = primary.dataset.configSaveAction || ''
       if (
-        event.target === panel ||
-        (event.target.closest &&
-          event.target.closest('[data-config-mobile-toc-close]'))
+        (action === 'retry-config' ||
+          action === 'recheck-config' ||
+          action === 'save-all') &&
+        typeof window.handleConfigSaveStatusAction === 'function'
       ) {
-        closeMobileToc()
+        window.handleConfigSaveStatusAction(action, { silentSuccess: true })
+        return
       }
-    })
+      primary.click()
+      return
+    }
+    state.autoSaveForce = true
+    runAutoSave()
   }
 
   // ---------- 账号卡：折叠摘要（别名 · 状态） ----------
@@ -787,14 +567,13 @@
     ).trim()
     let name = username || media
     if (!name) name = '未填写用户名'
-    // 「首选中 / 已停用」徽标始终显示在标题行，这里只补未保存状态
     if (card.dataset.isNew === '1') name += ' · 未保存'
     return name
   }
 
   function updateAccountSummary(card) {
     if (!card) return
-    let summary = card.querySelector('.bangumi-account-alias')
+    const summary = card.querySelector('.bangumi-account-alias')
     if (!summary) return
     const text = accountSummaryText(card)
     if (summary.textContent !== text) summary.textContent = text
@@ -852,196 +631,137 @@
       })
   }
 
-  // ---------- 底部保存栏 ----------
-  function updateDockHeight() {
-    const page = getPage()
-    const dock = document.getElementById('config-save-dock')
-    if (!page || !dock) return
-    if (dock.hidden) {
-      page.style.removeProperty('--config-dock-h')
-      page.classList.remove('config-page--dock-open')
-      return
-    }
-    page.style.setProperty('--config-dock-h', dock.offsetHeight + 'px')
-  }
-
-  function syncDock() {
-    const dock = document.getElementById('config-save-dock')
-    const page = getPage()
-    if (!dock || !page) return
-    const saving = isSaveInFlight() || !!state.stage
-    const status = document.getElementById('config-save-status')
-    const hasStatus = !!status
-    const show = state.dirty || saving || hasStatus
-
-    if (!show) {
-      dock.hidden = true
-      dock.removeAttribute('data-dock-state')
-      page.classList.remove('config-page--dock-open')
-      page.style.removeProperty('--config-dock-h')
-      return
-    }
-
-    const textEl = document.getElementById('config-save-dock-text')
-    const subEl = document.getElementById('config-save-dock-sub')
-    const saveBtn = document.getElementById('config-save-dock-save')
-    const saveLabel = document.getElementById('config-save-dock-save-label')
-    let mode = 'dirty'
-    let text = '有未保存修改'
-    let sub = '离开或刷新页面前请先保存'
-    let label = '保存配置'
-
-    if (saving) {
-      mode = 'saving'
-      if (state.stage === 'accounts') {
-        text = '正在保存账号…'
-        sub = '账号保存完成后继续提交配置'
-      } else if (state.stage === 'config') {
-        text = '正在保存配置…'
-        sub = '正在写入配置文件，请稍候'
-      } else {
-        text = '正在保存…'
-        sub = '请稍候，正在与服务器确认结果'
-      }
-      label = '保存中…'
-    } else if (hasStatus) {
-      mode = 'error'
-      const titleEl = status.querySelector('.fw-semibold')
-      text = cleanLabel(titleEl ? titleEl.textContent : '') || '保存未完成'
-      sub = '请按上方提示处理后重试'
-    }
-
-    dock.hidden = false
-    dock.dataset.dockState = mode
-    page.classList.add('config-page--dock-open')
-    if (textEl) textEl.textContent = text
-    if (subEl) subEl.textContent = sub
-    if (saveLabel) saveLabel.textContent = label
-    if (saveBtn) saveBtn.disabled = saving
-    updateDockHeight()
-  }
-
   // ---------- 事件绑定 ----------
   function onFormMutated(event) {
     const target = event.target
+    // 刷新账号列表时会移除并重建卡片，浏览器可能在旧输入框失焦时派发 change/input
+    if (state.accountsLoading) return
+    if (target && target.nodeType === 1 && target.isConnected === false) return
     if (target && target.nodeType === 1) {
       if (target.matches && target.matches('input, select, textarea')) {
         state.touched.add(target)
         if (target.closest && target.closest('#bangumi-accounts-container')) {
-          const card = target.closest('#bangumi-accounts-container > [id^="bangumi-account-"]')
+          const card = target.closest(ACCOUNT_CARD_SELECTOR)
           if (card) updateAccountSummary(card)
         }
       }
     }
-    scheduleRefresh()
+    handleUserEdit()
   }
 
   function bindEvents() {
     document.addEventListener('config:populated', resetAfterPopulate)
-    document.addEventListener('config:saved', resetAfterSaved)
+    document.addEventListener('config:baseline-refresh', function () {
+      if (state.userInteracted || isSaveInFlight() || state.autoSaveRunning) return
+      captureFieldBaseline()
+      if (accountsBaselineReady) accountsBaseline = accountsSnapshot()
+      recomputeDirty()
+    })
+    document.addEventListener('config:accounts-loading', function () {
+      state.accountsLoading = true
+      cancelAutoSaveTimer()
+    })
     document.addEventListener('config:accounts-loaded', function () {
+      state.accountsLoading = false
       decorateAccountCards()
       accountsBaseline = accountsSnapshot()
       accountsBaselineReady = true
       recomputeDirty()
+      if (state.dirty && state.userInteracted && !state.autoSavePaused) {
+        scheduleAutoSave()
+      }
+    })
+    document.addEventListener('config:saved', function () {
+      const hadEdits =
+        state.editedDuringSave || !!state.autoSaveForce
+      state.editedDuringSave = false
+      resetAfterSaved()
+      if (hadEdits) {
+        state.autoSaveForce = true
+        state.userInteracted = true
+        scheduleAutoSave(true)
+      } else if (!state.autoSaveRunning) {
+        setAutoSaveStatus('saved', '已保存')
+      }
     })
     document.addEventListener('config:save-stage', function (event) {
       state.stage = (event.detail && event.detail.stage) || ''
-      if (state.stage) state.validationArmed = true
-      syncDock()
-      updateTocState()
+      if (state.stage) {
+        state.validationArmed = true
+        markValidation()
+        if (state.stage === 'accounts') {
+          setAutoSaveStatus('saving', '正在保存账号…')
+        } else if (state.stage === 'config') {
+          setAutoSaveStatus('saving', '正在保存配置…')
+        }
+      }
     })
     document.addEventListener('config:save-status-changed', function () {
       if (document.getElementById('config-save-status')) {
         state.validationArmed = true
+        if (!isSaveInFlight() && !state.autoSaveRunning) {
+          setAutoSaveStatus('error', '保存失败，可重试')
+        }
       }
-      syncDock()
-      updateTocState()
+      markValidation()
     })
 
     const form = getForm()
     if (form) {
       form.addEventListener('input', onFormMutated)
       form.addEventListener('change', onFormMutated)
-      // 任何「保存配置」入口被点击都视为一次校验触发（不改动保存逻辑本身）
       form.addEventListener(
         'click',
         function (event) {
-          const btn = event.target.closest && event.target.closest('button[onclick="saveConfig()"]')
-          if (btn) state.validationArmed = true
+          state.userInteracted = true
+          const retryBtn =
+            event.target.closest &&
+            event.target.closest('.config-autosave-status__retry')
+          if (retryBtn) retryAutoSave()
         },
         true,
       )
     }
-    document.addEventListener(
-      'click',
-      function (event) {
-        const btn = event.target.closest && event.target.closest('button[onclick="saveConfig()"]')
-        if (!btn) return
-        state.validationArmed = true
-        scheduleRefresh()
-      },
-      true,
-    )
+    const retryBtn = document.querySelector('.config-autosave-status__retry')
+    if (retryBtn) {
+      retryBtn.addEventListener('click', retryAutoSave)
+    }
 
     const accounts = document.getElementById('bangumi-accounts-container')
     if (accounts) {
       accounts.addEventListener('input', function (event) {
-        const card = event.target.closest && event.target.closest('[id^="bangumi-account-"]')
+        const card = event.target.closest && event.target.closest(ACCOUNT_CARD_SELECTOR)
         if (card) updateAccountSummary(card)
       })
       accounts.addEventListener('change', function (event) {
-        const card = event.target.closest && event.target.closest('[id^="bangumi-account-"]')
+        const card = event.target.closest && event.target.closest(ACCOUNT_CARD_SELECTOR)
         if (card) updateAccountSummary(card)
       })
       if (window.MutationObserver) {
         const accountObserver = new MutationObserver(function () {
           decorateAccountCards()
+          if (state.accountsLoading) return
+          if (state.userInteracted) {
+            // 仅当账号 DOM 相对已保存基线确实变化时才触发自动保存，
+            // 避免程序化刷新账号列表后重复提交一次相同的账号
+            if (accountsBaselineReady && accountsSnapshot() !== accountsBaseline) {
+              if (isSaveInFlight() || state.autoSaveRunning) {
+                state.editedDuringSave = true
+              }
+              scheduleAutoSave()
+            }
+          }
           scheduleRefresh()
         })
         accountObserver.observe(accounts, { childList: true })
       }
     }
 
-    const statusSlot = document.getElementById('config-save-dock-status')
-    if (statusSlot && window.MutationObserver) {
-      const dockObserver = new MutationObserver(function () {
-        syncDock()
-      })
-      dockObserver.observe(statusSlot, { childList: true })
-    }
-
-    const tocWrap = document.getElementById('config-page-toc-links')
-    if (tocWrap) {
-      // 捕获阶段先展开分区内的折叠区，再交由 common.js 的 scrollConfigSection 滚动
-      tocWrap.addEventListener(
-        'click',
-        function (event) {
-          const link = event.target.closest && event.target.closest('.config-page-toc__link')
-          if (!link) return
-          expandSectionById(link.dataset.tocTarget)
-        },
-        true,
-      )
-    }
-
-    const shell = document.querySelector('.app-shell')
-    if (shell) {
-      shell.addEventListener('scroll', scheduleScrollSpy, { passive: true })
-    }
-    window.addEventListener('scroll', scheduleScrollSpy, { passive: true })
-    window.addEventListener('resize', function () {
-      measureChrome()
-      scheduleScrollSpy()
-    })
     window.addEventListener('beforeunload', function (event) {
       state.dirty = computeDirty()
-      if (!state.dirty && !isSaveInFlight()) return
+      if (!state.dirty && !isSaveInFlight() && !state.autoSaveTimer) return
       event.preventDefault()
       event.returnValue = ''
-    })
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeMobileToc()
     })
   }
 
@@ -1049,45 +769,32 @@
   function init() {
     const page = getPage()
     if (!page) return
-    measureChrome()
-    wrapTocLinks()
-    buildMobileLinks()
-    bindTocSearch({
-      inputId: 'config-toc-search',
-      resultsId: 'config-toc-results',
-      emptyId: 'config-toc-empty',
-      linksId: 'config-page-toc-links',
-    })
-    bindTocSearch({
-      inputId: 'config-mobile-toc-search',
-      resultsId: 'config-mobile-toc-results',
-      emptyId: 'config-mobile-toc-empty',
-      linksId: 'config-mobile-toc-links',
-    })
     setupCollapseToggles()
-    setupMobileToc()
+    setupAdvancedToggle()
     decorateAccountCards()
     bindEvents()
     recomputeDirty()
-    updateActiveSection()
 
     if (location.hash && location.hash.length > 1) {
       const id = decodeURIComponent(location.hash.slice(1))
       if (id.indexOf('config-section-') === 0) expandSectionById(id)
     }
 
-    // 暴露最小调试入口（只读刷新，不改变保存契约）
+    // 暴露最小调试入口（只读刷新 / 自动保存协作）
     window.ConfigPageUI = {
       refresh: recomputeDirty,
-      syncDock: syncDock,
       locateSection: expandSectionById,
+      flushAutoSave: flushAutoSave,
+      pauseAutoSave: pauseAutoSave,
+      resumeAutoSave: resumeAutoSave,
+      retryAutoSave: retryAutoSave,
     }
   }
 
   if (document.readyState === 'complete') {
     init()
   } else {
-    // common.js 在 DOMContentLoaded 里生成目录链接，本监听器注册更晚，保证在其后执行
+    // common.js 在 DOMContentLoaded 中初始化页面，本监听器注册更晚，保证在其后执行
     document.addEventListener('DOMContentLoaded', init)
   }
 })()

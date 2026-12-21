@@ -570,11 +570,47 @@ class TestConfigConsoleErrors:
         closes = body.count("</div>")
         assert opens == closes, f"配置表单区域 div 未配平：{opens} 开 / {closes} 闭"
 
-    def test_small_screen_actions_outside_form(self):
-        """小屏「配置操作」卡片位于表单之外，与模板结构一致。"""
+    def test_config_toolbar_outside_form_and_directory_removed(self):
+        """备份/恢复与高级开关位于表单上方顶行工具栏；目录/侧栏节点全部移除。"""
         html = self._config_html()
         form_start = html.index('<form id="config-form"')
-        assert html.index("</form>", form_start) < html.index("card mb-4 d-lg-none")
+        toolbar = html[html.index('class="card config-toolbar"') : form_start]
+        assert 'class="config-toolbar__inner"' in toolbar
+        assert 'class="config-toolbar__actions"' in toolbar
+        assert "backupConfig()" in toolbar
+        assert "showRestoreModal()" in toolbar
+        assert "d-grid" not in toolbar
+        assert toolbar.count('class="btn btn-outline-primary"') == 2
+        assert '<div class="col-12 config-main-col">' in html
+        assert 'id="config-section-actions"' not in html
+
+        for removed in (
+            "config-sidebar",
+            "config-page-toc",
+            "config-page-toc-links",
+            "config-mobile-toc",
+            "config-mobile-toc-btn",
+            "config-mobile-bar",
+            "config-toc-actions",
+            "config-toc-reveal",
+            "本页跳转",
+            "配置目录",
+        ):
+            assert removed not in html, removed
+
+    def test_config_account_title_and_single_advanced_toggle(self):
+        """账号配置标题已改名；页面仅保留顶行工具栏中的一个高级设置开关。"""
+        html = self._config_html()
+        assert ">账号配置</h5>" in html
+        assert "Bangumi 账号配置" not in html
+        assert html.count('id="config-show-advanced"') == 1
+        assert html.count('for="config-show-advanced"') == 1
+        assert html.count("data-config-advanced-toggle") == 1
+        assert 'id="config-show-advanced-top"' not in html
+        assert 'id="config-show-advanced-mobile"' not in html
+        toolbar = html[: html.index('<form id="config-form"')]
+        assert 'id="config-show-advanced"' in toolbar
+        assert 'for="config-show-advanced"' in toolbar
 
     def test_legacy_notification_lists_removed(self):
         """模板与脚本中不含旧的 Webhook / Email 列表容器与渲染函数。

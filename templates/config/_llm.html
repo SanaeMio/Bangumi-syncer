@@ -1,88 +1,108 @@
-<div id="config-section-llm" class="card shadow-sm config-card mb-4">
-    <div class="card-header py-3">
-        <div class="d-flex align-items-center">
-            <i class="bi bi-robot me-2 card-header-icon" aria-hidden="true"></i>
-            <h5 class="m-0 fw-semibold card-header-title">LLM 配置</h5>
-            <i class="bi bi-question-circle ms-1 text-muted"
-               data-bs-toggle="tooltip"
-               title="请使用您信任的 LLM 服务提供商。API 密钥将加密存储，测试连接会产生少量 Token 消耗。" aria-hidden="true"></i>
+<div class="config-reveal config-reveal--advanced-section">
+    <div class="config-reveal__inner">
+        <div class="row">
+            <div class="col-12">
+                <div id="config-section-llm"
+                     class="card shadow-sm config-card config-section--advanced mb-4">
+                    <div class="card-header py-3">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-robot me-2 card-header-icon" aria-hidden="true"></i>
+                            <h5 class="m-0 fw-semibold card-header-title">LLM 配置</h5>
+                            <i class="bi bi-question-circle ms-1 text-muted"
+                               data-bs-toggle="tooltip"
+                               title="请使用您信任的 LLM 服务提供商。API 密钥将加密存储，测试连接会产生少量 Token 消耗。"
+                               aria-hidden="true"></i>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="llm-api-base" class="form-label">
+                                    API 地址
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       title="OpenAI 兼容接口请以 /v1 结尾填写完整地址, 具体以 Provider 文档为准"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <input class="form-control"
+                                       id="llm-api-base"
+                                       name="llm.api_base"
+                                       placeholder="https://api.openai.com/v1"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="llm-api-key" class="form-label">API 密钥</label>
+                                <input type="password"
+                                       class="form-control"
+                                       id="llm-api-key"
+                                       name="llm.api_key"
+                                       placeholder="sk-..."
+                                       autocomplete="off"
+                                       data-1p-ignore
+                                       data-lpignore="true"
+                                       data-bwignore
+                                       data-protonpass-ignore
+                                       data-form-type="other">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="llm-provider" class="form-label">Provider</label>
+                                <select class="form-select"
+                                        id="llm-provider"
+                                        name="llm.provider"
+                                        autocomplete="off">
+                                    <option value="openai_compat">openai_compat</option>
+                                    <option value="anthropic_compat">anthropic_compat</option>
+                                    <option value="openai_responses">openai_responses</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="llm-model" class="form-label">模型</label>
+                                <input class="form-control"
+                                       id="llm-model"
+                                       name="llm.model"
+                                       placeholder="gpt-4o-mini"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="llm-max-tokens" class="form-label">最大 Token</label>
+                                <input type="number"
+                                       class="form-control"
+                                       data-type="number"
+                                       id="llm-max-tokens"
+                                       name="llm.max_tokens"
+                                       value="2000"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="llm-temperature" class="form-label">温度</label>
+                                <input type="number"
+                                       step="0.1"
+                                       class="form-control"
+                                       data-type="float"
+                                       id="llm-temperature"
+                                       name="llm.temperature"
+                                       value="0.7"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="llm-timeout" class="form-label">超时(秒)</label>
+                                <input type="number"
+                                       class="form-control"
+                                       data-type="number"
+                                       id="llm-timeout"
+                                       name="llm.timeout"
+                                       value="60"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end">
+                                <button type="button" class="btn btn-primary" onclick="saveLLMAndTest()">
+                                    <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>保存并测试
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="card-body">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label for="llm-api-base" class="form-label">API 地址
-                    <i class="bi bi-question-circle ms-1 text-muted"
-                       data-bs-toggle="tooltip"
-                       title="OpenAI 兼容接口请以 /v1 结尾填写完整地址, 具体以 Provider 文档为准" aria-hidden="true"></i>
-                </label>
-                <input class="form-control"
-                       id="llm-api-base"
-                       name="llm.api_base"
-                       placeholder="https://api.openai.com/v1" autocomplete="off">
-            </div>
-            <div class="col-md-6">
-                <label for="llm-api-key" class="form-label">API 密钥</label>
-                <input type="password"
-                       class="form-control"
-                       id="llm-api-key"
-                       name="llm.api_key"
-                       placeholder="sk-..."
-                       autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
-            </div>
-            <div class="col-md-6">
-                <label for="llm-provider" class="form-label">Provider</label>
-                <select class="form-select" id="llm-provider" name="llm.provider" autocomplete="off">
-                    <option value="openai_compat">openai_compat</option>
-                    <option value="anthropic_compat">anthropic_compat</option>
-                    <option value="openai_responses">openai_responses</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label for="llm-model" class="form-label">模型</label>
-                <input class="form-control"
-                       id="llm-model"
-                       name="llm.model"
-                       placeholder="gpt-4o-mini" autocomplete="off">
-            </div>
-            <div class="col-md-3">
-                <label for="llm-max-tokens" class="form-label">最大 Token</label>
-                <input type="number"
-                       class="form-control"
-                       data-type="number"
-                       id="llm-max-tokens"
-                       name="llm.max_tokens"
-                       value="2000" autocomplete="off">
-            </div>
-            <div class="col-md-3">
-                <label for="llm-temperature" class="form-label">温度</label>
-                <input type="number"
-                       step="0.1"
-                       class="form-control"
-                       data-type="float"
-                       id="llm-temperature"
-                       name="llm.temperature"
-                       value="0.7" autocomplete="off">
-            </div>
-            <div class="col-md-3">
-                <label for="llm-timeout" class="form-label">超时(秒)</label>
-                <input type="number"
-                       class="form-control"
-                       data-type="number"
-                       id="llm-timeout"
-                       name="llm.timeout"
-                       value="60" autocomplete="off">
-            </div>
-            <div class="col-md-3 d-flex align-items-end">
-                <button type="button" class="btn btn-primary" onclick="saveLLMAndTest()">
-                    <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>保存并测试
-                </button>
-            </div>
-        </div>
-    </div>
 </div>
-</div>
-</div>
-<!-- AI 追番总结 -->
-<div class="row">
-    <div class="col-12">

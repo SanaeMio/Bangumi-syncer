@@ -8,217 +8,72 @@
 {% block page_actions %}{% endblock %}
 {% block page_css %}<link href="{{ '/static/css/config.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block content %}
-    <div class="config-page">
-        <!-- 手机（lg 以下）顶部的当前分组 + 目录入口 -->
-        <div id="config-mobile-bar" class="config-mobile-bar d-lg-none">
-            <button type="button"
-                    id="config-mobile-toc-btn"
-                    class="btn btn-outline-secondary config-mobile-toc__btn"
-                    aria-controls="config-mobile-toc"
-                    aria-expanded="false">
-                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>目录
-            </button>
-            <div class="config-mobile-bar__current">
-                <span class="config-mobile-bar__label">当前分组</span>
-                <span id="config-current-section" class="config-mobile-bar__title">本页配置</span>
+    <div class="config-page config-page--basic">
+        <div id="config-autosave-status"
+             class="config-autosave-status"
+             role="status"
+             aria-live="polite"
+             data-state="idle">
+            <span class="config-autosave-status__spinner" aria-hidden="true"></span>
+            <span class="config-autosave-status__text"></span>
+            <button type="button" class="config-autosave-status__retry" hidden>重试</button>
+        </div>
+        <!-- 顶部工具栏：显示高级设置 + 备份 / 恢复操作 -->
+        <div class="card config-toolbar">
+            <div class="config-toolbar__inner">
+                <div class="config-advanced-toggle config-toolbar__toggle">
+                    <div class="form-check form-switch d-flex align-items-center mb-0">
+                        <span class="config-advanced-toggle__label">
+                            <label class="form-check-label fw-semibold" for="config-show-advanced">显示高级设置</label>
+                            <span class="config-tooltip-trigger"
+                                  data-bs-toggle="tooltip"
+                                  title="关闭时只显示常用配置；隐藏的配置项仍会照常保存，不会丢失内容。"
+                                  tabindex="0"
+                                  role="img"
+                                  aria-label="关闭时只显示常用配置；隐藏的配置项仍会照常保存，不会丢失内容。"><i class="bi bi-question-circle ms-1 text-muted" aria-hidden="true"></i></span>
+                        </span>
+                        <input class="form-check-input"
+                               type="checkbox"
+                               role="switch"
+                               id="config-show-advanced"
+                               data-config-advanced-toggle
+                               aria-label="显示高级设置" />
+                    </div>
+                </div>
+                <div class="config-toolbar__actions">
+                    <button type="button"
+                            class="btn btn-outline-primary"
+                            onclick="backupConfig()">
+                        <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
+                    </button>
+                    <button type="button"
+                            class="btn btn-outline-primary"
+                            onclick="showRestoreModal()">
+                        <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
+                    </button>
+                </div>
             </div>
         </div>
         <div class="row g-3">
-            <!-- 左侧：竖向 TOC + 配置操作（lg+ 显示，sticky 侧栏） -->
-            <aside class="col-lg-3 config-sidebar-col d-none d-lg-block">
-                <div class="config-sidebar">
-                    <nav class="card mb-3 config-page-toc" aria-label="配置页目录">
-                        <div class="card-header py-2 px-3">
-                            <div class="d-flex align-items-center">
-                                <i class="bi bi-list-ul me-2 card-header-icon" aria-hidden="true"></i>
-                                <h5 class="m-0 fw-semibold card-header-title small">本页跳转</h5>
-                            </div>
-                        </div>
-                        <div class="card-body py-2 px-2">
-                            <div class="config-toc-search mb-2">
-                                <label for="config-toc-search" class="visually-hidden">搜索配置项</label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text" aria-hidden="true">
-                                        <i class="bi bi-search" aria-hidden="true"></i>
-                                    </span>
-                                    <input type="search"
-                                           class="form-control"
-                                           id="config-toc-search"
-                                           placeholder="搜索字段名 / 配置键"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           aria-label="搜索配置项或配置键" />
-                                </div>
-                            </div>
-                            <div id="config-page-toc-links" class="d-flex flex-column gap-1"></div>
-                            <div id="config-toc-results"
-                                 class="config-toc-results"
-                                 aria-label="搜索结果"
-                                 hidden></div>
-                            <p id="config-toc-empty"
-                               class="config-toc-empty small text-muted mb-0 mt-2"
-                               hidden>没有匹配的配置项。可以试试字段名（如「代理」）或配置键（如 web.base_path）。</p>
-                        </div>
-                    </nav>
-                    <div id="config-section-actions" class="card mb-3">
-                        <div class="card-header py-2 px-3">
-                            <div class="d-flex align-items-center">
-                                <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
-                                <h5 class="m-0 fw-semibold card-header-title small">配置操作</h5>
-                            </div>
-                        </div>
-                        <div class="card-body p-2">
-                            <div class="d-grid gap-2">
-                                <button type="button" class="btn btn-primary" onclick="saveConfig()">
-                                    <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
-                                </button>
-                                <button type="button"
-                                        class="btn btn-outline-secondary"
-                                        onclick="loadConfig(true)">
-                                    <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
-                                </button>
-                                <button type="button"
-                                        class="btn btn-outline-primary"
-                                        onclick="backupConfig()">
-                                    <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
-                                </button>
-                                <button type="button"
-                                        class="btn btn-outline-primary"
-                                        onclick="showRestoreModal()">
-                                    <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card mb-3 border-info border-opacity-25">
-                        <div class="card-header py-2 px-3">
-                            <div class="d-flex align-items-center">
-                                <i class="bi bi-bug me-2 text-info card-header-icon" aria-hidden="true"></i>
-                                <h5 class="m-0 fw-semibold card-header-title small text-info">调试工具</h5>
-                            </div>
-                        </div>
-                        <div class="card-body p-2">
-                            <p class="text-muted small mb-2">测试同步与网络诊断功能已移至专门页面。</p>
-                            <a href="{{ '/debug' | p }}" class="btn btn-outline-info btn-sm w-100">
-                                <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>前往调试工具
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </aside>
-            <!-- 右侧：配置表单 -->
-            <div class="col-lg-9 config-main-col">
+            <div class="col-12 config-main-col">
                 <form id="config-form" class="config-form" autocomplete="off">
+                    {% include "config/_bangumi_account.html" %}
                     {% include "config/_sync.html" %}
-                    {% include "config/_blocked_keywords.html" %}
-                    {% include
-                    "config/_bangumi_account.html" %}
-                    {% include "config/_multi_user.html" %}
-                    {% include "config/_bangumi_oauth.html" %}
                     {% include "config/_advanced.html" %}
                     {% include "config/_auth.html" %}
-                    {%
-                    include "config/_bangumi_data.html" %}
+                    {% include "config/_logs.html" %}
+                    {% include "config/_blocked_keywords.html" %}
+                    {% include "config/_multi_user.html" %}
+                    {% include "config/_bangumi_oauth.html" %}
+                    {% include "config/_bangumi_data.html" %}
                     {% include "config/_llm.html" %}
-                    {%
-                    include "config/_summary.html" %}
+                    {% include "config/_summary.html" %}
                     {% include "config/_notify.html" %}
-                    {%
-                    include "config/_feiniu.html" %}
+                    {% include "config/_feiniu.html" %}
                     {% include "config/_fongmi.html" %}
-                    {%
-                    include "config/_bangumi_archive.html" %}
+                    {% include "config/_bangumi_archive.html" %}
                     {% include "config/_matching.html" %}
                 </form>
-                <!-- 小屏（lg 以下）操作按钮 fallback -->
-                <div class="card mb-4 d-lg-none">
-                    <div class="card-header py-3">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold card-header-title">配置操作</h5>
-                        </div>
-                    </div>
-                    <div class="card-body d-flex flex-wrap align-items-center justify-content-center gap-3 py-4">
-                        <div class="btn-group app-action-capsule app-action-capsule--fill"
-                             role="group">
-                            <button type="button" class="btn btn-primary px-4" onclick="saveConfig()">
-                                <i class="bi bi-save me-2" aria-hidden="true"></i>保存配置
-                            </button>
-                            <button type="button"
-                                    class="btn btn-outline-secondary px-4"
-                                    onclick="loadConfig(true)">
-                                <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>重新加载
-                            </button>
-                        </div>
-                        <div class="btn-group app-action-capsule app-action-capsule--fill"
-                             role="group">
-                            <button type="button"
-                                    class="btn btn-outline-primary px-4"
-                                    onclick="backupConfig()">
-                                <i class="bi bi-download me-2" aria-hidden="true"></i>备份配置
-                            </button>
-                            <button type="button"
-                                    class="btn btn-outline-primary px-4"
-                                    onclick="showRestoreModal()">
-                                <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- 手机目录抽屉（lg 以下） -->
-            <div id="config-mobile-toc" class="config-mobile-toc d-lg-none" hidden>
-                <div class="config-mobile-toc__panel"
-                     role="dialog"
-                     aria-modal="true"
-                     aria-label="配置页目录">
-                    <div class="config-mobile-toc__head">
-                        <h5 class="m-0 fw-semibold">配置目录</h5>
-                        <button type="button"
-                                class="btn btn-link btn-sm text-decoration-none"
-                                data-config-mobile-toc-close>关闭</button>
-                    </div>
-                    <div class="config-mobile-toc__search">
-                        <label for="config-mobile-toc-search" class="visually-hidden">搜索配置项</label>
-                        <input type="search"
-                               class="form-control"
-                               id="config-mobile-toc-search"
-                               placeholder="搜索字段名 / 配置键"
-                               autocomplete="off"
-                               spellcheck="false"
-                               aria-label="搜索配置项或配置键" />
-                    </div>
-                    <div id="config-mobile-toc-links" class="config-mobile-toc__links"></div>
-                    <div id="config-mobile-toc-results"
-                         class="config-toc-results"
-                         aria-label="搜索结果"
-                         hidden></div>
-                    <p id="config-mobile-toc-empty"
-                       class="config-toc-empty small text-muted mb-0"
-                       hidden>没有匹配的配置项。可以试试字段名或配置键（如 web.base_path）。</p>
-                </div>
-            </div>
-            <!-- 底部保存栏：仅在未保存修改 / 保存中 / 保存失败时占位 -->
-            <div id="config-save-dock"
-                 class="config-save-dock"
-                 role="region"
-                 aria-label="保存状态"
-                 hidden>
-                <div class="config-save-dock__inner">
-                    <div id="config-save-dock-status" class="config-save-dock__status"></div>
-                    <div class="config-save-dock__row">
-                        <div class="config-save-dock__text">
-                            <div id="config-save-dock-text" class="config-save-dock__title">有未保存修改</div>
-                            <div id="config-save-dock-sub" class="config-save-dock__sub">离开或刷新页面前请先保存</div>
-                        </div>
-                        <button type="button"
-                                id="config-save-dock-save"
-                                class="btn btn-primary config-save-dock__btn"
-                                onclick="saveConfig()">
-                            <i class="bi bi-save me-1" aria-hidden="true"></i><span id="config-save-dock-save-label">保存配置</span>
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>
         <!-- 恢复配置模态框 -->
@@ -399,7 +254,6 @@
         <script defer src="{{ '/static/js/config/common.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/config/oauth.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/config/accounts.js' | static_v }}"></script>
-        <script defer src="{{ '/static/js/config/proxy.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/config/webhook.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/config/llm.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/config/summary.js' | static_v }}"></script>

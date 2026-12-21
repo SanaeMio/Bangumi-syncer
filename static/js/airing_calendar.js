@@ -253,7 +253,7 @@
       container.innerHTML =
         '<div class="text-center py-4 app-text-muted-block">' +
         '<i class="bi bi-exclamation-circle d-block mb-2 fs-4"></i>' +
-        '<span class="small">无法获取在看列表，请检查 Bangumi 账号配置</span>' +
+        '<span class="small">无法获取在看列表，请检查账号配置</span>' +
         '</div>'
       if (summary) summary.classList.add('d-none')
       return

@@ -86,7 +86,7 @@ class TestActionCapsule:
 
     # dashboard.html 唯一一处胶囊在「我在追的放送」卡片头部，该卡片已暂时隐藏
     TEMPLATES = {
-        "config.html": 2,
+        "config.html": 0,
         "mappings.html": 4,
         "bangumi_archive.html": 1,
         "bangumi_replay.html": 1,
@@ -126,7 +126,7 @@ class TestActionCapsule:
 
     def test_fill_and_inline_modifiers_marked(self):
         """卡片内胶囊标记 --fill，两键标题胶囊标记 --inline。"""
-        assert self._template("config.html").count("app-action-capsule--fill") == 2
+        assert self._template("config.html").count("app-action-capsule") == 0
         mappings = self._template("mappings.html")
         assert mappings.count("app-action-capsule--fill") == 1
         assert mappings.count("app-action-capsule--inline") == 1
@@ -216,12 +216,25 @@ class TestActionCapsule:
         assert ".btn-group.app-action-capsule--fill {" in media
         assert "--app-capsule-padding-x: 0.375rem" in media
 
-    def test_config_actions_card_spaces_wrapped_capsules(self):
-        """配置操作卡片的两个胶囊由 flex 容器承载，换行时保留间距。"""
-        assert (
-            "card-body d-flex flex-wrap align-items-center justify-content-center gap-3 py-4"
-            in self._template("config.html")
-        )
+    def test_config_toolbar_actions_are_horizontal(self):
+        """备份 / 恢复操作位于表单上方顶行工具栏，横向并排而非纵向堆叠。"""
+        html = self._template("config.html")
+        assert "配置操作" not in html
+        assert 'id="config-section-actions"' not in html
+        form_start = html.index('<form id="config-form"')
+        toolbar = html[:form_start]
+        assert 'class="card config-toolbar"' in toolbar
+        assert "backupConfig()" in toolbar
+        assert "showRestoreModal()" in toolbar
+        assert 'class="config-toolbar__actions"' in toolbar
+        toolbar_block = html[html.index('class="card config-toolbar"') : form_start]
+        assert "d-grid" not in toolbar_block
+        assert toolbar_block.count("btn-outline-primary") == 2
+        css = _css("config.css")
+        actions = _block(css, ".config-toolbar__actions")
+        assert "display: flex;" in actions
+        assert "flex-wrap: wrap;" in actions
+        assert "gap: 0.5rem;" in actions
 
 
 class TestArchiveUploadRow:
@@ -1164,13 +1177,13 @@ class TestPageScriptLoading:
             "common.js",
             "oauth.js",
             "accounts.js",
-            "proxy.js",
             "webhook.js",
             "llm.js",
             "summary.js",
             "notification.js",
         ]
-        # 8 个模块都出现且只出现 1 次，全部 defer
+        # 7 个模块都出现且只出现 1 次，全部 defer
+        assert "/static/js/config/proxy.js" not in html
         for name in cfg_modules:
             hits = [src for src in srcs if f"/static/js/config/{name}" in src]
             assert len(hits) == 1, name
@@ -1178,7 +1191,7 @@ class TestPageScriptLoading:
                 tag for tag, src in scripts if f"/static/js/config/{name}" in src
             )
             assert "defer" in tag, name
-        # 加载顺序：config-form → cron-desc → cron-preview → 8 模块
+        # 加载顺序：config-form → cron-desc → cron-preview → 7 模块
         order = [
             next(i for i, src in enumerate(srcs) if needle in src)
             for needle in (
@@ -2379,3 +2392,573 @@ class TestDashboardThemePolish:
         assert "return 'bi-check-circle-fill'" not in js
         assert '<i class="bi bi-check-circle-fill me-1"></i>' not in js
         assert "if (!iconClass) {" in js
+
+
+class TestConfigPagePolish:
+    """配置页：全宽表单、顶行工具栏、开关与按钮配色、说明悬浮与高级设置显隐。"""
+
+    @staticmethod
+    def _tpl(name: str) -> str:
+        return (_REPO_ROOT / "templates" / name).read_text(encoding="utf-8")
+
+    def test_wide_layout_fills_available_width(self):
+        html = self._tpl("config.html")
+        assert '<div class="col-12 config-main-col">' in html
+        assert "config-sidebar" not in html
+        css = _css("config.css")
+        for forbidden in (
+            "--config-toc-width",
+            "--config-main-max",
+            "max-width: var(--config-main-max)",
+            ".config-sidebar",
+            ".config-main-col",
+        ):
+            assert forbidden not in css, forbidden
+        pages = _css("pages.css")
+        assert ".config-sidebar" not in pages
+        assert ".config-page-toc" not in pages
+        assert ".config-main-col" not in pages
+
+    def test_directory_toc_and_sidebar_removed(self):
+        """目录 / 侧栏 / 跳转 / scrollspy 相关 UI 与脚本已彻底移除。"""
+        html = self._tpl("config.html")
+        for removed in (
+            "config-sidebar",
+            "config-page-toc",
+            "config-page-toc-links",
+            "config-mobile-toc",
+            "config-mobile-toc-btn",
+            "config-mobile-bar",
+            "config-toc-actions",
+            "config-toc-reveal",
+            "本页跳转",
+            "配置目录",
+            "config-show-advanced-top",
+            "config-show-advanced-mobile",
+        ):
+            assert removed not in html, removed
+
+        for css_name in ("config.css", "pages.css", "motion.css"):
+            text = _css(css_name)
+            for removed in (
+                ".config-sidebar",
+                ".config-page-toc",
+                ".config-toc-reveal",
+                ".config-toc-actions",
+                ".config-mobile-toc",
+                ".config-mobile-bar",
+                "--config-sidebar-top",
+            ):
+                assert removed not in text, (css_name, removed)
+
+        ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
+        for removed in (
+            "config-page-toc",
+            "config-mobile-toc",
+            "config-sidebar",
+            "config-toc",
+            "updateTocState",
+            "updateSidebarCenter",
+            "scheduleSidebarCenter",
+            "setupLayoutObservers",
+            "ResizeObserver",
+            "scrollToPosition",
+            "scheduleScrollSpy",
+            "updateActiveSection",
+            "wrapTocLinks",
+            "buildMobileLinks",
+            "is-current",
+            "aria-current",
+        ):
+            assert removed not in ui, removed
+
+        common = (_REPO_ROOT / "static/js/config/common.js").read_text(encoding="utf-8")
+        for removed in (
+            "refreshConfigPageToc",
+            "scrollConfigSection",
+            "config-page-toc",
+        ):
+            assert removed not in common, removed
+
+    def test_switch_off_gray_on_theme_with_smooth_transition(self):
+        """全部开关：关闭态淡灰（#e5e7eb 左右），开启态主题色，带平滑过渡。"""
+        css = _css("components.css")
+        switch = _block(css, ".form-switch .form-check-input")
+        assert "background-color: var(--app-switch-off-bg);" in switch
+        assert "box-shadow: inset 0 0 0 1px var(--app-border-strong);" in switch
+        assert "background-position 0.26s var(--app-ease-smooth)" in switch
+        assert "background-color 0.26s var(--app-ease-smooth)" in switch
+        checked = _block(css, ".form-switch .form-check-input:checked")
+        assert "background-color: var(--app-primary) !important;" in checked
+        assert "background-position: calc(100% - 0.15rem) 50% !important;" in checked
+        theme = _css("theme-base.css")
+        assert "--app-switch-off-bg: #e5e7eb;" in theme
+        assert "stroke-opacity='0.14'" in theme
+        # 账号「仅自己可见」开关同样走 .form-switch 规则，不另设白底
+        accounts = (_REPO_ROOT / "static/js/config/accounts.js").read_text(
+            encoding="utf-8"
+        )
+        assert "form-check form-switch" in accounts
+        assert "bangumi-account-private" in accounts
+
+    def test_config_section_headings_not_oversized(self):
+        sync = self._tpl("config/_sync.html")
+        assert 'h3 class="m-0 fw-semibold">匹配增强（LLM）' not in sync
+        assert 'h3 class="m-0 fw-semibold">Bangumi API 限速' not in sync
+        assert "匹配增强（LLM）" in sync
+        assert "Bangumi API 限速" in sync
+        assert 'class="config-subsection__title"' in sync
+
+    def test_config_subsection_titles_have_refined_accent_style(self):
+        """小节标题：主题色短竖条 + 渐隐分隔线，嵌套子分组标题层级更轻。"""
+        css = _css("config.css")
+        title = _block(css, ".config-subsection__title")
+        assert "--config-subsection-accent: var(--app-primary-icon);" in title
+        assert "display: flex;" in title
+        assert "align-items: center;" in title
+        assert "gap: 0.5rem;" in title
+        assert "font-size: var(--app-fs-sm);" in title
+        assert "font-weight: 600;" in title
+        assert "letter-spacing: 0.035em;" in title
+
+        before = _block(css, ".config-subsection__title::before")
+        assert 'content: "";' in before
+        assert "flex: 0 0 auto;" in before
+        assert "width: 3px;" in before
+        assert "height: 0.95em;" in before
+        assert "border-radius: var(--app-radius-pill);" in before
+        assert "var(--config-subsection-accent)" in before
+        assert "rgba(var(--app-primary-rgb), 0.1)" in before
+
+        after = _block(css, ".config-subsection__title::after")
+        assert 'content: "";' in after
+        assert "flex: 1 1 auto;" in after
+        assert "min-width: 1.25rem;" in after
+        assert "height: 1px;" in after
+        assert "linear-gradient(90deg, var(--app-divider), transparent)" in after
+
+        icon = _block(css, ".config-subsection__title > .bi")
+        assert "flex: 0 0 auto;" in icon
+        assert "margin-right: 0 !important;" in icon
+
+        nested = _block(css, ".config-sub-block .config-subsection__title")
+        assert "margin-bottom: 0.55rem;" in nested
+        assert "font-size: var(--app-fs-xs);" in nested
+        assert "color: var(--app-text-muted);" in nested
+        nested_before = _block(
+            css, ".config-sub-block .config-subsection__title::before"
+        )
+        assert "width: 2px;" in nested_before
+        assert "height: 0.85em;" in nested_before
+        assert "box-shadow: none;" in nested_before
+
+    def test_config_buttons_use_softer_theme_tints(self):
+        css = _css("config.css")
+        primary = _block(css, ".config-page .btn-primary")
+        assert (
+            "color-mix(in srgb, var(--app-primary) 70%, var(--app-bg-card))" in primary
+        )
+        assert "color: var(--app-on-primary) !important;" in primary
+        outline = _block(css, ".config-page .btn-outline-primary")
+        assert (
+            "color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card))" in outline
+        )
+        secondary = _block(css, ".config-page .btn-outline-secondary")
+        assert "background: var(--app-bg-card) !important;" in secondary
+
+    def test_info_alerts_moved_to_tooltips_or_removed(self):
+        blocked = self._tpl("config/_blocked_keywords.html")
+        assert "alert alert-info" not in blocked
+        assert 'data-bs-toggle="tooltip"' in blocked
+        assert "标题包含以下关键词" in blocked
+
+        account = self._tpl("config/_bangumi_account.html")
+        assert "账号通过 OAuth 授权或手动填写添加" not in account
+
+        replay = self._tpl("config/_bangumi_replay.html")
+        assert "alert alert-warning" not in replay
+        assert "启用 Replay" not in replay
+        assert "启用自动补发" in replay
+
+        airing = self._tpl("config/_airing_today.html")
+        assert "alert alert-info" not in airing
+        assert 'data-bs-toggle="tooltip"' in airing
+        assert "依赖 Bangumi Archive" in airing
+
+        matching = self._tpl("config/_matching.html")
+        assert "alert alert-info" not in matching
+        assert 'data-bs-toggle="tooltip"' in matching
+        assert "默认关闭。" in matching
+        assert "实测取舍" in matching
+
+    def test_private_state_text_and_advanced_collapse_removed(self):
+        accounts = (_REPO_ROOT / "static/js/config/accounts.js").read_text(
+            encoding="utf-8"
+        )
+        assert "js-private-state" not in accounts
+        assert "this.checked ? '开启' : '关闭'" not in accounts
+
+        adv = self._tpl("config/_advanced.html")
+        assert "展开高级参数" not in adv
+        assert "data-config-collapse-toggle" not in adv
+        assert ">网络配置</h5>" in adv
+        panel_attrs = adv.split('id="config-advanced-collapse"', 1)[1].split(">", 1)[0]
+        assert "hidden" not in panel_attrs
+
+        data = self._tpl("config/_bangumi_data.html")
+        assert "使用Bangumi-data匹配" not in data
+        assert "启用匹配" in data
+
+    def test_advanced_toggle_defaults_to_basic_mode(self):
+        html = self._tpl("config.html")
+        assert 'class="config-page config-page--basic"' in html
+        assert html.count("data-config-advanced-toggle") == 1
+        assert html.count('id="config-show-advanced"') == 1
+        assert "显示高级设置" in html
+        assert "关闭时只显示常用配置" in html
+        # 常用五项顺序：账号配置 → 同步配置 → 网络配置 → 安全配置 → 日志配置
+        order = [
+            html.index(f"config/{name}.html")
+            for name in (
+                "_bangumi_account",
+                "_sync",
+                "_advanced",
+                "_auth",
+                "_logs",
+            )
+        ]
+        assert order == sorted(order)
+        assert html.index("config/_blocked_keywords.html") > order[-1]
+
+        css = _css("config.css")
+        basic_block = css.split(
+            ".config-page--basic .config-reveal--advanced-section,", 1
+        )[1].split("}", 1)[0]
+        assert ".config-page--basic .config-reveal--advanced-item {" in css
+        assert "grid-template-rows: 0fr;" in basic_block
+        assert "opacity: 0;" in basic_block
+        assert "visibility: hidden;" in basic_block
+        assert "display: none" not in basic_block
+        assert "disabled" not in basic_block
+
+        # 同步配置高级选项（置信度阈值 / 测试跳过 / LLM 匹配增强 / API 限速）
+        sync = self._tpl("config/_sync.html")
+        adv = sync.split('class="config-subsection config-advanced-option', 1)[1]
+        for needle in (
+            "sync.match_confidence_threshold",
+            "sync.test_skip_permission_check",
+            "sync.llm_match_assist",
+            "sync.api_rate_limit",
+            "需先配置 LLM",
+        ):
+            assert needle in adv, needle
+        assert "auth.webhook_auth_enabled" not in sync
+        assert "webhook-key-section" not in sync
+
+        # 安全配置：默认只显示前 3 项，其余 4 项 + Webhook 认证位于高级分组
+        auth = self._tpl("config/_auth.html")
+        assert "Web认证配置" not in auth
+        assert ">安全配置</h5>" in auth
+        visible_row = auth.split("config-advanced-item", 1)[0]
+        for needle in ("auth.enabled", "auth.username", "auth.password"):
+            assert needle in visible_row, needle
+        advanced_part = auth.split("config-advanced-item", 1)[1]
+        for needle in (
+            "auth.session_timeout",
+            "auth.https_only",
+            "auth.max_login_attempts",
+            "auth.lockout_duration",
+            "auth.webhook_auth_enabled",
+            "webhook-key-section",
+            "webhook-auth-enabled",
+            "toggleWebhookKeySection()",
+            "copyWebhookKey()",
+            "refreshWebhookKey()",
+        ):
+            assert needle in advanced_part, needle
+        for needle in (
+            "auth.session_timeout",
+            "auth.https_only",
+            "auth.max_login_attempts",
+            "auth.lockout_duration",
+            "auth.webhook_auth_enabled",
+        ):
+            assert needle not in visible_row, needle
+        assert "安全提醒" in auth
+
+        # 网络配置：三组严格按 HTTP 代理 → 反向代理 → ECH 排列
+        network = self._tpl("config/_advanced.html")
+        assert network.count("config-advanced-item") == 1
+        for removed in (
+            "智能配置",
+            "showProxyHelper",
+            "proxy-helper",
+            "HTTP 代理与连接",
+            "DNS 与 ECH",
+        ):
+            assert removed not in network, removed
+        titles = ["HTTP 代理", "反向代理", "ECH"]
+        positions = [network.index(f">{title}</div>") for title in titles]
+        assert positions == sorted(positions)
+
+        http_group = network[positions[0] : positions[1]]
+        assert "dev.script_proxy" in http_group
+        assert "dev.ssl_verify" in http_group
+        assert "col-md-8" in http_group or "col-xl-9" in http_group
+        assert "col-md-4" in http_group or "col-xl-3" in http_group
+        assert 'for="ssl-verify"' in http_group
+        assert 'for="script-proxy"' in http_group
+
+        reverse_group = network[positions[1] : positions[2]]
+        for needle in (
+            "web.base_path",
+            "dev.mcp_base_url",
+            "dev.bgm_api_proxy",
+            "dev.bgm_next_proxy",
+            "dev.bgm_image_proxy",
+        ):
+            assert needle in reverse_group, needle
+        group_start = reverse_group.index(
+            "config-advanced-item config-network-advanced"
+        )
+        group_end = reverse_group.index("dev.bgm_api_proxy")
+        group = reverse_group[group_start:group_end]
+        assert "web.base_path" in group
+        assert "dev.mcp_base_url" in group
+        assert "config-reveal--advanced-item" in network
+
+        ech_group = network[positions[2] :]
+        for needle in (
+            "dev.ech_mode",
+            "dev.ech_doh_url",
+            "dev.ech_doh_use_proxy",
+            "dev.ech_hosts",
+            "dev.ech_ech_config",
+        ):
+            assert needle in ech_group, needle
+
+        # 日志配置独立成卡，且字段键保持不变
+        logs = self._tpl("config/_logs.html")
+        assert 'id="config-section-logs"' in logs
+        for needle in (
+            "dev.debug",
+            "dev.log_level",
+            "dev.log_file",
+            "dev.sync_records_retention_days",
+        ):
+            assert needle in logs, needle
+        for needle in (
+            "dev.debug",
+            "dev.log_level",
+            "dev.log_file",
+            "dev.sync_records_retention_days",
+        ):
+            assert needle not in network, needle
+
+        advanced_cards = (
+            "_blocked_keywords",
+            "_bangumi_oauth",
+            "_bangumi_data",
+            "_llm",
+            "_summary",
+            "_notify",
+            "_feiniu",
+            "_fongmi",
+            "_bangumi_archive",
+            "_bangumi_replay",
+            "_airing_today",
+            "_matching",
+        )
+        for name in advanced_cards:
+            card = self._tpl(f"config/{name}.html")
+            assert "config-section--advanced" in card, name
+            assert "config-reveal config-reveal--advanced-section" in card, name
+
+    def test_advanced_toggle_keeps_hidden_fields_serializable(self):
+        """隐藏只是 CSS 隐藏卡片，不 disable / 不改 name，保存仍收集全部配置项。"""
+        ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
+        assert "ADVANCED_STORAGE_KEY" in ui
+        assert "function applyAdvancedMode(show, options)" in ui
+        assert "function setupAdvancedToggle()" in ui
+        assert "const targetBasic = !show" in ui
+        assert "classList.toggle('config-page--basic', targetBasic)" in ui
+        assert "localStorage.getItem(ADVANCED_STORAGE_KEY) === '1'" in ui
+        assert "document.querySelector('[data-config-advanced-toggle]')" in ui
+        # 搜索框与搜索逻辑已移除
+        assert "config-toc-search" not in ui
+        assert "function searchEntries" not in ui
+        assert "config-toc-search" not in self._tpl("config.html")
+        assert "config-toc-search" not in _css("config.css")
+        # 修改后自动保存：防抖、保存中/已保存/失败状态与重试入口
+        assert "AUTO_SAVE_DELAY_MS" in ui
+        assert "function scheduleAutoSave" in ui
+        assert "function runAutoSave" in ui
+        assert "function flushAutoSave" in ui
+        assert "config-autosave-status" in self._tpl("config.html")
+        assert "config-autosave-status" in _css("config.css")
+
+        form = (_REPO_ROOT / "static/js/config-form.js").read_text(encoding="utf-8")
+        assert "document.querySelectorAll('#config-form [name]')" in form
+        assert ":visible" not in form
+        assert "offsetParent" not in form
+        assert "disabled" not in form
+
+        # 隐藏的高级卡片里仍保留 name 字段（例如 LLM 配置与 Archive）
+        llm = self._tpl("config/_llm.html")
+        assert 'name="llm.api_base"' in llm
+        archive = self._tpl("config/_bangumi_archive.html")
+        assert 'name="bangumi_archive.enabled"' in archive
+
+    def test_autosave_success_suppresses_duplicate_toast(self):
+        """自动保存成功仅更新右上角状态；失败/显式操作 toast 保留。"""
+        common = (_REPO_ROOT / "static/js/config/common.js").read_text(encoding="utf-8")
+        assert "async function saveConfig(options = {})" in common
+        assert "async function saveConfigFlow(options = {})" in common
+        assert "async function saveConfigStage(attempt, options = {})" in common
+        assert "async function handleConfigSaved(attempt, options = {})" in common
+        assert "const silentSuccess = !!(options && options.silentSuccess)" in common
+        assert "if (!silentSuccess) {" in common
+        assert "accountChanged ? '账号与配置已保存' : '配置保存成功'" in common
+        # 失败提示 / 常驻错误状态保留
+        assert "showAlert('配置保存失败: ' + message, 'danger')" in common
+        assert "showConfigSaveStatus({" in common
+        # 备份 / 恢复 / 清理等显式操作提示保留
+        for text in (
+            "配置备份成功，已保存到服务器",
+            "配置已恢复，正在重新加载...",
+            "备份文件删除成功",
+        ):
+            assert text in common
+
+        ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
+        assert "await window.saveConfig({ silentSuccess: true })" in ui
+        assert (
+            "window.handleConfigSaveStatusAction(action, { silentSuccess: true })" in ui
+        )
+
+        llm = (_REPO_ROOT / "static/js/config/llm.js").read_text(encoding="utf-8")
+        assert "保存成功，连接测试通过" in llm
+        accounts = (_REPO_ROOT / "static/js/config/accounts.js").read_text(
+            encoding="utf-8"
+        )
+        assert "showAlert('账号已删除', 'success')" in accounts
+        oauth = (_REPO_ROOT / "static/js/config/oauth.js").read_text(encoding="utf-8")
+        assert "showAlert('Bangumi OAuth 授权已完成', 'success')" in oauth
+
+    def test_advanced_reveal_uses_height_opacity_transition(self):
+        """高级分区与高级字段组使用 grid 行高 + 透明度过渡，支持打断与减少动效。"""
+        css = _css("config.css")
+        reveal = _block(css, ".config-reveal")
+        assert "display: grid" in reveal
+        assert "grid-template-rows: 1fr" in reveal
+        assert "grid-template-rows var(--config-reveal-duration)" in reveal
+        assert "opacity var(--config-reveal-duration)" in reveal
+        inner = _block(css, ".config-reveal__inner")
+        assert "min-height: 0" in inner
+        assert ".config-advanced-no-anim .config-reveal" in css
+        assert (
+            ".config-page--advanced.config-reveal--animating .config-reveal > .config-reveal__inner"
+            in css
+        )
+        assert ".config-network-advanced" in css
+
+        reduced = _last_media_block(
+            _css("config.css"), "(prefers-reduced-motion: reduce)"
+        )
+        assert ".config-reveal," in reduced
+        assert "transition: none !important;" in reduced
+
+        ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
+        assert "ADVANCED_REVEAL_MS" in ui
+        assert "config-reveal--animating" in ui
+        assert "config-advanced-no-anim" in ui
+        assert "applyAdvancedMode(readAdvancedPreference(), { animate: false })" in ui
+        assert "applyAdvancedMode(toggle.checked, { animate: true })" in ui
+        assert "prefersReducedMotion()" in ui
+        assert "function clearRevealTimer()" in ui
+
+    def test_account_title_and_single_toolbar_toggle_markup(self):
+        """配置卡标题改为账号配置；顶行工具栏仅保留一个高级开关与横向操作按钮。"""
+        account = self._tpl("config/_bangumi_account.html")
+        assert ">账号配置</h5>" in account
+        assert "Bangumi 账号配置" not in account
+        assert "Bangumi 账号配置" not in self._tpl("config/_bangumi_oauth.html")
+
+        html = self._tpl("config.html")
+        assert html.count('id="config-show-advanced"') == 1
+        assert html.count('for="config-show-advanced"') == 1
+        assert html.count("data-config-advanced-toggle") == 1
+        assert html.count('aria-label="显示高级设置"') == 1
+        assert 'id="config-show-advanced-top"' not in html
+        assert 'id="config-show-advanced-mobile"' not in html
+        assert "config-mobile-bar" not in html
+        assert "config-mobile-toc" not in html
+        assert "config-page-toc" not in html
+        assert "config-sidebar" not in html
+
+        form_start = html.index('<form id="config-form"')
+        toolbar = html[html.index('class="card config-toolbar"') : form_start]
+        assert 'id="config-show-advanced"' in toolbar
+        assert 'for="config-show-advanced"' in toolbar
+        assert 'data-bs-toggle="tooltip"' in toolbar
+        assert "关闭时只显示常用配置" in toolbar
+        assert 'class="config-toolbar__actions"' in toolbar
+        assert toolbar.count('class="btn btn-outline-primary"') == 2
+        assert "d-grid" not in toolbar
+
+        css = _css("config.css")
+        inner = _block(css, ".config-toolbar__inner")
+        assert "display: flex;" in inner
+        assert "flex-wrap: wrap;" in inner
+        assert "align-items: center;" in inner
+        assert "justify-content: space-between;" in inner
+        assert "gap: 0.65rem 1rem;" in inner
+        actions = _block(css, ".config-toolbar__actions")
+        assert "display: flex;" in actions
+        assert "flex-wrap: wrap;" in actions
+        assert "gap: 0.5rem;" in actions
+        action_btn = _block(css, ".config-toolbar__actions .btn")
+        assert "flex: 0 0 auto;" in action_btn
+        assert "white-space: nowrap;" in action_btn
+        assert ".config-toolbar__actions {\n    width: 100%;" in css
+        assert ".config-toolbar__actions .btn {\n    flex: 1 1 0;" in css
+
+    def test_form_control_height_token_and_alignment_rules(self):
+        """输入框 / 原生 select / app-select / 输入组按钮共用高度，开关列同高居中。"""
+        theme = _css("theme-base.css")
+        assert "--app-field-h: 2.625rem;" in theme
+
+        components = _css("components.css")
+        form_select = _block(components, ".form-select")
+        assert "min-height: var(--app-field-h);" in form_select
+        assert "height: var(--app-field-h);" in form_select
+        form_control = _block(components, ".form-control")
+        assert "min-height: var(--app-field-h);" in form_control
+        assert (
+            "input.form-control,\nselect.form-control {\n"
+            "    height: var(--app-field-h);\n}"
+        ) in components
+        app_select = _block(components, ".app-select")
+        assert "min-height: var(--app-field-h);" in app_select
+        assert "height: var(--app-field-h);" in app_select
+        assert "padding: 0.5625rem 1.125rem;" in app_select
+        assert "font-size: 0.9rem;" in app_select
+        assert "line-height: 1.5;" in app_select
+        app_select_icon = _block(components, ".app-select i")
+        assert "align-items: center;" in app_select_icon
+        assert "line-height: 1;" in app_select_icon
+
+        config = _css("config.css")
+        group_rule = config.split(".config-page .input-group > .btn:not(.btn-sm),", 1)[
+            1
+        ].split("}", 1)[0]
+        assert "height: var(--app-field-h);" in group_rule
+        assert "min-height: var(--app-field-h);" in group_rule
+        assert "align-items: center;" in group_rule
+        switch_rule = _block(
+            config, ".config-page .config-form .form-check.form-switch"
+        )
+        assert "min-height: var(--app-field-h);" in switch_rule
+        assert "align-items: center;" in switch_rule
+        label_rule = _block(config, ".config-page .config-form .form-label")
+        assert "display: block;" in label_rule

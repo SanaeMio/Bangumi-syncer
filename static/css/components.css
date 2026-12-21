@@ -124,19 +124,21 @@
     border: 0 !important;
     border-radius: var(--app-radius-pill);
     cursor: pointer;
-    background-color: color-mix(in srgb, var(--app-primary) 30%, var(--app-bg-card));
+    background-color: var(--app-switch-off-bg);
     background-image: var(--app-switch-thumb) !important;
     background-repeat: no-repeat !important;
     background-size: 1.2rem 1.2rem !important;
     background-position: 0.15rem 50% !important;
-    box-shadow: none;
-    transition: background-position 0.22s var(--app-ease-smooth),
-        background-color 0.22s var(--app-ease-smooth),
-        box-shadow var(--app-duration) var(--app-ease-smooth);
+    box-shadow: inset 0 0 0 1px var(--app-border-strong);
+    transition:
+        background-position 0.26s var(--app-ease-smooth),
+        background-color 0.26s var(--app-ease-smooth),
+        box-shadow 0.22s var(--app-ease-smooth);
 }
 
 .form-switch .form-check-input:hover {
-    background-color: color-mix(in srgb, var(--app-primary) 42%, var(--app-bg-card));
+    background-color: var(--app-switch-off-bg-hover);
+    box-shadow: inset 0 0 0 1px rgba(var(--app-primary-rgb), 0.42);
 }
 
 .form-switch .form-check-input:checked {
@@ -149,11 +151,19 @@
 
 .form-switch .form-check-input:checked:hover {
     background-color: var(--app-primary-hover) !important;
+    box-shadow: none;
 }
 
 .form-switch .form-check-input:focus,
 .form-switch .form-check-input:focus:checked {
     background-image: var(--app-switch-thumb) !important;
+}
+
+.form-switch .form-check-input:focus {
+    box-shadow: inset 0 0 0 1px var(--app-border-strong), var(--app-ring);
+}
+
+.form-switch .form-check-input:focus:checked {
     box-shadow: var(--app-ring);
 }
 
@@ -595,6 +605,8 @@
 
 /* 表单样式（全站统一，与 Trakt 等页默认输入框一致） */
 .form-select {
+    min-height: var(--app-field-h);
+    height: var(--app-field-h);
     border: 1px solid var(--app-glass-border);
     border-radius: var(--app-radius-input);
     padding: 0.5625rem 2.25rem 0.5625rem 1.125rem;
@@ -607,6 +619,7 @@
 }
 
 .form-control {
+    min-height: var(--app-field-h);
     border: 1px solid var(--app-glass-border);
     border-radius: var(--app-radius-input);
     padding: 0.5625rem 1.125rem;
@@ -616,6 +629,11 @@
         background-color 0.22s var(--app-ease-smooth);
     background-color: var(--app-bg-input);
     color: var(--app-text);
+}
+
+input.form-control,
+select.form-control {
+    height: var(--app-field-h);
 }
 
 textarea.form-control {
@@ -1014,21 +1032,29 @@ textarea.form-control:focus {
     justify-content: space-between;
     gap: 0.65rem;
     width: 100%;
-    min-height: var(--app-control-h);
-    padding: 0.4rem 0.95rem;
+    min-height: var(--app-field-h);
+    height: var(--app-field-h);
+    padding: 0.5625rem 1.125rem;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-input);
     background: var(--app-bg-card);
     color: var(--app-text);
-    font-size: var(--app-fs-base);
-    font-weight: 500;
-    line-height: 1.4;
+    font-size: 0.9rem;
+    font-weight: 400;
+    line-height: 1.5;
     text-align: left;
     cursor: pointer;
     box-shadow: none;
     transition: border-color var(--app-duration) var(--app-ease-smooth),
         box-shadow var(--app-duration) var(--app-ease-smooth),
         background-color var(--app-duration) var(--app-ease-smooth);
+}
+
+.app-select > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .app-select:hover {
@@ -1042,7 +1068,12 @@ textarea.form-control:focus {
 }
 
 .app-select i {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     font-size: 0.8rem;
+    line-height: 1;
     color: var(--app-text-muted);
     transition: transform var(--app-duration) var(--app-ease-smooth),
         color var(--app-duration) var(--app-ease-smooth);

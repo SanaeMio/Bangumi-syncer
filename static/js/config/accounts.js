@@ -9,6 +9,7 @@ async function loadBangumiAccounts() {
   try {
     // 先请求成功再清空，避免刷新失败时把已填写的账号表单清掉
     const res = await apiFetch('/api/bangumi/accounts')
+    document.dispatchEvent(new CustomEvent('config:accounts-loading'))
     container.innerHTML = ''
     bangumiAccountCounter = 0
     if (res && res.data) {
@@ -25,6 +26,8 @@ async function loadBangumiAccounts() {
     return true
   } catch (e) {
     console.error('加载 Bangumi 账号列表失败:', e)
+    // 失败时也通知页面层结束 loading 状态，避免自动保存被一直阻塞
+    document.dispatchEvent(new CustomEvent('config:accounts-loaded'))
     return false
   }
 }
@@ -215,8 +218,7 @@ function addBangumiAccountRow(accountData = null) {
           <div class="bangumi-account-field bangumi-account-field--switch">
               <label class="form-label small" for="bangumi-account-private-${id}">观看记录仅自己可见</label>
               <div class="form-check form-switch d-flex align-items-center mb-0">
-                  <input class="form-check-input me-2 bangumi-account-private" type="checkbox" id="bangumi-account-private-${id}" ${acc.private ? 'checked' : ''} onchange="this.nextElementSibling.textContent = this.checked ? '开启' : '关闭'">
-                  <label class="form-check-label small text-nowrap js-private-state" for="bangumi-account-private-${id}">${acc.private ? '开启' : '关闭'}</label>
+                  <input class="form-check-input me-2 bangumi-account-private" type="checkbox" id="bangumi-account-private-${id}" ${acc.private ? 'checked' : ''}>
               </div>
           </div>
       </div>

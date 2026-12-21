@@ -1,12 +1,19 @@
-        <!-- 屏蔽关键词配置卡片（数据存 DB，经 /api/blocked-keywords 管理） -->
+<!-- 屏蔽关键词配置卡片（数据存 DB，经 /api/blocked-keywords 管理） -->
+<div class="config-reveal config-reveal--advanced-section">
+    <div class="config-reveal__inner">
         <div class="row">
             <div class="col-12">
                 <div id="config-section-blocked-keywords"
-                     class="card mb-4 config-card">
+                     class="card mb-4 config-card config-section--advanced">
                     <div class="card-header py-3 d-flex justify-content-between align-items-center">
                         <div class="d-flex align-items-center">
-                            <i class="bi bi-shield-x me-2 card-header-icon text-danger" aria-hidden="true"></i>
+                            <i class="bi bi-shield-x me-2 card-header-icon text-danger"
+                               aria-hidden="true"></i>
                             <h5 class="m-0 fw-semibold card-header-title">屏蔽关键词</h5>
+                            <i class="bi bi-question-circle ms-1 text-muted"
+                               data-bs-toggle="tooltip"
+                               title="标题包含以下关键词的番剧将跳过同步（不区分大小写）。点击关键词右侧删除按钮可移除。已设置自定义映射的番剧不受屏蔽影响（自定义映射优先）。在「待确认」页拒绝候选时，相关标题也会自动加入此列表。"
+                               aria-hidden="true"></i>
                         </div>
                         <button type="button"
                                 class="btn btn-sm btn-primary"
@@ -16,20 +23,12 @@
                         </button>
                     </div>
                     <div class="card-body">
-                        <div class="alert alert-info mb-3">
-                            <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-                            标题包含以下关键词的番剧将跳过同步（不区分大小写）。点击关键词右侧删除按钮可移除。
-                            <div class="mt-1 small">
-                                已设置自定义映射的番剧不受屏蔽影响（自定义映射优先）。
-                                在「待确认」页拒绝候选时，相关标题也会自动加入此列表。
-                            </div>
-                        </div>
                         <!-- 关键词列表 -->
                         <div id="blocked-keywords-chips" class="blocked-keywords-list"></div>
                         <!-- 添加输入区（默认隐藏，点击右上角按钮显示） -->
                         <div id="blocked-keywords-input-area"
                              class="input-group mt-3"
-                             style="display: none;">
+                             style="display: none">
                             <input type="text"
                                    class="form-control"
                                    id="blocked-keywords-input"
@@ -49,3 +48,5 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>

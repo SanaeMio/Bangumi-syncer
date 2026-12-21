@@ -24,6 +24,8 @@ function fillMcpBaseUrl() {
     return
   }
   input.value = window.location.origin + (window.__APP_BASE_PATH__ || '')
+  // 一键填入属于用户操作修改表单，通知页面层触发自动保存
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 // ── Bangumi OAuth ──────────────────────────────────────────

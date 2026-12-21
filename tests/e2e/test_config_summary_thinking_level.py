@@ -21,6 +21,14 @@ def _open_config_page(page, base_url: str):
 
 def _open_new_summary_modal(page, base_url: str):
     _open_config_page(page, base_url)
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
+    # AI 追番总结卡片属于高级分区，先展开高级设置
+    if not page.locator("#config-show-advanced").is_checked():
+        page.locator("#config-show-advanced").click()
+    page.wait_for_function(
+        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
+        timeout=5000,
+    )
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
 

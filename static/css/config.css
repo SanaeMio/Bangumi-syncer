@@ -1,493 +1,303 @@
 /* ==========================================================================
    06 配置管理页（templates/config.html）专属样式
-   - 桌面：左侧粘性目录（216px）+ 右侧单列编辑列（≤840px），整体居中
-   - 手机（<992px）：顶部「当前分组 + 目录」粘性条、底部抽屉目录、底部保存栏
-   - 仅作用域在 .config-page / #config-mobile-toc / #config-save-dock 之下
+   - 顶部：高级设置开关 + 备份 / 恢复操作工具栏，配置表单占满整行
+   - 高级设置展开 / 收起动画、自动保存状态提示
+   - 仅作用域在 .config-page / .config-autosave-status 之下
    - 依赖 tokens.css / theme-base.css 的 --app-* 变量，深色主题自动跟随
    ========================================================================== */
 
-.config-page {
-  --config-toc-width: 216px;
-  --config-main-max: 840px;
-  --config-mobile-navbar-h: 3.5rem;
-  --config-mobile-bar-h: 0px;
-  --config-dock-h: 0px;
+/* ========== 高级设置展开 / 收起动画 ==========
+   高级分区与高级字段组包在 .config-reveal（CSS Grid 行高 1fr ↔ 0fr）+ 透明度过渡中，
+   隐藏时仅折叠视觉高度，字段仍留在 DOM / 表单内，自动保存与提交不受影响。 */
+.config-reveal {
+  --config-reveal-duration: 0.28s;
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--config-reveal-duration) var(--app-ease-smooth),
+    opacity var(--config-reveal-duration) var(--app-ease-smooth);
+}
+
+.config-reveal__inner {
+  min-height: 0;
+  overflow: visible;
+}
+
+.config-page--basic .config-reveal--advanced-section,
+.config-page--basic .config-reveal--advanced-item {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows var(--config-reveal-duration) var(--app-ease-smooth),
+    opacity var(--config-reveal-duration) var(--app-ease-smooth),
+    visibility 0s linear var(--config-reveal-duration);
+}
+
+/* 折叠态与动画进行中裁切溢出内容，展开静止后恢复 visible 避免裁掉阴影/焦点环 */
+.config-page--basic .config-reveal--advanced-section > .config-reveal__inner,
+.config-page--basic .config-reveal--advanced-item > .config-reveal__inner,
+.config-page--advanced.config-reveal--animating .config-reveal > .config-reveal__inner {
+  overflow: hidden;
+}
+
+/* 首次渲染 / 恢复高级模式偏好时不播放过渡 */
+.config-advanced-no-anim .config-reveal {
+  transition: none !important;
+}
+
+/* 网络配置：高级字段组与下方常规反向代理字段之间的间距随展开高度一起出现 */
+.config-network-advanced {
+  padding-bottom: 1rem;
+}
+
+/* ---------- 顶部工具栏：高级设置开关 + 横向备份 / 恢复 ---------- */
+.config-toolbar {
+  margin: 0 0 1rem;
+  border-radius: var(--app-radius-card);
+}
+
+.config-toolbar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.65rem 0.9rem;
+}
+
+.config-advanced-toggle {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.config-advanced-toggle .form-check.form-switch {
+  min-height: var(--app-control-h);
+  gap: 0.55rem;
+}
+
+.config-toolbar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.config-toolbar__actions .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+  .config-toolbar__inner {
+    padding: 0.7rem 0.75rem;
+  }
+
+  .config-toolbar__actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .config-toolbar__actions .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* 配置页内部分组标题：左侧主题色短竖条 + 右侧渐隐细线，主/子分组轻微分层 */
+.config-subsection__title {
+  --config-subsection-accent: var(--app-primary-icon);
+
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--app-text-dim);
+  letter-spacing: 0.035em;
+}
+
+.config-subsection__title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 3px;
+  height: 0.95em;
+  border-radius: var(--app-radius-pill);
+  background: linear-gradient(
+    180deg,
+    var(--config-subsection-accent),
+    color-mix(in srgb, var(--config-subsection-accent) 55%, transparent)
+  );
+  box-shadow: 0 0 0 2px rgba(var(--app-primary-rgb), 0.1);
+}
+
+.config-subsection__title::after {
+  content: "";
+  flex: 1 1 auto;
+  min-width: 1.25rem;
+  height: 1px;
+  background: linear-gradient(90deg, var(--app-divider), transparent);
+}
+
+.config-subsection__title > .bi {
+  flex: 0 0 auto;
+  margin-right: 0 !important;
+  font-size: 0.95em;
+}
+
+.config-sub-block .config-subsection__title {
+  --config-subsection-accent: color-mix(
+    in srgb,
+    var(--app-primary-icon) 72%,
+    var(--app-text-muted)
+  );
+
+  margin-bottom: 0.55rem;
+  font-size: var(--app-fs-xs);
+  letter-spacing: 0.03em;
+  color: var(--app-text-muted);
+}
+
+.config-sub-block .config-subsection__title::before {
+  width: 2px;
+  height: 0.85em;
+  box-shadow: none;
+}
+
+/* ---------- 配置表单控件统一高度与垂直对齐 ---------- */
+.config-page .input-group > .btn:not(.btn-sm),
+.config-page .input-group > .input-group-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-field-h);
+  height: var(--app-field-h);
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.config-page .config-form .form-check.form-switch {
+  min-height: var(--app-field-h);
+  align-items: center;
+}
+
+.config-page .config-form .form-label {
+  display: block;
+}
+
+.config-tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--app-radius-pill);
+}
+
+.config-tooltip-trigger:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+/* 自动保存状态提示（固定右下角，所有视口可见） */
+.config-autosave-status {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 1030;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.45rem 0.8rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--app-text-dim);
+  background: rgba(var(--app-bg-card-rgb), 0.96);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-pill);
+  box-shadow: var(--app-shadow-elevated);
+  transition:
+    opacity 0.2s var(--app-ease-smooth),
+    transform 0.2s var(--app-ease-smooth),
+    color 0.2s var(--app-ease-smooth),
+    border-color 0.2s var(--app-ease-smooth);
+}
+
+.config-autosave-status[data-state="idle"] {
+  display: none;
+}
+
+.config-autosave-status[data-state="pending"] {
+  color: var(--app-text-dim);
+}
+
+.config-autosave-status[data-state="blocked"] {
+  color: var(--app-orange);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.config-autosave-status[data-state="saved"] {
+  color: var(--app-green, #16a34a);
+  border-color: rgba(var(--app-primary-rgb), 0.35);
+}
+
+.config-autosave-status[data-state="error"] {
+  color: var(--app-red);
+  border-color: rgba(var(--app-red-rgb), 0.45);
+  border-radius: var(--app-radius-card-sm);
+}
+
+.config-autosave-status__spinner {
+  display: none;
+  flex: 0 0 auto;
+  width: 0.85em;
+  height: 0.85em;
+  border: 2px solid rgba(var(--app-primary-rgb), 0.22);
+  border-top-color: var(--app-primary);
+  border-radius: 50%;
+  animation: configDockSpin 0.8s linear infinite;
+}
+
+.config-autosave-status[data-state="saving"] .config-autosave-status__spinner {
+  display: inline-block;
+}
+
+.config-autosave-status__retry {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--app-on-primary, #fff);
+  background: var(--app-red);
+  border: 0;
+  border-radius: var(--app-radius-pill);
+  cursor: pointer;
+}
+
+.config-autosave-status__retry[hidden] {
+  display: none;
+}
+
+@media (max-width: 575.98px) {
+  .config-autosave-status {
+    right: 0.5rem;
+    bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* 底部保存栏出现时给页面底部留出空间（末字段不被遮挡、软键盘可滚到底） */
 .config-page--dock-open {
   padding-bottom: calc(var(--config-dock-h, 0px) + 1rem);
-}
-
-/* ---------- 目录搜索 / 搜索结果（桌面侧栏与手机抽屉共用） ---------- */
-.config-toc-search .input-group-text {
-  background: var(--app-bg-input);
-  border-color: var(--app-border);
-  color: var(--app-text-muted);
-}
-
-.config-toc-search .form-control {
-  background: var(--app-bg-input);
-  border-color: var(--app-border);
-  color: var(--app-text);
-  font-size: var(--app-fs-sm);
-}
-
-.config-toc-search .form-control::placeholder {
-  color: var(--app-text-muted);
-  opacity: 0.85;
-}
-
-.config-toc-search .form-control:focus {
-  background: var(--app-bg-card);
-  border-color: var(--app-border-focus);
-  box-shadow: var(--app-focus-ring);
-}
-
-.config-toc-results {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  max-height: min(48vh, 420px);
-  margin-top: 0.25rem;
-  padding-right: 2px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.config-toc-results[hidden],
-.config-toc-empty[hidden] {
-  display: none;
-}
-
-.config-toc-result {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 44px;
-  padding: 0.45rem 0.55rem;
-  font-size: var(--app-fs-sm);
-  line-height: 1.4;
-  color: var(--app-text);
-  text-align: left;
-  background: var(--app-bg-card);
-  border: 1px solid var(--app-divider);
-  border-radius: var(--app-radius-sm);
-  cursor: pointer;
-  transition:
-    background-color 0.16s var(--app-ease-smooth),
-    border-color 0.16s var(--app-ease-smooth);
-}
-
-.config-toc-result:hover {
-  background: var(--app-state-hover);
-  border-color: var(--app-border-strong);
-}
-
-.config-toc-result:active {
-  background: var(--app-state-pressed);
-}
-
-.config-toc-result:focus-visible {
-  outline: 2px solid var(--app-primary);
-  outline-offset: 2px;
-}
-
-.config-toc-result__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.config-toc-result__meta {
-  flex: 0 0 auto;
-  max-width: 46%;
-  padding: 0.12rem 0.35rem;
-  overflow-wrap: anywhere;
-  font-family: var(--app-font-mono);
-  font-size: 0.72rem;
-  color: var(--app-text-muted);
-  background: var(--app-bg-input);
-  border-radius: var(--app-radius-xs);
-  white-space: normal;
-}
-
-.config-toc-empty {
-  line-height: 1.5;
-  color: var(--app-text-muted);
-}
-
-/* ---------- 目录链接（桌面：由 common.js 生成 .config-page-toc__link） ---------- */
-.config-page-toc .config-page-toc__link {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.42rem 0.6rem;
-  font-size: var(--app-fs-sm);
-  line-height: 1.45;
-  color: var(--app-text-dim);
-  text-decoration: none;
-  border-left: 2px solid transparent;
-  border-radius: var(--app-radius-sm);
-  transition:
-    background-color 0.18s var(--app-ease-smooth),
-    color 0.18s var(--app-ease-smooth),
-    border-color 0.18s var(--app-ease-smooth);
-}
-
-.config-page-toc .config-page-toc__link:hover {
-  color: var(--app-text);
-  background: var(--app-state-hover);
-}
-
-.config-page-toc .config-page-toc__link:focus-visible {
-  outline: 2px solid var(--app-primary);
-  outline-offset: 2px;
-}
-
-.config-page-toc .config-page-toc__link.is-current {
-  font-weight: 600;
-  color: var(--app-primary-ink);
-  background: var(--app-state-selected);
-  border-left-color: var(--app-primary);
-}
-
-.config-page-toc__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.config-page-toc__markers {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.2rem;
-  padding-top: 0.1rem;
-}
-
-.config-toc-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  font-size: 0.66rem;
-  line-height: 1;
-  border-radius: 50%;
-}
-
-.config-toc-mark--dirty {
-  color: var(--app-orange);
-  background: var(--app-orange-soft);
-}
-
-.config-toc-mark--error {
-  color: var(--app-red);
-  background: var(--app-red-soft);
-}
-
-/* ---------- 桌面布局：粘性目录 216px + 单列编辑区（≤840px），整体居中 ---------- */
-@media (min-width: 992px) {
-  .config-page > .row.g-3 {
-    justify-content: center;
-  }
-
-  .config-page .config-sidebar-col {
-    flex: 0 0 var(--config-toc-width);
-    width: var(--config-toc-width);
-    max-width: var(--config-toc-width);
-  }
-
-  .config-page .config-main-col {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: var(--config-main-max);
-  }
-
-  .config-page .config-sidebar {
-    position: sticky;
-    top: 1rem;
-    align-self: flex-start;
-    max-height: calc(100vh - 2rem);
-    max-height: calc(100dvh - 2rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-
-  .config-page .config-page-toc {
-    z-index: 5;
-    border-radius: var(--app-radius-card);
-  }
-
-  .config-page .config-sidebar #config-section-actions {
-    border-radius: var(--app-radius-card);
-  }
-
-  /* 目录滚动时保留呼吸空间 */
-  .config-page .config-sidebar::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .config-page .config-sidebar::-webkit-scrollbar-thumb {
-    background: var(--app-border-strong);
-    border-radius: 999px;
-  }
-}
-
-/* ---------- 手机（<992px）顶部：当前分组 + 目录按钮 ---------- */
-.config-mobile-bar {
-  position: sticky;
-  top: var(--config-mobile-navbar-h, 0px);
-  z-index: 1020;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 3.25rem;
-  margin: 0 0 0.75rem;
-  padding: 0.4rem 0.55rem 0.4rem 0.7rem;
-  background: rgba(var(--app-bg-card-rgb), 0.94);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-card);
-  box-shadow: var(--app-shadow-sm);
-}
-
-.config-mobile-bar__current {
-  order: 1;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.config-mobile-bar__label {
-  font-size: 0.7rem;
-  line-height: 1.2;
-  color: var(--app-text-muted);
-}
-
-.config-mobile-bar__title {
-  overflow: hidden;
-  font-size: var(--app-fs-base);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--app-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.config-mobile-bar .config-mobile-toc__btn {
-  order: 2;
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: 0.3rem;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0.4rem 0.8rem;
-  font-size: var(--app-fs-sm);
-  font-weight: 500;
-  color: var(--app-text);
-  background: var(--app-bg-card);
-  border: 1px solid var(--app-border-strong);
-  border-radius: var(--app-radius-pill);
-}
-
-.config-mobile-bar .config-mobile-toc__btn:hover {
-  background: var(--app-state-hover);
-  border-color: var(--app-border-focus);
-  color: var(--app-text);
-}
-
-.config-mobile-bar .config-mobile-toc__btn:focus-visible {
-  outline: 2px solid var(--app-primary);
-  outline-offset: 2px;
-}
-
-/* ---------- 手机（<992px）目录抽屉 ---------- */
-body.config-mobile-toc-open {
-  overflow: hidden;
-}
-
-#config-mobile-toc {
-  position: fixed;
-  inset: 0;
-  z-index: 1055;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.5);
-}
-
-#config-mobile-toc[hidden] {
-  display: none;
-}
-
-.config-mobile-toc__panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  width: 100%;
-  max-width: 560px;
-  max-height: 82vh;
-  max-height: 82dvh;
-  padding: 0.9rem 0.9rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
-  overflow: hidden;
-  background: var(--app-bg-card);
-  border: 1px solid var(--app-border);
-  border-bottom: 0;
-  border-radius: 1.15rem 1.15rem 0 0;
-  box-shadow: var(--app-shadow-lg);
-  animation: configTocSheetIn 0.22s var(--app-ease-smooth) both;
-}
-
-.config-mobile-toc__head {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding-left: 0.25rem;
-}
-
-.config-mobile-toc__head h5 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--app-text);
-}
-
-.config-mobile-toc__head [data-config-mobile-toc-close] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0.35rem 0.7rem;
-  font-size: var(--app-fs-sm);
-  font-weight: 500;
-  color: var(--app-text-dim);
-  text-decoration: none;
-  border-radius: var(--app-radius-sm);
-}
-
-.config-mobile-toc__head [data-config-mobile-toc-close]:hover {
-  color: var(--app-text);
-  background: var(--app-state-hover);
-}
-
-.config-mobile-toc__head [data-config-mobile-toc-close]:focus-visible {
-  outline: 2px solid var(--app-primary);
-  outline-offset: 2px;
-}
-
-.config-mobile-toc__search {
-  flex: 0 0 auto;
-}
-
-.config-mobile-toc__search .form-control {
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  font-size: 1rem;
-  color: var(--app-text);
-  background-color: var(--app-bg-input);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-input);
-}
-
-.config-mobile-toc__search .form-control::placeholder {
-  color: var(--app-text-muted);
-}
-
-.config-mobile-toc__search .form-control:focus {
-  background-color: var(--app-bg-card);
-  border-color: var(--app-border-focus);
-  box-shadow: var(--app-focus-ring);
-}
-
-.config-mobile-toc__links {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.config-mobile-toc__link {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.7rem;
-  font-size: var(--app-fs-base);
-  color: var(--app-text);
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--app-radius-md);
-  transition:
-    background-color 0.16s var(--app-ease-smooth),
-    border-color 0.16s var(--app-ease-smooth),
-    color 0.16s var(--app-ease-smooth);
-}
-
-.config-mobile-toc__link:hover {
-  background: var(--app-state-hover);
-}
-
-.config-mobile-toc__link:active {
-  background: var(--app-state-pressed);
-}
-
-.config-mobile-toc__link:focus-visible {
-  outline: 2px solid var(--app-primary);
-  outline-offset: -2px;
-}
-
-.config-mobile-toc__link.is-current {
-  font-weight: 600;
-  color: var(--app-primary-ink);
-  background: var(--app-state-selected);
-  border-color: rgba(var(--app-primary-rgb), 0.32);
-}
-
-#config-mobile-toc-results {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-#config-mobile-toc-empty {
-  flex: 0 0 auto;
-  padding: 0.5rem 0.25rem 0.75rem;
-}
-
-/* ---------- 粘性条下方的锚点滚动补偿 ---------- */
-@media (max-width: 991.98px) {
-  .config-page [id^="config-section-"],
-  .config-page #single-user-bangumi-section,
-  .config-page #multi-user-section,
-  .config-page #matching-section {
-    scroll-margin-top: calc(
-      var(--config-mobile-navbar-h, 0px) + var(--config-mobile-bar-h, 0px) +
-        0.75rem
-    );
-  }
 }
 
 /* ---------- 桌面锚点滚动补偿（覆盖 pages.css，保持紧凑） ---------- */
@@ -661,7 +471,7 @@ body.config-mobile-toc-open {
 }
 
 .config-page .bangumi-account-field .form-control {
-  min-height: 44px;
+  min-height: var(--app-field-h);
   color: var(--app-text);
   background-color: var(--app-bg-input);
   border-color: var(--app-border);
@@ -686,155 +496,6 @@ body.config-mobile-toc-open {
   }
 }
 
-/* ---------- 底部保存栏 ---------- */
-.config-save-dock {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1035;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: rgba(var(--app-bg-card-rgb), 0.96);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--app-border);
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.1);
-  animation: configDockIn 0.2s var(--app-ease-smooth) both;
-}
-
-.config-save-dock[hidden] {
-  display: none;
-}
-
-.config-save-dock__inner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  max-width: 1200px;
-  padding: 0.5rem 1rem 0.6rem;
-  margin: 0 auto;
-}
-
-.config-save-dock__status:empty {
-  display: none;
-}
-
-.config-save-dock__status .config-save-status {
-  padding: 0.5rem 0.75rem;
-  margin: 0;
-  font-size: var(--app-fs-sm);
-  border-radius: var(--app-radius-sm);
-}
-
-.config-save-dock__status .config-save-status .fw-semibold {
-  margin-bottom: 0.15rem !important;
-}
-
-.config-save-dock__status .config-save-status .mb-2 {
-  margin-bottom: 0.35rem !important;
-}
-
-.config-save-dock__status .config-save-status .btn {
-  min-height: 36px;
-}
-
-.config-save-dock__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-
-.config-save-dock__text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.config-save-dock__title {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  font-size: var(--app-fs-base);
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--app-text);
-}
-
-.config-save-dock__sub {
-  font-size: 0.78rem;
-  line-height: 1.35;
-  color: var(--app-text-muted);
-}
-
-.config-save-dock[data-dock-state="dirty"] .config-save-dock__title::before,
-.config-save-dock[data-dock-state="error"] .config-save-dock__title::before {
-  flex: 0 0 auto;
-  width: 0.45rem;
-  height: 0.45rem;
-  content: "";
-  border-radius: 50%;
-}
-
-.config-save-dock[data-dock-state="dirty"] .config-save-dock__title::before {
-  background: var(--app-orange);
-}
-
-.config-save-dock[data-dock-state="error"] .config-save-dock__title::before {
-  background: var(--app-red);
-}
-
-.config-save-dock[data-dock-state="error"] .config-save-dock__title {
-  color: var(--app-red);
-}
-
-.config-save-dock[data-dock-state="saving"] .config-save-dock__title::before {
-  flex: 0 0 auto;
-  width: 0.85em;
-  height: 0.85em;
-  content: "";
-  border: 2px solid rgba(var(--app-primary-rgb), 0.22);
-  border-top-color: var(--app-primary);
-  border-radius: 50%;
-  animation: configDockSpin 0.8s linear infinite;
-}
-
-.config-save-dock .config-save-dock__btn {
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: 0.25rem;
-  align-items: center;
-  justify-content: center;
-  min-width: 6.5rem;
-  min-height: 44px;
-  padding: 0.5rem 1.1rem;
-  font-weight: 600;
-  border-radius: var(--app-radius-btn);
-}
-
-.config-save-dock .config-save-dock__btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
-}
-
-.config-save-dock .config-save-dock__btn:disabled {
-  opacity: 0.72;
-}
-
-@media (max-width: 575.98px) {
-  .config-save-dock__inner {
-    gap: 0.35rem;
-    padding: 0.45rem 0.75rem 0.5rem;
-  }
-
-  .config-save-dock__title {
-    font-size: var(--app-fs-sm);
-  }
-
-  .config-save-dock .config-save-dock__btn {
-    min-width: 5.75rem;
-    padding: 0.5rem 0.85rem;
-  }
-}
-
 /* ---------- 回收 pages.css 里配置表单过重的过渡，统一按下反馈（0.985 / 90ms） ---------- */
 .config-page .config-form .btn-group .btn,
 .config-page .config-form .btn-group.app-action-capsule .btn {
@@ -851,11 +512,52 @@ body.config-mobile-toc-open {
   transform: translateY(0) scale(0.985);
 }
 
+/* 配置页按钮统一用更轻的主题浅染，避免大块深色实底显得过重 */
+.config-page .btn-primary {
+  background: color-mix(in srgb, var(--app-primary) 70%, var(--app-bg-card)) !important;
+  color: var(--app-on-primary) !important;
+}
+
+.config-page .btn-primary:hover,
+.config-page .btn-primary:focus {
+  background: color-mix(in srgb, var(--app-primary) 86%, var(--app-bg-card)) !important;
+  color: var(--app-on-primary) !important;
+}
+
+.config-page .btn-outline-primary {
+  background: color-mix(in srgb, var(--app-primary) 8%, var(--app-bg-card)) !important;
+  border-color: rgba(var(--app-primary-rgb), 0.24) !important;
+  color: var(--app-primary-ink) !important;
+}
+
+.config-page .btn-outline-primary:hover,
+.config-page .btn-outline-primary:focus {
+  background: color-mix(in srgb, var(--app-primary) 14%, var(--app-bg-card)) !important;
+  border-color: rgba(var(--app-primary-rgb), 0.36) !important;
+  color: var(--app-primary-ink) !important;
+}
+
+.config-page .btn-outline-secondary {
+  background: var(--app-bg-card) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-dim) !important;
+}
+
+.config-page .btn-outline-secondary:hover,
+.config-page .btn-outline-secondary:focus {
+  background: var(--app-state-hover) !important;
+  border-color: var(--app-border-strong) !important;
+  color: var(--app-text) !important;
+}
+
 /* 配置页统一触摸尺寸（手机） */
 @media (max-width: 991.98px) {
   .config-page .btn:not(.btn-link):not(.btn-sm),
   .config-page .form-control:not(.form-control-sm),
-  .config-page .form-select:not(.form-select-sm) {
+  .config-page .form-select:not(.form-select-sm),
+  .config-page .app-select,
+  .config-page .input-group > .input-group-text,
+  .config-page .config-form .form-check.form-switch {
     min-height: 44px;
   }
 }
@@ -865,18 +567,6 @@ body.config-mobile-toc-open {
   from {
     opacity: 0;
     transform: translateY(14px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes configTocSheetIn {
-  from {
-    opacity: 0;
-    transform: translateY(28px);
   }
 
   to {
@@ -915,10 +605,12 @@ body.config-mobile-toc-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .config-save-dock,
-  .config-mobile-toc__panel,
+  .config-reveal,
+  .config-page--basic .config-reveal--advanced-section,
+  .config-page--basic .config-reveal--advanced-item,
+  .config-autosave-status,
+  .config-autosave-status__spinner,
   .config-locate-flash,
-  .config-save-dock[data-dock-state="saving"] .config-save-dock__title::before,
   .config-collapse-toggle .bi {
     animation: none !important;
     transition: none !important;

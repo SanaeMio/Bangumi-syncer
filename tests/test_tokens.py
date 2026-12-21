@@ -462,7 +462,6 @@ class TestStaticScriptLoading:
             "common.js",
             "oauth.js",
             "accounts.js",
-            "proxy.js",
             "webhook.js",
             "llm.js",
             "summary.js",

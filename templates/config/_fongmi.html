@@ -1,4 +1,9 @@
-                <div id="config-section-fongmi" class="card mb-4 config-card">
+<div class="config-reveal config-reveal--advanced-section">
+    <div class="config-reveal__inner">
+        <div class="row">
+            <div class="col-12">
+                <div id="config-section-fongmi"
+                     class="card mb-4 config-card config-section--advanced">
                     <div class="card-header py-3">
                         <div class="d-flex align-items-center">
                             <i class="bi bi-tv me-2 card-header-icon" aria-hidden="true"></i>
@@ -12,7 +17,8 @@
                                     <i class="bi bi-tv me-1 text-secondary" aria-hidden="true"></i>启用 fongmi 同步
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="默认关闭。开启后会定时轮询局域网内 fongmi 设备的 /media 端点，检测「看完」的剧集并提交到 Bangumi。仅支持 fongmi 及其 fork（TV-K、OK影视、WebHomeTV 等），原版 TVBoxOSC 不支持。" aria-hidden="true"></i>
+                                       title="默认关闭。开启后会定时轮询局域网内 fongmi 设备的 /media 端点，检测「看完」的剧集并提交到 Bangumi。仅支持 fongmi 及其 fork（TV-K、OK影视、WebHomeTV 等），原版 TVBoxOSC 不支持。"
+                                       aria-hidden="true"></i>
                                 </div>
                                 <div class="form-check form-switch d-flex align-items-center mb-0">
                                     <input class="form-check-input me-2"
@@ -27,7 +33,8 @@
                                     <i class="bi bi-wifi me-1 text-info" aria-hidden="true"></i>自动扫描网段
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="开启后会扫描下方网段的 9978 端口自动发现 fongmi 设备。单台设备时建议关闭，直接填设备 IP。" aria-hidden="true"></i>
+                                       title="开启后会扫描下方网段的 9978 端口自动发现 fongmi 设备。单台设备时建议关闭，直接填设备 IP。"
+                                       aria-hidden="true"></i>
                                 </div>
                                 <div class="form-check form-switch d-flex align-items-center mb-0">
                                     <input class="form-check-input me-2"
@@ -43,33 +50,38 @@
                                     <i class="bi bi-list-stars me-1 text-primary" aria-hidden="true"></i>设备列表
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="手动指定 fongmi 设备 IP，多个用英文逗号分隔，可带端口。例如：192.168.1.100 或 192.168.1.100:9979。留空则依赖自动扫描。" aria-hidden="true"></i>
+                                       title="手动指定 fongmi 设备 IP，多个用英文逗号分隔，可带端口。例如：192.168.1.100 或 192.168.1.100:9979。留空则依赖自动扫描。"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="fongmi-devices"
                                        name="fongmi.devices"
-                                       placeholder="如：192.168.1.100, 192.168.1.101:9979" autocomplete="off">
+                                       placeholder="如：192.168.1.100, 192.168.1.101:9979"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="fongmi-subnet" class="form-label fw-semibold">
                                     <i class="bi bi-diagram-3 me-1 text-success" aria-hidden="true"></i>网段
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="自动扫描的网段，如 192.168.1（不含最后一段）" aria-hidden="true"></i>
+                                       title="自动扫描的网段，如 192.168.1（不含最后一段）"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="fongmi-subnet"
                                        name="fongmi.subnet"
-                                       placeholder="如：192.168.1" autocomplete="off">
+                                       placeholder="如：192.168.1"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="fongmi-min-percent" class="form-label fw-semibold">
                                     <i class="bi bi-percent me-1 text-warning" aria-hidden="true"></i>完成阈值（%）
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="播放进度达到此百分比视为「看完」，默认 80" aria-hidden="true"></i>
+                                       title="播放进度达到此百分比视为「看完」，默认 80"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="number"
                                        class="form-control"
@@ -78,21 +90,24 @@
                                        name="fongmi.min_percent"
                                        min="1"
                                        max="100"
-                                       value="80" autocomplete="off">
+                                       value="80"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="fongmi-sync-interval" class="form-label fw-semibold">
                                     <i class="bi bi-clock me-1 text-primary" aria-hidden="true"></i>同步频率（Cron）
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="轮询 fongmi 设备的 cron 表达式，默认每 3 分钟" aria-hidden="true"></i>
+                                       title="轮询 fongmi 设备的 cron 表达式，默认每 3 分钟"
+                                       aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
                                        class="form-control"
                                        id="fongmi-sync-interval"
                                        name="fongmi.sync_interval"
                                        value="*/3 * * * *"
-                                       data-cron-preview autocomplete="off">
+                                       data-cron-preview
+                                       autocomplete="off">
                             </div>
                             <div class="col-12">
                                 <div class="alert alert-info mb-0">
@@ -108,6 +123,5 @@
                 </div>
             </div>
         </div>
-        <!-- Bangumi Archive 离线查询层 -->
-        <div class="row">
-            <div class="col-12">
+    </div>
+</div>
