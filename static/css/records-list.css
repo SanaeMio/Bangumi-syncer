@@ -159,7 +159,8 @@
     cursor: pointer;
     transition: background-color var(--app-duration-fast) var(--app-ease-out),
         border-color var(--app-duration-fast) var(--app-ease-out),
-        color var(--app-duration-fast) var(--app-ease-out);
+        color var(--app-duration-fast) var(--app-ease-out),
+        transform 0.16s var(--app-ease-smooth);
 }
 
 .records-chip:hover {
@@ -169,10 +170,25 @@
 }
 
 .records-chip.is-active {
-    border-color: color-mix(in srgb, var(--app-primary) 45%, transparent);
+    border-color: color-mix(in srgb, var(--app-primary) 50%, transparent);
     background: var(--app-primary-soft);
     color: var(--app-primary-ink);
     font-weight: 600;
+    animation: records-chip-select 0.22s var(--app-ease-smooth);
+}
+
+@keyframes records-chip-select {
+    0% {
+        transform: scale(0.94);
+    }
+
+    60% {
+        transform: scale(1.04);
+    }
+
+    100% {
+        transform: scale(1);
+    }
 }
 
 .records-more-toggle {
@@ -188,6 +204,14 @@
 .records-more-toggle .records-more-count {
     font-size: 0.7rem;
     padding: 0.2em 0.5em;
+}
+
+.records-more-toggle .bi {
+    transition: transform 0.2s var(--app-ease-smooth);
+}
+
+.records-more-toggle[aria-expanded="true"] .bi {
+    transform: rotate(90deg);
 }
 
 .records-more {
@@ -255,10 +279,31 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-result-count {
+    display: inline-block;
     color: var(--app-text-muted);
     font-size: var(--app-fs-sm);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+.records-result-count--update {
+    animation: records-count-pop 0.3s var(--app-ease-smooth);
+}
+
+@keyframes records-count-pop {
+    0% {
+        transform: scale(0.88);
+        opacity: 0.6;
+    }
+
+    60% {
+        transform: scale(1.06);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(1);
+    }
 }
 
 .records-search-note {
@@ -293,6 +338,14 @@ body.records-filters-open .records-filter-backdrop {
     cursor: pointer;
     transition: background-color var(--app-duration-fast) var(--app-ease-out),
         border-color var(--app-duration-fast) var(--app-ease-out);
+    animation: records-active-chip-in 0.24s var(--app-ease-smooth) backwards;
+}
+
+@keyframes records-active-chip-in {
+    from {
+        opacity: 0;
+        transform: scale(0.82) translateY(2px);
+    }
 }
 
 .records-active-chip i {
@@ -374,11 +427,12 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-col-source {
-    width: 132px;
+    width: 128px;
 }
 
 .records-col-result {
-    width: 196px;
+    width: 192px;
+    min-width: 0;
 }
 
 .records-col-actions {
@@ -392,9 +446,17 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-table--v2 tbody td {
-    padding: 0.65rem 0.5rem;
+    padding: 0.7rem 0.5rem;
     border-bottom: 1px solid var(--app-border);
     vertical-align: middle;
+}
+
+.records-table--v2 tbody tr {
+    transition: background-color 0.16s var(--app-ease-smooth);
+}
+
+.records-table--v2 tbody tr:hover td {
+    background: var(--app-bg-hover);
 }
 
 .records-table--v2 tbody tr:last-child td {
@@ -444,6 +506,7 @@ body.records-filters-open .records-filter-backdrop {
     margin-top: 0.1rem;
     color: var(--app-text-muted);
     font-size: var(--app-fs-xs);
+    letter-spacing: 0.01em;
     line-height: 1.4;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -462,7 +525,7 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-ep {
-    color: var(--app-text);
+    color: var(--app-text-dim);
     font-family: var(--app-font-mono);
     font-size: 0.72rem;
 }
@@ -482,7 +545,9 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-method {
+    color: var(--app-text-muted);
     font-size: 0.68rem;
+    letter-spacing: 0.01em;
     line-height: 1;
 }
 
