@@ -123,7 +123,8 @@ View Transition 只用于主题明暗 / 主题色切换的圆形扩散，不用�
 `theme-base.css` 为 7 个主题（sakura / amber / sakuragi / sanae / hatsune / tianyi / violet）各写了一组亮色与暗色，共 14 组。每组补充了：
 
 - `--app-primary-ink`：主题色深色版，用作文字 / 图标色。要求对 `--app-bg-card` 和 `--app-bg` 都 ≥ 4.5:1；
-- `--app-on-primary`：主色背景上的前景，用于 `.btn-primary` 等。要求同时对 `--app-primary` 和 `--app-primary-hover` ≥ 4.5:1（hover 背景与渐变都要覆盖）；
+- `--app-on-primary`：浅主题色实底上的前景（头像、徽标、详情主操作等）。要求同时对 `--app-primary` 和 `--app-primary-hover` ≥ 4.5:1（hover 背景与渐变都要覆盖）；
+- `--app-primary-solid` / `--app-primary-solid-hover` / `--app-on-solid`：主按钮 `.btn-primary` 的实色深面（主题色混 40% 黑）与白字；`--app-on-solid` 对常态、悬停与按下背景均 ≥ 4.5:1；
 - `--app-state-hover` / `-focus` / `-pressed` / `-selected`：基于 `--app-primary-rgb` 的状态层；
 - `--app-focus-ring` 与 `--app-border-focus`：键盘焦点环。
 

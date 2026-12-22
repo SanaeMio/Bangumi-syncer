@@ -69,61 +69,71 @@
             </div>
         </div>
         <!-- 恢复配置模态框 -->
-        <div class="modal fade"
+        <div class="modal fade restore-config-modal"
              id="restoreConfigModal"
              tabindex="-1"
              aria-labelledby="restoreConfigModalLabel"
              aria-modal="true"
              aria-hidden="true">
-            <div class="modal-dialog modal-lg">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h4 class="modal-title" id="restoreConfigModalLabel">
-                            <i class="bi bi-upload me-2" aria-hidden="true"></i>恢复配置
-                        </h4>
+                        <div class="restore-config-modal__heading">
+                            <span class="restore-config-modal__icon" aria-hidden="true">
+                                <i class="bi bi-upload" aria-hidden="true"></i>
+                            </span>
+                            <div class="restore-config-modal__heading-text">
+                                <h4 class="modal-title" id="restoreConfigModalLabel">恢复配置</h4>
+                                <p class="restore-config-modal__subtitle">选择服务器备份，预览后确认覆盖当前配置</p>
+                            </div>
+                        </div>
                         <button type="button"
                                 class="btn-close"
                                 data-bs-dismiss="modal"
                                 aria-label="关闭"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h3 class="fw-semibold mb-0">
-                                        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>选择备份文件
-                                    </h3>
-                                    <button type="button"
-                                            class="btn btn-outline-danger btn-sm"
-                                            onclick="showCleanupModal()">
-                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>清理备份
-                                    </button>
-                                </div>
-                                <div class="list-group" id="backup-files-list">
-                                    <div class="text-center p-3">
-                                        <div class="spinner-border spinner-border-sm" role="status">
-                                            <span class="visually-hidden">加载中...</span>
+                        <div class="row g-3 restore-config-modal__grid">
+                            <div class="col-12 col-md-5">
+                                <div class="restore-config-modal__panel">
+                                    <div class="restore-config-modal__panel-head">
+                                        <h3 class="restore-config-modal__section-title">
+                                            <i class="bi bi-clock-history" aria-hidden="true"></i>选择备份文件
+                                        </h3>
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm restore-config-modal__cleanup"
+                                                onclick="showCleanupModal()">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>清理备份
+                                        </button>
+                                    </div>
+                                    <div class="list-group restore-config-modal__list" id="backup-files-list">
+                                        <div class="text-center p-3">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">加载中...</span>
+                                            </div>
+                                            <p class="mt-2 mb-0 text-muted">正在加载备份文件...</p>
                                         </div>
-                                        <p class="mt-2 mb-0 text-muted">正在加载备份文件...</p>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <h3 class="fw-semibold mb-3">
-                                    <i class="bi bi-eye me-1" aria-hidden="true"></i>配置预览
-                                </h3>
-                                <div id="config-preview"
-                                     class="border rounded p-3"
-                                     style="height: 300px;
-                                            overflow-y: auto;
-                                            background-color: var(--app-bg-card-header)">
-                                    <p class="text-muted mb-0">选择左侧的备份文件以预览配置内容</p>
+                            <div class="col-12 col-md-7">
+                                <div class="restore-config-modal__panel">
+                                    <div class="restore-config-modal__panel-head">
+                                        <h3 class="restore-config-modal__section-title">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>配置预览
+                                        </h3>
+                                    </div>
+                                    <div id="config-preview" class="restore-config-modal__preview">
+                                        <p class="text-muted mb-0">选择左侧的备份文件以预览配置内容</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="alert alert-warning mt-3">
-                            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
-                            <strong>注意：</strong>恢复配置将覆盖当前所有配置，请确保已备份当前配置。
+                        <div class="alert alert-warning restore-config-modal__notice">
+                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                            <div>
+                                <strong>注意：</strong>恢复配置将覆盖当前所有配置，请确保已备份当前配置。
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">

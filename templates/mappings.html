@@ -44,12 +44,43 @@
     {% set mappings_count %}
         <span id="mappings-count" class="badge bg-secondary ms-2">0</span>
     {% endset %}
-    <div class="card mb-4">
-        {{ card_header("diagram-3", "自定义映射列表", actions=mappings_count) }}
+    <!-- 批量操作收进列表卡片头部，不再单独占一张卡 -->
+    {% set mapping_batch_actions %}
+        <div class="mapping-batch-toolbar">
+            <span class="mapping-batch-toolbar__label">
+                <i class="bi bi-tools" aria-hidden="true"></i>批量操作
+            </span>
+            <div class="btn-group app-action-capsule app-action-capsule--fill"
+                 role="group"
+                 aria-label="批量操作，作用于全部映射与正则规则">
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        title="批量导入映射（作用于全部映射与正则规则）"
+                        onclick="showImportModal()">
+                    <i class="bi bi-upload me-1" aria-hidden="true"></i>批量导入
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="导出全部映射与正则规则"
+                        onclick="exportMappings()">
+                    <i class="bi bi-download me-1" aria-hidden="true"></i>导出映射
+                </button>
+                <button type="button"
+                        class="btn btn-outline-danger"
+                        id="clear-all-mappings-btn"
+                        title="清空全部映射与正则规则"
+                        onclick="clearAllMappings()">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>清空所有
+                </button>
+            </div>
+        </div>
+    {% endset %}
+    <div class="card mb-4 mapping-list-card">
+        {{ card_header("diagram-3", "自定义映射列表", extra_class="mapping-list-card__header", actions=mappings_count, head_extra=mapping_batch_actions, head_wrapper_class="mapping-list-card__head") }}
         <div class="card-body">
             <p class="mapping-list-hint">
-                <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>
-                每行按「来源名称 → Bangumi 条目」阅读；季集修正、映射类型与规则说明在第二行。编辑、删除收在行尾。
+                <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                <span>每行按「来源名称 → Bangumi 条目」阅读；季度范围、映射类型与规则说明位于第二行，编辑与删除收在行尾。</span>
             </p>
             <!-- 页面级状态：加载失败等给出下一步，不只靠 Toast -->
             <div id="mappings-status"
@@ -187,41 +218,8 @@
             </div>
         </div>
     </div>
-    <!-- 额外操作按钮 -->
-    <div class="card">
-        <div class="card-header py-3">
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <i class="bi bi-tools text-warning" aria-hidden="true"></i>
-                <h5 class="m-0 fw-semibold">批量操作</h5>
-                <small class="text-muted">作用于全部映射与正则规则</small>
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="d-flex justify-content-center">
-                <div class="btn-group app-action-capsule app-action-capsule--fill"
-                     role="group">
-                    <button type="button"
-                            class="btn btn-outline-primary"
-                            onclick="showImportModal()">
-                        <i class="bi bi-upload me-1" aria-hidden="true"></i>批量导入
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-success"
-                            onclick="exportMappings()">
-                        <i class="bi bi-download me-1" aria-hidden="true"></i>导出映射
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-warning"
-                            id="clear-all-mappings-btn"
-                            onclick="clearAllMappings()">
-                        <i class="bi bi-trash me-1" aria-hidden="true"></i>清空所有
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
     <!-- 正则匹配测试 -->
-    <div class="card mt-4">
+    <div class="card">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
                 <i class="bi bi-lightning me-2 text-warning" aria-hidden="true"></i>

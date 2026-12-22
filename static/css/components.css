@@ -718,19 +718,19 @@ textarea.form-control:focus {
     font-size: var(--app-fs-sm);
 }
 
-/* btn-primary 实色样式统一由 theme-base.css 管理（--app-primary 底 + --app-on-primary 字）。
+/* btn-primary 实色样式统一由 theme-base.css 管理（--app-primary-solid 深面 + --app-on-solid 白字）。
    此处仅补全 components 层的视觉回调，避免 .btn { box-shadow: none } 完全覆盖实色高光。 */
 .btn-primary {
-    background-color: var(--app-primary) !important;
-    border-color: var(--app-primary-hover) !important;
-    color: var(--app-on-primary) !important;
+    background-color: var(--app-primary-solid) !important;
+    border-color: var(--app-primary-solid-hover) !important;
+    color: var(--app-on-solid) !important;
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
-    background-color: var(--app-primary-hover) !important;
-    border-color: var(--app-primary-hover) !important;
-    color: var(--app-on-primary) !important;
+    background-color: var(--app-primary-solid-hover) !important;
+    border-color: var(--app-primary-solid-hover) !important;
+    color: var(--app-on-solid) !important;
 }
 
 .btn-secondary,

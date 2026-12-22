@@ -7,13 +7,22 @@
 {% block title %}同步记录 - Bangumi Syncer{% endblock %}
 {% block page_title %}同步记录{% endblock %}
 {% block page_actions %}
-    <div class="btn-group" role="group">
-        <button type="button" class="btn btn-primary" onclick="refreshRecords()">
-            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
+    <div class="btn-group app-action-capsule app-action-capsule--inline records-refresh-group"
+         role="group">
+        <button type="button"
+                class="btn btn-primary records-refresh-btn"
+                onclick="refreshRecords()">
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i><span>刷新</span>
         </button>
     </div>
 {% endblock %}
 {% block content %}
+    {% set records_filter_close %}
+        <button type="button"
+                class="btn-close records-filter-close d-lg-none"
+                onclick="cancelRecordFilterSheet()"
+                aria-label="关闭筛选面板"></button>
+    {% endset %}
     <!-- 搜索 + 常用状态 + 更多筛选：桌面直接展开，手机收进底部面板统一应用 -->
     <div class="card mb-4 filter-card records-filter-card"
          id="records-filter-card"
@@ -22,10 +31,7 @@
         {{ card_header('funnel',
                 '筛选与搜索',
                 head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
-                head_extra='<button type="button"
-                class="btn-close records-filter-close d-lg-none"
-                onclick="cancelRecordFilterSheet()"
-                aria-label="关闭筛选面板"></button>') }}
+                head_extra=records_filter_close) }}
         <div class="card-body">
             <div class="records-filter-bar">
                 <div class="records-search">
@@ -70,17 +76,26 @@
                             data-status="retried"
                             aria-pressed="false">已重试</button>
                 </div>
-                <button type="button"
-                        class="btn btn-outline-secondary records-more-toggle"
-                        data-bs-toggle="collapse"
-                        data-bs-target="#recordsMoreFilters"
-                        aria-expanded="false"
-                        aria-controls="recordsMoreFilters">
-                    <i class="bi bi-sliders" aria-hidden="true"></i>
-                    <span>更多筛选</span>
-                    <span class="records-more-count badge rounded-pill bg-primary is-hidden"
-                          id="records-more-count">0</span>
-                </button>
+                <div class="records-filter-actions">
+                    <button type="button"
+                            class="btn btn-outline-secondary records-filter-reset"
+                            id="records-filter-reset"
+                            onclick="clearRecordFilters()">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                        <span>重置</span>
+                    </button>
+                    <button type="button"
+                            class="btn btn-outline-secondary records-more-toggle"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#recordsMoreFilters"
+                            aria-expanded="false"
+                            aria-controls="recordsMoreFilters">
+                        <i class="bi bi-sliders" aria-hidden="true"></i>
+                        <span>更多筛选</span>
+                        <span class="records-more-count badge rounded-pill bg-primary is-hidden"
+                              id="records-more-count">0</span>
+                    </button>
+                </div>
             </div>
             <div class="collapse records-more" id="recordsMoreFilters">
                 <div class="row g-3 records-more__grid">
@@ -124,12 +139,6 @@
             </div>
             <div class="records-filter-footer">
                 <button type="button"
-                        class="btn btn-outline-secondary"
-                        id="records-filter-reset"
-                        onclick="clearRecordFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置筛选
-                </button>
-                <button type="button"
                         class="btn btn-primary"
                         id="records-filter-apply"
                         onclick="applyFilters()">
@@ -138,10 +147,7 @@
             </div>
         </div>
     </div>
-    <div class="records-filter-backdrop"
-         id="records-filter-backdrop"
-         aria-hidden="true"></div>
-    <!-- 记录表格 -->
+    <!-- 记录表格：紧邻筛选卡（背景遮罩移到末尾，保持两张卡在 DOM 上相邻以合并同一内容面） -->
     <div class="card mb-4 records-list-card" id="records-list-card">
         {{ card_header('journal-text', '同步记录') }}
         <div class="card-body">
@@ -184,7 +190,7 @@
                             <th class="records-col-source" scope="col">来源</th>
                             <th class="records-col-result" scope="col">结果</th>
                             <th class="records-col-actions" scope="col">操作</th>
-                            <th class="records-col-time" scope="col">时间 / 耗时</th>
+                            <th class="records-col-time" scope="col">时间</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -198,6 +204,9 @@
             {{ loading_state() }}
         </div>
     </div>
+    <div class="records-filter-backdrop"
+         id="records-filter-backdrop"
+         aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>

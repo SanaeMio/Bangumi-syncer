@@ -128,6 +128,12 @@
     --app-primary-hover: #e89098;
     --app-gradient-primary: linear-gradient(135deg, var(--app-primary), var(--app-primary-hover));
     --theme-dot-color: #f3a2a8;
+    /* 实色主按钮（.btn-primary）专用深面与白字：浅色主题主色偏亮，白字直接压在主色上
+       对比不足；在主题色里混入 40% 黑压出有分量感的主题深面，白字在 14 组主题/明暗下
+       常态、hover、active 均 ≥4.5:1（由 tools/wcag_contrast.py 校验）。 */
+    --app-primary-solid: color-mix(in srgb, var(--app-primary) 60%, #000);
+    --app-primary-solid-hover: color-mix(in srgb, var(--app-primary-hover) 60%, #000);
+    --app-on-solid: #ffffff;
 
     /* 主题色语义：主色文字色（保留主色色相，取「对白底/画布恰好过 AA」的最亮值，点缀用不压重）、
        纯图形用的中调图标色（比 ink 亮、对白底/画布 ≥3:1）、
@@ -246,16 +252,17 @@
     --bs-dropdown-link-active-bg: var(--app-primary);
 }
 
-/* btn-primary 跟随主题色：实色填充（主色底 + --app-on-primary 深字），
-   告别幽灵浅染，分量感十足；对比度由 tools/wcag_contrast.py 校验全部 7 主题 ≥4.5:1 */
+/* btn-primary 跟随主题色：实色深面（主题色压暗）+ 白字，
+   告别幽灵浅染，分量感十足；白字对 14 组主题/明暗常态与悬停均 ≥4.5:1，
+   由 tools/wcag_contrast.py 校验。 */
 .btn-primary {
-    /* 文字用 --app-on-primary：对各主题 --app-primary 与 -hover 均 ≥4.5:1（浅色），
-       暗色同理。浅色主色普遍偏亮（sakura/amber/sanae 等），白字达不到 AA，
-       故统一改深字方案，保持 7 主题视觉策略一致。 */
-    --bs-btn-color: var(--app-on-primary);
-    --bs-btn-hover-color: var(--app-on-primary);
-    --bs-btn-active-color: var(--app-on-primary);
-    --bs-btn-disabled-color: var(--app-on-primary);
+    /* 文字/图标统一白色（--app-on-solid），底用 --app-primary-solid（60% 主题色 + 40% 黑）：
+       浅色主题主色普遍偏亮（sakura/amber/sanae 等），直接白字达不到 AA；
+       压暗后既保留主题色相，又让明暗主题保持同一套白字观感。 */
+    --bs-btn-color: var(--app-on-solid);
+    --bs-btn-hover-color: var(--app-on-solid);
+    --bs-btn-active-color: var(--app-on-solid);
+    --bs-btn-disabled-color: var(--app-on-solid);
     --bs-btn-disabled-opacity: 1;
     --bs-btn-bg: transparent;
     --bs-btn-border-color: transparent;
@@ -267,9 +274,9 @@
     --bs-btn-disabled-bg: transparent;
     --bs-btn-disabled-border-color: transparent;
     color: var(--bs-btn-color) !important;
-    background-color: var(--app-primary) !important;
+    background-color: var(--app-primary-solid) !important;
     background-image: none !important;
-    border: 1px solid var(--app-primary-hover) !important;
+    border: 1px solid var(--app-primary-solid-hover) !important;
     box-shadow: 0 1px 3px rgba(var(--app-primary-rgb), 0.30);
     filter: none;
     transition: background-color var(--app-duration) var(--app-ease-smooth),
@@ -281,16 +288,16 @@
 
 .btn-primary:hover:not(:disabled):not(.disabled) {
     color: var(--bs-btn-hover-color) !important;
-    background-color: var(--app-primary-hover) !important;
-    border-color: var(--app-primary-hover) !important;
+    background-color: var(--app-primary-solid-hover) !important;
+    border-color: var(--app-primary-solid-hover) !important;
     box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.38);
     filter: none;
 }
 
 .btn-primary:active:not(:disabled):not(.disabled) {
     color: var(--bs-btn-active-color) !important;
-    background-color: color-mix(in srgb, var(--app-primary-hover) 90%, #000) !important;
-    border-color: var(--app-primary-hover) !important;
+    background-color: color-mix(in srgb, var(--app-primary-solid-hover) 90%, #000) !important;
+    border-color: var(--app-primary-solid-hover) !important;
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18) !important;
     filter: none;
     transform: scale(0.985);
@@ -298,16 +305,16 @@
 
 .btn-primary:focus-visible {
     color: var(--bs-btn-hover-color) !important;
-    background-color: var(--app-primary-hover) !important;
-    border-color: var(--app-primary-hover) !important;
+    background-color: var(--app-primary-solid-hover) !important;
+    border-color: var(--app-primary-solid-hover) !important;
     box-shadow: var(--app-ring) !important;
 }
 
 .btn-primary:disabled,
 .btn-primary.disabled {
-    background-color: var(--app-primary) !important;
-    border-color: var(--app-primary) !important;
-    color: var(--app-on-primary) !important;
+    background-color: var(--app-primary-solid) !important;
+    border-color: var(--app-primary-solid) !important;
+    color: var(--app-on-solid) !important;
     box-shadow: none !important;
     filter: none !important;
     opacity: 0.55 !important;
@@ -633,8 +640,7 @@
 }
 
 [data-theme="dark"] .btn-primary {
-    /* 暗色主色普遍为中亮值（c88692 / d08858 等），--app-on-primary 暗色版为深调，
-       仍满足 ≥4.5:1；box-shadow 加重以在深色背景上维持浮起感 */
+    /* 暗色主色压暗后的实色深面与白字仍满足 ≥4.5:1；box-shadow 加重以在深色背景上维持浮起感 */
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 

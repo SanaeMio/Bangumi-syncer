@@ -1,7 +1,9 @@
-"""主题色对比度校验：7 主题 × 明暗 共 14 组，校验 on-primary / primary-ink / 图标色达标。
+"""主题色对比度校验：7 主题 × 明暗 共 14 组，校验 on-primary / 主按钮白字 / primary-ink / 图标色达标。
 
 判定标准：
-- on-primary 对 --app-primary 与 --app-primary-hover ≥ 4.5:1（实色主按钮文字，AA 正文）；
+- on-primary 对 --app-primary 与 --app-primary-hover ≥ 4.5:1（浅主题色实底上的前景，AA 正文）；
+- --app-on-solid（白字）对 --app-primary-solid / --app-primary-solid-hover ≥ 4.5:1
+  （主按钮 .btn-primary 的实色深面，由 --app-primary/-hover 各混 40% 黑得到，AA 正文）；
 - --app-primary-ink 对 --app-bg-card 与 --app-bg（画布）≥ 4.5:1（作正文/链接/标签文字）；
 - --app-primary-icon 对 --app-bg-card 与 --app-bg ≥ 3.0:1（纯图形/图标，WCAG 1.4.11）；
 - 亮色与暗色的三级文字（text / dim / muted）对所在画布与卡片底 ≥ 4.5:1。
@@ -20,6 +22,12 @@ _THEME_CSS = _REPO / "static/css/theme-base.css"
 # 判定标准：AA 正文/图标文字 4.5:1；纯图形（图标）3:1
 AA = 4.5
 GRAPHIC = 3.0
+
+# 与 static/css/theme-base.css 的 --app-primary-solid / -hover 保持一致：
+# color-mix(in srgb, var(--app-primary) 60%, #000) 等，白字 --app-on-solid: #ffffff。
+SOLID_MIX = 0.60
+SOLID_BASE = "#000000"
+ON_SOLID = "#ffffff"
 
 
 def _channel(c: float) -> float:
@@ -191,6 +199,11 @@ def _active_pill(group: dict[str, str]) -> str:
     return _resolve(group.get("--app-nav-active-bg", ""), group)
 
 
+def _primary_solid(color: str) -> str:
+    """主按钮实色深面：color-mix(in srgb, 主题色 60%, #000)。"""
+    return mix_srgb(color, SOLID_BASE, SOLID_MIX)
+
+
 def check() -> list[tuple[str, str, str, float]]:
     """返回不达标的 (theme, mode, role, ratio)；空列表 = 全部达标。"""
     failures: list[tuple[str, str, str, float]] = []
@@ -210,9 +223,15 @@ def check() -> list[tuple[str, str, str, float]]:
         if not (primary and on_primary and ink and icon and text and muted and dim):
             failures.append((g["theme"], g["mode"], "missing-token", 0.0))
             continue
+        solid = _primary_solid(primary)
+        solid_hover = _primary_solid(hover)
+        solid_active = mix_srgb(solid_hover, SOLID_BASE, 0.90)
         for role, fg, bg, threshold in (
             ("on-primary vs primary", on_primary, primary, AA),
             ("on-primary vs hover", on_primary, hover, AA),
+            ("on-solid vs primary-solid", ON_SOLID, solid, AA),
+            ("on-solid vs primary-solid-hover", ON_SOLID, solid_hover, AA),
+            ("on-solid vs primary-solid-active", ON_SOLID, solid_active, AA),
             ("ink vs bg-card", ink, card, AA),
             ("ink vs bg", ink, canvas, AA),
             ("icon vs bg-card", icon, card, GRAPHIC),
@@ -248,9 +267,12 @@ if __name__ == "__main__":
         card = _hex(g.get("--app-bg-card", "")) or "#ffffff"
         canvas = _canvas(g)
         sidebar = _sidebar(g)
+        solid = _primary_solid(primary)
+        solid_hover = _primary_solid(hover)
         print(
             f"{g['theme']}/{g['mode']}: on-primary vs primary {contrast(on_primary, primary):.3f} / "
-            f"vs hover {contrast(on_primary, hover):.3f}; ink vs card "
+            f"vs hover {contrast(on_primary, hover):.3f}; on-solid vs solid "
+            f"{contrast(ON_SOLID, solid):.3f} / vs hover {contrast(ON_SOLID, solid_hover):.3f}; ink vs card "
             f"{contrast(ink, card):.3f} / vs bg {contrast(ink, canvas):.3f}; icon vs card "
             f"{contrast(icon, card):.3f} / vs bg {contrast(icon, canvas):.3f}; "
             f"text/dim/muted vs card {contrast(text, card):.2f}/{contrast(dim, card):.2f}/"

@@ -2,7 +2,7 @@
 
 这些断言锁的是「改坏就该红」的契约点：
 - tokens.css / theme-base.css 里的 token 名不能再被删掉（有引用方）；
-- 14 组主题色（7 主题 × 明暗）的 on-primary 与 primary-ink 对比度必须 ≥ 4.5:1；
+- 14 组主题色（7 主题 × 明暗）的 on-primary、主按钮白字（on-solid）与 primary-ink 对比度必须 ≥ 4.5:1；
 - _macros/ui.html 的 8 个宏一个都不能少；
 - 模板里不再出现裸 outline、modal 根节点全部带 aria-labelledby 且指向同文件内存在的 id；
 - app-select 保留 listbox / option 语义，页面脚本继续 defer 与按页加载。
@@ -164,11 +164,10 @@ class TestWcagContrast:
             )
 
     def test_primary_button_text_reaches_aa_across_all_themes_and_states(self):
-        """主按钮实色底（--app-primary）+ --app-on-primary 深字，14 组主题 × 常态/悬停 均 ≥ 4.5:1。
+        """浅主题色实底（--app-primary）+ --app-on-primary 深字，14 组主题 × 常态/悬停 均 ≥ 4.5:1。
 
-        对应 theme-base.css `.btn-primary`：底 = var(--app-primary)，
-        字 = var(--app-on-primary)；与 test_on_primary_reaches_aa 覆盖相同逻辑，
-        此处锁定「实色方案」，避免无意中退回混色写法。
+        该组 token 仍用于浅主题色实底的前景（头像、徽标、详情主操作等）；
+        主按钮 .btn-primary 另走下方白字深面方案。
         """
         sys.path.insert(0, str(_REPO))
         from tools.wcag_contrast import AA, collect_groups, contrast
@@ -192,6 +191,32 @@ class TestWcagContrast:
                 round(contrast(on_primary, hover), 3),
             )
             # 禁用：WCAG 2.1 1.4.3 豁免非活动控件，opacity 表达禁用态，无需强校验
+
+    def test_primary_button_white_text_reaches_aa_across_all_themes_and_states(self):
+        """主按钮实色深面（主题色 60% + 黑 40%）+ 白字，14 组主题 × 常态/悬停/按下均 ≥ 4.5:1。"""
+        sys.path.insert(0, str(_REPO))
+        from tools.wcag_contrast import (
+            AA,
+            ON_SOLID,
+            _primary_solid,
+            collect_groups,
+            contrast,
+            mix_srgb,
+        )
+
+        for g in collect_groups():
+            primary = g["--app-primary"]
+            hover = g.get("--app-primary-hover", primary)
+            solid = _primary_solid(primary)
+            solid_hover = _primary_solid(hover)
+            solid_active = mix_srgb(solid_hover, "#000000", 0.90)
+            for state, bg in (
+                ("normal", solid),
+                ("hover", solid_hover),
+                ("active", solid_active),
+            ):
+                ratio = contrast(ON_SOLID, bg)
+                assert ratio >= AA, (g["theme"], g["mode"], state, round(ratio, 3))
 
     def test_primary_icon_reaches_graphic_threshold(self):
         """14 组 primary-icon（纯图形/图标，不承担正文）对卡片底与画布均 ≥ 3:1。"""

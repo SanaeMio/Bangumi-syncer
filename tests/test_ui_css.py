@@ -1658,37 +1658,61 @@ class TestAppSelectAndFlatControls:
         assert "--app-radius-btn: var(--app-radius-pill)" in root
 
     def test_primary_button_is_solid_filled(self):
-        """主按钮统一为实色底（--app-primary）+ --app-on-primary 深字，补齐各状态与暗色/减少动效。"""
+        """主按钮统一为实色深面（--app-primary-solid）+ 白字，补齐各状态与暗色/减少动效。"""
         theme = _css("theme-base.css")
+        root = _block(theme, ":root")
+        assert (
+            "--app-primary-solid: color-mix(in srgb, var(--app-primary) 60%, #000);"
+            in root
+        )
+        assert (
+            "--app-primary-solid-hover: "
+            "color-mix(in srgb, var(--app-primary-hover) 60%, #000);" in root
+        )
+        assert "--app-on-solid: #ffffff;" in root
         block = _block(theme, ".btn-primary")
-        assert "background-color: var(--app-primary) !important" in block
-        assert "border: 1px solid var(--app-primary-hover) !important" in block
-        assert "--bs-btn-color: var(--app-on-primary);" in block
+        assert "background-color: var(--app-primary-solid) !important" in block
+        assert "border: 1px solid var(--app-primary-solid-hover) !important" in block
+        assert "--bs-btn-color: var(--app-on-solid);" in block
         assert "color: var(--bs-btn-color) !important;" in block
         assert "var(--app-gradient-primary)" not in block
-        assert "--bs-btn-hover-color: var(--app-on-primary);" in block
-        assert "--bs-btn-active-color: var(--app-on-primary);" in block
+        assert "--bs-btn-hover-color: var(--app-on-solid);" in block
+        assert "--bs-btn-active-color: var(--app-on-solid);" in block
+        assert "--bs-btn-disabled-color: var(--app-on-solid);" in block
         assert "--bs-btn-disabled-opacity: 1;" in block
         hover = _block(theme, ".btn-primary:hover:not(:disabled):not(.disabled)")
         assert "color: var(--bs-btn-hover-color) !important;" in hover
-        assert "background-color: var(--app-primary-hover) !important" in hover
+        assert "background-color: var(--app-primary-solid-hover) !important" in hover
         active = _block(theme, ".btn-primary:active:not(:disabled):not(.disabled)")
         assert "color: var(--bs-btn-active-color) !important;" in active
-        assert "90%" in active
+        assert (
+            "background-color: color-mix(in srgb, var(--app-primary-solid-hover) "
+            "90%, #000) !important" in active
+        )
         focus = _block(theme, ".btn-primary:focus-visible")
         assert "box-shadow: var(--app-ring) !important;" in focus
         disabled = _block(theme, ".btn-primary:disabled,\n.btn-primary.disabled")
         # 禁用态用 opacity 表达，不再混色；opacity: 0.55 保留在 CSS 中
+        assert "background-color: var(--app-primary-solid) !important" in disabled
+        assert "color: var(--app-on-solid) !important" in disabled
         assert "opacity: 0.55 !important;" in disabled
         dark = _block(theme, '[data-theme="dark"] .btn-primary')
         assert "box-shadow:" in dark
         dark_focus = _block(theme, '[data-theme="dark"] .btn-primary:focus-visible')
         assert "box-shadow: var(--app-ring) !important;" in dark_focus
-        components = _block(_css("components.css"), ".btn-primary")
-        assert "var(--app-primary) !important" in components
+        components = _css("components.css")
+        primary = _block(components, ".btn-primary")
+        assert "background-color: var(--app-primary-solid) !important" in primary
+        assert "color: var(--app-on-solid) !important" in primary
+        hovering = _block(components, ".btn-primary:hover,\n.btn-primary:focus")
+        assert "background-color: var(--app-primary-solid-hover) !important" in hovering
+        assert "color: var(--app-on-solid) !important" in hovering
+        # 图标随文字走 currentColor，保持白色
+        assert ".btn-primary i.bi," in components
+        assert "color: currentColor;" in components
         assert (
             "color-mix(in srgb, var(--app-primary-ink) 38%, var(--app-text))"
-            not in components
+            not in primary
         )
         reduced = _last_media_block(
             _css("motion.css"), "(prefers-reduced-motion: reduce)"

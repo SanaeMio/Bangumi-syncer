@@ -115,6 +115,9 @@
     --app-primary-ink: #c6464e;
     --app-primary-icon: #eb6670;
     --app-on-primary: #7d1018;
+    --app-primary-solid: color-mix(in srgb, var(--app-primary) 60%, #000);
+    --app-primary-solid-hover: color-mix(in srgb, var(--app-primary-hover) 60%, #000);
+    --app-on-solid: #ffffff;
     --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
     --app-state-focus: rgba(var(--app-primary-rgb), 0.12);
     --app-state-pressed: rgba(var(--app-primary-rgb), 0.16);

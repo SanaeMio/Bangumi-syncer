@@ -715,20 +715,6 @@ function formatRecordListTime(raw) {
     return { short: escapeHtml(short), full: escapeHtml(full), iso: date.toISOString() };
 }
 
-function formatRecordDuration(record) {
-    const raw = record && (record.duration_ms != null
-        ? record.duration_ms
-        : (record.elapsed_ms != null ? record.elapsed_ms : record.total_ms));
-    if (raw === null || raw === undefined || raw === '') return '';
-    const ms = Number(raw);
-    if (!Number.isFinite(ms) || ms < 0) return '';
-    if (ms < 1000) return `${Math.round(ms)} ms`;
-    if (ms < 60000) return `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s`;
-    const minutes = Math.floor(ms / 60000);
-    const seconds = Math.round((ms % 60000) / 1000);
-    return `${minutes} 分 ${seconds} 秒`;
-}
-
 function getRecordTypeLabel(record) {
     const mt = String(record.media_type || 'episode').toLowerCase();
     return mt === 'movie' ? '电影' : '剧集';
@@ -795,15 +781,11 @@ function buildRecordRowHtml(record) {
             ? renderMatchMethodBadge(record.match_method)
             : `<span class="badge rounded-pill bg-secondary">${escapeHtml(record.match_method)}</span>`)
         : '';
-    const scoreText = record.match_score !== null && record.match_score !== undefined
-        ? `${(Number(record.match_score) * 100).toFixed(1)}%`
-        : '';
     const message = record.message ? String(record.message) : '';
     const escapedMessage = escapeHtml(message);
     const source = escapeHtml(record.source || '未知');
     const sourceClass = typeof getSourceTlClass === 'function' ? getSourceTlClass(record.source) : 'default';
     const time = formatRecordListTime(record.timestamp);
-    const duration = formatRecordDuration(record);
     const userName = escapeHtml(record.user_name || '');
 
     return `
@@ -818,10 +800,9 @@ function buildRecordRowHtml(record) {
         </td>
         <td class="records-cell-source">
             <div class="records-source-line">
-                <span class="badge rounded-pill tl-source--${escapeHtml(sourceClass)}">${source}</span>
+                <span class="badge rounded-pill tl-source--${escapeHtml(sourceClass)}" title="${source}">${source}</span>
                 ${methodBadge ? `<span class="records-method">${methodBadge}</span>` : ''}
             </div>
-            ${scoreText ? `<div class="records-score"><i class="bi bi-bullseye me-1" aria-hidden="true"></i>匹配度 ${scoreText}</div>` : ''}
         </td>
         <td class="records-cell-result">
             <div class="records-result-line">
@@ -834,7 +815,6 @@ function buildRecordRowHtml(record) {
         </td>
         <td class="records-cell-time">
             <time class="records-time__datetime" datetime="${escapeHtml(time.iso)}" title="${time.full}">${time.short}</time>
-            ${duration ? `<span class="records-time__duration" title="本次同步耗时"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>${escapeHtml(duration)}</span>` : ''}
         </td>`;
 }
 

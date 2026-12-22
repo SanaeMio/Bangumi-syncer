@@ -271,11 +271,11 @@ function displayMappings() {
         const safeTitle = escapeHtml(title);
         const attrTitle = _escapeAttrJs(title);
         const seasonText = season
-            ? `<span class="badge bg-info" title="仅在该季度匹配时命中">仅第 S${escapeHtml(String(season))} 季命中</span>`
-            : '<span class="badge bg-secondary" title="所有季度共用">所有季度</span>';
+            ? `<span class="mapping-tag mapping-tag--season" title="仅在该季度匹配时命中">仅第 S${escapeHtml(String(season))} 季命中</span>`
+            : '<span class="mapping-tag mapping-tag--season" title="所有季度共用">所有季度</span>';
         const segBadge =
             segments.length > 0
-                ? `<span class="badge bg-warning text-dark" title="该条目配置了集数分段映射，需通过导入/导出或直接编辑配置文件维护">集数分段 ×${segments.length}</span>`
+                ? `<span class="mapping-tag mapping-tag--segment" title="该条目配置了集数分段映射，需通过导入/导出或直接编辑配置文件维护">集数分段 ×${segments.length}</span>`
                 : '';
         const row = document.createElement('tr');
         row.className = 'mapping-row';
@@ -293,7 +293,7 @@ function displayMappings() {
                     </div>
                 </div>
                 <div class="mapping-meta">
-                    <span class="badge bg-primary">精确</span>
+                    <span class="mapping-tag mapping-tag--type">精确</span>
                     ${seasonText}
                     ${segBadge}
                 </div>
@@ -322,8 +322,8 @@ function displayMappings() {
         const safePattern = escapeHtml(pattern);
         const attrPattern = _escapeAttrJs(pattern);
         const seasonText = hasSeason
-            ? `<span class="badge bg-info" title="仅在该季度匹配时生效">仅第 ${escapeHtml(String(ruleSeason))} 季生效</span>`
-            : '<span class="badge bg-secondary" title="对所有季度生效">所有季度</span>';
+            ? `<span class="mapping-tag mapping-tag--season" title="仅在该季度匹配时生效">仅第 ${escapeHtml(String(ruleSeason))} 季生效</span>`
+            : '<span class="mapping-tag mapping-tag--season" title="对所有季度生效">所有季度</span>';
         const descHtml = desc
             ? `<span class="mapping-meta-note"><span class="mapping-meta-label">说明</span>${escapeHtml(desc)}</span>`
             : '';
@@ -346,7 +346,7 @@ function displayMappings() {
                     </div>
                 </div>
                 <div class="mapping-meta">
-                    <span class="badge bg-info">正则规则</span>
+                    <span class="mapping-tag mapping-tag--type">正则规则</span>
                     ${seasonText}
                     ${descHtml}
                 </div>
