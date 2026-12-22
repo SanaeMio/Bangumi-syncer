@@ -74,6 +74,11 @@
     padding-bottom: 0.625rem;
 }
 
+/* 候选数 pill：JS 渲染为通用 .badge.rounded-pill.bg-info（无页面专属类），这里只补数字对齐 */
+#pending-candidates-table tbody td .badge {
+    font-variant-numeric: tabular-nums;
+}
+
 #pending-candidates-table tbody td.records-table-col-title {
     line-height: var(--app-lh-snug);
 }
@@ -85,6 +90,8 @@
 
 .pc-row-title {
     display: block;
+    color: var(--app-text);
+    font-weight: 600;
     overflow-wrap: anywhere;
 }
 
@@ -128,7 +135,7 @@
     padding: var(--app-space-3) var(--bs-modal-padding, 1rem);
     background: var(--app-bg-card);
     border-bottom: 1px solid var(--app-divider);
-    box-shadow: 0 6px 14px -12px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 4px 12px -8px rgba(0, 0, 0, 0.14);
 }
 
 .pc-detail-head-main {
@@ -319,15 +326,20 @@
     border-radius: var(--app-radius-sm);
     background: var(--app-bg-card);
     transition: border-color 0.16s var(--app-ease-out), background-color 0.16s var(--app-ease-out);
+    animation: pc-candidate-in 0.32s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--candidate-i, 0), 6) * 50ms);
 }
 
 .pc-candidate:hover {
     border-color: var(--app-border-strong);
 }
 
+/* 推荐候选（JS 用 .is-recommended）：左侧主题色竖条，内边距减去 3px 保持内容对齐 */
 .pc-candidate.is-recommended {
     background: var(--app-primary-soft);
     border-color: rgba(var(--app-primary-rgb), 0.4);
+    border-left: 3px solid var(--app-primary);
+    padding-left: calc(var(--app-space-4) - 3px);
 }
 
 .pc-candidate-main {
@@ -468,6 +480,36 @@
     font-size: var(--app-fs-sm);
     line-height: var(--app-lh-snug);
     color: var(--app-text-muted);
+}
+
+/* ---- 动效：候选卡入场 + 确认/忽略行滑出（降级见 motion.css） ---- */
+@keyframes pc-candidate-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+#pending-candidates-table tbody tr.pc-row--confirming {
+    animation: pc-row-confirm 0.3s var(--app-ease-smooth) forwards;
+}
+
+@keyframes pc-row-confirm {
+    to {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+}
+
+#pending-candidates-table tbody tr.pc-row--rejecting {
+    animation: pc-row-reject 0.28s var(--app-ease-smooth) forwards;
+}
+
+@keyframes pc-row-reject {
+    to {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
 }
 
 /* ---- 手机：候选上下排列，主操作整行可达 44px ---- */
