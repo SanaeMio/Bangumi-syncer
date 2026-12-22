@@ -162,6 +162,11 @@
     width: 5.5rem;
 }
 
+#agent-runs-table tbody tr.ar-run-row .ar-col-tokens {
+    animation: app-fade-up 0.28s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--app-stagger-i, 0), 8) * 30ms + 60ms);
+}
+
 .ar-run-num {
     font-family: var(--app-font-mono);
     font-size: var(--app-fs-sm);
@@ -193,7 +198,7 @@
     white-space: nowrap;
     padding: 0.0625rem 0.4375rem;
     border-radius: var(--app-radius-pill);
-    background: var(--app-bg-hover);
+    background: var(--app-bg-card-header);
     color: var(--app-text-muted);
     font-family: var(--app-font-mono);
     font-size: var(--app-fs-xs);
@@ -241,6 +246,18 @@
 .ar-result-main .badge {
     font-weight: 600;
     font-size: var(--app-fs-xs);
+}
+
+#agent-runs-table tbody tr.ar-run-row .badge {
+    animation: ar-badge-in 0.3s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--app-stagger-i, 0), 8) * 30ms + 80ms);
+}
+
+@keyframes ar-badge-in {
+    from {
+        opacity: 0;
+        transform: scale(0.78);
+    }
 }
 
 .ar-result-reason {
@@ -651,8 +668,18 @@
     top: 0.9375rem;
     bottom: -0.25rem;
     width: 2px;
-    background: var(--app-divider);
+    background: var(--app-border);
     z-index: 0;
+    transform-origin: top center;
+    animation: ar-line-grow 0.4s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--step-i, 0), 6) * 55ms + 60ms);
+}
+
+@keyframes ar-line-grow {
+    from {
+        transform: scaleY(0);
+        opacity: 0;
+    }
 }
 
 .ar-step:last-child::before {
@@ -707,6 +734,13 @@
     border-radius: var(--app-radius-sm);
     background: var(--app-bg-card);
     overflow: hidden;
+    transition: border-color 0.18s var(--app-ease-smooth),
+        box-shadow 0.18s var(--app-ease-smooth);
+}
+
+.ar-step-panel:hover {
+    border-color: var(--app-border-strong);
+    box-shadow: var(--app-shadow-card);
 }
 
 .ar-step-panel[open] {

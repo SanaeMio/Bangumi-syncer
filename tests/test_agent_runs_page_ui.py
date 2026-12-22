@@ -266,20 +266,30 @@ def test_js_referenced_ids_exist_in_template_or_are_generated_by_js():
 
 
 def _css_rule_selectors(css: str) -> list[str]:
-    """粗略提取规则选择器（忽略 @media 等 at-rule 头与注释）。"""
+    """粗略提取规则选择器（递归进入 @media 等分组 at-rule，跳过 @keyframes 帧块）。"""
     text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     selectors: list[str] = []
-    buf: list[str] = []
-    for ch in text:
-        if ch == "{":
-            header = "".join(buf).strip()
-            if header and not header.startswith("@"):
-                selectors.append(header)
-            buf = []
-        elif ch == "}":
-            buf = []
-        else:
-            buf.append(ch)
+    i = 0
+    n = len(text)
+    while i < n:
+        brace = text.find("{", i)
+        if brace == -1:
+            break
+        header = text[i:brace].strip()
+        depth = 1
+        j = brace + 1
+        while j < n and depth:
+            if text[j] == "{":
+                depth += 1
+            elif text[j] == "}":
+                depth -= 1
+            j += 1
+        if header.startswith("@"):
+            if header.startswith(("@media", "@supports", "@layer")):
+                selectors.extend(_css_rule_selectors(text[brace + 1 : j - 1]))
+        elif header:
+            selectors.append(header)
+        i = j
     return selectors
 
 
