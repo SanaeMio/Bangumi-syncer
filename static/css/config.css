@@ -267,6 +267,7 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
 
 .config-page .config-form .form-label {
   display: block;
+  margin-bottom: 0.375rem;
 }
 
 .config-tooltip-trigger {
@@ -1599,5 +1600,48 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   .channel-config-modal .channel-config-tabs .nav-link:hover:not(.active) i,
   .channel-config-modal .channel-config-tabs .nav-link:active {
     transform: none !important;
+  }
+}
+
+/* ---------- 高级设置展开内容淡入 ---------- */
+.config-page--advanced .config-reveal--advanced-section > .config-reveal__inner,
+.config-page--advanced .config-reveal--advanced-item > .config-reveal__inner {
+  animation: config-section-in 0.32s var(--app-ease-smooth) 0.1s backwards;
+}
+
+/* 首次渲染 / 恢复偏好 / 减少动效期间不播放入场淡入（类挂在 .config-page 自身或祖先上） */
+.config-page--advanced.config-advanced-no-anim .config-reveal--advanced-section > .config-reveal__inner,
+.config-page--advanced.config-advanced-no-anim .config-reveal--advanced-item > .config-reveal__inner,
+.config-advanced-no-anim .config-page--advanced .config-reveal--advanced-section > .config-reveal__inner,
+.config-advanced-no-anim .config-page--advanced .config-reveal--advanced-item > .config-reveal__inner {
+  animation: none;
+}
+
+@keyframes config-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---------- 配置保存成功状态弹跳 ---------- */
+.config-save-status--saved {
+  animation: config-save-pop 0.36s var(--app-ease-smooth);
+}
+
+@keyframes config-save-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+
+  55% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
   }
 }
