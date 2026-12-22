@@ -13,7 +13,54 @@
 .trakt-connection .status-connected,
 .trakt-connection .status-disconnected,
 .trakt-connection .status-pending {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     font-weight: var(--app-fw-semibold);
+    transition: color 0.2s var(--app-ease-smooth);
+}
+
+.trakt-connection .status-connected {
+    color: var(--app-green);
+}
+
+.trakt-connection .status-disconnected {
+    color: var(--app-red);
+}
+
+.trakt-connection .status-pending {
+    color: var(--app-text-muted);
+}
+
+.trakt-connection .status-connected::before,
+.trakt-connection .status-disconnected::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.trakt-connection .status-connected::before {
+    background: var(--app-green);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--app-green) 40%, transparent);
+    animation: trakt-connected-pulse 2.4s var(--app-ease-smooth) infinite;
+}
+
+.trakt-connection .status-disconnected::before {
+    background: var(--app-red);
+}
+
+@keyframes trakt-connected-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--app-green) 40%, transparent);
+    }
+
+    50% {
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--app-green) 0%, transparent);
+    }
 }
 
 .trakt-connection-meta {
@@ -52,7 +99,8 @@
     border: 1px dashed var(--app-border);
     border-radius: var(--app-radius-sm);
     background: var(--app-bg-input);
-    color: var(--app-text-muted);
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
     font-size: var(--app-fs-sm);
     line-height: var(--app-lh-snug);
     word-break: break-all;
