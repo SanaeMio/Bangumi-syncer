@@ -20,7 +20,7 @@
 
 /* 徽章样式 */
 .badge {
-    font-size: 0.75em;
+    font-size: var(--app-fs-xs);
     padding: 0.4em 0.8em;
     border-radius: var(--app-radius-card-sm);
     font-weight: 500;
@@ -790,7 +790,7 @@ pre {
     font-weight: 600;
     font-size: var(--app-fs-sm);
     letter-spacing: 0.02em;
-    color: var(--app-text-muted);
+    color: var(--app-text-dim);
     margin-bottom: 0.375rem;
 }
 

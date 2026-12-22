@@ -149,39 +149,39 @@
 }
 
 .rp-feedback.is-info {
-    border-color: rgba(var(--bs-info-rgb), 0.35);
-    background: rgba(var(--bs-info-rgb), 0.07);
+    border-color: color-mix(in srgb, var(--app-cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--app-cyan) 8%, var(--app-bg-card));
 }
 
 .rp-feedback.is-info .rp-feedback__icon {
-    color: var(--bs-info);
+    color: var(--app-primary-icon);
 }
 
 .rp-feedback.is-success {
-    border-color: rgba(var(--bs-success-rgb), 0.4);
-    background: rgba(var(--bs-success-rgb), 0.08);
+    border-color: color-mix(in srgb, var(--app-green) 35%, transparent);
+    background: color-mix(in srgb, var(--app-green) 8%, var(--app-bg-card));
 }
 
 .rp-feedback.is-success .rp-feedback__icon {
-    color: var(--bs-success);
+    color: var(--app-green);
 }
 
 .rp-feedback.is-warning {
-    border-color: rgba(var(--bs-warning-rgb), 0.45);
-    background: rgba(var(--bs-warning-rgb), 0.1);
+    border-color: color-mix(in srgb, var(--app-orange) 40%, transparent);
+    background: color-mix(in srgb, var(--app-orange) 9%, var(--app-bg-card));
 }
 
 .rp-feedback.is-warning .rp-feedback__icon {
-    color: var(--bs-warning);
+    color: var(--app-orange-hover);
 }
 
 .rp-feedback.is-error {
-    border-color: rgba(var(--bs-danger-rgb), 0.35);
-    background: rgba(var(--bs-danger-rgb), 0.07);
+    border-color: color-mix(in srgb, var(--app-red) 35%, transparent);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
 }
 
 .rp-feedback.is-error .rp-feedback__icon {
-    color: var(--bs-danger);
+    color: var(--app-red);
 }
 
 /* ---- 队列表格：桌面行高约 52px（双行约 64px）；手机两行摘要 ---- */

@@ -1029,6 +1029,10 @@ body {
     text-rendering: optimizeLegibility;
 }
 
+hr {
+    border-color: var(--app-divider);
+}
+
 /* 主色切换降级（无 View Transitions）：只让表面色短淡变 160ms，不克隆整页、不打断其他动画 */
 html.is-color-fading body,
 html.is-color-fading .card,
@@ -2928,7 +2932,7 @@ main.app-main>.d-flex:first-child {
     border-bottom: 1px solid var(--app-divider);
     border-radius: var(--app-radius-card) var(--app-radius-card) 0 0 !important;
     padding: 1.25rem;
-    background-color: var(--app-bg-card);
+    background-color: var(--app-bg-card-header);
     color: var(--app-text-muted);
     transition: border-color 0.22s var(--app-ease-smooth);
 }
@@ -2963,6 +2967,7 @@ main.app-main>.d-flex:first-child {
 .stats-label {
     font-size: 0.75rem;
     letter-spacing: 0.02em;
+    color: var(--app-text-dim);
 }
 
 .stats-value {

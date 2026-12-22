@@ -10,6 +10,10 @@
     padding: var(--app-space-4) var(--app-space-5);
 }
 
+.card-header {
+    background: var(--app-bg-card-header);
+}
+
 .card>.card-header h4,
 .card>.card-header h5,
 .card>.card-header h6,
@@ -1354,11 +1358,16 @@ textarea.form-control:focus {
 
 /* 卡片：hover 阴影过渡 */
 .card {
-    transition: box-shadow var(--app-duration) var(--app-ease-smooth);
+    transition: box-shadow var(--app-duration) var(--app-ease-smooth),
+        transform 0.22s var(--app-ease-smooth);
 }
 
 .card:hover {
     box-shadow: var(--app-shadow-card-hover);
+}
+
+.card:not(.stats-card):hover {
+    transform: translateY(-2px);
 }
 
 /* card-header 底部分隔线用更淡的 divider 色 */
@@ -1444,6 +1453,7 @@ textarea.form-control:focus {
 
 /* Badge：语义色使用 soft 底 + ink 文字，增加字间距 */
 .badge {
+    font-size: var(--app-fs-xs);
     letter-spacing: 0.012em;
     transition: opacity var(--app-duration-fast) var(--app-ease-smooth);
 }

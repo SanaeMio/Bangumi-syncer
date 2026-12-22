@@ -31,18 +31,18 @@
 }
 
 .ar-status.is-error {
-    border-color: rgba(var(--bs-danger-rgb), 0.35);
-    background: rgba(var(--bs-danger-rgb), 0.07);
+    border-color: color-mix(in srgb, var(--app-red) 35%, transparent);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
 }
 
 .ar-status.is-warning {
-    border-color: rgba(var(--bs-warning-rgb), 0.45);
-    background: rgba(var(--bs-warning-rgb), 0.1);
+    border-color: color-mix(in srgb, var(--app-orange) 40%, transparent);
+    background: color-mix(in srgb, var(--app-orange) 9%, var(--app-bg-card));
 }
 
 .ar-status.is-success {
-    border-color: rgba(var(--bs-success-rgb), 0.4);
-    background: rgba(var(--bs-success-rgb), 0.08);
+    border-color: color-mix(in srgb, var(--app-green) 35%, transparent);
+    background: color-mix(in srgb, var(--app-green) 8%, var(--app-bg-card));
 }
 
 .ar-status > .bi {
@@ -52,15 +52,15 @@
 }
 
 .ar-status.is-error > .bi {
-    color: var(--bs-danger);
+    color: var(--app-red);
 }
 
 .ar-status.is-warning > .bi {
-    color: var(--bs-warning-text-emphasis);
+    color: var(--app-orange-hover);
 }
 
 .ar-status.is-success > .bi {
-    color: var(--bs-success);
+    color: var(--app-green);
 }
 
 .ar-status-body {

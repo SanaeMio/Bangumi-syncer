@@ -301,9 +301,10 @@ def test_css_file_is_scoped_to_agent_runs_page():
             ), sel
     # 只使用现有设计 token，不硬编码主题色
     assert "var(--app-" in css
-    assert "var(--bs-danger-rgb)" in css
-    assert "var(--bs-warning-rgb)" in css
-    assert "var(--bs-success-rgb)" in css
+    # 状态条颜色改为设计 token（--app-red / --app-orange / --app-green），不再依赖 Bootstrap 变量
+    assert "var(--app-red)" in css
+    assert "var(--app-orange)" in css
+    assert "var(--app-green)" in css
 
 
 def test_css_responsive_and_motion_rules():

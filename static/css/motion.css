@@ -244,4 +244,46 @@
     .app-toast--leaving {
         display: none !important;
     }
+
+    /* ===== 全页精修新增动效降级（与各页面 CSS 新增 keyframes 配套） ===== */
+    /* records */
+    .records-chip.is-active,
+    .records-active-chip,
+    .records-result-count--update,
+    .records-more-toggle .bi { animation: none !important; }
+    .records-table--v2 tbody tr { transition: none !important; }
+    /* config + trakt */
+    .config-page--advanced .config-reveal--advanced-section > .config-reveal__inner,
+    .config-page--advanced .config-reveal--advanced-item > .config-reveal__inner,
+    .config-save-status--saved { animation: none !important; }
+    .trakt-connection .status-connected::before { animation: none !important; box-shadow: none !important; }
+    /* candidates + mappings */
+    .pc-candidate,
+    .pc-row--confirming,
+    .pc-row--rejecting,
+    .pc-candidate--recommend,
+    .mapping-row,
+    .mapping-row--removing,
+    .mapping-row:hover .mapping-pair .bi-arrow-right,
+    .mapping-row:hover .mapping-pair .bi-chevron-right { animation: none !important; }
+    /* logs + agent-runs + debug */
+    .log-line--new,
+    .log-line--level-error.log-line--new,
+    .log-follow-btn:not([hidden]),
+    .ar-run-row .badge,
+    .ar-timeline-line,
+    .ar-run-row .ar-col-tokens,
+    .debug-result,
+    .debug-submit--loading,
+    .debug-step:hover .debug-step__num { animation: none !important; }
+    .ar-step-panel { transition: none !important; }
+    /* replay + archive + dashboard */
+    #replay-queue-table tbody tr,
+    .rp-scheduler-active .rp-scheduler-dot,
+    #replay-queue-table tbody tr.rp-row--replaying,
+    .archive-page .archive-action-status.is-success,
+    .archive-page .archive-rows > *,
+    .theme-color-item--active .theme-color-dot,
+    .tl-item--new .tl-dot { animation: none !important; }
+    .archive-page .archive-progress .progress-bar { transition: none !important; }
 }
