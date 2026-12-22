@@ -583,8 +583,27 @@
     }
 }
 
+.timeline-poster-hint-slot {
+    display: inline-flex;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.timeline-poster-hint {
+    margin: 0;
+    padding: 0.3rem 0.55rem;
+    font-size: var(--app-fs-xs);
+    line-height: 1.35;
+}
+
 .timeline-poster-hint a {
     font-weight: 600;
+}
+
+/* 编辑态右上角会盖住卡片头，提示隐藏，退出编辑后再出现 */
+body.is-dashboard-editing .timeline-poster-hint {
+    visibility: hidden;
 }
 
 /* 信息区域 */
@@ -2604,28 +2623,6 @@ body.is-dashboard-editing .dashboard-card__resize:focus-visible {
         width 0.2s var(--app-ease-smooth), height 0.2s var(--app-ease-smooth);
 }
 
-/* 编辑态操作说明：默认隐藏，body.is-dashboard-editing 时短 fade 出现 */
-.dashboard-edit-hint {
-    display: none;
-    margin: 0 0 1rem;
-    padding: 0.65rem 0.9rem;
-    border-radius: var(--app-radius-card-sm);
-    background: rgba(var(--app-primary-rgb), 0.08);
-    border: 1px solid rgba(var(--app-primary-rgb), 0.18);
-    color: var(--app-text);
-    font-size: var(--app-fs-sm);
-    line-height: 1.5;
-}
-
-body.is-dashboard-editing .dashboard-edit-hint {
-    display: block;
-    animation: app-fade-in var(--app-duration-fast) var(--app-ease-smooth);
-}
-
-.dashboard-edit-hint__mobile {
-    display: none;
-}
-
 /* 窄屏（含平板竖屏）：统计卡两列，活动 / LLM 卡通栏；禁用拖动 / 拉伸 */
 @media (max-width: 991.98px) {
     .dashboard-grid {
@@ -2665,14 +2662,6 @@ body.is-dashboard-editing .dashboard-edit-hint {
         overflow-y: visible;
         max-height: none;
         height: auto;
-    }
-
-    .dashboard-edit-hint__desktop {
-        display: none;
-    }
-
-    .dashboard-edit-hint__mobile {
-        display: block;
     }
 }
 

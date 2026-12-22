@@ -199,7 +199,12 @@ function _renderStatus(s) {
     document.getElementById('archive-next-run').textContent = _fmtIso(s.next_run_at);
     document.getElementById('archive-cron').textContent = s.update_cron || '-';
 
-    // 各表行数：紧凑键值行
+    // 各表行数：紧凑键值行（表名以中文展示，原始表名保留在 title）
+    const TABLE_LABELS = {
+        subject: '条目',
+        episode: '剧集',
+        subject_relation: '条目关联',
+    };
     const rowsEl = document.getElementById('archive-row-counts');
     const totalEl = document.getElementById('archive-row-counts-total');
     const counts = s.row_counts || {};
@@ -211,9 +216,10 @@ function _renderStatus(s) {
         rowsEl.innerHTML = keys.map(function (k) {
             const n = Number(counts[k]);
             const value = isFinite(n) ? n.toLocaleString() : _escHtml(counts[k]);
+            const label = TABLE_LABELS[k] || k;
             return (
                 '<div class="archive-row" role="listitem">' +
-                '<span class="archive-row__key">' + _escHtml(k) + '</span>' +
+                '<span class="archive-row__key" title="' + _escHtml(k) + '">' + _escHtml(label) + '</span>' +
                 '<span class="archive-row__val">' + value + '</span>' +
                 '</div>'
             );
@@ -648,6 +654,12 @@ function _renderSelectedFile() {
     const meta = document.getElementById('archive-upload-file-meta');
     if (!input || !meta) return;
     const file = input.files && input.files[0];
+    const pickerName = document.getElementById('archive-upload-file-name');
+    if (pickerName) {
+        pickerName.textContent = file ? file.name : '未选择任何文件';
+        pickerName.title = file ? file.name : '';
+        pickerName.classList.toggle('is-selected', Boolean(file));
+    }
     meta.innerHTML = '';
     if (!file) {
         meta.classList.add('d-none');

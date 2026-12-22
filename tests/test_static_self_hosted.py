@@ -274,7 +274,8 @@ def test_global_body_font_uses_app_font_sans():
         ".app-mobile-navbar .nav-link,",
         ".btn,",
         ".badge,",
-        ".stats-label",
+        ".stats-label,",
+        "th",
     ):
         assert selector in display_block, selector
     stats_block = theme.split(".stats-value {", 1)[1].split("}", 1)[0]

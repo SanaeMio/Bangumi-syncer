@@ -1021,7 +1021,7 @@ body,
     font-family: var(--app-font-sans);
 }
 
-/* 圆润气质：标题、卡片/弹窗标题、侧栏导航、按钮、徽标与统计数字统一走资源圆体；
+/* 圆润气质：标题、卡片/弹窗标题、侧栏导航、按钮、徽标、统计数字与表头统一走资源圆体；
    字重由 @font-face 的 500 / 700 / 900 承接，正文与输入框保持无衬线便于阅读。 */
 h1,
 h2,
@@ -1036,7 +1036,8 @@ h6,
 .app-mobile-navbar .nav-link,
 .btn,
 .badge,
-.stats-label {
+.stats-label,
+th {
     font-family: var(--app-font-display);
 }
 
@@ -1251,22 +1252,29 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     }
 }
 
-/* 侧栏导航分组标题：左侧主题色短竖条 + 次级色小号眉标 + 极淡分隔线，
+/* 侧栏导航分组标题：柔和的主题色渐隐胶囊 + 光点 + 细渐隐线，
    只保留多子项分组（同步管理 / 调试管理），不响应点击。
-   与可点击的图标导航项拉开层级：文字退到次级色、用上间距切分分组节奏，
-   竖条只在主题色系内做小面积点缀，不抢选中项。 */
+   与可点击的导航项拉开层级：胶囊只作为分组眉标，不与选中 pill 抢视觉，
+   折叠态收成居中光点圆标，继续标示分组节奏。 */
 .nav-section-label {
     display: flex;
     align-items: center;
-    gap: var(--app-space-2);
-    margin: var(--app-space-5) var(--app-space-2) var(--app-space-2);
-    padding: 0 var(--app-space-3);
+    gap: 0.5rem;
+    margin: 1rem 0.5rem 0.375rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.7rem;
+    background: linear-gradient(
+        90deg,
+        rgba(var(--app-primary-rgb), 0.1) 0%,
+        rgba(var(--app-primary-rgb), 0.045) 52%,
+        rgba(var(--app-primary-rgb), 0) 100%
+    );
+    box-shadow: inset 0 0 0 1px rgba(var(--app-primary-rgb), 0.06);
     font-family: var(--app-font-display);
     font-size: var(--app-fs-xs);
     font-weight: var(--app-fw-semibold);
-    line-height: var(--app-lh-tight);
+    line-height: 1.2;
     letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--app-text-muted);
     pointer-events: none;
     white-space: nowrap;
@@ -1277,10 +1285,11 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
 .nav-section-label::before {
     content: "";
     flex: 0 0 auto;
-    width: 0.1875rem;
-    height: 0.8125rem;
+    width: 0.375rem;
+    height: 0.375rem;
     border-radius: 999px;
     background: var(--app-primary-icon);
+    box-shadow: 0 0 0 3px rgba(var(--app-primary-rgb), 0.12);
 }
 
 .nav-section-label::after {
@@ -1288,25 +1297,38 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     flex: 1 1 auto;
     min-width: var(--app-space-3);
     height: 1px;
-    background: linear-gradient(90deg, var(--app-divider), transparent);
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        rgba(var(--app-primary-rgb), 0.22),
+        var(--app-divider) 42%,
+        transparent
+    );
 }
 
 .nav-section-label > span {
+    position: relative;
     flex: 0 0 auto;
 }
 
 /* 移动端顶栏复用同一套分组标题，按抽屉左侧内边距对齐 */
 .app-mobile-navbar .nav-section-label {
-    margin: var(--app-space-4) var(--app-space-4) var(--app-space-1);
-    padding: 0 var(--app-space-1);
+    margin: var(--app-space-4) var(--app-space-3) var(--app-space-1);
+    padding: 0.4rem 0.65rem;
 }
 
-/* 折叠态：隐藏文字与分隔线，只留居中短竖条收束分组，避免撑开布局 */
+/* 折叠态：隐藏文字与分隔线，只留居中光点圆标收束分组，避免撑开布局 */
 [data-sidebar="collapsed"] .nav-section-label {
+    align-self: center;
     justify-content: center;
     gap: 0;
-    margin: var(--app-space-4) var(--app-space-2) var(--app-space-1);
-    padding: 0;
+    margin: var(--app-space-4) 0 var(--app-space-1);
+    padding: 0.3rem;
+    min-width: 1.25rem;
+    min-height: 1.25rem;
+    border-radius: 999px;
+    background: rgba(var(--app-primary-rgb), 0.07);
+    box-shadow: none;
     font-size: 0;
     letter-spacing: 0;
 }

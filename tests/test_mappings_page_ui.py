@@ -122,7 +122,11 @@ class TestMappingsLayoutStyles:
         css = _css(_MAPPINGS_CSS)
         pair = _rule(css, ".mapping-pair")
         assert "display: grid;" in pair
-        assert "grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);" in pair
+        assert (
+            "grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);"
+            in pair
+        )
+        assert "justify-content: start;" in pair
         assert "align-items: center;" in pair
 
         actions = _rule(css, ".mapping-actions-cell")

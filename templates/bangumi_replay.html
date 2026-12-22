@@ -10,7 +10,7 @@
                 id="replay-batch-btn"
                 onclick="replayBatch()"
                 title="按入队顺序补发服务端最早的 20 条待补发任务（作用于整个待补发队列，不受当前筛选影响）">
-            <i class="bi bi-play-fill me-1" aria-hidden="true"></i><span class="rp-btn-label">批量补发</span>
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i><span class="rp-btn-label">立即补发</span>
         </button>
         <button type="button"
                 class="btn btn-outline-primary"
@@ -55,12 +55,6 @@
                                 onclick="clearReplayFilters()">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                             <span>重置</span>
-                        </button>
-                        <button type="button"
-                                class="btn btn-primary rp-filter-apply"
-                                onclick="loadQueue(1)">
-                            <i class="bi bi-funnel" aria-hidden="true"></i>
-                            <span>应用筛选</span>
                         </button>
                     </div>
                 </div>

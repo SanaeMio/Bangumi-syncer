@@ -172,10 +172,9 @@
         color-mix(in srgb, var(--app-bg-card-header) 96%, transparent)
     );
     color: var(--app-text-muted);
-    font-size: 0.68rem;
+    font-size: var(--app-fs-xs);
     font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    letter-spacing: 0.05em;
     white-space: nowrap;
 }
 

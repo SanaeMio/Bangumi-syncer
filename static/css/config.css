@@ -55,9 +55,9 @@
   transition: none !important;
 }
 
-/* 网络配置：MCP 公共 URL 独立高级项 */
+/* 网络配置：MCP 公共 URL 独立高级分组内的面板 */
 .config-network-mcp {
-  margin-top: 1rem;
+  margin-top: 0;
   padding: 1rem 1.1rem;
   background: color-mix(in srgb, var(--app-bg-card) 96%, var(--app-primary-soft));
   border: 1px solid var(--app-divider);

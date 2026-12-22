@@ -672,8 +672,9 @@
 
 .debug-page .debug-table thead th {
     color: var(--app-text-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
     white-space: nowrap;
     background: var(--app-surface-hover);
 }

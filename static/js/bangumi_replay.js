@@ -32,6 +32,13 @@ document.addEventListener('DOMContentLoaded', function () {
     bindAppTableMobileRowClick('#replay-queue-table', function (recordId) {
         showReplayDetail(recordId);
     });
+    // 状态筛选与同步记录页一致：选择后自动生效
+    const statusFilter = document.getElementById('filter-status');
+    if (statusFilter) {
+        statusFilter.addEventListener('change', function () {
+            loadQueue(1);
+        });
+    }
     document.addEventListener('hidden.bs.modal', _onReplayDetailHidden);
     loadQueue();
     loadStatus();
@@ -689,7 +696,7 @@ function _setBatchBusy(busy) {
     if (busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
     const label = btn.querySelector('.rp-btn-label');
-    if (label) label.textContent = busy ? '补发中…' : '批量补发';
+    if (label) label.textContent = busy ? '补发中…' : '立即补发';
 }
 
 function _replayOutcomeTarget(fromDetail) {

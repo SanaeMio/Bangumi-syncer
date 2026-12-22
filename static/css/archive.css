@@ -57,11 +57,33 @@
     transform: scale(1.06);
 }
 
-/* ---- 导入状态：最近导入摘要 + 当前任务进度 ---- */
+/* ---- 导入状态：最近导入摘要（随卡片高度拉伸的指标小卡）+ 当前任务进度 ---- */
+.archive-page .archive-status-card > .card-body {
+    display: flex;
+    flex-direction: column;
+}
+
 .archive-page .archive-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: var(--app-space-3);
+    flex: 1 1 auto;
     padding-bottom: var(--app-space-4);
     margin-bottom: var(--app-space-4);
     border-bottom: 1px dashed var(--app-divider);
+}
+
+.archive-page .archive-meta-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-divider);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-bg-card-header) 60%, transparent);
 }
 
 .archive-page .archive-meta__label {
@@ -96,17 +118,22 @@
 .archive-page .archive-action-group {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: var(--app-space-2);
     height: 100%;
     min-width: 0;
+    padding: var(--app-space-3);
+    border: 1px solid var(--app-divider);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-bg-card-header) 55%, transparent);
 }
 
-.archive-page .archive-action-label {
-    font-size: var(--app-fs-xs);
-    font-weight: var(--app-fw-semibold);
-    letter-spacing: 0.02em;
-    line-height: var(--app-lh-snug);
-    color: var(--app-text-muted);
+.archive-page .archive-actions-grid {
+    align-items: stretch;
+}
+
+.archive-page .archive-actions-grid .btn {
+    min-height: 2.625rem;
 }
 
 .archive-page .archive-force-wrap {
@@ -282,6 +309,71 @@
     min-width: 0;
 }
 
+/* 自定义文件选择框：透明原生 input 覆盖整块区域，内层按钮/文件名统一 flex 居中，避免原生方块错位 */
+.archive-page .archive-upload-row .archive-file-picker {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    min-height: 2.625rem;
+    padding: 0.25rem 0.5rem;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.archive-page .archive-file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.archive-page .archive-file-picker:focus-within {
+    border-color: var(--app-border-focus);
+    box-shadow: var(--app-ring);
+    outline: none;
+}
+
+.archive-page .archive-file-picker__btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--app-radius-pill);
+    background: var(--app-surface-hover);
+    color: var(--app-text-dim);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    pointer-events: none;
+    transition: background-color var(--app-duration-fast) var(--app-ease-smooth),
+        color var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .archive-file-picker:hover .archive-file-picker__btn {
+    background: var(--app-state-hover);
+    color: var(--app-text);
+}
+
+.archive-page .archive-file-picker__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.archive-page .archive-file-picker__name.is-selected {
+    color: var(--app-text);
+}
+
 .archive-page .archive-upload-file {
     display: flex;
     flex-wrap: wrap;
@@ -327,11 +419,42 @@
     }
 }
 
-/* ---- 各表行数：紧凑、自适应的键值行 ---- */
+/* ---- 各表行数 + 数据信息：与左侧导入状态卡同一行并保持等高 ---- */
+.archive-page .archive-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--app-space-4);
+    align-items: stretch;
+}
+
+.archive-page .archive-info-grid > section {
+    display: flex;
+    min-width: 0;
+}
+
+.archive-page .archive-info-grid > section > .card {
+    width: 100%;
+    height: 100%;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.archive-page .archive-info-grid > section > .card > .card-body {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 1199.98px) {
+    .archive-page .archive-info-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---- 各表行数：底部三张并排的小指标卡 ---- */
 .archive-page .archive-rows {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-    gap: 0 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--app-space-3);
 }
 
 .archive-page .archive-rows__empty {
@@ -346,27 +469,35 @@
 
 .archive-page .archive-row {
     display: flex;
-    align-items: baseline;
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.4rem 0;
-    border-bottom: 1px dashed var(--app-divider);
-    font-size: 0.875rem;
+    gap: var(--app-space-1);
     min-width: 0;
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-divider);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-bg-card-header) 55%, transparent);
 }
 
 .archive-page .archive-row__key {
     color: var(--app-text-muted);
-    font-family: var(--archive-mono);
-    font-size: 0.78rem;
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
     overflow-wrap: anywhere;
 }
 
 .archive-page .archive-row__val {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
     flex: 0 0 auto;
+    color: var(--app-text);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    white-space: nowrap;
 }
 
 /* ---- 数据源与路径：并入各表行数卡，作为表格上方的信息区 ---- */
@@ -374,17 +505,6 @@
     padding-bottom: var(--app-space-4);
     margin-bottom: var(--app-space-4);
     border-bottom: 1px dashed var(--app-divider);
-}
-
-.archive-page .archive-paths-block__title {
-    display: flex;
-    align-items: center;
-    margin-bottom: var(--app-space-2);
-    font-size: var(--app-fs-xs);
-    font-weight: var(--app-fw-semibold);
-    letter-spacing: 0.02em;
-    line-height: var(--app-lh-snug);
-    color: var(--app-text-muted);
 }
 
 /* ---- 路径：可换行、可复制 ---- */
@@ -446,6 +566,10 @@
 
     .archive-page .archive-rows {
         grid-template-columns: 1fr;
+    }
+
+    .archive-page .archive-summary {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .archive-page .archive-kv > dt {

@@ -1583,11 +1583,15 @@
 
     const hint = document.createElement('div')
     hint.id = 'timeline-poster-hint'
-    hint.className =
-      'timeline-poster-hint alert alert-warning py-2 px-3 mb-3 small'
+    hint.className = 'timeline-poster-hint alert alert-warning py-1 px-2 mb-0 small'
     hint.innerHTML =
       '番剧封面无法加载。请前往 <a href="' + appUrl('/config') + '">配置管理</a> 设置 <strong>HTTP 代理</strong>，或配置 <strong>Bangumi API / 图片反代</strong>。详见 <a href="#" id="timeline-poster-hint-announcement">收件箱公告</a>。'
-    timeline.parentNode.insertBefore(hint, timeline)
+    const hintSlot = document.getElementById('timeline-poster-hint-slot')
+    if (hintSlot) {
+      hintSlot.appendChild(hint)
+    } else {
+      timeline.parentNode.insertBefore(hint, timeline)
+    }
 
     const announcementLink = document.getElementById(
       'timeline-poster-hint-announcement',
@@ -1924,8 +1928,12 @@
 
   function getChartColors() {
     const primary = themeManager ? themeManager.getPrimaryColor() : '#f09199'
+    const solid =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--app-primary-solid')
+        .trim() || primary
     const rgb = hexToRgb(primary) || { r: 59, g: 130, b: 246 }
-    return { primary, rgb }
+    return { primary, solid, rgb }
   }
 
   function chartAnimationDuration() {
@@ -2186,7 +2194,7 @@
   }
 
   function buildChartData(dailyStats) {
-    const { primary, rgb } = getChartColors()
+    const { primary, solid, rgb } = getChartColors()
     const isDark =
       document.documentElement.getAttribute('data-theme') === 'dark'
     const dates = []
@@ -2205,6 +2213,7 @@
       dates: dates,
       counts: counts,
       primary: primary,
+      solid: solid,
       rgb: rgb,
       isDark: isDark,
       gridColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)',
@@ -2254,13 +2263,28 @@
         ',' +
         (c.isDark ? '0.06' : '0.1') +
         ')'
-      dataset.pointBackgroundColor = c.primary
+      dataset.pointBackgroundColor = c.solid
       dataset.pointBorderColor = c.pointBorder
+      dataset.pointHoverBackgroundColor = c.solid
+      dataset.pointHoverBorderColor = c.pointBorder
       dailyChartInstance.options.scales.y.grid.color = c.gridColor
       dailyChartInstance.options.scales.y.ticks.color = c.textColor
       dailyChartInstance.options.scales.x.grid.color = c.gridColor
       dailyChartInstance.options.scales.x.ticks.color = c.textColor
       dailyChartInstance.update('none')
+      // Chart.js 的 update('none') 不会刷新点元素的 pointBackgroundColor，
+      // 主题切换后需把已创建的点元素颜色同步到新主题并重绘一次
+      var pointMeta = dailyChartInstance.getDatasetMeta(0)
+      if (pointMeta && Array.isArray(pointMeta.data)) {
+        pointMeta.data.forEach(function (point) {
+          if (!point || !point.options) return
+          point.options.backgroundColor = c.solid
+          point.options.borderColor = c.pointBorder
+          point.options.hoverBackgroundColor = c.solid
+          point.options.hoverBorderColor = c.pointBorder
+        })
+      }
+      if (dailyChartInstance.render) dailyChartInstance.render()
       return
     }
 
@@ -2286,8 +2310,10 @@
               ')',
             tension: 0.4,
             fill: true,
-            pointBackgroundColor: c.primary,
+            pointBackgroundColor: c.solid,
             pointBorderColor: c.pointBorder,
+            pointHoverBackgroundColor: c.solid,
+            pointHoverBorderColor: c.pointBorder,
             pointBorderWidth: 2,
             pointRadius: 6,
           },

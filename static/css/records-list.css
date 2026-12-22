@@ -529,10 +529,9 @@ body.records-filters-open .records-filter-backdrop {
         color-mix(in srgb, var(--app-bg-card-header) 96%, transparent)
     );
     color: var(--app-text-muted);
-    font-size: 0.68rem;
+    font-size: var(--app-fs-xs);
     font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    letter-spacing: 0.05em;
     white-space: nowrap;
 }
 
@@ -549,7 +548,7 @@ body.records-filters-open .records-filter-backdrop {
 }
 
 .records-col-source {
-    width: 108px;
+    width: 150px;
 }
 
 .records-col-result {
@@ -748,7 +747,6 @@ body.records-filters-open .records-filter-backdrop {
     display: inline-block;
     max-width: 100%;
     padding: 0.24em 0.64em;
-    overflow: hidden;
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-pill);
     background: var(--app-bg-card-header);
@@ -757,9 +755,10 @@ body.records-filters-open .records-filter-backdrop {
     font-weight: 600;
     line-height: 1.35;
     letter-spacing: 0.01em;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    text-align: center;
     vertical-align: middle;
-    white-space: nowrap;
+    white-space: normal;
 }
 
 #records-table .records-cell-source .badge.tl-source--plex {

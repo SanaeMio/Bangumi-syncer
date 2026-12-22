@@ -1534,10 +1534,7 @@ def test_config_second_round_tooltips_titles_and_archive_warning(
 
     replay = page.locator("#config-section-bangumi-replay")
     expect(replay).to_be_visible()
-    assert (
-        replay.locator(".card-header-title").inner_text().strip()
-        == "Bangumi Replay 自动补发"
-    )
+    assert replay.locator(".card-header-title").inner_text().strip() == "自动补发"
     assert "待同步队列补发" not in page.locator("body").inner_text()
 
     # 窄屏无横向溢出

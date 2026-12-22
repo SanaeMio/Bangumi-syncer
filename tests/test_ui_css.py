@@ -495,7 +495,6 @@ class TestDashboardRealtime:
         for selector in (
             ".tl-dot::before",
             ".tl-item--new::after",
-            ".dashboard-edit-hint",
         ):
             assert selector in block
 
@@ -564,7 +563,6 @@ class TestDashboardEditMode:
         assert 'class="dashboard-card__close"' in html
         assert "bi-x-lg" in html
         assert "关闭此卡片" in html
-        assert "卡片右上角 × 可关闭卡片" in html
 
         css = _css("dashboard.css")
         chrome = _block(css, ".dashboard-card__chrome")
@@ -625,24 +623,16 @@ class TestDashboardEditMode:
             in item
         )
 
-    def test_edit_hint_bar_is_in_template_and_shown_while_editing(self):
+    def test_edit_hint_bar_is_removed(self):
         html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
-        assert 'class="dashboard-edit-hint"' in html
-        assert "dashboard-edit-hint__desktop" in html
-        assert "dashboard-edit-hint__mobile" in html
-        assert "拖动换位" in html
-        assert "拖右下角在预设尺寸间切换（宽按列、高按行）" in html
-        assert "方向键移动或切换尺寸档位" in html
+        assert "dashboard-edit-hint" not in html
+        assert "拖动换位" not in html
         css = _css("dashboard.css")
-        assert "display: none" in _block(css, ".dashboard-edit-hint")
-        shown = _block(css, "body.is-dashboard-editing .dashboard-edit-hint")
-        assert "display: block" in shown
-        assert "animation: app-fade-in" in shown
-        assert "@keyframes app-fade-in {" in _css("app-anim.css")
+        assert ".dashboard-edit-hint" not in css
         reduced = _last_media_block(
             _css("motion.css"), "(prefers-reduced-motion: reduce)"
         )
-        assert ".dashboard-edit-hint" in reduced
+        assert ".dashboard-edit-hint" not in reduced
 
     def test_mobile_toolbar_reserves_manage_chip_slot(self):
         css = _css("dashboard.css")
@@ -662,7 +652,6 @@ class TestDashboardEditMode:
         assert '[data-card-group="llm"]' in tablet
         assert "dashboard-card__chrome" in tablet
         assert "display: none" in tablet
-        assert "dashboard-edit-hint__mobile" in tablet
 
     def test_mobile_breakpoint_matches_css(self):
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
@@ -2931,7 +2920,8 @@ class TestConfigPagePolish:
         assert "alert alert-warning" not in replay
         assert "启用 Replay" not in replay
         assert "启用自动补发" in replay
-        assert "Bangumi Replay 自动补发" in replay
+        assert '<h5 class="m-0 fw-semibold card-header-title">自动补发</h5>' in replay
+        assert "Bangumi Replay 自动补发" not in replay
         assert "待同步队列补发" not in replay
 
         airing = self._tpl("config/_airing_today.html")
@@ -2944,6 +2934,11 @@ class TestConfigPagePolish:
         assert 'data-bs-toggle="tooltip"' in matching
         assert "默认关闭。" in matching
         assert "实测取舍" in matching
+        # 精简说明文案：权重/集数辅助判断的可见长说明已移除
+        assert "各来源权重：" not in matching
+        assert "适合媒体库刮削规范" not in matching
+        # 三个阈值输入框同排（col-md-4 ×3）
+        assert matching.count('class="col-md-4"') == 3
 
         notify = self._tpl("config/_notify.html")
         assert "alert alert-info" not in notify
@@ -2961,9 +2956,14 @@ class TestConfigPagePolish:
         assert "alert alert-info" not in archive
         assert 'data-bs-toggle="tooltip"' in archive
         assert "大幅减少对bangumi的api请求" in archive
-        # 磁盘占用警告保留
+        # 磁盘占用警告保留并紧跟分组标题 / 位于表单字段之前
         assert "alert alert-warning" in archive
         assert "此功能占用的磁盘较大" in archive
+        assert ">离线数据库</h5>" in archive
+        assert "启用离线数据库" in archive
+        assert archive.index("alert alert-warning") < archive.index(
+            'id="bangumi-archive-enabled"'
+        )
 
         oauth = self._tpl("config/_bangumi_oauth.html")
         assert "应用凭证已内置" in oauth
@@ -3066,7 +3066,7 @@ class TestConfigPagePolish:
         assert "安全提醒" in auth
         assert "外网环境建议启用认证，修改密码后需重新登录" in auth
 
-        # 网络配置：三组严格按 HTTP 代理 → 反向代理 → ECH 排列
+        # 网络配置：四组严格按 HTTP 代理 → 反向代理 → MCP → ECH 排列
         network = self._tpl("config/_advanced.html")
         assert network.count("config-advanced-item") == 1
         for removed in (
@@ -3077,7 +3077,7 @@ class TestConfigPagePolish:
             "DNS 与 ECH",
         ):
             assert removed not in network, removed
-        titles = ["HTTP 代理", "反向代理", "ECH"]
+        titles = ["HTTP 代理", "反向代理", "MCP", "ECH"]
         positions = [network.index(f">{title}</div>") for title in titles]
         assert positions == sorted(positions)
 
@@ -3089,27 +3089,27 @@ class TestConfigPagePolish:
         assert 'for="ssl-verify"' in http_group
         assert 'for="script-proxy"' in http_group
 
-        reverse_group = network[positions[1] : positions[2]]
+        mcp_section_start = network.index("<!-- MCP 服务公共 URL", positions[1])
+        reverse_group = network[positions[1] : mcp_section_start]
         for needle in (
             "web.base_path",
-            "dev.mcp_base_url",
             "dev.bgm_api_proxy",
             "dev.bgm_next_proxy",
             "dev.bgm_image_proxy",
         ):
             assert needle in reverse_group, needle
+        assert "dev.mcp_base_url" not in reverse_group
         # 反代字段顺序：API → Next → 图片 → Web 对外路径前缀（位于图片反代右侧）
         for first, second in (
             ("dev.bgm_api_proxy", "dev.bgm_next_proxy"),
             ("dev.bgm_next_proxy", "dev.bgm_image_proxy"),
             ("dev.bgm_image_proxy", "web.base_path"),
-            ("web.base_path", "dev.mcp_base_url"),
         ):
             assert reverse_group.index(first) < reverse_group.index(second), (
                 first,
                 second,
             )
-        assert reverse_group.count("config-reveal--advanced-item") == 2
+        assert reverse_group.count("config-reveal--advanced-item") == 1
         web_base_start = reverse_group.index("web.base_path")
         web_wrapper = reverse_group.rindex(
             "col-12 col-md-6 config-reveal config-reveal--advanced-item",
@@ -3118,18 +3118,17 @@ class TestConfigPagePolish:
         )
         assert web_wrapper < web_base_start
 
-        # MCP 服务公共 URL 拆成独立分组，长说明收进问号 tooltip
-        mcp_start = reverse_group.index("dev.mcp_base_url")
-        mcp_wrapper = reverse_group.rindex(
-            "config-reveal config-reveal--advanced-item", 0, mcp_start
+        # MCP 服务公共 URL 独立为一个 MCP 分组，长说明收进问号 tooltip
+        ech_section_start = network.rindex(
+            '<div class="config-subsection mt-3">', 0, positions[3]
         )
-        ech_section_start = reverse_group.index(
-            '<div class="config-subsection mt-3">', mcp_wrapper
-        )
-        mcp_block = reverse_group[mcp_wrapper:ech_section_start]
-        assert "config-advanced-item config-network-mcp" in mcp_block
-        assert "MCP 客户端将通过该地址访问" in mcp_block
-        assert "config-subsection" not in mcp_block
+        mcp_group = network[mcp_section_start:ech_section_start]
+        assert "config-reveal config-reveal--advanced-item" in mcp_group
+        assert "config-subsection__title" in mcp_group
+        assert ">MCP</div>" in mcp_group
+        assert "config-advanced-item config-network-mcp" in mcp_group
+        assert "dev.mcp_base_url" in mcp_group
+        assert "MCP 客户端将通过该地址访问" in mcp_group
         assert "config-network-advanced" not in network
 
         ech_group = network[positions[2] :]
@@ -3497,7 +3496,7 @@ class TestConfigPagePolish:
         assert "text-align: left;" in tooltip
 
         mcp = _block(css, ".config-network-mcp")
-        assert "margin-top: 1rem;" in mcp
+        assert "margin-top: 0;" in mcp
         assert "border-radius: var(--app-radius-card-sm);" in mcp
 
         btn = _block(

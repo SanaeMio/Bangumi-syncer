@@ -468,7 +468,8 @@ class TestSharedModals:
         filter_section = html[filter_at:queue_at]
         queue_section = html[queue_at:]
         assert 'id="filter-status"' in filter_section
-        assert 'onclick="loadQueue(1)"' in filter_section
+        assert 'onclick="loadQueue(1)"' not in filter_section
+        assert "应用筛选" not in filter_section
         assert 'onclick="clearReplayFilters()"' in filter_section
         assert 'id="replay-result-count"' not in filter_section
         assert 'id="replay-result-count"' not in queue_section

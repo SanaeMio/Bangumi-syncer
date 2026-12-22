@@ -106,10 +106,13 @@ class TestReplayQueueTablePolish:
             'id="replay-feedback"',
             'id="replay-queue-table-wrap"',
             'id="replay-queue-table"',
-            'onclick="loadQueue(1)"',
             'onclick="clearReplayFilters()"',
         ):
             assert needle in html, needle
+        assert 'onclick="loadQueue(1)"' not in html
+        assert "应用筛选" not in html
+        js = (_REPO_ROOT / "static/js/bangumi_replay.js").read_text(encoding="utf-8")
+        assert "statusFilter.addEventListener('change'" in js
         assert html.count('scope="col"') == 6
 
     def test_result_bar_removed_from_queue_card(self):

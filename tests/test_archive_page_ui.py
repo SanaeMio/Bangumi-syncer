@@ -157,6 +157,9 @@ class TestArchiveLayoutMerge:
             'onclick="triggerArchiveUpdate(true)"',
             'id="archive-upload-form"',
             'id="archive-upload-input"',
+            'id="archive-upload-file-name"',
+            "archive-file-picker",
+            "archive-file-input",
             'id="archive-upload-btn"',
             'onclick="uploadLocalZip()"',
             'class="input-group archive-upload-row mb-3"',
@@ -191,25 +194,53 @@ class TestArchiveLayoutMerge:
             "archive-live",
         ):
             assert f'id="{element_id}"' in block, element_id
-        for phrase in ("各表行数", "数据源与路径"):
-            assert phrase in block, phrase
+        assert "离线数据信息" in block
+        assert "各表行数" not in block
+        # 「数据源与路径」分组小标题已移除，表内英文标签改为中文
+        assert "数据源与路径" not in block
+        assert "archive-paths-block__title" not in html
+        assert "archive-paths-block__title" not in css
+        assert "当前库路径" in block
+        assert "快照文件名" in block
+        assert "快照文件大小" in block
+        assert "Active 库路径" not in block
+        assert "Dump 文件名" not in block
         assert block.count('data-copy-target="archive-data-dir"') == 1
         assert block.count('data-copy-target="archive-active-path"') == 1
         paths_block = _rule(css, ".archive-page .archive-paths-block")
         assert "var(--app-space-4)" in paths_block
         assert "var(--app-divider)" in paths_block
-        title = _rule(css, ".archive-page .archive-paths-block__title")
-        assert "var(--app-fs-xs)" in title
-        assert "var(--app-text-muted)" in title
 
-    def test_cards_keep_consistent_spacing_and_tables_card_is_independent(self, html):
-        assert (
-            'class="card archive-status-card mb-3" id="archive-progress-card"' in html
-        )
+    def test_row_count_table_names_are_localized(self, js):
+        for raw, label in (
+            ("subject", "条目"),
+            ("episode", "剧集"),
+            ("subject_relation", "条目关联"),
+        ):
+            assert raw in js
+            assert label in js
+
+    def test_cards_keep_consistent_spacing_and_tables_card_is_independent(
+        self, html, css
+    ):
+        assert 'class="card archive-status-card" id="archive-progress-card"' in html
+        assert 'class="card" id="archive-tables-card"' in html
+        assert 'class="archive-info-grid mb-3"' in html
         assert 'class="card mb-3" id="archive-actions-card"' in html
-        assert 'class="card mb-3" id="archive-tables-card"' in html
         assert 'class="card mb-3 d-none" id="archive-error-card"' in html
         assert "mb-4" not in html
+        # 导入状态在左、数据信息在右，同一行且等高
+        progress = html.index('id="archive-progress-card"')
+        tables = html.index('id="archive-tables-card"')
+        grid = html.index('class="archive-info-grid mb-3"')
+        assert grid < progress < tables
+        info_grid = _rule(css, ".archive-page .archive-info-grid")
+        assert "display: grid;" in info_grid
+        assert "repeat(2, minmax(0, 1fr))" in info_grid
+        assert "align-items: stretch;" in info_grid
+        card = _rule(css, ".archive-page .archive-info-grid > section > .card")
+        assert "height: 100%;" in card
+        assert "margin-bottom: 0;" in card
 
     def test_merged_layout_styles_use_tokens_and_mobile_touch_sizes(self, css):
         summary = _rule(css, ".archive-page .archive-summary")

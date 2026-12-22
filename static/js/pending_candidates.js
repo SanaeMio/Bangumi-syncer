@@ -15,6 +15,13 @@ let _currentCandidateRecord = null;
 
 document.addEventListener('DOMContentLoaded', function () {
     bindAppTableMobileRowClick('#pending-candidates-table', showCandidateDetail);
+    // 状态筛选与同步记录页一致：选择后自动生效
+    const statusFilter = document.getElementById('filter-status');
+    if (statusFilter) {
+        statusFilter.addEventListener('change', function () {
+            loadPendingCandidates(1);
+        });
+    }
     loadPendingCandidates();
 });
 

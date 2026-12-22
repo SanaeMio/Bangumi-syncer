@@ -363,9 +363,7 @@ class TestDashboardPageRendersCards:
         assert 'class="dashboard-grid"' in body
         assert "dashboard-cards.js" in body
         assert 'id="dashboardCustomizeBtn"' in body
-        assert "dashboard-edit-hint" in body
-        assert "dashboard-edit-hint__desktop" in body
-        assert "dashboard-edit-hint__mobile" in body
+        assert "dashboard-edit-hint" not in body
 
         for card in CARDS:
             assert f'data-dashboard-card="{card.id}"' in body, card.id

@@ -45,7 +45,8 @@ class TestCandidatesFilterAndListCards:
         filter_section = html[filter_at:list_at]
         list_section = html[list_at:]
         assert 'id="filter-status"' in filter_section
-        assert 'onclick="loadPendingCandidates(1)"' in filter_section
+        assert 'onclick="loadPendingCandidates(1)"' not in filter_section
+        assert "应用筛选" not in filter_section
         assert 'onclick="clearPendingFilters()"' in filter_section
         assert 'id="pending-candidates-table"' not in filter_section
         assert 'id="pending-candidates-table"' in list_section
@@ -75,8 +76,14 @@ class TestCandidatesFilterAndListCards:
         assert 'class="app-filter-actions"' in filter_section
         row = filter_section.split('class="app-filter-row"', 1)[1]
         assert 'id="filter-status"' in row
-        assert "loadPendingCandidates(1)" in row
+        assert 'onclick="loadPendingCandidates(1)"' not in row
+        assert "应用筛选" not in row
         assert "clearPendingFilters()" in row
+        js = (_REPO_ROOT / "static/js/pending_candidates.js").read_text(
+            encoding="utf-8"
+        )
+        assert "statusFilter.addEventListener('change'" in js
+        assert "loadPendingCandidates(1)" in js
 
     def test_template_preserves_dom_hooks(self):
         html = _template("pending_candidates.html")
@@ -84,7 +91,6 @@ class TestCandidatesFilterAndListCards:
             'id="candidates-filter-card"',
             'id="candidates-list-card"',
             'id="filter-status"',
-            'onclick="loadPendingCandidates(1)"',
             'onclick="clearPendingFilters()"',
             'onclick="loadPendingCandidates()"',
             'id="pending-candidates-status"',

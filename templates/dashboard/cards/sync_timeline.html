@@ -1,6 +1,9 @@
 {% from "_macros/ui.html" import card_header %}
+{% set poster_hint_slot %}
+    <span class="timeline-poster-hint-slot" id="timeline-poster-hint-slot"></span>
+{% endset %}
 <div class="card flex-fill">
-    {{ card_header('clock-history', '最近同步') }}
+    {{ card_header('clock-history', '最近同步', extra_class='sync-timeline-header', head_wrapper_class='d-flex align-items-center justify-content-between gap-2 flex-wrap', head_extra=poster_hint_slot) }}
     <div class="card-body p-3 d-flex flex-column flex-grow-1 sync-timeline-body">
         <div class="sync-timeline" id="sync-timeline">
             <div class="text-center py-4 app-text-muted-block">

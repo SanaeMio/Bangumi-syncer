@@ -17,7 +17,7 @@
                     </div>
                     <div class="card-body">
                         <div class="row g-3">
-                            <div class="col-md-4">
+                            <div class="col-12">
                                 <div class="form-label fw-semibold">
                                     <i class="bi bi-toggle-on me-1 text-primary" aria-hidden="true"></i>启用裁决层
                                     <i class="bi bi-question-circle ms-1 text-muted"
@@ -90,18 +90,6 @@
                                        placeholder="0.05"
                                        autocomplete="off">
                             </div>
-                            <div class="col-12">
-                                <hr class="my-2">
-                                <div class="form-text mb-2">
-                                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>各来源权重：同一条目被多个来源命中时取
-                                    <code>max(权重 × 分数)</code>，让最可信的来源主导判定。调低某个来源等于降低它的发言权。
-                                </div>
-                                <div class="form-text mb-2">
-                                    这里只列「本地归档」与「在线搜索」：只有这两个来源会进入上面的分数比较。
-                                    自定义映射与本地资料库（bangumi-data）命中时会直接采用并结束匹配流程，
-                                    设权重不会有任何效果，故不提供（映射本就该无条件优先）。
-                                </div>
-                            </div>
                             <div class="col-md-3">
                                 <label for="matching-weight-archive" class="form-label">本地归档</label>
                                 <input type="number"
@@ -143,16 +131,6 @@
                                            title="开启后，媒体库推来的季号和集数会一同参与挑选番剧：目标季的集数装得下请求的集数、或候选标题明确声明的季号与请求一致时，该条目排序靠前；反之靠后。标题未声明季号的候选不受影响。只在多个候选难分时起作用，不会单独决定结果。"
                                            aria-hidden="true"></i>
                                     </label>
-                                </div>
-                                <div class="form-text">
-                                    适合媒体库刮削规范（Plex / Emby / Jellyfin 自动刮削 + 手动校对过）的情况。
-                                    <br>
-                                    <strong>不建议开启的情形：</strong>长篇连载在媒体库里被拆成
-                                    <code>S01E120</code> 这种连续编号、剧场版被塞进
-                                    <code>season=1, episode=1</code>、文件名解析出奇怪集号。
-                                    这些情况下「集数对得上」并不代表条目选对了，反而可能把正确的候选排到后面。
-                                    <br>
-                                    开启后每个候选会多查一次章节；本地归档开启时走本地库，几乎不增加请求。
                                 </div>
                             </div>
                         </div>
