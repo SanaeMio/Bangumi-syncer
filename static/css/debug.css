@@ -211,13 +211,31 @@
     width: 1.25rem;
     height: 1.25rem;
     flex: 0 0 auto;
-    border: 1px solid var(--app-border);
+    border: 1px solid color-mix(in srgb, var(--app-primary) 25%, transparent);
     border-radius: 50%;
-    background: var(--app-surface-hover);
-    color: var(--app-text-muted);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0;
+}
+
+.debug-page .debug-step:hover .debug-step__num {
+    animation: debug-step-num-pop 0.28s var(--app-ease-smooth);
+}
+
+@keyframes debug-step-num-pop {
+    0% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.18);
+    }
+
+    100% {
+        transform: scale(1);
+    }
 }
 
 /* ---- 操作行：按钮 + 标记 + 影响说明 ---- */
@@ -315,12 +333,36 @@
     margin-top: 0.6rem;
     padding: 0.65rem 0.8rem;
     border: 1px solid var(--debug-tone-neutral-border);
-    border-left: 3px solid var(--debug-tone-neutral);
+    border-left: 4px solid var(--debug-tone-neutral);
     border-radius: var(--app-radius-btn);
     background: var(--debug-tone-neutral-bg);
     font-size: 0.8125rem;
     line-height: 1.6;
     color: var(--app-text);
+    animation: debug-result-in 0.34s var(--app-ease-smooth) backwards;
+}
+
+@keyframes debug-result-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+}
+
+/* 执行按钮加载态：由脚本在提交期间按需挂类 */
+.debug-page .debug-submit--loading {
+    animation: debug-btn-pulse 1.4s var(--app-ease-smooth) infinite;
+}
+
+@keyframes debug-btn-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(var(--app-primary-rgb), 0.22);
+    }
+
+    50% {
+        box-shadow: 0 0 0 5px rgba(var(--app-primary-rgb), 0.06);
+    }
 }
 
 .debug-page .debug-result.is-success {
@@ -748,7 +790,7 @@
 .debug-page .debug-device-result .debug-result {
     margin: 0;
     border-radius: 0 0 var(--app-radius-btn) var(--app-radius-btn);
-    border-left-width: 3px;
+    border-left-width: 4px;
 }
 
 .debug-page .debug-result__before-after {
