@@ -265,13 +265,17 @@
     .mapping-row,
     .mapping-row--removing,
     .mapping-row:hover .mapping-pair .bi-arrow-right,
-    .mapping-row:hover .mapping-pair .bi-chevron-right { animation: none !important; }
+    .mapping-row:hover .mapping-pair .bi-chevron-right,
+    #mappings-table tbody tr.mapping-row:hover .mapping-arrow .bi { animation: none !important; }
     /* logs + agent-runs + debug */
     .log-line--new,
     .log-line--level-error.log-line--new,
+    .log-viewer .log-line--error.log-line--new,
     .log-follow-btn:not([hidden]),
+    .log-follow-btn:not(.is-hidden),
     .ar-run-row .badge,
     .ar-timeline-line,
+    .ar-step::before,
     .ar-run-row .ar-col-tokens,
     .debug-result,
     .debug-submit--loading,
@@ -280,10 +284,13 @@
     /* replay + archive + dashboard */
     #replay-queue-table tbody tr,
     .rp-scheduler-active .rp-scheduler-dot,
+    .rp-status-bar .rp-status-item > .badge.bg-success:not(.rounded-pill)::before,
     #replay-queue-table tbody tr.rp-row--replaying,
     .archive-page .archive-action-status.is-success,
     .archive-page .archive-rows > *,
+    .archive-page .archive-rows > .archive-row,
     .theme-color-item--active .theme-color-dot,
-    .tl-item--new .tl-dot { animation: none !important; }
+    .tl-item--new .tl-dot,
+    .tl-item.tl-item--new .tl-dot::after { animation: none !important; }
     .archive-page .archive-progress .progress-bar { transition: none !important; }
 }
