@@ -13,7 +13,7 @@
     height: 100%;
     min-width: 0;
     overflow: visible;
-    border: 1px solid var(--app-divider);
+    border: 1px solid var(--app-glass-border);
     border-radius: var(--app-radius-md);
     background: var(--app-bg-card);
     box-shadow: var(--app-shadow-xs);
@@ -69,7 +69,7 @@
 
 .log-stat .stats-label {
     margin-bottom: 0 !important;
-    color: var(--app-text-muted) !important;
+    color: var(--app-text-dim) !important;
     font-size: var(--stats-label-font);
     font-weight: var(--app-fw-medium) !important;
     letter-spacing: 0;
@@ -459,6 +459,17 @@
     transform: translateX(-50%) translateY(1px);
 }
 
+.log-follow-btn:not(.is-hidden) {
+    animation: log-follow-btn-in 0.26s var(--app-ease-smooth);
+}
+
+@keyframes log-follow-btn-in {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(12px) scale(0.92);
+    }
+}
+
 .log-follow-btn__dot {
     display: none;
     width: 0.45rem;
@@ -530,6 +541,33 @@
     background: color-mix(in srgb, var(--app-text) 4.5%, transparent);
 }
 
+/* 新日志行入场；ERROR 行首次出现时额外闪烁一次提示 */
+.log-line--new {
+    animation: log-line-in 0.28s var(--app-ease-smooth) backwards;
+}
+
+.log-viewer .log-line--error.log-line--new {
+    animation: log-line-in 0.28s var(--app-ease-smooth) backwards,
+        log-error-flash 0.6s var(--app-ease-smooth) 0.1s backwards;
+}
+
+@keyframes log-line-in {
+    from {
+        opacity: 0;
+        transform: translateX(8px);
+    }
+}
+
+@keyframes log-error-flash {
+    0% {
+        background: color-mix(in srgb, var(--app-red) 12%, transparent);
+    }
+
+    100% {
+        background: transparent;
+    }
+}
+
 .log-line__time {
     overflow: hidden;
     color: var(--app-text-muted);
@@ -578,7 +616,7 @@
 }
 
 .log-level-badge--info {
-    color: var(--app-primary);
+    color: var(--app-primary-ink);
     background: var(--app-primary-soft);
 }
 
