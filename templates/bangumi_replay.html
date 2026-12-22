@@ -1,16 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
+{% from "_macros/ui.html" import card_header, pagination, loading_state %}
 {% block title %}待同步队列 - Bangumi Syncer{% endblock %}
 {% block page_css %}<link href="{{ '/static/css/replay.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block page_title %}待同步队列{% endblock %}
 {% block page_actions %}
     <div class="btn-group app-action-capsule" role="group">
-        <button type="button"
-                class="btn btn-outline-info"
-                onclick="probeApi()"
-                title="手动探测 Bangumi API 可达性">
-            <i class="bi bi-wifi me-1" aria-hidden="true"></i>探测 API
-        </button>
         <button type="button"
                 class="btn btn-primary"
                 id="replay-batch-btn"
@@ -27,28 +21,6 @@
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息：一段速读 + 折叠的补发规则与操作范围 -->
-    <div class="alert alert-info rp-guide" role="note">
-        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-        <strong>待同步队列说明：</strong>Bangumi API 不可达（5xx / 连接错误 / 超时 / 429）时，已匹配的同步任务会持久化到此队列；API 恢复后由补发调度器自动重放，也可手动补发。
-        <details class="rp-help">
-            <summary>补发规则与操作范围</summary>
-            <ul class="rp-help-list">
-                <li>
-                    <strong>自动补发：</strong>补发调度器按 Cron 周期重放队列中的待补发任务。
-                </li>
-                <li>
-                    <strong>批量补发：</strong>立即补发服务端待补发队列中按入队顺序最早的最多 20 条任务；作用于整个待补发队列，<strong>不受当前状态筛选影响</strong>，多用户模式下仅处理当前账号名下的任务。
-                </li>
-                <li>
-                    <strong>手动补发（单条）：</strong>只尝试当前这一条任务，不处理其他任务；失败会记录原因并累加重试次数，达到上限后标记为已放弃。
-                </li>
-                <li>
-                    <strong>删除：</strong>仅从待同步队列移除任务，不撤销已写入 Bangumi 的进度。
-                </li>
-            </ul>
-        </details>
-    </div>
     <!-- 调度器状态 -->
     <div class="card mb-4">
         {{ card_header('activity', '调度器状态') }}
@@ -61,39 +33,41 @@
             </div>
         </div>
     </div>
-    <!-- 筛选条件：状态筛选紧邻结果数 -->
-    {% call filter_card("筛选条件") %}
-        <div class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label for="filter-status" class="form-label">状态</label>
-                <select class="form-select" id="filter-status">
-                    <option value="" selected>全部</option>
-                    <option value="pending">待补发</option>
-                    <option value="synced">已同步</option>
-                    <option value="abandoned">已放弃</option>
-                </select>
-            </div>
-            <div class="col-md-3 d-flex align-items-end gap-2">
-                <button type="button"
-                        class="btn btn-outline-primary flex-fill"
-                        onclick="loadQueue(1)">
-                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
-                </button>
-                <button type="button"
-                        class="btn btn-outline-secondary flex-fill"
-                        onclick="clearReplayFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置
-                </button>
-            </div>
-            <div class="col-md-6 d-flex align-items-end justify-content-md-end">
-                <div id="replay-result-count"
-                     class="rp-result-count"
-                     role="status"
-                     aria-live="polite">正在读取队列...</div>
+    <!-- 筛选卡：与结果卡各自独立成块，控件与操作按钮紧凑左对齐，风格对齐同步记录页筛选栏 -->
+    <div class="card mb-4 rp-filter-card" id="replay-filter-card">
+        {{ card_header('funnel', '筛选条件') }}
+        <div class="card-body">
+            <div class="rp-filter-bar">
+                <div class="rp-filter-row">
+                    <div class="rp-filter-control">
+                        <label for="filter-status" class="visually-hidden">状态</label>
+                        <i class="bi bi-tag rp-filter-control__icon" aria-hidden="true"></i>
+                        <select class="form-select rp-filter-control__select" id="filter-status">
+                            <option value="" selected>全部状态</option>
+                            <option value="pending">待补发</option>
+                            <option value="synced">已同步</option>
+                            <option value="abandoned">已放弃</option>
+                        </select>
+                    </div>
+                    <div class="rp-filter-actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary rp-filter-reset"
+                                onclick="clearReplayFilters()">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>重置</span>
+                        </button>
+                        <button type="button"
+                                class="btn btn-primary rp-filter-apply"
+                                onclick="loadQueue(1)">
+                            <i class="bi bi-funnel" aria-hidden="true"></i>
+                            <span>应用筛选</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
-    {% endcall %}
-    <!-- 队列列表 -->
+    </div>
+    <!-- 结果卡：队列表格直接接在卡片头下方（对齐同步记录页），不再单列结果统计行 -->
     <div class="card mb-4" id="replay-queue-card">
         {{ card_header('clock-history', '队列列表', title_class='rp-focus-anchor') }}
         <div class="card-body">
@@ -108,12 +82,12 @@
                        id="replay-queue-table">
                     <thead>
                         <tr>
-                            <th class="records-table-col-title">作品</th>
-                            <th class="rp-col-reason">失败原因与下一步</th>
-                            <th class="col-hide-sm">重试次数</th>
-                            <th class="col-hide-sm">时间</th>
-                            <th class="col-hide-sm col-hide-md">队列标识</th>
-                            <th class="col-hide-sm">操作</th>
+                            <th class="records-table-col-title" scope="col">作品</th>
+                            <th class="rp-col-reason" scope="col">失败原因与下一步</th>
+                            <th class="col-hide-sm" scope="col">重试次数</th>
+                            <th class="col-hide-sm" scope="col">时间</th>
+                            <th class="col-hide-sm col-hide-md" scope="col">队列标识</th>
+                            <th class="col-hide-sm" scope="col">操作</th>
                         </tr>
                     </thead>
                     <tbody>

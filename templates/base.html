@@ -104,6 +104,9 @@
                             <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
                                href="{{ '/config' | p }}">{{ anim_icon('gear', 'me-2') }}配置管理</a>
                         </li>
+                        <li class="nav-section-label">
+                            <span>同步管理</span>
+                        </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
                                href="{{ '/records' | p }}">{{ anim_icon('records', 'me-2') }}同步记录</a>
@@ -116,24 +119,10 @@
                             <a class="nav-link {% if request.url.path == '/pending-candidates' %}active{% endif %}"
                                href="{{ '/pending-candidates' | p }}">{{ anim_icon('candidates', 'me-2') }}候选确认</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
-                               href="{{ '/agent-runs' | p }}">{{ anim_icon('activity', 'me-2') }}运行观测</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
-                               href="{{ '/debug' | p }}">{{ anim_icon('bug', 'me-2') }}调试工具</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
-                               href="{{ '/logs' | p }}">{{ anim_icon('logs', 'me-2') }}日志管理</a>
-                        </li>
                         {% if archive_enabled() %}
                             <li class="nav-item">
                                 <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
-                                   href="{{ '/bangumi-archive' | p }}">
-                                    {{ anim_icon('archive', 'me-2') }}Archive 离线库
-                                </a>
+                                   href="{{ '/bangumi-archive' | p }}">{{ anim_icon('archive', 'me-2') }}离线数据</a>
                             </li>
                         {% endif %}
                         {% if replay_enabled() %}
@@ -145,6 +134,21 @@
                         <li class="nav-item">
                             <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
                                href="{{ '/trakt/config' | p }}">{{ anim_icon('trakt', 'me-2') }}Trakt 同步</a>
+                        </li>
+                        <li class="nav-section-label">
+                            <span>调试管理</span>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
+                               href="{{ '/agent-runs' | p }}">{{ anim_icon('activity', 'me-2') }}运行观测</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
+                               href="{{ '/debug' | p }}">{{ anim_icon('bug', 'me-2') }}调试工具</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
+                               href="{{ '/logs' | p }}">{{ anim_icon('logs', 'me-2') }}日志管理</a>
                         </li>
                     </ul>
                     <ul class="navbar-nav">
@@ -192,18 +196,12 @@
                                     title="收起侧栏">{{ anim_icon('collapse', 'sidebar-brand__toggle-icon') }}</button>
                         </div>
                         <ul class="nav flex-column px-2 sidebar-nav">
-                            <li class="nav-section-label">
-                                <span>总览</span>
-                            </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
                                    href="{{ '/dashboard' | p }}">
                                     {{ anim_icon('home', 'me-2') }}
                                     <span class="nav-link__text">数据看板</span>
                                 </a>
-                            </li>
-                            <li class="nav-section-label">
-                                <span>配置</span>
                             </li>
                             <li class="nav-item mb-1">
                                 <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
@@ -237,11 +235,11 @@
                                 </a>
                             </li>
                             {% if archive_enabled() %}
-                                <li class="nav-item mb-1">
+                                <li class="nav-item mb-1 sidebar-nav__archive">
                                     <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
                                        href="{{ '/bangumi-archive' | p }}">
                                         {{ anim_icon('archive', 'me-2') }}
-                                        <span class="nav-link__text">Archive 离线库</span>
+                                        <span class="nav-link__text">离线数据</span>
                                     </a>
                                 </li>
                             {% endif %}
@@ -306,11 +304,11 @@
                 <main id="mainContent"
                       tabindex="-1"
                       class="col-12 col-lg-10 px-lg-4 app-main">
-                    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-4 pb-3 mb-4">
+                    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-4 pb-3 mb-4 app-page-header">
                         <h1 class="h2 fw-bold app-page-title">
                             {% block page_title %}{% endblock %}
                         </h1>
-                        <div class="btn-toolbar mb-2 mb-md-0 align-items-center gap-2 flex-wrap flex-md-nowrap">
+                        <div class="btn-toolbar align-items-center gap-2 flex-wrap flex-md-nowrap">
                             <!-- 主题切换（仅仪表盘页面） -->
                             {% if request.url.path == "/dashboard" or request.url.path.endswith("/dashboard") %}
                                 <div class="header-theme-switcher" id="headerThemeSwitcher">

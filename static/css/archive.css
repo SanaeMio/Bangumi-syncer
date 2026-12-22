@@ -19,6 +19,134 @@
     --archive-mono: var(--app-font-mono);
 }
 
+/* ---- 统计卡：复用看板 stats-card 结构 + 容器查询字号，仅补入场错峰 ---- */
+.archive-page .archive-stats > .col {
+    animation: app-fade-up 0.22s var(--app-ease-smooth) backwards;
+    animation-delay: calc(
+        min(var(--app-stagger-i, 0), var(--app-stagger-max, 3)) * var(--app-stagger-step, 14ms)
+    );
+}
+
+.archive-page .stats-card .stats-label {
+    font-size: var(--stats-label-font, var(--app-fs-xs));
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-snug);
+    letter-spacing: 0.04em;
+}
+
+.archive-page .stats-card .stats-value {
+    font-family: var(--app-font-display);
+    font-size: var(--stats-value-font, var(--app-fs-2xl));
+    font-weight: 700;
+    line-height: var(--app-lh-tight);
+    letter-spacing: -0.01em;
+}
+
+.archive-page .stats-card .stats-value--compact {
+    font-size: var(--stats-value-compact-font, var(--app-fs-md));
+    line-height: var(--app-lh-snug);
+    overflow-wrap: anywhere;
+}
+
+.archive-page .stats-card .stats-icon .anim-icon {
+    color: inherit;
+    transition: transform var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .stats-card:is(:hover, :focus-within) .stats-icon .anim-icon {
+    transform: scale(1.06);
+}
+
+/* ---- 导入状态：最近导入摘要 + 当前任务进度 ---- */
+.archive-page .archive-summary {
+    padding-bottom: var(--app-space-4);
+    margin-bottom: var(--app-space-4);
+    border-bottom: 1px dashed var(--app-divider);
+}
+
+.archive-page .archive-meta__label {
+    margin-bottom: var(--app-space-1);
+    font-size: var(--app-fs-xs);
+    line-height: var(--app-lh-snug);
+}
+
+.archive-page .archive-meta__value {
+    min-width: 0;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-meta__value code {
+    font-family: var(--archive-mono);
+    font-size: var(--app-fs-sm);
+    color: var(--app-text);
+    word-break: break-all;
+}
+
+/* ---- 导入操作：紧凑提示 + 两列操作区 ---- */
+.archive-page .archive-actions-hint {
+    margin-bottom: var(--app-space-4);
+    line-height: var(--app-lh-relaxed);
+}
+
+.archive-page .archive-action-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+    height: 100%;
+    min-width: 0;
+}
+
+.archive-page .archive-action-label {
+    font-size: var(--app-fs-xs);
+    font-weight: var(--app-fw-semibold);
+    letter-spacing: 0.02em;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+.archive-page .archive-force-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+/* 强制更新说明改为悬浮气泡：默认隐藏，悬停或键盘聚焦按钮时显示；只用动效 token，
+   颜色走卡片/描边/阴影 token，暗色模式自动跟随。 */
+.archive-page .archive-action-hint {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: var(--app-z-tooltip);
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    box-shadow: var(--app-shadow-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-xs);
+    line-height: var(--app-lh-snug);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-2px);
+    transition: opacity var(--app-duration-fast) var(--app-ease-smooth),
+        transform var(--app-duration-fast) var(--app-ease-smooth),
+        visibility var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .archive-force-wrap:is(:hover, :focus-within) .archive-action-hint,
+.archive-page .archive-force-wrap.is-open .archive-action-hint {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
 /* ---- 顶部状态读取失败提示 ---- */
 .archive-page .archive-status-error {
     font-size: 0.9rem;
@@ -117,7 +245,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.35rem;
-    margin-top: 0.25rem;
+    margin-top: var(--app-space-3);
     padding: 0.4rem 0.65rem;
     border: 1px dashed var(--app-border);
     border-radius: var(--app-radius-btn);
@@ -241,6 +369,24 @@
     flex: 0 0 auto;
 }
 
+/* ---- 数据源与路径：并入各表行数卡，作为表格上方的信息区 ---- */
+.archive-page .archive-paths-block {
+    padding-bottom: var(--app-space-4);
+    margin-bottom: var(--app-space-4);
+    border-bottom: 1px dashed var(--app-divider);
+}
+
+.archive-page .archive-paths-block__title {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--app-space-2);
+    font-size: var(--app-fs-xs);
+    font-weight: var(--app-fw-semibold);
+    letter-spacing: 0.02em;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
 /* ---- 路径：可换行、可复制 ---- */
 .archive-page .archive-path-row {
     display: flex;
@@ -292,13 +438,6 @@
     word-break: break-all;
 }
 
-/* 统计卡数值偏长时避免溢出 */
-.archive-page .stats-value--compact {
-    font-size: 1.1rem;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-}
-
 /* 移动端：日志与任务卡留足高度但不撑爆屏幕 */
 @media (max-width: 767.98px) {
     .archive-page .archive-log {
@@ -321,7 +460,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .archive-page .archive-stats > .col,
+    .archive-page .stats-card .stats-icon .anim-icon {
+        animation: none !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
     .archive-page .archive-progress .progress-bar {
+        transition: none;
+    }
+
+    .archive-page .archive-action-hint {
         transition: none;
     }
 }

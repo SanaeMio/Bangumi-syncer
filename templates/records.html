@@ -23,8 +23,8 @@
                 onclick="cancelRecordFilterSheet()"
                 aria-label="关闭筛选面板"></button>
     {% endset %}
-    <!-- 搜索 + 常用状态 + 更多筛选：桌面直接展开，手机收进底部面板统一应用 -->
-    <div class="card mb-4 filter-card records-filter-card"
+    <!-- 筛选卡：桌面展开，手机收进底部面板统一应用；与列表卡各自独立成块 -->
+    <div class="card records-filter-card"
          id="records-filter-card"
          role="region"
          aria-label="搜索与筛选">
@@ -34,106 +34,76 @@
                 head_extra=records_filter_close) }}
         <div class="card-body">
             <div class="records-filter-bar">
-                <div class="records-search">
-                    <label for="filter-search" class="visually-hidden">搜索同步记录</label>
-                    <i class="bi bi-search records-search__icon" aria-hidden="true"></i>
-                    <input type="search"
-                           class="form-control records-search__input"
-                           id="filter-search"
-                           placeholder="搜索作品、原始标题、用户或消息"
-                           autocomplete="off"
-                           enterkeyhint="search">
-                    <button type="button"
-                            class="records-search__clear is-hidden"
-                            id="filter-search-clear"
-                            aria-label="清空搜索">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="records-quick-status" role="group" aria-label="常用状态">
-                    <button type="button"
-                            class="records-chip is-active"
-                            data-status=""
-                            aria-pressed="true">全部</button>
-                    <button type="button"
-                            class="records-chip"
-                            data-status="success"
-                            aria-pressed="false">成功</button>
-                    <button type="button"
-                            class="records-chip"
-                            data-status="error"
-                            aria-pressed="false">失败</button>
-                    <button type="button"
-                            class="records-chip"
-                            data-status="ignored"
-                            aria-pressed="false">已忽略</button>
-                    <button type="button"
-                            class="records-chip"
-                            data-status="queued"
-                            aria-pressed="false">已排队</button>
-                    <button type="button"
-                            class="records-chip"
-                            data-status="retried"
-                            aria-pressed="false">已重试</button>
-                </div>
-                <div class="records-filter-actions">
-                    <button type="button"
-                            class="btn btn-outline-secondary records-filter-reset"
-                            id="records-filter-reset"
-                            onclick="clearRecordFilters()">
-                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                        <span>重置</span>
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary records-more-toggle"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#recordsMoreFilters"
-                            aria-expanded="false"
-                            aria-controls="recordsMoreFilters">
-                        <i class="bi bi-sliders" aria-hidden="true"></i>
-                        <span>更多筛选</span>
-                        <span class="records-more-count badge rounded-pill bg-primary is-hidden"
-                              id="records-more-count">0</span>
-                    </button>
-                </div>
-            </div>
-            <div class="collapse records-more" id="recordsMoreFilters">
-                <div class="row g-3 records-more__grid">
-                    <div class="col-md-4">
-                        <label for="filter-status" class="form-label">状态</label>
-                        <select class="form-select" id="filter-status">
-                            <option value="">全部</option>
-                            <option value="success">成功</option>
-                            <option value="error">失败</option>
-                            <option value="ignored">已忽略</option>
-                            <option value="queued">已排队</option>
-                            <option value="retried">已重试</option>
-                        </select>
+                <div class="records-filter-row">
+                    <div class="records-search">
+                        <label for="filter-search" class="visually-hidden">搜索同步记录</label>
+                        <i class="bi bi-search records-search__icon" aria-hidden="true"></i>
+                        <input type="search"
+                               class="form-control records-search__input"
+                               id="filter-search"
+                               placeholder="搜索作品、原始标题、用户或消息"
+                               autocomplete="off"
+                               enterkeyhint="search">
+                        <button type="button"
+                                class="records-search__clear is-hidden"
+                                id="filter-search-clear"
+                                aria-label="清空搜索">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    <div class="col-md-4">
-                        <label for="filter-source" class="form-label">来源</label>
-                        <select class="form-select" id="filter-source">
-                            <option value="">全部来源</option>
-                            <option value="custom">自定义</option>
-                            <option value="plex">Plex</option>
-                            <option value="emby">Emby</option>
-                            <option value="jellyfin">Jellyfin</option>
-                            <option value="feiniu">飞牛</option>
-                            <option value="fongmi">fongmi</option>
-                            <option value="test">测试</option>
-                            <option value="retry">重试记录</option>
-                        </select>
+                    <div class="records-inline-filters">
+                        <div class="records-inline-filter">
+                            <label for="filter-status" class="visually-hidden">状态</label>
+                            <i class="bi bi-tag records-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select records-inline-filter__select" id="filter-status">
+                                <option value="">全部状态</option>
+                                <option value="success">成功</option>
+                                <option value="error">失败</option>
+                                <option value="ignored">已忽略</option>
+                                <option value="queued">已排队</option>
+                                <option value="retried">已重试</option>
+                            </select>
+                        </div>
+                        <div class="records-inline-filter">
+                            <label for="filter-source" class="visually-hidden">来源</label>
+                            <i class="bi bi-hdd-network records-inline-filter__icon"
+                               aria-hidden="true"></i>
+                            <select class="form-select records-inline-filter__select" id="filter-source">
+                                <option value="">全部来源</option>
+                                <option value="custom">自定义</option>
+                                <option value="plex">Plex</option>
+                                <option value="emby">Emby</option>
+                                <option value="jellyfin">Jellyfin</option>
+                                <option value="trakt">Trakt</option>
+                                <option value="feiniu">飞牛</option>
+                                <option value="fongmi">fongmi</option>
+                                <option value="test">测试</option>
+                                <option value="retry">重试记录</option>
+                            </select>
+                        </div>
+                        <div class="records-inline-filter">
+                            <label for="filter-match-method" class="visually-hidden">匹配方式</label>
+                            <i class="bi bi-signpost-split records-inline-filter__icon"
+                               aria-hidden="true"></i>
+                            <select class="form-select records-inline-filter__select"
+                                    id="filter-match-method">
+                                <option value="">全部方式</option>
+                                <option value="custom_mapping">自定义映射</option>
+                                <option value="bangumi_data">bangumi-data</option>
+                                <option value="archive">本地归档</option>
+                                <option value="api_search">API 搜索</option>
+                                <option value="failed">失败</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="col-md-4">
-                        <label for="filter-match-method" class="form-label">匹配方式</label>
-                        <select class="form-select" id="filter-match-method">
-                            <option value="">全部方式</option>
-                            <option value="custom_mapping">自定义映射</option>
-                            <option value="bangumi_data">bangumi-data</option>
-                            <option value="archive">本地归档</option>
-                            <option value="api_search">API 搜索</option>
-                            <option value="failed">失败</option>
-                        </select>
+                    <div class="records-filter-actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary records-filter-reset"
+                                id="records-filter-reset"
+                                onclick="clearRecordFilters()">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>重置</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -147,30 +117,30 @@
             </div>
         </div>
     </div>
-    <!-- 记录表格：紧邻筛选卡（背景遮罩移到末尾，保持两张卡在 DOM 上相邻以合并同一内容面） -->
+    {% set records_list_sheet_trigger %}
+        <button type="button"
+                class="btn btn-sm btn-outline-primary records-sheet-trigger d-lg-none"
+                id="records-sheet-open"
+                aria-controls="records-filter-card"
+                aria-expanded="false">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>筛选</span>
+            <span class="records-sheet-count badge rounded-pill bg-primary is-hidden"
+                  id="records-sheet-count">0</span>
+        </button>
+    {% endset %}
+    <!-- 记录列表卡：与筛选卡保持独立层次 -->
     <div class="card mb-4 records-list-card" id="records-list-card">
-        {{ card_header('journal-text', '同步记录') }}
+        {{ card_header('journal-text',
+                '同步记录',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=records_list_sheet_trigger) }}
         <div class="card-body">
-            <div class="records-result-bar">
-                <div class="records-result-bar__left">
-                    <span id="records-result-count"
-                          class="records-result-count"
-                          aria-live="polite">加载中…</span>
-                    <span id="records-search-note" class="records-search-note is-hidden"></span>
-                    <div id="records-active-filters"
-                         class="records-active-filters"
-                         aria-label="已生效的筛选条件"></div>
-                </div>
-                <button type="button"
-                        class="btn btn-sm btn-outline-primary records-sheet-trigger d-lg-none"
-                        id="records-sheet-open"
-                        aria-controls="records-filter-card"
-                        aria-expanded="false">
-                    <i class="bi bi-funnel" aria-hidden="true"></i>
-                    <span>筛选</span>
-                    <span class="records-sheet-count badge rounded-pill bg-primary is-hidden"
-                          id="records-sheet-count">0</span>
-                </button>
+            <div class="records-active-summary">
+                <span id="records-search-note" class="records-search-note is-hidden"></span>
+                <div id="records-active-filters"
+                     class="records-active-filters is-hidden"
+                     aria-label="已生效的筛选条件"></div>
             </div>
             <div id="records-load-error"
                  class="records-inline-error is-hidden"
@@ -189,6 +159,8 @@
                             <th class="records-col-main" scope="col">作品与集数</th>
                             <th class="records-col-source" scope="col">来源</th>
                             <th class="records-col-result" scope="col">结果</th>
+                            <th class="records-col-method" scope="col">匹配方式</th>
+                            <th class="records-col-message" scope="col">消息/说明</th>
                             <th class="records-col-actions" scope="col">操作</th>
                             <th class="records-col-time" scope="col">时间</th>
                         </tr>

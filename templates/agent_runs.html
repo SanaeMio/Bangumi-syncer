@@ -14,14 +14,8 @@
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息 -->
-    <div class="alert alert-info ar-guide" role="alert">
-        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
-        <strong>运行观测说明：</strong>展示 Agent 会话（匹配 / 摘要等任务）的最近运行，按创建时间倒序，默认统计最近 30 天。
-        点击任意行查看执行时间线：失败步骤默认展开，成功步骤折叠为「名称 + 耗时」，原始载荷按需展开。
-    </div>
-    <!-- 筛选条件 -->
-    {% call filter_card("筛选条件") %}
+    <!-- 筛选卡：与下方运行列表各自独立成块 -->
+    {% call filter_card("筛选条件", extra_class="ar-filter-card") %}
         <div class="row g-3">
             <div class="col-md-3">
                 <label for="filter-status" class="form-label">状态</label>
@@ -64,8 +58,8 @@
             </div>
         </div>
     {% endcall %}
-    <!-- 运行列表 -->
-    <div class="card mb-4">
+    <!-- 运行列表卡：与筛选卡保持独立层次，表格铺满卡片 -->
+    <div class="card mb-4 ar-list-card" id="agent-runs-list-card">
         {{ card_header('activity', '运行列表') }}
         <div class="card-body">
             <div id="agent-runs-status"
@@ -73,7 +67,7 @@
                  role="status"
                  aria-live="polite"
                  hidden></div>
-            <div id="agent-runs-table-wrap" class="records-table-wrap">
+            <div id="agent-runs-table-wrap" class="records-table-wrap ar-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
                        id="agent-runs-table">
                     <thead>

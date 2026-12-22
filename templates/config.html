@@ -477,41 +477,49 @@
             </div>
         </div>
         <!-- 通知规则模态框 -->
-        <div class="modal fade"
+        <div class="modal fade notification-rule-modal"
              id="notificationRuleModal"
              tabindex="-1"
              aria-labelledby="notification-rule-modal-title"
              aria-modal="true"
              aria-hidden="true">
-            <div class="modal-dialog modal-lg">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h4 class="modal-title" id="notification-rule-modal-title">
-                            <i class="bi bi-bell me-2" aria-hidden="true"></i>新建通知规则
-                        </h4>
+                        <div class="notification-rule-modal__heading">
+                            <span class="notification-rule-modal__icon" aria-hidden="true">
+                                <i class="bi bi-bell" aria-hidden="true"></i>
+                            </span>
+                            <div class="notification-rule-modal__heading-text">
+                                <h4 class="modal-title" id="notification-rule-modal-title">新建通知规则</h4>
+                                <p class="notification-rule-modal__subtitle mb-0">配置触发事件与通知渠道</p>
+                            </div>
+                        </div>
                         <button type="button"
                                 class="btn-close"
                                 data-bs-dismiss="modal"
                                 aria-label="关闭"></button>
                     </div>
                     <div class="modal-body">
-                        <form id="notification-rule-form" autocomplete="off">
+                        <form id="notification-rule-form"
+                              class="notification-rule-form"
+                              autocomplete="off">
                             <input type="hidden" id="notification-rule-id" />
-                            <div class="mb-3">
+                            <div class="notification-rule-modal__switch-row">
                                 <div class="form-check form-switch">
                                     <input class="form-check-input"
                                            type="checkbox"
+                                           role="switch"
                                            id="notification-rule-enabled"
                                            checked />
-                                    <label class="form-check-label fw-semibold" for="notification-rule-enabled">
-                                        <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此规则
-                                    </label>
+                                    <label class="form-check-label fw-semibold" for="notification-rule-enabled">启用</label>
                                 </div>
+                                <span class="form-text notification-rule-modal__switch-hint">关闭后该规则不参与任何事件分发</span>
                             </div>
-                            <div class="mb-3">
-                                <label for="notification-rule-name" class="form-label fw-semibold">
-                                    <i class="bi bi-tag me-1" aria-hidden="true"></i>规则名称
-                                    <span class="text-danger">*</span>
+                            <div class="notification-rule-modal__field">
+                                <label for="notification-rule-name"
+                                       class="form-label notification-rule-modal__label">
+                                    规则名称<span class="notification-rule-modal__required" aria-hidden="true">*</span>
                                 </label>
                                 <input type="text"
                                        class="form-control"
@@ -520,36 +528,32 @@
                                        placeholder="例如：同步失败邮件通知"
                                        autocomplete="off" />
                             </div>
-                            <div class="mb-3">
-                                <div id="notification-rule-types-label" class="form-label fw-semibold">
-                                    <i class="bi bi-lightning me-1" aria-hidden="true"></i>触发事件
-                                </div>
+                            <div class="notification-rule-modal__field">
+                                <div id="notification-rule-types-label"
+                                     class="form-label notification-rule-modal__label">触发事件</div>
                                 <div id="notification-rule-types-container"
                                      role="group"
                                      aria-labelledby="notification-rule-types-label"
-                                     class="border rounded p-3"
-                                     style="max-height: 240px;
-                                            overflow-y: auto"
+                                     class="notification-rule-options"
                                      data-types-prefix="rule-type-">
                                     <!-- 动态加载 -->
                                 </div>
-                                <div class="form-text">勾选需要触发的事件，不勾选则匹配所有事件</div>
+                                <div class="form-text notification-rule-modal__hint">勾选需要触发的事件，不勾选则匹配所有事件</div>
                             </div>
-                            <div class="mb-3">
-                                <div id="notification-rule-channels-label" class="form-label fw-semibold">
-                                    <i class="bi bi-sliders me-1" aria-hidden="true"></i>通知渠道 <span class="text-danger">*</span>
+                            <div class="notification-rule-modal__field">
+                                <div id="notification-rule-channels-label"
+                                     class="form-label notification-rule-modal__label">
+                                    通知渠道<span class="notification-rule-modal__required" aria-hidden="true">*</span>
                                 </div>
                                 <div id="notification-rule-channels-container"
                                      role="group"
                                      aria-labelledby="notification-rule-channels-label"
-                                     class="border rounded p-3"
-                                     style="max-height: 240px;
-                                            overflow-y: auto">
+                                     aria-describedby="notification-rule-channels-error"
+                                     class="notification-rule-options">
                                     <!-- 动态加载 -->
                                 </div>
-                                <div class="form-text text-danger">
-                                    <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>请至少选择一个通知渠道
-                                </div>
+                                <div id="notification-rule-channels-error"
+                                     class="form-text notification-rule-modal__error">请至少选择一个通知渠道</div>
                             </div>
                         </form>
                     </div>
@@ -558,7 +562,7 @@
                         <button type="button"
                                 class="btn btn-primary"
                                 onclick="saveNotificationRule()">
-                            <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                            <i class="bi bi-save" aria-hidden="true"></i>保存
                         </button>
                     </div>
                 </div>

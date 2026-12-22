@@ -28,6 +28,7 @@
 /* 仪表板标题行：胶囊工具条（非卡片，贴近顶栏元数据样式） */
 .app-version-banner--header-chip {
     padding: 0;
+    position: relative;
 }
 
 .app-version-banner__header-chip-track {
@@ -165,8 +166,36 @@
     line-height: 1.2;
 }
 
-.app-version-banner--header-chip .js-app-github-error {
-    max-width: 100%;
+/* 检查失败原因：悬停 / 聚焦版本胶囊时以浮层气泡展示，避免作为独立一行撑高页头 */
+.app-version-banner__github-error {
+    display: none;
+    position: absolute;
+    top: calc(100% + var(--app-space-1));
+    right: 0;
+    z-index: var(--app-z-raised);
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: var(--app-space-1) var(--app-space-2);
+    border: 1px solid #f1aeb5;
+    border-radius: var(--app-radius-sm);
+    background: #fff5f5;
+    color: #842029;
+    font-size: var(--app-fs-xs);
+    line-height: var(--app-lh-snug);
+    text-align: left;
+    white-space: normal;
+    box-shadow: var(--app-shadow-md);
+}
+
+.app-version-banner--header-chip:hover .js-app-github-error,
+.app-version-banner--header-chip:focus-within .js-app-github-error {
+    display: block;
+}
+
+[data-theme="dark"] .app-version-banner__github-error {
+    background: var(--app-bg-card);
+    border-color: rgba(220, 53, 69, 0.55);
+    color: #f1aeb5;
 }
 
 .app-version-banner__row {

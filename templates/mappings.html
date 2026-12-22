@@ -21,12 +21,14 @@
 {% endblock %}
 {% block content %}
     <!-- 长说明收进折叠：默认只占一行，需要时展开 -->
-    <details class="mapping-rules-help">
+    <details class="mapping-disclosure mapping-rules-help">
         <summary>
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>匹配规则说明</span>
+            <span class="mapping-disclosure__icon">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+            </span>
+            <span class="mapping-disclosure__title">匹配规则说明</span>
         </summary>
-        <div class="mapping-rules-help__body">
+        <div class="mapping-disclosure__body mapping-rules-help__body">
             <p class="mb-2">
                 <strong>自定义映射：</strong>程序无法自动匹配番剧时，可以手动添加映射关系。一条映射读作
                 <strong>来源名称 → Bangumi 条目</strong>：媒体库里的番剧名命中后，进度写入对应的 Bangumi 条目。
@@ -47,9 +49,6 @@
     <!-- 批量操作收进列表卡片头部，不再单独占一张卡 -->
     {% set mapping_batch_actions %}
         <div class="mapping-batch-toolbar">
-            <span class="mapping-batch-toolbar__label">
-                <i class="bi bi-tools" aria-hidden="true"></i>批量操作
-            </span>
             <div class="btn-group app-action-capsule app-action-capsule--fill"
                  role="group"
                  aria-label="批量操作，作用于全部映射与正则规则">
@@ -78,10 +77,6 @@
     <div class="card mb-4 mapping-list-card">
         {{ card_header("diagram-3", "自定义映射列表", extra_class="mapping-list-card__header", actions=mappings_count, head_extra=mapping_batch_actions, head_wrapper_class="mapping-list-card__head") }}
         <div class="card-body">
-            <p class="mapping-list-hint">
-                <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
-                <span>每行按「来源名称 → Bangumi 条目」阅读；季度范围、映射类型与规则说明位于第二行，编辑与删除收在行尾。</span>
-            </p>
             <!-- 页面级状态：加载失败等给出下一步，不只靠 Toast -->
             <div id="mappings-status"
                  class="mp-status"
@@ -90,13 +85,8 @@
                  hidden></div>
             <div id="mappings-table-wrap" class="table-responsive">
                 <table class="table table-hover align-middle app-data-table"
-                       id="mappings-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">来源 → Bangumi 条目</th>
-                            <th scope="col" class="mapping-actions-head">操作</th>
-                        </tr>
-                    </thead>
+                       id="mappings-table"
+                       aria-label="自定义映射列表">
                     <tbody>
                         <!-- 动态加载 -->
                     </tbody>
@@ -255,65 +245,75 @@
             <div id="test-result" class="is-hidden" role="status" aria-live="polite"></div>
             <!-- 常见规则提示 -->
             <div class="mt-3">
-                <details>
-                    <summary class="text-muted small cursor-pointer">常见正则规则与标题示例</summary>
-                    <div class="mt-2 p-3 border rounded bg-body-secondary">
-                        <table class="table table-sm table-borderless mb-0 small">
-                            <thead>
-                                <tr>
-                                    <th style="width: 35%;">正则表达式</th>
-                                    <th style="width: 35%;">匹配标题示例</th>
-                                    <th>说明</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <code>^.*之.*刃$</code>
-                                    </td>
-                                    <td>鬼灭之刃、鬼灭之刃 第二季</td>
-                                    <td>匹配以「之刃」结尾的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^Re:.*</code>
-                                    </td>
-                                    <td>Re:从零开始的异世界生活</td>
-                                    <td>匹配以「Re:」开头的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^.*剧场版.*$</code>
-                                    </td>
-                                    <td>剧场版 鬼灭之刃 无限列车篇</td>
-                                    <td>匹配含「剧场版」的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^.*第[一二三四五六七八九十]+季.*$</code>
-                                    </td>
-                                    <td>凡人修仙传 第五季</td>
-                                    <td>匹配含「第N季」的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^进击的巨人$</code>
-                                    </td>
-                                    <td>进击的巨人</td>
-                                    <td>精确匹配特定标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>(?i).*ova.*</code>
-                                    </td>
-                                    <td>某番剧 OVA、某番剧 OAD</td>
-                                    <td>匹配含 OVA/OAD（不区分大小写）</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <div class="form-text mt-2">
-                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                            正则使用 Python 语法（<code>re.search</code>）。点击示例可填入测试框。
+                <details class="mapping-disclosure mapping-disclosure--inset">
+                    <summary>
+                        <span class="mapping-disclosure__icon">
+                            <i class="bi bi-regex" aria-hidden="true"></i>
+                        </span>
+                        <span class="mapping-disclosure__title">常见正则规则与标题示例</span>
+                        <span class="mapping-disclosure__hint">点击示例填入测试框</span>
+                    </summary>
+                    <div class="mapping-disclosure__body">
+                        <div class="mapping-rule-examples">
+                            <div class="mapping-rule-examples__scroll">
+                                <table class="mapping-rule-examples__table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">正则表达式</th>
+                                            <th scope="col">匹配标题示例</th>
+                                            <th scope="col">说明</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*之.*刃$</code>
+                                            </td>
+                                            <td data-label="示例">鬼灭之刃、鬼灭之刃 第二季</td>
+                                            <td data-label="说明">匹配以「之刃」结尾的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^Re:.*</code>
+                                            </td>
+                                            <td data-label="示例">Re:从零开始的异世界生活</td>
+                                            <td data-label="说明">匹配以「Re:」开头的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*剧场版.*$</code>
+                                            </td>
+                                            <td data-label="示例">剧场版 鬼灭之刃 无限列车篇</td>
+                                            <td data-label="说明">匹配含「剧场版」的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*第[一二三四五六七八九十]+季.*$</code>
+                                            </td>
+                                            <td data-label="示例">凡人修仙传 第五季</td>
+                                            <td data-label="说明">匹配含「第N季」的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^进击的巨人$</code>
+                                            </td>
+                                            <td data-label="示例">进击的巨人</td>
+                                            <td data-label="说明">精确匹配特定标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>(?i).*ova.*</code>
+                                            </td>
+                                            <td data-label="示例">某番剧 OVA、某番剧 OAD</td>
+                                            <td data-label="说明">匹配含 OVA/OAD（不区分大小写）</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="mapping-rule-examples__note">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                <span>正则使用 Python 语法（<code>re.search</code>）；点击任意示例行即可填入上方测试框。</span>
+                            </p>
                         </div>
                     </div>
                 </details>

@@ -38,85 +38,18 @@
     --debug-tone-info-border: rgba(124, 200, 255, 0.32);
 }
 
-/* ---- 页面顶部说明：只读 / 会写入 ---- */
-.debug-page .debug-intro {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    margin: 0 0 1rem;
-    padding: 0.55rem 0.75rem;
-    border: 1px dashed var(--app-border);
-    border-radius: var(--app-radius-btn);
-    background: var(--app-surface-hover);
-    color: var(--app-text-muted);
-    font-size: 0.8125rem;
-    line-height: 1.6;
-}
-
-.debug-page .debug-intro .bi {
-    flex: 0 0 auto;
-    margin-top: 0.15rem;
-}
-
-.debug-page .debug-intro strong {
-    color: var(--app-text);
-    font-weight: 600;
-}
-
-/* ---- 桌面紧凑分区导航（手机隐藏，改用可展开标题） ---- */
-.debug-page .debug-nav {
-    position: sticky;
-    top: 0.75rem;
-    z-index: 1015;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin: 0 0 1rem;
-    padding: 0.35rem;
-    border: 1px solid var(--app-border);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--app-bg-card) 90%, transparent);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    box-shadow: var(--app-shadow-sm);
-    width: fit-content;
-    max-width: 100%;
-}
-
-.debug-page .debug-nav__link {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.35rem 0.85rem;
-    border-radius: 999px;
-    color: var(--app-text-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.5;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-.debug-page .debug-nav__link:hover {
-    color: var(--app-text);
-    background: var(--app-bg-hover);
-}
-
-.debug-page .debug-nav__link:focus-visible {
-    outline: 2px solid var(--app-focus-ring);
-    outline-offset: 2px;
-}
-
-.debug-page .debug-nav__link.is-active {
-    color: var(--app-primary-ink);
-    background: var(--app-primary-soft);
-    font-weight: 600;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 26%, transparent);
-}
-
 /* ---- 分区卡片与可折叠标题 ---- */
 .debug-page .debug-section {
     scroll-margin-top: 5.25rem;
+}
+
+.debug-page .debug-section__header {
+    padding-top: var(--app-space-3);
+    padding-bottom: var(--app-space-3);
+}
+
+.debug-page .debug-section .card-body {
+    padding: var(--app-space-4) var(--app-space-5);
 }
 
 .debug-page .debug-section__header .card-header-icon {
@@ -159,36 +92,23 @@
     transition: transform 0.2s var(--app-ease-out, ease);
 }
 
-/* ---- 只读 / 会写入 标记 ---- */
-.debug-page .debug-scopes {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
+/* ---- 步骤连接线：序号圆点之间纵向串成流程 ---- */
+.debug-page .debug-stepper__item {
+    position: relative;
+    isolation: isolate;
 }
 
-.debug-page .debug-scope {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid var(--debug-tone-neutral-border);
+.debug-page .debug-stepper__item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 1.25rem;
+    bottom: calc(-1 * var(--app-space-4));
+    left: calc(0.625rem - 1px);
+    width: 2px;
     border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    line-height: 1.45;
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-}
-
-.debug-page .debug-scope--read {
-    color: var(--debug-tone-info);
-    background: var(--debug-tone-info-bg);
-    border-color: var(--debug-tone-info-border);
-}
-
-.debug-page .debug-scope--write {
-    color: var(--debug-tone-warning);
-    background: var(--debug-tone-warning-bg);
-    border-color: var(--debug-tone-warning-border);
+    background: color-mix(in srgb, var(--app-primary) 22%, var(--app-divider));
+    pointer-events: none;
+    z-index: -1;
 }
 
 /* ---- 步骤提示：输入 → 执行 → 结果 ---- */
@@ -196,7 +116,7 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.45rem;
     color: var(--app-text-muted);
     font-size: 0.75rem;
     font-weight: 700;
@@ -238,49 +158,41 @@
     }
 }
 
-/* ---- 操作行：按钮 + 标记 + 影响说明 ---- */
+/* ---- 操作行：按钮 + 简短影响说明 ---- */
 .debug-page .debug-actions {
     display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.5rem;
 }
 
 .debug-page .debug-action {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem 0.85rem;
-}
-
-.debug-page .debug-action__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem 0.5rem;
-    min-width: 0;
-    flex: 1 1 16rem;
+    gap: 0.35rem 0.65rem;
 }
 
 .debug-page .debug-action__hint {
     color: var(--app-text-muted);
-    font-size: 0.78rem;
-    line-height: 1.5;
+    font-size: 0.75rem;
+    line-height: 1.45;
 }
 
 /* ---- 工具说明与嵌套工具（网络诊断） ---- */
 .debug-page .debug-tool-desc {
-    margin: 0.15rem 0 0.75rem;
+    margin: 0.1rem 0 0.6rem;
     color: var(--app-text-muted);
-    font-size: 0.8125rem;
-    line-height: 1.65;
+    font-size: 0.78rem;
+    line-height: 1.55;
 }
 
 .debug-page .debug-tool + .debug-tool {
-    margin-top: 1.5rem;
+    margin-top: 1.1rem;
 }
 
 .debug-page .debug-tool--divided {
-    padding-top: 1.4rem;
+    padding-top: 1rem;
     border-top: 1px dashed var(--app-divider);
 }
 
@@ -288,8 +200,8 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin: 0 0 0.85rem;
-    font-size: 0.9375rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
     font-weight: 600;
     line-height: 1.4;
 }
@@ -311,33 +223,32 @@
 /* ---- 空态：尚未执行 ---- */
 .debug-page .debug-idle {
     display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
+    align-items: center;
+    gap: 0.4rem;
     margin: 0;
-    padding: 0.65rem 0.75rem;
+    padding: 0.45rem 0.65rem;
     border: 1px dashed var(--app-border);
     border-radius: var(--app-radius-btn);
     background: var(--app-surface-hover);
     color: var(--app-text-muted);
-    font-size: 0.8125rem;
-    line-height: 1.6;
+    font-size: 0.78rem;
+    line-height: 1.5;
 }
 
 .debug-page .debug-idle .bi {
     flex: 0 0 auto;
-    margin-top: 0.15rem;
 }
 
 /* ---- 结果块：第一行结论 + 耗时，下方详情可展开 ---- */
 .debug-page .debug-result {
-    margin-top: 0.6rem;
-    padding: 0.65rem 0.8rem;
+    margin-top: 0.45rem;
+    padding: 0.55rem 0.7rem;
     border: 1px solid var(--debug-tone-neutral-border);
     border-left: 4px solid var(--debug-tone-neutral);
     border-radius: var(--app-radius-btn);
     background: var(--debug-tone-neutral-bg);
-    font-size: 0.8125rem;
-    line-height: 1.6;
+    font-size: 0.8rem;
+    line-height: 1.55;
     color: var(--app-text);
     animation: debug-result-in 0.34s var(--app-ease-smooth) backwards;
 }
@@ -808,10 +719,6 @@
 
 /* ---- 响应式：手机折叠标题 + 44px 触摸区 ---- */
 @media (max-width: 991.98px) {
-    .debug-page .debug-nav {
-        display: none;
-    }
-
     .debug-page .debug-section {
         scroll-margin-top: 0.75rem;
     }
@@ -819,6 +726,10 @@
     .debug-page .debug-section__header {
         padding-top: 0.35rem;
         padding-bottom: 0.35rem;
+    }
+
+    .debug-page .debug-section .card-body {
+        padding: var(--app-space-4);
     }
 
     .debug-page .debug-section__toggle {
@@ -837,22 +748,18 @@
 
 @media (max-width: 575.98px) {
     .debug-page .debug-actions {
-        gap: 0.75rem;
+        gap: 0.5rem;
     }
 
     .debug-page .debug-action {
         flex-direction: column;
         align-items: stretch;
-        gap: 0.4rem;
+        gap: 0.35rem;
     }
 
     .debug-page .debug-action > .btn {
         width: 100%;
         min-height: 44px;
-    }
-
-    .debug-page .debug-action__meta {
-        flex: 0 0 auto;
     }
 
     .debug-page .debug-result__elapsed {
@@ -884,8 +791,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .debug-page .debug-section__chevron,
-    .debug-page .debug-result__details > summary .bi,
-    .debug-page .debug-nav__link {
+    .debug-page .debug-result__details > summary .bi {
         transition: none;
     }
 }

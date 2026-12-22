@@ -1589,7 +1589,7 @@
         }
     }
 
-    // ===== 页面结构：手机可折叠标题 + 桌面分区导航高亮 =====
+    // ===== 页面结构：手机可折叠标题 =====
 
     function setupSectionCollapse() {
         var sections = Array.prototype.slice.call(document.querySelectorAll('[data-debug-section]'));
@@ -1646,52 +1646,8 @@
         applyMode();
     }
 
-    function setupSectionNav() {
-        var links = Array.prototype.slice.call(document.querySelectorAll('[data-debug-nav]'));
-        if (!links.length) return;
-        var items = links.map(function (link) {
-            var target = link.getAttribute('href') || '';
-            var section = target ? document.querySelector(target) : null;
-            return section ? { link: link, section: section } : null;
-        }).filter(Boolean);
-        if (!items.length) return;
-
-        var ticking = false;
-
-        function updateActive() {
-            ticking = false;
-            var offset = 120;
-            var active = items[0];
-            items.forEach(function (item) {
-                if (item.section.getBoundingClientRect().top <= offset) active = item;
-            });
-            var doc = document.documentElement;
-            if (window.innerHeight + window.scrollY >= doc.scrollHeight - 2) {
-                active = items[items.length - 1];
-            }
-            items.forEach(function (item) {
-                var isActive = item === active;
-                item.link.classList.toggle('is-active', isActive);
-                if (isActive) item.link.setAttribute('aria-current', 'true');
-                else item.link.removeAttribute('aria-current');
-            });
-        }
-
-        function schedule() {
-            if (ticking) return;
-            ticking = true;
-            window.requestAnimationFrame(updateActive);
-        }
-
-        window.addEventListener('scroll', schedule, { passive: true });
-        window.addEventListener('resize', schedule);
-        window.addEventListener('hashchange', schedule);
-        updateActive();
-    }
-
     function initDebugPage() {
         setupSectionCollapse();
-        setupSectionNav();
     }
 
     if (document.readyState === 'loading') {

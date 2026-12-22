@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state %}
+{% from "_macros/ui.html" import card_header, pagination, loading_state %}
 {% block title %}候选确认 - Bangumi Syncer{% endblock %}
 {% block page_css %}
     <link href="{{ '/static/css/pending-candidates.css' | static_v }}"
@@ -23,34 +23,42 @@
         <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <span><strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面。打开「查看候选」对照来源与候选条目后，可「写入映射」或「应用推荐并补发」；写入映射后，后续相同标题的同步将直接命中。</span>
     </div>
-    <!-- 筛选条件 -->
-    {% call filter_card("筛选条件") %}
-        <div class="row g-3">
-            <div class="col-md-3">
-                <label for="filter-status" class="form-label">状态</label>
-                <select class="form-select" id="filter-status">
-                    <option value="">全部</option>
-                    <option value="pending" selected>待确认</option>
-                    <option value="confirmed">已确认</option>
-                    <option value="rejected">已忽略</option>
-                </select>
-            </div>
-            <div class="col-md-3 d-flex align-items-end gap-2">
-                <button type="button"
-                        class="btn btn-outline-primary flex-fill"
-                        onclick="loadPendingCandidates(1)">
-                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
-                </button>
-                <button type="button"
-                        class="btn btn-outline-secondary flex-fill"
-                        onclick="clearPendingFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置筛选
-                </button>
+    <!-- 筛选卡：与候选列表各自独立成块，控件复用公共筛选栏（无独立标签、下拉与按钮同行同高） -->
+    <div class="card mb-4 pc-filter-card" id="candidates-filter-card">
+        {{ card_header('funnel', '筛选条件') }}
+        <div class="card-body">
+            <div class="app-filter-bar">
+                <div class="app-filter-row">
+                    <div class="app-filter-control">
+                        <select class="form-select app-filter-control__select"
+                                id="filter-status"
+                                aria-label="状态">
+                            <option value="">全部</option>
+                            <option value="pending" selected>待确认</option>
+                            <option value="confirmed">已确认</option>
+                            <option value="rejected">已忽略</option>
+                        </select>
+                    </div>
+                    <div class="app-filter-actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                onclick="clearPendingFilters()">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>重置筛选</span>
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-primary"
+                                onclick="loadPendingCandidates(1)">
+                            <i class="bi bi-funnel" aria-hidden="true"></i>
+                            <span>应用筛选</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
-    {% endcall %}
-    <!-- 候选列表 -->
-    <div class="card mb-4">
+    </div>
+    <!-- 候选列表卡：表格铺满卡片，与筛选卡保持独立层次 -->
+    <div class="card mb-4 pc-list-card" id="candidates-list-card">
         {{ card_header('list-check', '候选列表') }}
         <div class="card-body">
             <!-- 页面级状态：加载失败/操作失败时在这里给出下一步，不只靠 Toast -->
@@ -59,19 +67,20 @@
                  role="status"
                  aria-live="polite"
                  hidden></div>
-            <div id="pending-candidates-table-wrap" class="records-table-wrap">
+            <div id="pending-candidates-table-wrap"
+                 class="records-table-wrap pc-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table pc-table"
                        id="pending-candidates-table"
                        tabindex="-1">
                     <thead>
                         <tr>
-                            <th class="col-hide-sm">时间</th>
-                            <th class="records-table-col-title">作品 / 标题</th>
-                            <th>季/集</th>
-                            <th class="col-hide-sm">来源</th>
-                            <th class="col-hide-sm col-hide-md">候选</th>
-                            <th>状态</th>
-                            <th class="col-hide-sm">操作</th>
+                            <th class="col-hide-sm" scope="col">时间</th>
+                            <th class="records-table-col-title" scope="col">作品 / 标题</th>
+                            <th scope="col">季/集</th>
+                            <th class="col-hide-sm" scope="col">来源</th>
+                            <th class="col-hide-sm col-hide-md" scope="col">候选</th>
+                            <th scope="col">状态</th>
+                            <th class="col-hide-sm" scope="col">操作</th>
                         </tr>
                     </thead>
                     <tbody>

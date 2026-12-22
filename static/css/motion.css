@@ -292,5 +292,7 @@
     .theme-color-item--active .theme-color-dot,
     .tl-item--new .tl-dot,
     .tl-item.tl-item--new .tl-dot::after { animation: none !important; }
+    #replay-queue-table tbody td,
+    #replay-queue-table .records-table-actions .btn-action { transition: none !important; }
     .archive-page .archive-progress .progress-bar { transition: none !important; }
 }

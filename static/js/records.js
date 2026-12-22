@@ -29,7 +29,14 @@ let recordsSearchDebounceTimer = null;
 
 const RECORDS_MOBILE_QUERY = '(max-width: 991.98px)';
 const RECORDS_FILTER_KEYS = ['search', 'status', 'source', 'match_method'];
-const RECORDS_MORE_FILTER_KEYS = ['status', 'source', 'match_method'];
+const RECORDS_STATUS_LABELS = {
+    success: '成功',
+    error: '失败',
+    ignored: '已忽略',
+    queued: '已排队',
+    retried: '已重试',
+};
+const RECORDS_POSTER_CACHE = new Map();
 
 let recordsSheetPrevFocus = null;
 
@@ -86,20 +93,12 @@ function writeDraftToControls(state) {
     const sourceEl = document.getElementById('filter-source');
     const methodEl = document.getElementById('filter-match-method');
     const safe = state || { search: '', status: '', source: '', match_method: '' };
+    const status = RECORDS_STATUS_LABELS[safe.status] ? safe.status : '';
     if (searchEl) searchEl.value = safe.search || '';
-    if (statusEl) statusEl.value = safe.status || '';
+    if (statusEl) statusEl.value = status;
     if (sourceEl) sourceEl.value = safe.source || '';
     if (methodEl) methodEl.value = safe.match_method || '';
-    syncQuickStatusChips(safe.status || '');
     updateSearchClearButton();
-}
-
-function syncQuickStatusChips(status) {
-    document.querySelectorAll('.records-chip').forEach(function(chip) {
-        const active = (chip.dataset.status || '') === (status || '');
-        chip.classList.toggle('is-active', active);
-        chip.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
 }
 
 function updateSearchClearButton() {
@@ -109,13 +108,17 @@ function updateSearchClearButton() {
     clearBtn.classList.toggle('is-hidden', searchEl.value.length === 0);
 }
 
-function optionLabel(selectId, value) {
+function optionLabel(selectId, value, fallbackLabels) {
+    if (!value) return '';
     const select = document.getElementById(selectId);
-    if (!select || !value) return value || '';
-    const option = Array.from(select.options).find(function(opt) {
-        return opt.value === value;
-    });
-    return option ? option.textContent.trim() : value;
+    if (select && select.options && select.options.length) {
+        const option = Array.from(select.options).find(function(opt) {
+            return opt.value === value;
+        });
+        if (option) return option.textContent.trim();
+    }
+    if (fallbackLabels && fallbackLabels[value]) return fallbackLabels[value];
+    return value;
 }
 
 function updateSheetCounts(state) {
@@ -123,19 +126,11 @@ function updateSheetCounts(state) {
     const filterCount = RECORDS_FILTER_KEYS.filter(function(key) {
         return Boolean(safe[key]);
     }).length;
-    const moreCount = RECORDS_MORE_FILTER_KEYS.filter(function(key) {
-        return Boolean(safe[key]);
-    }).length;
 
     const sheetCount = document.getElementById('records-sheet-count');
     if (sheetCount) {
         sheetCount.textContent = String(filterCount);
         sheetCount.classList.toggle('is-hidden', filterCount === 0);
-    }
-    const moreCountEl = document.getElementById('records-more-count');
-    if (moreCountEl) {
-        moreCountEl.textContent = String(moreCount);
-        moreCountEl.classList.toggle('is-hidden', moreCount === 0);
     }
     const trigger = document.getElementById('records-sheet-open');
     if (trigger) {
@@ -155,7 +150,10 @@ function updateActiveFilterChips() {
         chips.push({ key: 'search', label: `搜索：${state.search}` });
     }
     if (state.status) {
-        chips.push({ key: 'status', label: `状态：${optionLabel('filter-status', state.status)}` });
+        chips.push({
+            key: 'status',
+            label: `状态：${optionLabel('filter-status', state.status, RECORDS_STATUS_LABELS)}`,
+        });
     }
     if (state.source) {
         chips.push({ key: 'source', label: `来源：${optionLabel('filter-source', state.source)}` });
@@ -242,17 +240,6 @@ function onSearchKeydown(event) {
     } else {
         commitDraft();
     }
-}
-
-function onQuickStatusClick(button) {
-    const draft = getDraftFromControls();
-    draft.status = button.dataset.status || '';
-    writeDraftToControls(draft);
-    if (isRecordsMobile()) {
-        updateSheetCounts(draft);
-        return;
-    }
-    commitDraft();
 }
 
 function onFilterControlChange() {
@@ -630,13 +617,7 @@ function syncRecordsUrl(state, page) {
 // ========== 列表渲染 ==========
 
 function renderRecordsResultBar(meta) {
-    const countEl = document.getElementById('records-result-count');
     const noteEl = document.getElementById('records-search-note');
-    if (countEl) {
-        countEl.textContent = meta.searchActive
-            ? `找到 ${meta.total} 条匹配`
-            : `共 ${meta.total} 条记录`;
-    }
     if (!noteEl) return;
     if (meta.searchActive && meta.scannedTotal > meta.scanned) {
         noteEl.textContent = `仅扫描最近 ${meta.scanned} 条（共 ${meta.scannedTotal} 条），可缩小筛选范围`;
@@ -678,7 +659,7 @@ function renderRecordsErrorRow(detail) {
     const row = document.createElement('tr');
     row.className = 'records-empty-row';
     row.innerHTML = `
-        <td colspan="5">
+        <td colspan="7">
             <div class="app-empty-state records-error-state" role="status">
                 <i class="bi bi-wifi-off app-empty-state__icon" aria-hidden="true"></i>
                 <div>加载同步记录失败</div>
@@ -690,29 +671,34 @@ function renderRecordsErrorRow(detail) {
         </td>`;
     tbody.innerHTML = '';
     tbody.appendChild(row);
-    replayAppTableAnimation('records-table-wrap');
 }
 
 function formatRecordListTime(raw) {
-    if (!raw) return { short: '-', full: '-', iso: '' };
+    if (!raw) return { date: '-', clock: '', full: '-', iso: '' };
     const date = new Date(raw);
     if (isNaN(date.getTime())) {
-        return { short: escapeHtml(String(raw)), full: escapeHtml(String(raw)), iso: '' };
+        const safe = escapeHtml(String(raw));
+        return { date: safe, clock: '', full: safe, iso: '' };
     }
     const pad = function(n) {
         return String(n).padStart(2, '0');
     };
     const now = new Date();
     const sameYear = date.getFullYear() === now.getFullYear();
-    const short = `${sameYear ? '' : `${date.getFullYear()}-`}${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-        `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    const dateText = `${sameYear ? '' : `${date.getFullYear()}-`}${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const clockText = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
     let full = '';
     try {
         full = formatDate(raw) || date.toLocaleString();
     } catch (error) {
         full = date.toLocaleString();
     }
-    return { short: escapeHtml(short), full: escapeHtml(full), iso: date.toISOString() };
+    return {
+        date: escapeHtml(dateText),
+        clock: escapeHtml(clockText),
+        full: escapeHtml(full),
+        iso: date.toISOString(),
+    };
 }
 
 function getRecordTypeLabel(record) {
@@ -767,6 +753,17 @@ function buildRecordActionsHtml(record) {
     return actions.join('');
 }
 
+function getRecordPosterSid(record) {
+    const raw = record && record.subject_id != null ? String(record.subject_id).trim() : '';
+    return /^\d+$/.test(raw) && Number(raw) > 0 ? raw : '';
+}
+
+function buildRecordPosterHtml(record) {
+    const sid = getRecordPosterSid(record);
+    return `<span class="records-poster" data-poster-sid="${sid}" aria-hidden="true">` +
+        '<i class="bi bi-film records-poster__icon" aria-hidden="true"></i></span>';
+}
+
 function buildRecordRowHtml(record) {
     const title = record.bgm_title || record.title || '（无标题）';
     const oriTitle = record.ori_title && record.ori_title !== title ? record.ori_title : '';
@@ -775,7 +772,11 @@ function buildRecordRowHtml(record) {
     const typeLabel = getRecordTypeLabel(record);
     const statusColor = getSyncRecordStatusColor(record.status);
     const statusText = escapeHtml(buildRecordStatusText(record) || record.status || '未知');
-    const subBadge = renderSyncSubStatusBadge(record);
+    const methodLabel = record.match_method
+        ? (typeof getMatchMethodMeta === 'function'
+            ? getMatchMethodMeta(record.match_method)[1]
+            : record.match_method)
+        : '';
     const methodBadge = record.match_method
         ? (typeof renderMatchMethodBadge === 'function'
             ? renderMatchMethodBadge(record.match_method)
@@ -790,31 +791,41 @@ function buildRecordRowHtml(record) {
 
     return `
         <td class="records-cell-main">
-            <div class="records-title" title="${escapedTitle}">${escapedTitle}</div>
-            ${oriTitle ? `<div class="records-ori-title" title="${escapeHtml(oriTitle)}">${escapeHtml(oriTitle)}</div>` : ''}
-            <div class="records-main-meta">
-                <span class="records-ep">${epLabel}</span>
-                <span class="records-type">${typeLabel}</span>
-                ${userName ? `<span class="records-user" title="同步用户"><i class="bi bi-person" aria-hidden="true"></i>${userName}</span>` : ''}
+            ${buildRecordPosterHtml(record)}
+            <div class="records-main-body">
+                <div class="records-title" title="${escapedTitle}">${escapedTitle}</div>
+                ${oriTitle ? `<div class="records-ori-title" title="${escapeHtml(oriTitle)}">${escapeHtml(oriTitle)}</div>` : ''}
+                <div class="records-main-meta">
+                    <span class="records-ep">${epLabel}</span>
+                    <span class="records-type">${typeLabel}</span>
+                    ${userName ? `<span class="records-user" title="同步用户"><i class="bi bi-person" aria-hidden="true"></i>${userName}</span>` : ''}
+                </div>
             </div>
         </td>
         <td class="records-cell-source">
-            <div class="records-source-line">
-                <span class="badge rounded-pill tl-source--${escapeHtml(sourceClass)}" title="${source}">${source}</span>
-                ${methodBadge ? `<span class="records-method">${methodBadge}</span>` : ''}
-            </div>
+            <span class="badge rounded-pill tl-source--${escapeHtml(sourceClass)}" title="来源：${source}">${source}</span>
         </td>
         <td class="records-cell-result">
             <div class="records-result-line">
-                <span class="badge rounded-pill bg-${escapeHtml(statusColor)}">${statusText}</span>${subBadge || ''}
+                <span class="badge rounded-pill bg-${escapeHtml(statusColor)}">${statusText}</span>
             </div>
-            ${message ? `<div class="records-message" title="${escapedMessage}">${escapedMessage}</div>` : ''}
+        </td>
+        <td class="records-cell-method">
+            ${record.match_method
+                ? `<div class="records-method" title="匹配方式：${escapeHtml(methodLabel)}">${methodBadge}</div>`
+                : '<span class="records-method records-method--empty" aria-hidden="true">—</span>'}
+        </td>
+        <td class="records-cell-message">
+            ${message ? `<div class="records-message" title="${escapedMessage}">${escapedMessage}</div>` : '<span class="records-message records-message--empty">—</span>'}
         </td>
         <td class="records-cell-actions">
             <div class="records-actions">${buildRecordActionsHtml(record)}</div>
         </td>
         <td class="records-cell-time">
-            <time class="records-time__datetime" datetime="${escapeHtml(time.iso)}" title="${time.full}">${time.short}</time>
+            <time class="records-time__datetime" datetime="${escapeHtml(time.iso)}" title="${time.full}">
+                <span class="records-time__date">${time.date}</span>
+                ${time.clock ? `<span class="records-time__clock">${time.clock}</span>` : ''}
+            </time>
         </td>`;
 }
 
@@ -848,6 +859,61 @@ function buildRecordsEmptyHtml(meta) {
     };
 }
 
+function applyRecordsPoster(sid, url) {
+    if (!sid || !url) return;
+    document.querySelectorAll('.records-poster[data-poster-sid="' + sid + '"]').forEach(function(box) {
+        if (box.querySelector('img')) return;
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('load', function() {
+            box.classList.add('is-loaded');
+        });
+        img.addEventListener('error', function() {
+            img.remove();
+            box.classList.remove('is-loaded');
+        });
+        img.src = url;
+        box.appendChild(img);
+    });
+}
+
+function hydrateRecordPosters(records) {
+    if (!Array.isArray(records) || records.length === 0) return;
+    const pending = [];
+    const seen = new Set();
+    records.forEach(function(record) {
+        const sid = getRecordPosterSid(record);
+        if (!sid || seen.has(sid)) return;
+        seen.add(sid);
+        if (RECORDS_POSTER_CACHE.has(sid)) {
+            const cachedUrl = RECORDS_POSTER_CACHE.get(sid);
+            if (cachedUrl) applyRecordsPoster(sid, cachedUrl);
+            return;
+        }
+        pending.push(sid);
+    });
+    if (pending.length === 0) return;
+    const params = new URLSearchParams();
+    pending.forEach(function(sid) {
+        params.append('subject_ids', sid);
+    });
+    apiFetch('/api/bgm/subjects/posters?' + params.toString())
+        .then(function(data) {
+            if (!data || data.status !== 'success') return;
+            const posters = data.posters || {};
+            pending.forEach(function(sid) {
+                const url = posters[sid] || '';
+                RECORDS_POSTER_CACHE.set(sid, url);
+                if (url) applyRecordsPoster(sid, url);
+            });
+        })
+        .catch(function(error) {
+            console.warn('批量加载同步记录封面失败:', error);
+        });
+}
+
 function displayRecords(records, meta) {
     const tbody = document.querySelector('#records-table tbody');
     if (!tbody) return;
@@ -856,24 +922,24 @@ function displayRecords(records, meta) {
     if (!records || records.length === 0) {
         const emptyRow = document.createElement('tr');
         emptyRow.className = 'records-empty-row';
-        applyAppTableRowEnter(emptyRow, 0);
-        emptyRow.innerHTML = `<td colspan="5">${buildRecordsEmptyHtml(meta).html}</td>`;
+        emptyRow.innerHTML = `<td colspan="7">${buildRecordsEmptyHtml(meta).html}</td>`;
         tbody.appendChild(emptyRow);
-        replayAppTableAnimation('records-table-wrap');
         return;
     }
 
     const fragment = document.createDocumentFragment();
-    records.forEach(function(record, index) {
+    records.forEach(function(record) {
         const row = document.createElement('tr');
         row.className = `records-row records-row--${escapeHtml(record.status || 'unknown')}`;
         row.dataset.recordId = String(record.id);
-        applyAppTableRowEnter(row, index);
+        if (!isRecordsMobile()) {
+            row.title = '双击查看明细';
+        }
         row.innerHTML = buildRecordRowHtml(record);
         fragment.appendChild(row);
     });
     tbody.appendChild(fragment);
-    replayAppTableAnimation('records-table-wrap');
+    hydrateRecordPosters(records);
 }
 
 // 一键加入屏蔽关键词（复用 blocked-keywords.js 的 BlockedKeywords 组件）
@@ -901,7 +967,7 @@ function initRecordFiltersFromUrl() {
         match_method: sp.get('match_method') || '',
     };
     writeDraftToControls(state);
-    // 校验：URL 里的非法枚举值不会写入 select，以控件实际值为准
+    // 校验：URL 里的非法枚举值会在写入控件前被过滤，以控件实际值为准
     committedFilterState = getDraftFromControls();
     currentFilters = buildApiFilters(committedFilterState);
     updateFilterUI();
@@ -917,12 +983,6 @@ function bindRecordsFilterEvents() {
     }
     const clearSearchBtn = document.getElementById('filter-search-clear');
     if (clearSearchBtn) clearSearchBtn.addEventListener('click', onSearchClearClick);
-
-    document.querySelectorAll('.records-chip').forEach(function(chip) {
-        chip.addEventListener('click', function() {
-            onQuickStatusClick(chip);
-        });
-    });
 
     ['filter-status', 'filter-source', 'filter-match-method'].forEach(function(id) {
         const el = document.getElementById(id);
@@ -959,10 +1019,26 @@ function bindRecordsFilterEvents() {
     }
 }
 
+function bindRecordsRowDblClick() {
+    const tbody = document.querySelector('#records-table tbody');
+    if (!tbody) return;
+    tbody.addEventListener('dblclick', function(event) {
+        if (isRecordsMobile()) return;
+        if (event.target.closest('a, button, input, select, textarea, .records-actions')) return;
+        const row = event.target.closest('tr[data-record-id]');
+        if (!row) return;
+        const recordId = parseInt(row.dataset.recordId, 10);
+        if (!isNaN(recordId) && recordId > 0) {
+            showRecordDetail(recordId);
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     bindAppTableMobileRowClick('#records-table', function(recordId) {
         showRecordDetail(recordId);
     });
+    bindRecordsRowDblClick();
     bindRecordsFilterEvents();
     const initialPage = initRecordFiltersFromUrl();
 

@@ -58,16 +58,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     loadMappings();
 
-    // 常见规则示例点击填入测试框
+    // 常见规则示例点击/键盘填入测试框
     document.querySelectorAll('#test-result + .mt-3 details tbody tr').forEach(function(tr) {
         tr.style.cursor = 'pointer';
-        tr.addEventListener('click', function() {
+        tr.tabIndex = 0;
+        const fillFromExample = function() {
             const codeEl = tr.querySelector('td:first-child code');
             const titleEl = tr.querySelector('td:nth-child(2)');
             if (codeEl) document.getElementById('test-regex-input').value = codeEl.textContent;
             if (titleEl) {
                 const firstTitle = titleEl.textContent.split('、')[0].trim();
                 document.getElementById('test-title-input').value = firstTitle;
+            }
+        };
+        tr.addEventListener('click', fillFromExample);
+        tr.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                fillFromExample();
             }
         });
     });
@@ -220,7 +228,7 @@ function _escapeAttrJs(value) {
 /** 生成「目标」链接：Bangumi 条目 #id */
 function _mappingTargetHtml(id) {
     if (!id) {
-        return '<span class="text-muted">未填写 Bangumi 条目</span>';
+        return '<span class="mapping-target-missing">未填写 Bangumi 条目</span>';
     }
     const safeId = escapeHtml(String(id));
     return (
@@ -228,7 +236,6 @@ function _mappingTargetHtml(id) {
         `class="mapping-target-link" aria-label="打开 Bangumi 条目 ${safeId}（新窗口）">` +
         `<span class="mapping-target-name">Bangumi 条目</span>` +
         `<span class="mapping-target-id">#${safeId}</span>` +
-        `<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>` +
         `</a>`
     );
 }
@@ -254,7 +261,9 @@ function displayMappings() {
     table.classList.remove('is-hidden');
     emptyState.classList.add('is-hidden');
 
-    // 精确映射：来源名称 → Bangumi 条目；次行放季集修正/分段提示
+    let rowIndex = 0;
+
+    // 精确映射：来源名称 → Bangumi 条目；次行放类型/季集修正/分段提示
     Object.entries(currentMappings).forEach(([title, value]) => {
         let id = '';
         let season = '';
@@ -271,7 +280,7 @@ function displayMappings() {
         const safeTitle = escapeHtml(title);
         const attrTitle = _escapeAttrJs(title);
         const seasonText = season
-            ? `<span class="mapping-tag mapping-tag--season" title="仅在该季度匹配时命中">仅第 S${escapeHtml(String(season))} 季命中</span>`
+            ? `<span class="mapping-tag mapping-tag--season mapping-tag--season-scoped" title="仅在该季度匹配时命中">仅第 S${escapeHtml(String(season))} 季命中</span>`
             : '<span class="mapping-tag mapping-tag--season" title="所有季度共用">所有季度</span>';
         const segBadge =
             segments.length > 0
@@ -279,12 +288,14 @@ function displayMappings() {
                 : '';
         const row = document.createElement('tr');
         row.className = 'mapping-row';
+        row.dataset.mappingKind = 'exact';
+        row.style.setProperty('--mapping-i', String(Math.min(rowIndex++, 8)));
         row.innerHTML = `
             <td class="mapping-main-cell">
                 <div class="mapping-pair">
                     <div class="mapping-end mapping-end--source">
                         <span class="mapping-role">来源</span>
-                        <span class="mapping-source-name">${safeTitle}</span>
+                        <span class="mapping-source-name" title="${safeTitle}">${safeTitle}</span>
                     </div>
                     <span class="mapping-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
                     <div class="mapping-end mapping-end--target">
@@ -292,20 +303,22 @@ function displayMappings() {
                         ${_mappingTargetHtml(id)}
                     </div>
                 </div>
-                <div class="mapping-meta">
-                    <span class="mapping-tag mapping-tag--type">精确</span>
-                    ${seasonText}
-                    ${segBadge}
-                </div>
             </td>
             <td class="mapping-actions-cell">
-                <div class="btn-group btn-group-sm app-action-capsule" role="group" aria-label="映射 ${safeTitle} 的操作">
-                    <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${safeTitle}" onclick="editMapping('exact', '${attrTitle}')">
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${safeTitle}" onclick="deleteMapping('exact', '${attrTitle}')">
-                        <i class="bi bi-trash" aria-hidden="true"></i>
-                    </button>
+                <div class="mapping-row-side">
+                    <div class="mapping-meta">
+                        <span class="mapping-tag mapping-tag--type">精确</span>
+                        ${seasonText}
+                        ${segBadge}
+                    </div>
+                    <div class="btn-group btn-group-sm app-action-capsule" role="group" aria-label="映射 ${safeTitle} 的操作">
+                        <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${safeTitle}" onclick="editMapping('exact', '${attrTitle}')">
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${safeTitle}" onclick="deleteMapping('exact', '${attrTitle}')">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
             </td>
         `;
@@ -322,21 +335,22 @@ function displayMappings() {
         const safePattern = escapeHtml(pattern);
         const attrPattern = _escapeAttrJs(pattern);
         const seasonText = hasSeason
-            ? `<span class="mapping-tag mapping-tag--season" title="仅在该季度匹配时生效">仅第 ${escapeHtml(String(ruleSeason))} 季生效</span>`
+            ? `<span class="mapping-tag mapping-tag--season mapping-tag--season-scoped" title="仅在该季度匹配时生效">仅第 ${escapeHtml(String(ruleSeason))} 季生效</span>`
             : '<span class="mapping-tag mapping-tag--season" title="对所有季度生效">所有季度</span>';
         const descHtml = desc
             ? `<span class="mapping-meta-note"><span class="mapping-meta-label">说明</span>${escapeHtml(desc)}</span>`
             : '';
         const row = document.createElement('tr');
         row.className = 'mapping-row';
+        row.dataset.mappingKind = 'regex';
+        row.style.setProperty('--mapping-i', String(Math.min(rowIndex++, 8)));
         row.innerHTML = `
             <td class="mapping-main-cell">
                 <div class="mapping-pair">
                     <div class="mapping-end mapping-end--source">
                         <span class="mapping-role">来源</span>
                         <span class="mapping-source-rule">
-                            <span class="mapping-meta-label">正则</span>
-                            <code class="mapping-pattern">${safePattern}</code>
+                            <code class="mapping-pattern" title="${safePattern}">${safePattern}</code>
                         </span>
                     </div>
                     <span class="mapping-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
@@ -345,20 +359,22 @@ function displayMappings() {
                         ${_mappingTargetHtml(sid)}
                     </div>
                 </div>
-                <div class="mapping-meta">
-                    <span class="mapping-tag mapping-tag--type">正则规则</span>
-                    ${seasonText}
-                    ${descHtml}
-                </div>
             </td>
             <td class="mapping-actions-cell">
-                <div class="btn-group btn-group-sm app-action-capsule" role="group" aria-label="正则规则 ${safePattern} 的操作">
-                    <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${safePattern}" onclick="editMapping('regex', ${idx})">
-                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${safePattern}" onclick="deleteMapping('regex', ${idx})">
-                        <i class="bi bi-trash" aria-hidden="true"></i>
-                    </button>
+                <div class="mapping-row-side">
+                    <div class="mapping-meta">
+                        <span class="mapping-tag mapping-tag--type mapping-tag--type-regex">正则规则</span>
+                        ${seasonText}
+                        ${descHtml}
+                    </div>
+                    <div class="btn-group btn-group-sm app-action-capsule" role="group" aria-label="正则规则 ${safePattern} 的操作">
+                        <button type="button" class="btn btn-outline-secondary" title="编辑映射" aria-label="编辑映射 ${safePattern}" onclick="editMapping('regex', ${idx})">
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" title="删除映射" aria-label="删除映射 ${safePattern}" onclick="deleteMapping('regex', ${idx})">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
             </td>
         `;

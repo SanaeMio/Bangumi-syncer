@@ -5,10 +5,36 @@
    色值与圆角一律走设计 token，明暗主题由 token 自动适配。
    ========================================================================== */
 
-/* ---- 页面顶部说明 ---- */
-.ar-guide {
-    font-size: var(--app-fs-base);
-    line-height: var(--app-lh-base);
+/* ---- 筛选卡与列表卡：分卡独立成块，与同步记录页一致 ---- */
+.ar-filter-card,
+.ar-list-card {
+    border-radius: var(--app-radius-card);
+    box-shadow: var(--app-shadow-card);
+}
+
+.ar-filter-card > .card-header {
+    padding-top: var(--app-space-3);
+    padding-bottom: var(--app-space-3);
+}
+
+.ar-filter-card > .card-body {
+    padding-top: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
+}
+
+/* 列表卡正文不留白：表格、空态、分页直接铺满卡片宽度，避免卡片套卡片 */
+.ar-list-card > .card-body {
+    padding: 0;
+}
+
+.ar-list-card .ar-status {
+    margin: var(--app-space-3) var(--app-space-5);
+}
+
+.ar-list-card .app-pagination {
+    margin-top: 0;
+    padding: var(--app-space-3) var(--app-space-5);
+    border-top: 1px solid var(--app-divider);
 }
 
 /* ---- 页面级状态区（仅加载失败等需要停留的反馈；临时复制结果走 Toast） ---- */
@@ -106,22 +132,73 @@
 }
 
 /* ---- 列表：运行对象 → 结果 → 时间/耗时/尝试/Tokens ---- */
+.ar-table-wrap {
+    overflow-x: auto;
+}
+
 #agent-runs-table {
+    width: 100%;
     margin-bottom: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: var(--app-fs-sm);
 }
 
 #agent-runs-table thead th {
-    font-size: var(--app-fs-xs);
-    font-weight: 600;
+    padding: 0.66rem 0.65rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--app-primary) 16%, var(--app-border));
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--app-bg-card-header) 86%, var(--app-primary-soft)),
+        color-mix(in srgb, var(--app-bg-card-header) 96%, transparent)
+    );
     color: var(--app-text-muted);
-    letter-spacing: 0.02em;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
     white-space: nowrap;
 }
 
+#agent-runs-table thead th:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#agent-runs-table thead th:last-child {
+    padding-right: var(--app-space-5);
+}
+
 #agent-runs-table tbody td {
-    padding-top: 0.625rem;
-    padding-bottom: 0.625rem;
+    padding: 0.62rem 0.65rem;
+    border-bottom: 1px solid var(--app-divider);
+    background: transparent;
+    color: var(--app-text);
     vertical-align: middle;
+    transition: background-color 0.14s ease;
+}
+
+#agent-runs-table tbody td:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#agent-runs-table tbody td:last-child {
+    padding-right: var(--app-space-5);
+}
+
+#agent-runs-table tbody tr {
+    background: transparent;
+}
+
+#agent-runs-table tbody tr.ar-run-row:nth-child(even) td {
+    background: color-mix(in srgb, var(--app-bg-card-header) 45%, transparent);
+}
+
+#agent-runs-table tbody tr.ar-run-row:hover td {
+    background: color-mix(in srgb, var(--app-primary) 7%, var(--app-bg-card));
+}
+
+#agent-runs-table tbody tr:last-child td {
+    border-bottom: 0;
 }
 
 #agent-runs-table tbody tr.ar-run-row {
@@ -1007,6 +1084,26 @@
         padding-bottom: 0.75rem;
     }
 
+    #agent-runs-table thead th:first-child,
+    #agent-runs-table tbody td:first-child {
+        padding-left: var(--app-space-4);
+    }
+
+    #agent-runs-table thead th:last-child,
+    #agent-runs-table tbody td:last-child {
+        padding-right: var(--app-space-4);
+    }
+
+    .ar-list-card .ar-status {
+        margin-left: var(--app-space-4);
+        margin-right: var(--app-space-4);
+    }
+
+    .ar-list-card .app-pagination {
+        padding-left: var(--app-space-4);
+        padding-right: var(--app-space-4);
+    }
+
     .ar-row-meta {
         display: flex;
     }
@@ -1027,6 +1124,10 @@
 @media (max-width: 575.98px) {
     #agent-runs-table {
         font-size: var(--app-fs-sm);
+    }
+
+    .ar-list-card > .card-body {
+        padding: 0;
     }
 
     .ar-run-id {

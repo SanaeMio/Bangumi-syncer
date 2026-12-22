@@ -9,6 +9,7 @@
     // 992–1199 之间没有用户选择时默认折叠（首屏脚本里同样的宽度默认）
     var WIDE_BREAKPOINT = 1200;
     var SIDEBAR_BREAKPOINT = 992;
+    var ARCHIVE_NAV_KEY = 'app-nav-archive-on';
 
     function storedChoice() {
         try {
@@ -96,7 +97,7 @@
 
     var ORIGIN_KEY = 'app-nav-slider-from';
     // 飞行收尾：正常是 transform 过渡结束触发，也可能被折叠接管或兜底超时提前叫停
-    var ARRIVAL_TAIL_MS = 300; // 兜底：transitionend 没来（标签页被挂起、滑块在屏幕外）也要收尾
+    var ARRIVAL_TAIL_MS = 480; // 兜底：transitionend 没来（标签页被挂起、滑块在屏幕外）也要收尾
     // 文字色收尾比滑块骑行晚一拍：transform 先到终点，给出发条目的深字留一点淡出时间，
     // 免得滑块刚起步文字就变哑色（文字色本身不做过渡，是瞬时切的）
     var ARRIVAL_TEXT_TAIL_MS = 150;
@@ -275,12 +276,14 @@
             clearArrivalFlight();
             return 'none';
         }
-        // 先把滑块无过渡地放到出发条目上（基态 .sidebar-nav__slider 是 transition: none）。
-        // 这一改本身也可能触发一次 transitionend（滑块上一帧还在别处），所以此刻先不监听；
-        // 出发条目的文字色改在下一帧同时切：首帧滑块还没描到出发条目时，它自己的选中文字色
-        // 已经在扛，不能让它提前变哑色。
+        // 先把滑块无过渡地放到出发条目上：首屏脚本已挂 js-nav-arriving，但 js-nav-flying
+        // 还没出现，CSS 会在这段时间关掉 transition；否则滑块会从 DOM 初始位置 (0,0) 滑到出发项，
+        // 看起来就像每次都从顶部掉下来。出发条目的文字色在下一帧再切：首帧滑块还没描到
+        // 出发条目时，它自己的选中文字色已经在扛，不能让它提前变哑色。
         var el = ensureSlider(nav);
         placeSlider(origin);
+        // 先把显隐收回，等真正起飞时由 opacity 过渡在出发项上柔和淡入
+        el.classList.remove('sidebar-nav__slider--visible');
         void el.offsetWidth;
         flight.active = true;
         flight.nav = nav;
@@ -295,6 +298,7 @@
                 origin.classList.add('is-nav-origin');
                 // 监听装在这里：之前那一次瞬移的 transitionend 已经过去了，剩下的事件都是飞行本身
                 nav.addEventListener('transitionend', onFlightTransitionEnd);
+                document.documentElement.classList.add('js-nav-flying');
                 placeSlider(activeNavLink());
             });
         });
@@ -310,6 +314,7 @@
         window.clearTimeout(flight.timeoutId);
         if (flight.nav) flight.nav.removeEventListener('transitionend', onFlightTransitionEnd);
         document.documentElement.classList.remove('js-nav-arriving');
+        document.documentElement.classList.remove('js-nav-flying');
         document.documentElement.removeAttribute('data-nav-from');
         placeSlider(activeNavLink());
         watchSliderTargets();
@@ -340,6 +345,7 @@
         flight.origin = null;
         flight.nav = null;
         docEl.classList.remove('js-nav-arriving');
+        docEl.classList.remove('js-nav-flying');
         docEl.removeAttribute('data-nav-from');
     }
 
@@ -382,6 +388,26 @@
         }
     }
 
+    // 离线数据导航项显隐：整页渲染，配置启停后通过 sessionStorage 对比上一页状态，
+    // 新出现时补一次入场动画（站内跳转默认 data-nav="quiet" 会静音侧栏动画）。
+    function syncArchiveNavPresence() {
+        var item = document.querySelector('.sidebar-nav .sidebar-nav__archive');
+        var nowOn = Boolean(item);
+        var prev = null;
+        try {
+            prev = sessionStorage.getItem(ARCHIVE_NAV_KEY);
+            sessionStorage.setItem(ARCHIVE_NAV_KEY, nowOn ? '1' : '0');
+        } catch (e) {
+            // 隐私模式下 sessionStorage 可能不可写，忽略即可
+        }
+        if (item && prev === '0') {
+            item.classList.add('is-nav-entering');
+            window.setTimeout(function () {
+                item.classList.remove('is-nav-entering');
+            }, 400);
+        }
+    }
+
     function init() {
         var collapsed = isCollapsed();
         // 首屏脚本已按宽度写好默认值；这里兜底一次（脚本被缓存或异常时）
@@ -394,6 +420,7 @@
         }
         syncUI(collapsed);
         markStagger();
+        syncArchiveNavPresence();
         initNavSlider();
         // 侧栏导航是整页跳转，记录出发条目用点击委托，不拦默认行为
         var sidebar = document.querySelector('.sidebar');

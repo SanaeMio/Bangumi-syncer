@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import stats_card %}
 {% block title %}离线数据 - Bangumi-Syncer{% endblock %}
 {% block page_title %}
     离线数据
@@ -28,67 +29,12 @@
         </div>
         <!-- 1. 是否可用 -->
         <section aria-label="离线数据可用状态">
-            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-3">
-                <div class="col">
-                    <div class="card stats-card h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stats-icon me-3 bg-primary-soft">
-                                    <i class="bi bi-toggle-on" aria-hidden="true"></i>
-                                </div>
-                                <div>
-                                    <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">启用状态</div>
-                                    <div class="h4 mb-0 fw-bold stats-value" id="archive-enabled">-</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col">
-                    <div class="card stats-card h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stats-icon me-3 bg-primary-soft">
-                                    <i class="bi bi-database" aria-hidden="true"></i>
-                                </div>
-                                <div>
-                                    <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">Active 库</div>
-                                    <div class="h4 mb-0 fw-bold stats-value" id="archive-active">-</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col">
-                    <div class="card stats-card h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stats-icon me-3 bg-primary-soft">
-                                    <i class="bi bi-hdd" aria-hidden="true"></i>
-                                </div>
-                                <div>
-                                    <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">库大小</div>
-                                    <div class="h4 mb-0 fw-bold stats-value" id="archive-db-size">-</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col">
-                    <div class="card stats-card h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stats-icon me-3 bg-primary-soft">
-                                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
-                                </div>
-                                <div>
-                                    <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">Dump 日期</div>
-                                    <div class="h4 mb-0 fw-bold stats-value stats-value--compact"
-                                         id="archive-dump-date">-</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-3 archive-stats">
+                <div class="col" style="--app-stagger-i: 0">{{ stats_card('check-circle', '启用状态', 'archive-enabled', '-') }}</div>
+                <div class="col" style="--app-stagger-i: 1">{{ stats_card('database', 'Active 库', 'archive-active', '-') }}</div>
+                <div class="col" style="--app-stagger-i: 2">{{ stats_card('gauge', '库大小', 'archive-db-size', '-') }}</div>
+                <div class="col" style="--app-stagger-i: 3">
+                    {{ stats_card('calendar', 'Dump 日期', 'archive-dump-date', '-', value_class='stats-value--compact') }}
                 </div>
             </div>
             <div class="alert alert-info d-none archive-disabled-hint"
@@ -100,80 +46,7 @@
                 开启并保存后，回到本页刷新状态。
             </div>
         </section>
-        <!-- 2. 最近导入 + 当前任务 -->
-        <div class="row g-3 mb-3">
-            <div class="col-12 col-xl-5">
-                <div class="card h-100 archive-import-card">
-                    <div class="card-header py-3">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold">最近导入</h5>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <dl class="row mb-0 archive-kv">
-                            <dt class="col-sm-5 text-muted">上次导入时间</dt>
-                            <dd class="col-sm-7" id="archive-last-import">
-                                -
-                            </dd>
-                            <dt class="col-sm-5 text-muted">导入耗时</dt>
-                            <dd class="col-sm-7" id="archive-import-duration">
-                                -
-                            </dd>
-                            <dt class="col-sm-5 text-muted">预计下次导入</dt>
-                            <dd class="col-sm-7" id="archive-next-run">
-                                -
-                            </dd>
-                            <dt class="col-sm-5 text-muted">更新 Cron</dt>
-                            <dd class="col-sm-7">
-                                <code id="archive-cron">-</code>
-                            </dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-xl-7">
-                <!-- 当前任务（始终显示，刷新页面可从服务器状态恢复） -->
-                <div class="card h-100" id="archive-progress-card">
-                    <div class="card-header py-3">
-                        <div class="d-flex align-items-center flex-wrap gap-2">
-                            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
-                            <h5 class="m-0 fw-semibold">当前任务</h5>
-                            <span class="badge bg-secondary archive-stage-badge"
-                                  id="archive-progress-stage">读取中</span>
-                            <span class="ms-auto small fw-bold" id="archive-progress-percent" hidden></span>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div class="progress mb-3 archive-progress">
-                            <div id="archive-progress-bar"
-                                 class="progress-bar"
-                                 role="progressbar"
-                                 aria-valuemin="0"
-                                 aria-valuemax="100"
-                                 aria-valuenow="0"
-                                 style="width: 0%"></div>
-                        </div>
-                        <div class="d-flex align-items-start flex-wrap gap-2 mb-2">
-                            <div class="small text-muted flex-grow-1"
-                                 id="archive-progress-message"
-                                 role="status"
-                                 aria-live="polite">正在读取任务状态…</div>
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-secondary d-none"
-                                    id="archive-progress-retry"
-                                    onclick="loadArchiveStatus()">
-                                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重新读取进度
-                            </button>
-                        </div>
-                        <div class="archive-log" id="archive-progress-log" aria-label="导入日志">
-                            <div>[等待任务]</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <!-- 3. 导入操作 -->
+        <!-- 2. 导入操作 -->
         <div class="card mb-3" id="archive-actions-card">
             <div class="card-header py-3">
                 <div class="d-flex align-items-center">
@@ -182,25 +55,67 @@
                 </div>
             </div>
             <div class="card-body">
-                <p class="small text-muted mb-2">
-                    两种方式都会在服务端解压并导入：<strong>手动触发</strong>由服务器下载最新 dump（需要服务器能访问 GitHub）；
-                    <strong>上传本地 zip</strong>先把文件传到本站，再由服务端导入。一个导入任务运行期间，其他导入操作会被锁定。
+                <p class="small text-muted archive-actions-hint mb-3">
+                    两种方式都会在服务端解压并导入：<strong>手动触发</strong>由服务器下载最新 dump（需要服务器能访问 GitHub）；<strong>上传本地 zip</strong> 可在网络受限时先从
+                    <a href="https://github.com/bangumi/Archive/releases"
+                       target="_blank"
+                       rel="noopener">GitHub Releases</a>
+                    下载，再上传导入。仅支持 .zip 文件，最大 1GB；一个导入任务运行期间，其他导入操作会被锁定。
                 </p>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                    <button type="button"
-                            class="btn btn-outline-warning"
-                            id="archiveTriggerBtn"
-                            onclick="triggerArchiveUpdate(false)">
-                        <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>手动触发更新
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-danger"
-                            id="archiveForceBtn"
-                            onclick="triggerArchiveUpdate(true)"
-                            title="忽略 dump_date 一致性检查强制更新">
-                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>强制更新
-                    </button>
-                    <span class="small text-muted">强制更新会忽略 dump 日期检查，重复导入同一份数据。</span>
+                <div class="row g-3 archive-actions-grid">
+                    <div class="col-12 col-lg-5">
+                        <div class="archive-action-group">
+                            <div class="archive-action-label">手动触发</div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <button type="button"
+                                        class="btn btn-outline-warning"
+                                        id="archiveTriggerBtn"
+                                        onclick="triggerArchiveUpdate(false)">
+                                    <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>手动触发更新
+                                </button>
+                                <span class="archive-force-wrap">
+                                    <button type="button"
+                                            class="btn btn-outline-danger"
+                                            id="archiveForceBtn"
+                                            onclick="triggerArchiveUpdate(true)"
+                                            aria-describedby="archiveForceHint"
+                                            title="忽略 dump_date 一致性检查强制更新">
+                                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>强制更新
+                                    </button>
+                                    <span class="archive-action-hint" id="archiveForceHint" role="tooltip">强制更新会忽略 dump 日期检查，重复导入同一份数据。</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-7">
+                        <div class="archive-action-group">
+                            <div class="archive-action-label">上传本地 dump zip</div>
+                            <form id="archive-upload-form" enctype="multipart/form-data">
+                                <div class="input-group archive-upload-row mb-3">
+                                    <input type="file"
+                                           class="form-control"
+                                           id="archive-upload-input"
+                                           name="file"
+                                           accept=".zip"
+                                           aria-label="选择要上传的归档 zip 文件"
+                                           aria-describedby="archive-upload-file-meta archive-upload-status"
+                                           required>
+                                    <button class="btn btn-primary"
+                                            type="button"
+                                            id="archive-upload-btn"
+                                            onclick="uploadLocalZip()">
+                                        <i class="bi bi-upload me-1" aria-hidden="true"></i>上传并导入
+                                    </button>
+                                </div>
+                                <div class="small text-muted d-none archive-upload-file"
+                                     id="archive-upload-file-meta"></div>
+                                <div class="small text-muted archive-upload-status"
+                                     id="archive-upload-status"
+                                     role="status"
+                                     aria-live="polite"></div>
+                            </form>
+                        </div>
+                    </div>
                 </div>
                 <div class="archive-mutex-note small d-none"
                      id="archive-mutex-note"
@@ -212,105 +127,126 @@
                      id="archive-action-status"
                      role="status"
                      aria-live="polite"></div>
-                <hr class="my-3">
-                <h6 class="fw-semibold mb-2">上传本地 dump zip 导入</h6>
-                <div class="alert alert-info mb-3">
-                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                    <strong>使用场景：</strong>网络受限时，可手动从
-                    <a href="https://github.com/bangumi/Archive/releases"
-                       target="_blank"
-                       rel="noopener">GitHub Releases</a>
-                    下载 dump zip 后上传导入。跳过下载阶段，直接解压导入。
-                    <br>
-                    <strong>限制：</strong>仅支持 .zip 文件，最大 1GB。
-                </div>
-                <form id="archive-upload-form" enctype="multipart/form-data">
-                    <div class="input-group archive-upload-row mb-3">
-                        <input type="file"
-                               class="form-control"
-                               id="archive-upload-input"
-                               name="file"
-                               accept=".zip"
-                               aria-label="选择要上传的归档 zip 文件"
-                               aria-describedby="archive-upload-file-meta archive-upload-status"
-                               required>
-                        <button class="btn btn-primary"
-                                type="button"
-                                id="archive-upload-btn"
-                                onclick="uploadLocalZip()">
-                            <i class="bi bi-upload me-1" aria-hidden="true"></i>上传并导入
-                        </button>
-                    </div>
-                    <div class="small text-muted d-none archive-upload-file"
-                         id="archive-upload-file-meta"></div>
-                    <div class="small text-muted archive-upload-status"
-                         id="archive-upload-status"
-                         role="status"
-                         aria-live="polite"></div>
-                </form>
             </div>
         </div>
-        <!-- 4. 各表行数：紧凑键值行 -->
+        <!-- 3. 导入状态：最近导入摘要 + 当前任务进度 -->
+        <section aria-label="导入状态">
+            <div class="card archive-status-card mb-3" id="archive-progress-card">
+                <div class="card-header py-3">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
+                        <h5 class="m-0 fw-semibold">导入状态</h5>
+                        <span class="badge bg-secondary archive-stage-badge"
+                              id="archive-progress-stage">读取中</span>
+                        <span class="ms-auto small fw-bold" id="archive-progress-percent" hidden></span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 archive-summary">
+                        <div class="col">
+                            <div class="archive-meta__label text-muted">上次导入时间</div>
+                            <div class="archive-meta__value" id="archive-last-import">-</div>
+                        </div>
+                        <div class="col">
+                            <div class="archive-meta__label text-muted">导入耗时</div>
+                            <div class="archive-meta__value" id="archive-import-duration">-</div>
+                        </div>
+                        <div class="col">
+                            <div class="archive-meta__label text-muted">预计下次导入</div>
+                            <div class="archive-meta__value" id="archive-next-run">-</div>
+                        </div>
+                        <div class="col">
+                            <div class="archive-meta__label text-muted">更新 Cron</div>
+                            <div class="archive-meta__value">
+                                <code id="archive-cron">-</code>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="progress mb-2 archive-progress">
+                        <div id="archive-progress-bar"
+                             class="progress-bar"
+                             role="progressbar"
+                             aria-valuemin="0"
+                             aria-valuemax="100"
+                             aria-valuenow="0"
+                             style="width: 0%"></div>
+                    </div>
+                    <div class="d-flex align-items-start flex-wrap gap-2 mb-2 d-none"
+                         id="archive-progress-message-row">
+                        <div class="small text-muted flex-grow-1"
+                             id="archive-progress-message"
+                             role="status"
+                             aria-live="polite">正在读取任务状态…</div>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary d-none"
+                                id="archive-progress-retry"
+                                onclick="loadArchiveStatus()">
+                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>重新读取进度
+                        </button>
+                    </div>
+                    <div class="archive-log d-none"
+                         id="archive-progress-log"
+                         aria-label="导入日志">
+                        <div>[等待任务]</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- 4. 各表行数 + 数据源与路径：合并为一张卡 -->
         <div class="card mb-3" id="archive-tables-card">
             <div class="card-header py-3">
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center flex-wrap gap-2">
                     <i class="bi bi-table me-2" aria-hidden="true"></i>
                     <h5 class="m-0 fw-semibold">各表行数</h5>
                     <span class="ms-auto small text-muted" id="archive-row-counts-total"></span>
                 </div>
             </div>
             <div class="card-body">
+                <div class="archive-paths-block">
+                    <div class="archive-paths-block__title">
+                        <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>数据源与路径
+                    </div>
+                    <dl class="row mb-0 archive-kv">
+                        <dt class="col-sm-3 text-muted">数据目录</dt>
+                        <dd class="col-sm-9 archive-path-row">
+                            <code class="archive-path" id="archive-data-dir">-</code>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary archive-copy-btn"
+                                    data-copy-target="archive-data-dir"
+                                    aria-label="复制数据目录路径"
+                                    title="复制路径">
+                                <i class="bi bi-clipboard" aria-hidden="true"></i>
+                            </button>
+                        </dd>
+                        <dt class="col-sm-3 text-muted">Active 库路径</dt>
+                        <dd class="col-sm-9 archive-path-row">
+                            <code class="archive-path" id="archive-active-path">-</code>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary archive-copy-btn"
+                                    data-copy-target="archive-active-path"
+                                    aria-label="复制 Active 库路径"
+                                    title="复制路径">
+                                <i class="bi bi-clipboard" aria-hidden="true"></i>
+                            </button>
+                        </dd>
+                        <dt class="col-sm-3 text-muted">Dump 文件名</dt>
+                        <dd class="col-sm-9 archive-path-row" id="archive-dump-filename">
+                            -
+                        </dd>
+                        <dt class="col-sm-3 text-muted">Dump 文件大小</dt>
+                        <dd class="col-sm-9" id="archive-dump-size">
+                            -
+                        </dd>
+                    </dl>
+                </div>
                 <div class="archive-rows" id="archive-row-counts" role="list">
                     <div class="archive-rows__empty small text-muted">正在读取表行数…</div>
                 </div>
-            </div>
-        </div>
-        <!-- 5. 数据源与路径 -->
-        <div class="card mb-3" id="archive-paths-card">
-            <div class="card-header py-3">
-                <div class="d-flex align-items-center">
-                    <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>
-                    <h5 class="m-0 fw-semibold">数据源与路径</h5>
-                </div>
-            </div>
-            <div class="card-body">
-                <dl class="row mb-0 archive-kv">
-                    <dt class="col-sm-3 text-muted">数据目录</dt>
-                    <dd class="col-sm-9 archive-path-row">
-                        <code class="archive-path" id="archive-data-dir">-</code>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary archive-copy-btn"
-                                data-copy-target="archive-data-dir"
-                                aria-label="复制数据目录路径"
-                                title="复制路径">
-                            <i class="bi bi-clipboard" aria-hidden="true"></i>
-                        </button>
-                    </dd>
-                    <dt class="col-sm-3 text-muted">Active 库路径</dt>
-                    <dd class="col-sm-9 archive-path-row">
-                        <code class="archive-path" id="archive-active-path">-</code>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary archive-copy-btn"
-                                data-copy-target="archive-active-path"
-                                aria-label="复制 Active 库路径"
-                                title="复制路径">
-                            <i class="bi bi-clipboard" aria-hidden="true"></i>
-                        </button>
-                    </dd>
-                    <dt class="col-sm-3 text-muted">Dump 文件名</dt>
-                    <dd class="col-sm-9 archive-path-row" id="archive-dump-filename">
-                        -
-                    </dd>
-                    <dt class="col-sm-3 text-muted">Dump 文件大小</dt>
-                    <dd class="col-sm-9" id="archive-dump-size">
-                        -
-                    </dd>
-                </dl>
                 <div class="visually-hidden" id="archive-live" aria-live="polite"></div>
             </div>
         </div>
-        <!-- 6. 错误详情 -->
-        <div class="card mb-4 d-none" id="archive-error-card">
+        <!-- 5. 错误详情 -->
+        <div class="card mb-3 d-none" id="archive-error-card">
             <div class="card-header py-3 bg-danger text-white">
                 <div class="d-flex align-items-center">
                     <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>

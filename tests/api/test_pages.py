@@ -455,6 +455,30 @@ class TestSharedModals:
         assert html.count('id="replay-detail-content"') == 1
         assert "bangumi_replay.js" in html
 
+    def test_bangumi_replay_splits_filter_and_result_cards(self):
+        """待同步队列：筛选卡与结果卡各自独立，列表直接接在卡片头下方，页头不再重复探测按钮。"""
+        client = self._client()
+        with patch.object(
+            pages, "get_current_user_from_cookie", return_value={"username": "u"}
+        ):
+            html = client.get("/bangumi-replay").text
+        filter_at = html.index('id="replay-filter-card"')
+        queue_at = html.index('id="replay-queue-card"')
+        assert filter_at < queue_at
+        filter_section = html[filter_at:queue_at]
+        queue_section = html[queue_at:]
+        assert 'id="filter-status"' in filter_section
+        assert 'onclick="loadQueue(1)"' in filter_section
+        assert 'onclick="clearReplayFilters()"' in filter_section
+        assert 'id="replay-result-count"' not in filter_section
+        assert 'id="replay-result-count"' not in queue_section
+        assert "rp-result-bar" not in queue_section
+        assert 'id="replay-queue-table"' in queue_section
+        # 页头只保留批量补发与刷新；探测入口留在空状态里（由 JS 渲染）
+        assert 'id="replay-batch-btn"' in html
+        assert 'onclick="probeApi()"' not in html
+        assert "探测 API" not in html
+
     def test_retry_sync_closes_detail_modal_first(self):
         """重试入口先关闭同步详情弹窗，避免日志弹窗被其遮挡。"""
         js = (

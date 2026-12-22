@@ -157,7 +157,13 @@ function _showStatusError(detail) {
         if (progressMsg) progressMsg.textContent = '暂时无法获取进度，正在重试连接…';
     } else if (!archiveLastStatus && progressMsg) {
         progressMsg.textContent = '暂时无法获取任务状态，正在重试…';
+        _setProgressMessageVisible(true);
     }
+}
+
+function _setProgressMessageVisible(visible) {
+    const row = document.getElementById('archive-progress-message-row');
+    if (row) row.classList.toggle('d-none', !visible);
 }
 
 function _hideStatusError() {
@@ -305,8 +311,23 @@ function _renderProgress(p) {
     const message = p.message || _stageLabel(stage);
     document.getElementById('archive-progress-message').textContent = message;
 
+    // 提示行只在进度读取异常（可重试）时显示；正常空闲/运行都隐藏上方提示行
+    const stale = Boolean(bar.parentElement && bar.parentElement.classList.contains('is-stale'));
+    _setProgressMessageVisible(stale);
+
     // 条纹动画只在推进时出现；结束/失败/空闲后摘掉，避免看着像永远在转
     const busy = !['idle', 'done', 'error', 'skipped'].includes(stage);
+    // 日志行：空闲时一律隐藏；运行中显示；结束态仅在本次会话已产生日志时保留
+    const logEl = document.getElementById('archive-progress-log');
+    if (logEl) {
+        if (stage === 'idle') {
+            logEl.classList.add('d-none');
+        } else if (busy) {
+            logEl.classList.remove('d-none');
+        } else {
+            _syncProgressLogVisibility();
+        }
+    }
     bar.classList.toggle('progress-bar-striped', busy);
     bar.classList.toggle('progress-bar-animated', busy);
 
@@ -329,6 +350,7 @@ function _setProgressStale(stale) {
     }
     const retryBtn = document.getElementById('archive-progress-retry');
     if (retryBtn) retryBtn.classList.toggle('d-none', !stale);
+    _setProgressMessageVisible(Boolean(stale));
     if (!stale) {
         archiveRetryCount = 0;
         if (archiveProgressRetryTimer) {
@@ -338,9 +360,28 @@ function _setProgressStale(stale) {
     }
 }
 
+function _logHasContent() {
+    const logEl = document.getElementById('archive-progress-log');
+    if (!logEl) return false;
+    if (logEl.children.length === 0) return false;
+    // 模板占位「[等待任务]」不算有效日志
+    if (logEl.children.length === 1 && logEl.children[0].textContent.includes('等待任务')) {
+        return false;
+    }
+    return true;
+}
+
+function _syncProgressLogVisibility() {
+    const logEl = document.getElementById('archive-progress-log');
+    if (!logEl) return;
+    logEl.classList.toggle('d-none', !_logHasContent());
+}
+
 function _clearProgressLog() {
     const logEl = document.getElementById('archive-progress-log');
-    if (logEl) logEl.innerHTML = '';
+    if (!logEl) return;
+    logEl.innerHTML = '';
+    logEl.classList.add('d-none');
 }
 
 function _appendProgressLog(msg, timestamp) {
@@ -354,6 +395,7 @@ function _appendProgressLog(msg, timestamp) {
     const line = document.createElement('div');
     line.textContent = '[' + time + '] ' + msg;
     logEl.appendChild(line);
+    logEl.classList.remove('d-none');
     logEl.scrollTop = logEl.scrollHeight;
 }
 
@@ -367,6 +409,7 @@ function _renderHistoryLog(events) {
         line.textContent = '[' + time + '] ' + _stageLabel(ev.stage) + ' - ' + (ev.message || '');
         logEl.appendChild(line);
     });
+    _syncProgressLogVisibility();
     logEl.scrollTop = logEl.scrollHeight;
 }
 

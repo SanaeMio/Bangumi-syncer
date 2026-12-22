@@ -1518,6 +1518,448 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   }
 }
 
+/* ---------- 通知规则模态框（新建 / 编辑） ---------- */
+.notification-rule-modal .modal-dialog {
+  width: calc(100% - 2rem);
+  max-width: 680px;
+  margin: 1rem auto;
+}
+
+.notification-rule-modal .modal-content {
+  overflow: hidden;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-card-sm);
+  box-shadow: var(--app-shadow-xl);
+}
+
+.notification-rule-modal .modal-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--app-bg-card) 94%, var(--app-primary-soft)),
+    var(--app-bg-card)
+  );
+  border-bottom: 1px solid var(--app-divider);
+}
+
+.notification-rule-modal__heading {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.notification-rule-modal__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 0.95rem;
+  color: var(--app-primary-ink);
+  background: var(--app-primary-soft);
+  border: 1px solid rgba(var(--app-primary-rgb), 0.22);
+  border-radius: var(--app-radius-sm);
+}
+
+.notification-rule-modal__heading-text {
+  min-width: 0;
+}
+
+.notification-rule-modal .modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--app-text);
+}
+
+.notification-rule-modal__subtitle {
+  margin-top: 0.12rem;
+  font-size: var(--app-fs-xs);
+  line-height: 1.4;
+  color: var(--app-text-muted);
+}
+
+.notification-rule-modal .modal-header .btn-close {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.notification-rule-modal .modal-body {
+  padding: 1rem 1.25rem 1.1rem;
+  background: var(--app-bg-card);
+}
+
+.notification-rule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.notification-rule-modal__switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+  background: color-mix(
+    in srgb,
+    var(--app-bg-card-header) 55%,
+    var(--app-bg-card)
+  );
+  border: 1px solid var(--app-divider);
+  border-radius: var(--app-radius-sm);
+}
+
+.notification-rule-modal__switch-row .form-check.form-switch {
+  gap: 0.6rem;
+  min-height: 1.75rem;
+  margin: 0;
+}
+
+.notification-rule-modal__switch-row .form-check-label {
+  font-size: var(--app-fs-base);
+  font-weight: 600;
+  color: var(--app-text);
+  cursor: pointer;
+}
+
+.notification-rule-modal__switch-hint {
+  margin: 0;
+  font-size: var(--app-fs-xs);
+  line-height: 1.4;
+  color: var(--app-text-muted);
+}
+
+.notification-rule-modal__field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notification-rule-modal__label {
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--app-text-dim);
+}
+
+.notification-rule-modal__required {
+  font-weight: 600;
+  line-height: 1;
+  color: var(--app-red);
+}
+
+.notification-rule-modal .form-control {
+  min-height: var(--app-field-h);
+  padding: 0.5rem 0.85rem;
+  font-size: var(--app-fs-base);
+  line-height: 1.5;
+  color: var(--app-text);
+  background-color: var(--app-bg-input);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-input);
+  box-shadow: none;
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth);
+}
+
+.notification-rule-modal .form-control::placeholder {
+  color: var(--app-text-muted);
+  opacity: 0.8;
+}
+
+.notification-rule-modal .form-control:focus {
+  background-color: var(--app-bg-card);
+  border-color: var(--app-border-focus);
+  box-shadow: var(--app-focus-ring);
+}
+
+.notification-rule-modal .notification-rule-options {
+  max-height: 13.5rem;
+  padding: 0.35rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: color-mix(
+    in srgb,
+    var(--app-bg-card-header) 46%,
+    var(--app-bg-card)
+  );
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--app-text-muted) 36%, transparent)
+    transparent;
+  transition:
+    border-color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth);
+}
+
+.notification-rule-modal .notification-rule-options:focus-within {
+  border-color: var(--app-border-focus);
+}
+
+.notification-rule-modal .notification-rule-options.border-danger {
+  border-color: rgba(var(--app-red-rgb), 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(var(--app-red-rgb), 0.14);
+}
+
+.notification-rule-modal .notification-rule-options::-webkit-scrollbar {
+  width: 8px;
+}
+
+.notification-rule-modal .notification-rule-options::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.notification-rule-modal .notification-rule-options::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text-muted) 34%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: var(--app-radius-pill);
+}
+
+.notification-rule-modal
+  .notification-rule-options::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--app-text-muted) 52%, transparent);
+  background-clip: padding-box;
+}
+
+.notification-rule-modal .notification-rule-group-title {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.5rem 0.45rem 0.2rem;
+  font-size: var(--app-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--app-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.notification-rule-modal .notification-rule-group-title:first-child {
+  margin-top: 0.1rem;
+}
+
+.notification-rule-modal .notification-rule-group-title::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--app-divider), transparent);
+}
+
+.notification-rule-modal .notification-rule-group-title__count {
+  padding: 0 0.45em;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--app-text-muted);
+  background: var(--app-bg-hover);
+  border-radius: var(--app-radius-pill);
+}
+
+.notification-rule-modal .rule-channel-item {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  cursor: pointer;
+  border-radius: var(--app-radius-xs);
+  transition: background-color 0.15s var(--app-ease-smooth);
+}
+
+.notification-rule-modal .rule-channel-item:hover {
+  background-color: var(--app-bg-hover);
+}
+
+.notification-rule-modal .rule-channel-item:has(input:checked) {
+  background-color: var(--app-primary-soft);
+}
+
+.notification-rule-modal .rule-channel-item .form-check-input {
+  flex: 0 0 auto;
+  float: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.15rem 0 0;
+  cursor: pointer;
+}
+
+.notification-rule-modal .rule-channel-item .form-check-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  line-height: 1.45;
+  color: var(--app-text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.notification-rule-modal .notification-rule-option__name {
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.notification-rule-modal .notification-rule-option__desc {
+  font-size: var(--app-fs-xs);
+  color: var(--app-text-muted);
+}
+
+.notification-rule-modal .notification-rule-empty {
+  padding: 1rem 0.75rem;
+  margin: 0;
+  font-size: var(--app-fs-sm);
+  color: var(--app-text-muted);
+  text-align: center;
+}
+
+.notification-rule-modal__hint {
+  margin-top: 0.4rem;
+  font-size: var(--app-fs-xs);
+  line-height: 1.5;
+  color: var(--app-text-muted);
+}
+
+.notification-rule-modal__error {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-self: flex-start;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--app-red) 60%, var(--app-text));
+  background: var(--app-red-soft);
+  border: 1px solid rgba(var(--app-red-rgb), 0.22);
+  border-radius: var(--app-radius-pill);
+}
+
+.notification-rule-modal__error::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.35rem;
+  height: 0.35rem;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.notification-rule-modal .modal-footer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.8rem 1.25rem;
+  background: color-mix(
+    in srgb,
+    var(--app-bg-card-header) 45%,
+    var(--app-bg-card)
+  );
+  border-top: 1px solid var(--app-divider);
+}
+
+.notification-rule-modal .modal-footer .btn {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.25rem;
+  min-height: 2.375rem;
+  padding: 0.4rem 1rem;
+  font-size: var(--app-fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  border-radius: var(--app-radius-btn);
+  transition:
+    background-color 0.18s var(--app-ease-smooth),
+    border-color 0.18s var(--app-ease-smooth),
+    color 0.18s var(--app-ease-smooth),
+    box-shadow 0.18s var(--app-ease-smooth),
+    transform 0.18s var(--app-ease-smooth);
+}
+
+.notification-rule-modal .modal-footer .btn > .bi {
+  margin: 0 !important;
+}
+
+.notification-rule-modal .modal-footer .btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (max-width: 575.98px) {
+  .notification-rule-modal .modal-dialog {
+    width: calc(100% - 0.75rem);
+    margin: 0.375rem auto;
+  }
+
+  .notification-rule-modal .modal-header {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .notification-rule-modal__icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.9rem;
+  }
+
+  .notification-rule-modal .modal-title {
+    font-size: 1rem;
+  }
+
+  .notification-rule-modal .modal-body {
+    padding: 0.85rem 0.9rem 0.95rem;
+  }
+
+  .notification-rule-modal__switch-row {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .notification-rule-modal__switch-row .form-check.form-switch {
+    min-height: 44px;
+  }
+
+  .notification-rule-modal .form-control {
+    min-height: 44px;
+  }
+
+  .notification-rule-modal .notification-rule-options {
+    max-height: 11rem;
+  }
+
+  .notification-rule-modal .rule-channel-item {
+    align-items: center;
+    min-height: 44px;
+    padding: 0.45rem 0.5rem;
+  }
+
+  .notification-rule-modal .rule-channel-item .form-check-input {
+    margin-top: 0;
+  }
+
+  .notification-rule-modal .modal-footer {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .notification-rule-modal .modal-footer .btn {
+    flex: 1 1 0;
+  }
+}
+
 /* ---------- 恢复配置模态框 ---------- */
 .restore-config-modal .modal-dialog {
   --bs-modal-margin: 1.25rem;

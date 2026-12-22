@@ -4,32 +4,6 @@
 {% block page_css %}<link href="{{ '/static/css/debug.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block content %}
     <div class="debug-page">
-        <p class="debug-intro">
-            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-            本页用于自查匹配、同步与网络连通性。标注<strong>只读</strong>的工具不会写入任何数据；标注<strong>会写入</strong>的操作会真正同步并写入同步记录，执行前都会先确认目标。
-        </p>
-        <nav class="debug-nav" aria-label="调试工具分区">
-            <a class="debug-nav__link"
-               href="#debug-section-bangumi"
-               data-debug-nav="bangumi">
-                <i class="bi bi-film me-1" aria-hidden="true"></i>番剧测试
-            </a>
-            <a class="debug-nav__link"
-               href="#debug-section-feiniu"
-               data-debug-nav="feiniu">
-                <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>飞牛
-            </a>
-            <a class="debug-nav__link"
-               href="#debug-section-fongmi"
-               data-debug-nav="fongmi">
-                <i class="bi bi-tv me-1" aria-hidden="true"></i>fongmi
-            </a>
-            <a class="debug-nav__link"
-               href="#debug-section-network"
-               data-debug-nav="network">
-                <i class="bi bi-wifi me-1" aria-hidden="true"></i>网络诊断
-            </a>
-        </nav>
         <div class="debug-sections">
             <!-- 1. 番剧测试：匹配（只读）与同步（写入）共用同一套参数 -->
             <section class="card debug-section mb-4"
@@ -48,153 +22,141 @@
                                 <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
                             </button>
                         </h5>
-                        <span class="debug-scopes">
-                            <span class="badge rounded-pill debug-scope debug-scope--read">
-                                <i class="bi bi-eye me-1" aria-hidden="true"></i>匹配只读
-                            </span>
-                            <span class="badge rounded-pill debug-scope debug-scope--write">
-                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>同步会写入
-                            </span>
-                        </span>
                     </div>
                 </div>
                 <div class="debug-section__body" id="debug-section-bangumi-body">
-                    <div class="card-body">
+                    <div class="card-body debug-stepper">
                         <form id="bangumi-test-form">
-                            <div class="debug-step">
-                                <span class="debug-step__num">1</span>输入测试参数
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-md-3">
-                                    <label for="bangumi-test-media-type" class="form-label fw-semibold">
-                                        <i class="bi bi-badge-hd me-1 text-warning" aria-hidden="true"></i>媒体类型
-                                    </label>
-                                    <select class="form-select" id="bangumi-test-media-type">
-                                        <option value="episode" selected>剧集</option>
-                                        <option value="movie">电影</option>
-                                        <option value="ova">OVA</option>
-                                        <option value="oad">OAD</option>
-                                        <option value="real_action">三次元</option>
-                                    </select>
+                            <div class="debug-stepper__item">
+                                <div class="debug-step">
+                                    <span class="debug-step__num">1</span>输入测试参数
                                 </div>
-                                <div class="col-md-5">
-                                    <label for="bangumi-test-title" class="form-label fw-semibold">
-                                        <i class="bi bi-film me-1 text-warning" aria-hidden="true"></i>标题
-                                    </label>
-                                    <input type="text"
-                                           class="form-control"
-                                           id="bangumi-test-title"
-                                           placeholder="番剧或剧场版名称"
-                                           required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bangumi-test-ori-title" class="form-label fw-semibold">
-                                        <i class="bi bi-tag me-1 text-warning" aria-hidden="true"></i>原始标题
-                                        <small class="text-muted fw-normal">(可选)</small>
-                                    </label>
-                                    <input type="text"
-                                           class="form-control"
-                                           id="bangumi-test-ori-title"
-                                           placeholder="日文/罗马音标题">
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label for="bangumi-test-season" class="form-label fw-semibold">
-                                        <i class="bi bi-calendar3 me-1 text-warning" aria-hidden="true"></i>季度
-                                    </label>
-                                    <input type="number"
-                                           class="form-control"
-                                           id="bangumi-test-season"
-                                           value="1"
-                                           min="1"
-                                           max="20"
-                                           required>
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label for="bangumi-test-episode" class="form-label fw-semibold">
-                                        <i class="bi bi-collection-play me-1 text-warning" aria-hidden="true"></i>集数
-                                    </label>
-                                    <input type="number"
-                                           class="form-control"
-                                           id="bangumi-test-episode"
-                                           value="1"
-                                           min="1"
-                                           max="1000"
-                                           required>
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bangumi-test-release-date" class="form-label fw-semibold">
-                                        <i class="bi bi-calendar-event me-1 text-warning" aria-hidden="true"></i>发布日期
-                                        <small class="text-muted fw-normal">(可选)</small>
-                                    </label>
-                                    <input type="date"
-                                           class="form-control"
-                                           id="bangumi-test-release-date"
-                                           placeholder="YYYY-MM-DD">
-                                </div>
-                                <div class="col-md-4">
-                                    <label for="bangumi-test-user" class="form-label fw-semibold">
-                                        <i class="bi bi-person me-1 text-warning" aria-hidden="true"></i>用户名
-                                    </label>
-                                    <input type="text"
-                                           class="form-control"
-                                           id="bangumi-test-user"
-                                           placeholder="媒体服务器用户名">
-                                </div>
-                            </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">2</span>执行测试
-                            </div>
-                            <div class="debug-actions">
-                                <div class="debug-action">
-                                    <button type="button"
-                                            class="btn btn-outline-primary px-3"
-                                            id="test-match-btn"
-                                            onclick="testMatch()">
-                                        <i class="bi bi-search me-2" aria-hidden="true"></i>匹配测试
-                                    </button>
-                                    <div class="debug-action__meta">
-                                        <span class="badge rounded-pill debug-scope debug-scope--read">
-                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
-                                        </span>
-                                        <span class="debug-action__hint">仅查询匹配过程，不写入同步记录，也不发送通知。</span>
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <label for="bangumi-test-media-type" class="form-label fw-semibold">
+                                            <i class="bi bi-badge-hd me-1 text-warning" aria-hidden="true"></i>媒体类型
+                                        </label>
+                                        <select class="form-select" id="bangumi-test-media-type">
+                                            <option value="episode" selected>剧集</option>
+                                            <option value="movie">电影</option>
+                                            <option value="ova">OVA</option>
+                                            <option value="oad">OAD</option>
+                                            <option value="real_action">三次元</option>
+                                        </select>
                                     </div>
-                                </div>
-                                <div class="debug-action">
-                                    <button type="button"
-                                            class="btn btn-primary px-3"
-                                            id="test-sync-btn"
-                                            onclick="testSync()">
-                                        <i class="bi bi-play-circle me-2" aria-hidden="true"></i>同步测试
-                                    </button>
-                                    <div class="debug-action__meta">
-                                        <span class="badge rounded-pill debug-scope debug-scope--write">
-                                            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
-                                        </span>
-                                        <span class="debug-action__hint">真正同步到 Bangumi 并写入同步记录；执行前会确认目标。</span>
+                                    <div class="col-md-5">
+                                        <label for="bangumi-test-title" class="form-label fw-semibold">
+                                            <i class="bi bi-film me-1 text-warning" aria-hidden="true"></i>标题
+                                        </label>
+                                        <input type="text"
+                                               class="form-control"
+                                               id="bangumi-test-title"
+                                               placeholder="番剧或剧场版名称"
+                                               required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="bangumi-test-ori-title" class="form-label fw-semibold">
+                                            <i class="bi bi-tag me-1 text-warning" aria-hidden="true"></i>原始标题
+                                            <small class="text-muted fw-normal">(可选)</small>
+                                        </label>
+                                        <input type="text"
+                                               class="form-control"
+                                               id="bangumi-test-ori-title"
+                                               placeholder="日文/罗马音标题">
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label for="bangumi-test-season" class="form-label fw-semibold">
+                                            <i class="bi bi-calendar3 me-1 text-warning" aria-hidden="true"></i>季度
+                                        </label>
+                                        <input type="number"
+                                               class="form-control"
+                                               id="bangumi-test-season"
+                                               value="1"
+                                               min="1"
+                                               max="20"
+                                               required>
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label for="bangumi-test-episode" class="form-label fw-semibold">
+                                            <i class="bi bi-collection-play me-1 text-warning" aria-hidden="true"></i>集数
+                                        </label>
+                                        <input type="number"
+                                               class="form-control"
+                                               id="bangumi-test-episode"
+                                               value="1"
+                                               min="1"
+                                               max="1000"
+                                               required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="bangumi-test-release-date" class="form-label fw-semibold">
+                                            <i class="bi bi-calendar-event me-1 text-warning" aria-hidden="true"></i>发布日期
+                                            <small class="text-muted fw-normal">(可选)</small>
+                                        </label>
+                                        <input type="date"
+                                               class="form-control"
+                                               id="bangumi-test-release-date"
+                                               placeholder="YYYY-MM-DD">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="bangumi-test-user" class="form-label fw-semibold">
+                                            <i class="bi bi-person me-1 text-warning" aria-hidden="true"></i>用户名
+                                        </label>
+                                        <input type="text"
+                                               class="form-control"
+                                               id="bangumi-test-user"
+                                               placeholder="媒体服务器用户名">
                                     </div>
                                 </div>
                             </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">3</span>查看结果
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">2</span>执行测试
+                                </div>
+                                <div class="debug-actions">
+                                    <div class="debug-action">
+                                        <button type="button"
+                                                class="btn btn-outline-primary px-3"
+                                                id="test-match-btn"
+                                                onclick="testMatch()">
+                                            <i class="bi bi-search me-2" aria-hidden="true"></i>匹配测试
+                                        </button>
+                                        <span class="debug-action__hint">仅查询匹配过程，不写入</span>
+                                    </div>
+                                    <div class="debug-action">
+                                        <button type="button"
+                                                class="btn btn-primary px-3"
+                                                id="test-sync-btn"
+                                                onclick="testSync()">
+                                            <i class="bi bi-play-circle me-2" aria-hidden="true"></i>同步测试
+                                        </button>
+                                        <span class="debug-action__hint">写入同步记录并更新 Bangumi 进度</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="debug-progress mt-2"
-                                 id="bangumi-test-progress"
-                                 style="display: none"
-                                 role="status"
-                                 aria-live="polite">
-                                <div class="spinner-border spinner-border-sm me-2"
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">3</span>查看结果
+                                </div>
+                                <div class="debug-progress mt-2"
+                                     id="bangumi-test-progress"
+                                     style="display: none"
                                      role="status"
-                                     aria-hidden="true">
-                                    <span class="visually-hidden">加载中...</span>
+                                     aria-live="polite">
+                                    <div class="spinner-border spinner-border-sm me-2"
+                                         role="status"
+                                         aria-hidden="true">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <span id="bangumi-test-status">正在执行...</span>
                                 </div>
-                                <span id="bangumi-test-status">正在执行...</span>
-                            </div>
-                            <div class="mt-2 debug-result-area"
-                                 id="bangumi-test-result"
-                                 aria-live="polite">
-                                <p class="debug-idle mb-0">
-                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
-                                </p>
+                                <div class="mt-2 debug-result-area"
+                                     id="bangumi-test-result"
+                                     aria-live="polite">
+                                    <p class="debug-idle mb-0">
+                                        <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
+                                    </p>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -217,56 +179,51 @@
                                 <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
                             </button>
                         </h5>
-                        <span class="debug-scopes">
-                            <span class="badge rounded-pill debug-scope debug-scope--write">
-                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
-                            </span>
-                        </span>
                     </div>
                 </div>
                 <div class="debug-section__body" id="debug-section-feiniu-body">
-                    <div class="card-body">
-                        <div class="debug-step">
-                            <span class="debug-step__num">1</span>输入飞牛用户
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <label for="feiniu-debug-user" class="form-label fw-semibold">飞牛用户 guid（可选）</label>
-                                <input type="text"
-                                       class="form-control"
-                                       id="feiniu-debug-user"
-                                       placeholder="留空则使用配置中的飞牛用户 guid">
-                                <div class="form-text">留空时按配置里的飞牛账号执行；填写后只处理该 guid 对应的用户。</div>
+                    <div class="card-body debug-stepper">
+                        <div class="debug-stepper__item">
+                            <div class="debug-step">
+                                <span class="debug-step__num">1</span>输入飞牛用户
                             </div>
-                        </div>
-                        <div class="debug-step mt-4">
-                            <span class="debug-step__num">2</span>执行同步
-                        </div>
-                        <div class="debug-actions">
-                            <div class="debug-action">
-                                <button type="button"
-                                        class="btn btn-primary"
-                                        id="feiniu-manual-sync-btn"
-                                        onclick="triggerFeiniuManualSync()">
-                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>立即触发飞牛同步
-                                </button>
-                                <div class="debug-action__meta">
-                                    <span class="badge rounded-pill debug-scope debug-scope--write">
-                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>会写入
-                                    </span>
-                                    <span class="debug-action__hint">会真正扫描飞牛观看记录、写入同步记录并更新 Bangumi 观看进度；执行前会确认目标用户。</span>
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <label for="feiniu-debug-user" class="form-label fw-semibold">飞牛用户 guid（可选）</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="feiniu-debug-user"
+                                           placeholder="留空则使用配置中的飞牛用户 guid">
                                 </div>
                             </div>
                         </div>
-                        <div class="debug-step mt-4">
-                            <span class="debug-step__num">3</span>查看结果
+                        <div class="debug-stepper__item">
+                            <div class="debug-step mt-3">
+                                <span class="debug-step__num">2</span>执行同步
+                            </div>
+                            <div class="debug-actions">
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            id="feiniu-manual-sync-btn"
+                                            onclick="triggerFeiniuManualSync()">
+                                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>立即触发飞牛同步
+                                    </button>
+                                    <span class="debug-action__hint">会写入同步记录并更新 Bangumi 进度</span>
+                                </div>
+                            </div>
                         </div>
-                        <div class="mt-2 debug-result-area"
-                             id="feiniu-sync-test-result"
-                             aria-live="polite">
-                            <p class="debug-idle mb-0">
-                                <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
-                            </p>
+                        <div class="debug-stepper__item">
+                            <div class="debug-step mt-3">
+                                <span class="debug-step__num">3</span>查看结果
+                            </div>
+                            <div class="mt-2 debug-result-area"
+                                 id="feiniu-sync-test-result"
+                                 aria-live="polite">
+                                <p class="debug-idle mb-0">
+                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未执行，结果会显示在这里。
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -288,50 +245,38 @@
                                 <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
                             </button>
                         </h5>
-                        <span class="debug-scopes">
-                            <span class="badge rounded-pill debug-scope debug-scope--read">
-                                <i class="bi bi-eye me-1" aria-hidden="true"></i>扫描只读
-                            </span>
-                            <span class="badge rounded-pill debug-scope debug-scope--write">
-                                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>单设备同步会写入
-                            </span>
-                        </span>
                     </div>
                 </div>
                 <div class="debug-section__body" id="debug-section-fongmi-body">
-                    <div class="card-body">
-                        <div class="debug-step">
-                            <span class="debug-step__num">1</span>扫描设备
-                        </div>
-                        <p class="debug-tool-desc">
-                            搜寻所有配置的 fongmi 设备并拉取当前 <code>/media</code> 状态，
-                            <strong>不管观看进度如何</strong>，用于验证设备发现、API 拉取、集数解析是否正常。
-                        </p>
-                        <div class="debug-actions">
-                            <div class="debug-action">
-                                <button type="button"
-                                        class="btn btn-primary"
-                                        id="fongmi-debug-scan-btn"
-                                        onclick="triggerFongmiDebugScan()">
-                                    <i class="bi bi-search me-1" aria-hidden="true"></i>搜寻设备并拉取状态
-                                </button>
-                                <div class="debug-action__meta">
-                                    <span class="badge rounded-pill debug-scope debug-scope--read">
-                                        <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
-                                    </span>
-                                    <span class="debug-action__hint">只读取设备当前播放状态，不同步、不写入同步记录。</span>
+                    <div class="card-body debug-stepper">
+                        <div class="debug-stepper__item">
+                            <div class="debug-step">
+                                <span class="debug-step__num">1</span>扫描设备
+                            </div>
+                            <p class="debug-tool-desc">拉取所有 fongmi 设备的当前播放状态，用于验证设备发现与解析（不同步）。</p>
+                            <div class="debug-actions">
+                                <div class="debug-action">
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            id="fongmi-debug-scan-btn"
+                                            onclick="triggerFongmiDebugScan()">
+                                        <i class="bi bi-search me-1" aria-hidden="true"></i>搜寻设备并拉取状态
+                                    </button>
+                                    <span class="debug-action__hint">只读，不同步、不写入</span>
                                 </div>
                             </div>
                         </div>
-                        <div class="debug-step mt-4">
-                            <span class="debug-step__num">2</span>查看设备与结果
-                        </div>
-                        <div class="mt-2 debug-result-area"
-                             id="fongmi-scan-result"
-                             aria-live="polite">
-                            <p class="debug-idle mb-0">
-                                <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未扫描，设备列表与结果会显示在这里。
-                            </p>
+                        <div class="debug-stepper__item">
+                            <div class="debug-step mt-3">
+                                <span class="debug-step__num">2</span>查看设备与结果
+                            </div>
+                            <div class="mt-2 debug-result-area"
+                                 id="fongmi-scan-result"
+                                 aria-live="polite">
+                                <p class="debug-idle mb-0">
+                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未扫描，设备列表与结果会显示在这里。
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -353,139 +298,137 @@
                                 <i class="bi bi-chevron-down debug-section__chevron" aria-hidden="true"></i>
                             </button>
                         </h5>
-                        <span class="debug-scopes">
-                            <span class="badge rounded-pill debug-scope debug-scope--read">
-                                <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
-                            </span>
-                        </span>
                     </div>
                 </div>
                 <div class="debug-section__body" id="debug-section-network-body">
                     <div class="card-body">
                         <!-- Bangumi API 诊断 -->
-                        <div class="debug-tool" id="debug-tool-diagnose">
+                        <div class="debug-tool debug-stepper" id="debug-tool-diagnose">
                             <h6 class="debug-tool__title">
                                 <i class="bi bi-search me-2 text-info" aria-hidden="true"></i>Bangumi API 诊断
                             </h6>
-                            <div class="debug-step">
-                                <span class="debug-step__num">1</span>输入目标地址
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-md-8">
-                                    <label for="bangumi-url" class="form-label fw-semibold">API 地址</label>
-                                    <input type="text"
-                                           class="form-control"
-                                           id="bangumi-url"
-                                           value="https://api.bgm.tv"
-                                           readonly>
-                                    <div class="form-text">固定为配置的 Bangumi API 地址；若配置了 API 代理，诊断会改测代理地址。</div>
+                            <div class="debug-stepper__item">
+                                <div class="debug-step">
+                                    <span class="debug-step__num">1</span>输入目标地址
                                 </div>
-                            </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">2</span>开始诊断
-                            </div>
-                            <div class="debug-actions">
-                                <div class="debug-action">
-                                    <button type="button"
-                                            class="btn btn-primary"
-                                            onclick="diagnoseBangumiNetwork()"
-                                            id="diagnose-bangumi-btn">
-                                        <i class="bi bi-search me-1" aria-hidden="true"></i>开始诊断
-                                    </button>
-                                    <div class="debug-action__meta">
-                                        <span class="badge rounded-pill debug-scope debug-scope--read">
-                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
-                                        </span>
-                                        <span class="debug-action__hint">仅做 DNS / TCP / HTTP 探测，不会改动配置或触发同步。</span>
+                                <div class="row g-2">
+                                    <div class="col-md-8">
+                                        <label for="bangumi-url" class="form-label fw-semibold">API 地址</label>
+                                        <input type="text"
+                                               class="form-control"
+                                               id="bangumi-url"
+                                               value="https://api.bgm.tv"
+                                               readonly>
+                                        <div class="form-text">固定为配置的 API 地址；配置代理时改测代理地址。</div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">3</span>查看结果
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">2</span>开始诊断
+                                </div>
+                                <div class="debug-actions">
+                                    <div class="debug-action">
+                                        <button type="button"
+                                                class="btn btn-primary"
+                                                onclick="diagnoseBangumiNetwork()"
+                                                id="diagnose-bangumi-btn">
+                                            <i class="bi bi-search me-1" aria-hidden="true"></i>开始诊断
+                                        </button>
+                                        <span class="debug-action__hint">仅探测 DNS / TCP / HTTP</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="mt-2 debug-result-area"
-                                 id="bangumi-diagnosis-result"
-                                 aria-live="polite">
-                                <p class="debug-idle mb-0">
-                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未诊断，结论与各步骤细节会显示在这里。
-                                </p>
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">3</span>查看结果
+                                </div>
+                                <div class="mt-2 debug-result-area"
+                                     id="bangumi-diagnosis-result"
+                                     aria-live="polite">
+                                    <p class="debug-idle mb-0">
+                                        <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未诊断，结论与各步骤细节会显示在这里。
+                                    </p>
+                                </div>
                             </div>
                         </div>
                         <!-- 自定义主机连通性测试 -->
-                        <div class="debug-tool debug-tool--divided" id="debug-tool-host">
+                        <div class="debug-tool debug-tool--divided debug-stepper"
+                             id="debug-tool-host">
                             <h6 class="debug-tool__title">
                                 <i class="bi bi-hdd-network me-2 text-success" aria-hidden="true"></i>主机连通性测试
                             </h6>
-                            <div class="debug-step">
-                                <span class="debug-step__num">1</span>输入主机与端口
+                            <div class="debug-stepper__item">
+                                <div class="debug-step">
+                                    <span class="debug-step__num">1</span>输入主机与端口
+                                </div>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-5">
+                                        <label for="test-host" class="form-label fw-semibold">主机地址</label>
+                                        <input type="text"
+                                               class="form-control"
+                                               id="test-host"
+                                               placeholder="如：192.168.1.100"
+                                               value="">
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label for="test-port" class="form-label fw-semibold">端口</label>
+                                        <input type="number"
+                                               class="form-control"
+                                               id="test-port"
+                                               value="7890"
+                                               min="1"
+                                               max="65535">
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label for="test-timeout" class="form-label fw-semibold">超时(秒)</label>
+                                        <input type="number"
+                                               class="form-control"
+                                               id="test-timeout"
+                                               value="5"
+                                               min="1"
+                                               max="30">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="d-grid">
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary"
+                                                    onclick="autoFillHostAddress()"
+                                                    aria-label="自动填充常用主机地址"
+                                                    title="自动填充常用主机地址">
+                                                <i class="bi bi-magic me-1" aria-hidden="true"></i>常用地址
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="row g-3 align-items-end">
-                                <div class="col-md-5">
-                                    <label for="test-host" class="form-label fw-semibold">主机地址</label>
-                                    <input type="text"
-                                           class="form-control"
-                                           id="test-host"
-                                           placeholder="如：192.168.1.100"
-                                           value="">
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">2</span>测试连通性
                                 </div>
-                                <div class="col-6 col-md-3">
-                                    <label for="test-port" class="form-label fw-semibold">端口</label>
-                                    <input type="number"
-                                           class="form-control"
-                                           id="test-port"
-                                           value="7890"
-                                           min="1"
-                                           max="65535">
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label for="test-timeout" class="form-label fw-semibold">超时(秒)</label>
-                                    <input type="number"
-                                           class="form-control"
-                                           id="test-timeout"
-                                           value="5"
-                                           min="1"
-                                           max="30">
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="d-grid">
+                                <div class="debug-actions">
+                                    <div class="debug-action">
                                         <button type="button"
-                                                class="btn btn-outline-secondary"
-                                                onclick="autoFillHostAddress()"
-                                                aria-label="自动填充常用主机地址"
-                                                title="自动填充常用主机地址">
-                                            <i class="bi bi-magic me-1" aria-hidden="true"></i>常用地址
+                                                class="btn btn-primary"
+                                                onclick="testHostConnectivity()"
+                                                id="test-host-btn">
+                                            <i class="bi bi-play-circle me-1" aria-hidden="true"></i>测试
                                         </button>
+                                        <span class="debug-action__hint">仅探测 TCP / ping</span>
                                     </div>
                                 </div>
                             </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">2</span>测试连通性
-                            </div>
-                            <div class="debug-actions">
-                                <div class="debug-action">
-                                    <button type="button"
-                                            class="btn btn-primary"
-                                            onclick="testHostConnectivity()"
-                                            id="test-host-btn">
-                                        <i class="bi bi-play-circle me-1" aria-hidden="true"></i>测试
-                                    </button>
-                                    <div class="debug-action__meta">
-                                        <span class="badge rounded-pill debug-scope debug-scope--read">
-                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>只读
-                                        </span>
-                                        <span class="debug-action__hint">仅做 TCP / ping 探测，不会改动配置。</span>
-                                    </div>
+                            <div class="debug-stepper__item">
+                                <div class="debug-step mt-3">
+                                    <span class="debug-step__num">3</span>查看结果
                                 </div>
-                            </div>
-                            <div class="debug-step mt-4">
-                                <span class="debug-step__num">3</span>查看结果
-                            </div>
-                            <div class="mt-2 debug-result-area"
-                                 id="host-test-result"
-                                 aria-live="polite">
-                                <p class="debug-idle mb-0">
-                                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未测试，连通性结论会显示在这里。
-                                </p>
+                                <div class="mt-2 debug-result-area"
+                                     id="host-test-result"
+                                     aria-live="polite">
+                                    <p class="debug-idle mb-0">
+                                        <i class="bi bi-inbox me-1" aria-hidden="true"></i>尚未测试，连通性结论会显示在这里。
+                                    </p>
+                                </div>
                             </div>
                         </div>
                     </div>

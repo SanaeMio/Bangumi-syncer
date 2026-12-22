@@ -209,12 +209,36 @@ class TestActionCapsule:
         ].split("}", 1)[0]
         assert "text-overflow: ellipsis" in title
 
-    def test_inline_capsules_drop_below_on_tiny_screens(self):
-        """最窄视口下两键胶囊位于标题下方，卡片内胶囊同步收紧。"""
+    def test_inline_capsules_stay_beside_title_on_tiny_screens(self):
+        """最窄视口下两键胶囊仍与标题同排靠右，卡片内胶囊同步收紧。"""
         media = _last_media_block(_css("pages.css"), "(max-width: 575.98px)")
-        assert "flex-direction: column" in media
+        header = media.split(
+            ".app-main>.d-flex:first-child:has(.app-action-capsule--inline) {", 1
+        )[1].split("}", 1)[0]
+        assert "flex-direction: row" in header
+        assert "justify-content: space-between" in header
         assert ".btn-group.app-action-capsule--fill {" in media
         assert "--app-capsule-padding-x: 0.375rem" in media
+
+    def test_single_action_capsule_sits_beside_title_on_mobile(self):
+        """单键胶囊（候选确认 / 运行观测 / 待同步队列等）窄屏与标题同排靠右。"""
+        css = _css("pages.css")
+        header = _block(css, ".app-main>.d-flex:first-child:has(.app-action-capsule)")
+        assert "flex-direction: row" in header
+        assert "justify-content: space-between" in header
+        title = _block(
+            css,
+            ".app-main>.d-flex:first-child:has(.app-action-capsule) .app-page-title",
+        )
+        assert "min-width: 0" in title
+        assert "margin-bottom: 0" in title
+        toolbar = _block(
+            css,
+            ".app-main>.d-flex:first-child:has(.app-action-capsule) .btn-toolbar",
+        )
+        assert "width: auto" in toolbar
+        assert "margin-left: auto" in toolbar
+        assert "justify-content: flex-end" in toolbar
 
     def test_config_toolbar_actions_are_horizontal(self):
         """备份 / 恢复操作位于页头（与配置管理标题同行右侧），横向并排而非纵向堆叠。"""
@@ -340,13 +364,15 @@ class TestDashboardRealtime:
     def test_stat_values_animate_on_change(self):
         """数字变化通过逐帧数字补间展现；共用 rAF 调度，值没变不动。"""
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        util = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
         assert "function setStatValue(id, value)" in js
         assert "function animateStatNumber(el, value)" in js
-        assert "const statAnimations = new Map()" in js
-        assert "statAnimRaf = requestAnimationFrame(statAnimTick)" in js
-        assert "function statAnimationDuration(from, to)" in js
-        assert "Math.min(300, Math.log10(delta + 1) * 100)" in js
-        assert "if (existing && existing.targetText === nextText) return" in js
+        assert "window.animateStatNumber = animateStatNumber" in util
+        assert "const statAnimations = new Map()" in util
+        assert "statAnimRaf = requestAnimationFrame(statAnimTick)" in util
+        assert "function statAnimationDuration(from, to)" in util
+        assert "Math.min(300, Math.log10(delta + 1) * 100)" in util
+        assert "if (existing && existing.targetText === nextText) return" in util
         # 不再使用瞬间替换 + CSS 缩放闪烁
         assert "el.classList.add('stats-value--updated')" not in js
         # 首屏数字从 0 累加
@@ -469,8 +495,9 @@ class TestDashboardRealtime:
             assert selector in block
 
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
-        assert "function prefersReducedMotionForStats()" in js
-        assert "prefersReducedMotionForStats() || document.hidden" in js
+        util = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
+        assert "function prefersReducedMotionForStats()" in util
+        assert "prefersReducedMotionForStats() || document.hidden" in util
         assert "finishStatAnimations()" in js
         assert "function chartAnimationDuration()" in js
         assert "animation: { duration: chartAnimationDuration() }" in js
@@ -690,6 +717,20 @@ class TestDashboardContentFit:
         container = _block(css, ".heatmap-container")
         assert "overflow-x: auto" in container
         assert "overflow: hidden" not in container
+
+    def test_heatmap_cells_use_soft_tokens_without_outlines(self):
+        css = _css("dashboard.css")
+        container = _block(css, ".heatmap-container")
+        cell = _block(css, ".heatmap-cell")
+        legend_cell = _block(css, ".heatmap-legend__cell")
+        assert "background-color: transparent" in container
+        assert "outline" not in cell
+        assert "outline" not in legend_cell
+        level0 = css[
+            css.index(".heatmap-cell--level-0") : css.index(".heatmap-cell--level-1")
+        ]
+        assert "var(--app-divider)" in level0
+        assert "#1f2129" not in css
 
     def test_dashboard_size_row_constants(self):
         js = (_REPO_ROOT / "static/js/dashboard-cards.js").read_text(encoding="utf-8")
@@ -1075,6 +1116,151 @@ class TestRecordDetailHeaderLayout:
         )
 
 
+class TestRecordsPagePolish:
+    """同步记录页：筛选下拉统一、表格列拆分与移动端精简。"""
+
+    def test_status_filter_uses_app_select_and_quick_row_removed(self):
+        html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
+        assert 'id="filter-status"' in html
+        assert '<option value="">全部状态</option>' in html
+        assert "records-quick-row" not in html
+        assert "records-chip" not in html
+        assert "records-inline-filter__caret" not in html
+
+    def test_source_filter_includes_trakt(self):
+        html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
+        source_select = html.split('id="filter-source"', 1)[1].split("</select>", 1)[0]
+        assert '<option value="trakt">Trakt</option>' in source_select
+
+    def test_filter_cards_use_single_caret_and_active_summary(self):
+        css = _css("records-list.css")
+        html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
+        assert ".records-inline-filter__caret" not in css
+        assert ".records-inline-filter .app-select {" in css
+        assert "records-result-bar" not in html
+        assert "双击行查看明细" not in html
+        assert "records-dblclick-hint" not in css
+        assert "records-active-summary" in html
+
+    def test_table_drops_nested_card_and_exaggerated_motion(self):
+        css = _css("records-list.css")
+        wrap = _block(css, ".records-table-wrap")
+        assert "border:" not in wrap
+        assert "background:" not in wrap
+        assert "app-records-row-in" not in css
+        assert "box-shadow: inset 3px 0 0" not in css
+        assert "#records-table .records-actions .btn-action:hover" in css
+        assert "transform: translateY(-1px)" not in css
+
+    def test_columns_separate_source_method_result_message(self):
+        html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
+        assert 'class="records-col-method"' in html
+        assert "匹配方式" in html
+        assert 'class="records-col-message"' in html
+        assert "消息/说明" in html
+        js = (_REPO_ROOT / "static/js/records.js").read_text(encoding="utf-8")
+        source_cell = js.split('<td class="records-cell-source">', 1)[1].split(
+            "</td>", 1
+        )[0]
+        assert "records-method" not in source_cell
+        assert "methodBadge" not in source_cell
+        result_cell = js.split('<td class="records-cell-result">', 1)[1].split(
+            "</td>", 1
+        )[0]
+        assert "records-method" not in result_cell
+        assert "methodBadge" not in result_cell
+        method_cell = js.split('<td class="records-cell-method">', 1)[1].split(
+            "</td>", 1
+        )[0]
+        assert "records-method" in method_cell
+        assert "methodBadge" in method_cell
+        assert "records-method--empty" in method_cell
+        assert "renderSyncSubStatusBadge(record)" not in js
+        assert "records-cell-message" in js
+        assert js.count('colspan="7"') == 2
+
+    def test_records_table_fills_card_without_body_padding(self):
+        """列表卡正文不再留白，表格与分页直接铺满卡片宽度。"""
+        css = _css("records-list.css")
+        body = _block(css, ".records-list-card > .card-body")
+        assert "padding: 0;" in body
+        pagination = _block(css, ".records-list-card .app-pagination")
+        assert "margin-top: 0;" in pagination
+        assert "padding: var(--app-space-3) var(--app-space-5);" in pagination
+        summary = _block(css, ".records-active-summary")
+        assert "var(--app-space-5)" in summary
+        error = _block(css, ".records-inline-error")
+        assert "margin: var(--app-space-3) var(--app-space-5);" in error
+        table = _block(css, "#records-table.records-table--v2")
+        assert "min-width: 1160px;" in table
+        wrap = _block(css, ".records-table-wrap")
+        assert "overflow-x: auto;" in wrap
+
+    def test_records_header_aligns_title_and_refresh_button(self):
+        """页头标题与刷新按钮垂直居中、去掉错位外边距，左右边界同卡片。"""
+        css = _css("records-list.css")
+        header = _block(
+            css, ".app-main > .d-flex:first-child:has(.records-refresh-group)"
+        )
+        assert "align-items: center;" in header
+        assert "justify-content: space-between;" in header
+        title = _block(
+            css,
+            ".app-main > .d-flex:first-child:has(.records-refresh-group)"
+            " .app-page-title",
+        )
+        assert "margin: 0;" in title
+        assert "line-height: 1.25;" in title
+        toolbar = _block(
+            css,
+            ".app-main > .d-flex:first-child:has(.records-refresh-group) .btn-toolbar",
+        )
+        assert "align-items: center;" in toolbar
+        assert "margin-bottom: 0 !important;" in toolbar
+        button = _block(
+            css,
+            ".app-main > .d-flex:first-child:has(.records-refresh-group)"
+            " .records-refresh-btn",
+        )
+        assert "display: inline-flex;" in button
+        assert "align-items: center;" in button
+        assert "justify-content: center;" in button
+
+    def test_inline_filter_icon_and_text_centered(self):
+        """筛选胶囊内的图标与文字垂直居中对齐，左右间距一致。"""
+        css = _css("records-list.css")
+        icon = _block(css, ".records-inline-filter__icon")
+        assert "display: inline-flex;" in icon
+        assert "align-items: center;" in icon
+        assert "justify-content: center;" in icon
+        assert "line-height: 1;" in icon
+        assert "top: 50%;" in icon
+        assert "translateY(-50%)" in icon
+        select = _block(css, ".records-inline-filter .app-select")
+        assert "align-items: center" not in select  # 继承共享 .app-select 的居中
+        assert "padding: 0.25rem 0.65rem 0.25rem 1.85rem;" in select
+        shared = _block(_css("components.css"), ".app-select")
+        assert "align-items: center;" in shared
+        assert "justify-content: space-between;" in shared
+        shared_icon = _block(_css("components.css"), ".app-select i")
+        assert "align-items: center;" in shared_icon
+        assert "justify-content: center;" in shared_icon
+
+    def test_mobile_cards_hide_action_buttons_and_secondary_columns(self):
+        css = _css("records-list.css")
+        mobile = _last_media_block(css, "(max-width: 991.98px)")
+        assert "#records-table tbody .records-cell-actions" in mobile
+        assert "#records-table tbody .records-cell-message" in mobile
+        assert "#records-table tbody .records-cell-method" in mobile
+        assert "#records-table .records-method" in mobile
+        assert '"actions actions"' not in mobile
+        assert '"source time"' in mobile
+        card_body = mobile.split(".records-list-card > .card-body {", 1)[1].split(
+            "}", 1
+        )[0]
+        assert "padding: 0;" in card_body
+
+
 class TestPageScriptLoading:
     """公共脚本延迟执行，页面专用脚本只在实际使用页加载。"""
 
@@ -1174,7 +1360,6 @@ class TestPageScriptLoading:
                 "agent-run-steps.js",
                 "agent_runs.js",
             ),
-            "trakt/config.html": ("table-utils.js",),
         }
         for template, names in expected.items():
             scripts = self._scripts(self._template(template))
@@ -1462,6 +1647,7 @@ class TestSidebarNavSlider:
         assert "app-nav-slider-from" in js
         assert "function rememberOrigin(event)" in js
         assert "js-nav-arriving" in js
+        assert "js-nav-flying" in js
         assert "data-nav-from" in js
         assert "is-nav-origin" in js
         # 点击记录挂在 init() 里、委托给侧栏，不截断跳转
@@ -1511,7 +1697,14 @@ class TestSidebarNavSlider:
         assert "html.js-nav-arriving .sidebar-nav__slider {" in css
         arriving = _block(css, "html.js-nav-arriving .sidebar-nav__slider")
         assert "transition: transform" in arriving
+        assert "0.36s" in arriving
         assert "var(--app-ease-smooth)" in arriving
+        assert "opacity 0.24s ease-out" in arriving
+        # 起飞前（js-nav-flying 未挂上）先无过渡落位到出发项，避免从 DOM 原点滑下来
+        assert "html.js-nav-arriving:not(.js-nav-flying) .sidebar-nav__slider {" in css
+        assert "transition: none" in _block(
+            css, "html.js-nav-arriving:not(.js-nav-flying) .sidebar-nav__slider"
+        )
         assert "is-nav-origin" in css
         origin = _block(
             css, "html.js-nav-arriving .sidebar-nav .nav-link.is-nav-origin"
@@ -1522,6 +1715,47 @@ class TestSidebarNavSlider:
         assert "background: transparent" in _block(
             css, "html.js-nav-slider .sidebar-nav .nav-link.active"
         )
+
+    def test_mobile_nav_matches_sidebar_groups(self):
+        """移动端折叠菜单按 PC 侧栏的分组与顺序排列，并保留用户菜单。"""
+        base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
+        mobile = base.split('id="mobileNav"', 1)[1].split("</nav>", 1)[0]
+        assert mobile.count('class="nav-section-label"') == 2
+        order = [
+            mobile.index(label)
+            for label in (
+                "数据看板",
+                "配置管理",
+                "同步管理",
+                "同步记录",
+                "映射管理",
+                "候选确认",
+                "离线数据",
+                "待同步队列",
+                "Trakt 同步",
+                "调试管理",
+                "运行观测",
+                "调试工具",
+                "日志管理",
+            )
+        ]
+        assert order == sorted(order)
+        assert 'id="userDropdown"' in mobile
+        assert "logout()" in mobile
+
+    def test_section_labels_keep_theme_tint_and_collapsed_dot(self):
+        """侧栏分组标题用次级文字色 + 主题色短竖条，折叠态只留居中竖条。"""
+        css = _css("theme-base.css")
+        label = _block(css, ".nav-section-label")
+        assert "color: var(--app-text-muted)" in label
+        assert "letter-spacing: 0.1em" in label
+        assert "font-size: var(--app-fs-xs)" in label
+        before = _block(css, ".nav-section-label::before")
+        assert "var(--app-primary-icon)" in before
+        collapsed = _block(css, '[data-sidebar="collapsed"] .nav-section-label')
+        assert "justify-content: center" in collapsed
+        assert "font-size: 0" in collapsed
+        assert ".app-mobile-navbar .nav-section-label {" in css
 
     def test_sidebar_toggle_is_always_visible(self):
         """收起按钮展开态就常驻可见可点，不再等 hover/focus 才露面。"""
@@ -1641,8 +1875,10 @@ class TestSidebarNavSlider:
         assert "scale(1.035)" not in css
 
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
-        assert "el.textContent = text" in js
-        assert "formatStatFrame(" in js
+        util = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
+        assert "el.textContent = text" in util
+        assert "formatStatFrame(" in util
+        assert "window.animateStatNumber = animateStatNumber" in util
         assert "el.classList.add('stats-value--updated')" not in js
 
         base = _css("theme-base.css")
@@ -1658,18 +1894,19 @@ class TestAppSelectAndFlatControls:
         assert "--app-radius-btn: var(--app-radius-pill)" in root
 
     def test_primary_button_is_solid_filled(self):
-        """主按钮统一为实色深面（--app-primary-solid）+ 白字，补齐各状态与暗色/减少动效。"""
+        """主按钮统一为逐主题鲜亮实色（--app-primary-solid）+ 白字，补齐各状态与暗色/减少动效。"""
         theme = _css("theme-base.css")
         root = _block(theme, ":root")
-        assert (
-            "--app-primary-solid: color-mix(in srgb, var(--app-primary) 60%, #000);"
-            in root
-        )
+        assert "--app-primary-solid: #cc3f63;" in root
         assert (
             "--app-primary-solid-hover: "
-            "color-mix(in srgb, var(--app-primary-hover) 60%, #000);" in root
+            "color-mix(in srgb, var(--app-primary-solid) 88%, #000);" in root
         )
         assert "--app-on-solid: #ffffff;" in root
+        # 旧版「主题色混 40% 黑」会把粉主题压成紫褐色，不再使用
+        assert "var(--app-primary) 60%, #000" not in theme
+        # 7 组亮色 + 7 组暗色主题块各自提供实色亮面
+        assert theme.count("--app-primary-solid: #") == 15
         block = _block(theme, ".btn-primary")
         assert "background-color: var(--app-primary-solid) !important" in block
         assert "border: 1px solid var(--app-primary-solid-hover) !important" in block
@@ -1759,8 +1996,12 @@ class TestStaggerVariables:
         assert "setProperty('--app-stagger-i'" in js
         assert "Math.min(index * 0.04" not in js
         css = _css("records-list.css")
-        block = _block(css, ".records-table-wrap tbody tr.records-table-row--enter")
-        assert "var(--app-stagger-i, 0)" in block
+        # 同步记录行不再播放整行入场位移/发光动画，悬停统一整行淡背景
+        assert "app-records-row-in" not in css
+        assert "records-table-row--enter" not in css
+        hover = _block(css, "#records-table tbody tr:not(.records-empty-row):hover td")
+        assert "background: color-mix(" in hover
+        assert "box-shadow" not in hover
 
 
 class TestPageCssScoping:
@@ -2346,6 +2587,37 @@ class TestDashboardThemePolish:
         )
         assert ".app-version-banner__header-chip-icon .anim-icon {" in css
 
+    def test_version_error_bubble_does_not_inflate_header(self):
+        """检查失败原因不再作为独立红字撑高页头，改为悬停 / 聚焦胶囊时的浮层气泡。"""
+        html = (_REPO_ROOT / "templates/dashboard.html").read_text(encoding="utf-8")
+        error_line = next(
+            line for line in html.splitlines() if "js-app-github-error" in line
+        )
+        assert "app-version-banner__github-error" in error_line
+        assert "mt-1" not in error_line
+        assert "text-md-end" not in error_line
+        css = _css("version-banner.css")
+        banner = _block(css, ".app-version-banner--header-chip")
+        assert "position: relative" in banner
+        bubble = _block(css, ".app-version-banner__github-error")
+        assert "display: none" in bubble
+        assert "position: absolute" in bubble
+        assert "max-width: min(18rem, calc(100vw - 2rem))" in bubble
+        reveal = (
+            ".app-version-banner--header-chip:hover .js-app-github-error,\n"
+            ".app-version-banner--header-chip:focus-within .js-app-github-error"
+        )
+        assert reveal in css
+        assert '[data-theme="dark"] .app-version-banner__github-error {' in css
+        js = (_REPO_ROOT / "static/js/version-release.js").read_text(encoding="utf-8")
+        assert "setUpdatePillErrorHint(j.github_error);" in js
+        btn_hint = js.split("function setUpdatePillErrorHint(detail) {", 1)[1].split(
+            "\n    }", 1
+        )[0]
+        assert "setAttribute('title', detail)" in btn_hint
+        assert "'aria-label'" in btn_hint
+        assert "'检查更新与发行说明'" in btn_hint
+
     def test_sidebar_collapse_uses_panel_and_single_chevron(self):
         """收起按钮用「侧栏面板 + 单枚箭头」图标，不再出现重复箭头；底框/分隔线/箭头分层动画。"""
         macro = (
@@ -2434,6 +2706,12 @@ class TestDashboardThemePolish:
         assert "animation: ico-film-strip-feed" in sheet
         source = _block(css, ".tl-source--custom,\n.tl-source--test")
         assert "rgba(var(--app-primary-rgb), 0.08)" in source
+        trakt = _block(css, ".tl-source--trakt")
+        assert "rgba(239, 68, 68, 0.12)" in trakt
+        dark_trakt = _block(css, '[data-theme="dark"] .tl-source--trakt')
+        assert "rgba(239, 68, 68, 0.18)" in dark_trakt
+        js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
+        assert "trakt: 'tl-source--trakt'" in js
         error = _block(css, ".tl-msg--error")
         assert "rgba(var(--app-red-rgb), 0.1)" in error
 

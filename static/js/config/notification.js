@@ -169,8 +169,8 @@ async function showNotificationRuleModal(ruleId) {
       if (data.status === 'success') {
         const rule = data.data.find((r) => r.id === ruleId)
         if (rule) {
-          document.getElementById('notification-rule-modal-title').innerHTML =
-            '<i class="bi bi-pencil me-2"></i>编辑通知规则'
+          document.getElementById('notification-rule-modal-title').textContent =
+            '编辑通知规则'
           document.getElementById('notification-rule-id').value = rule.id
           document.getElementById('notification-rule-enabled').checked =
             rule.enabled
@@ -185,8 +185,8 @@ async function showNotificationRuleModal(ruleId) {
       console.error('加载规则失败:', error)
     }
   } else {
-    document.getElementById('notification-rule-modal-title').innerHTML =
-      '<i class="bi bi-bell me-2"></i>新建通知规则'
+    document.getElementById('notification-rule-modal-title').textContent =
+      '新建通知规则'
     document.getElementById('notification-rule-id').value = ''
     document.getElementById('notification-rule-enabled').checked = true
     document.getElementById('notification-rule-name').value = ''
@@ -211,18 +211,11 @@ async function loadNotificationChannelsForRule() {
 
     if (channels.length === 0) {
       container.innerHTML =
-        '<p class="text-muted mb-0">暂无可用渠道，请先通过「渠道配置」添加。</p>'
+        '<p class="notification-rule-empty">暂无可用渠道，请先通过「渠道配置」添加。</p>'
       return
     }
 
     // 按渠道类型分组，便于直观选择
-    const typeIconMap = {
-      webhook: 'bi-link-45deg',
-      email: 'bi-envelope',
-      wecom: 'bi-wechat',
-      dingtalk: 'bi-chat-dots',
-      in_app: 'bi-bell',
-    }
     const typeLabelMap = {
       webhook: 'Webhook',
       email: '邮件',
@@ -239,30 +232,35 @@ async function loadNotificationChannelsForRule() {
 
     Object.keys(groups).forEach(function (type) {
       const header = document.createElement('div')
-      header.className =
-        'd-flex align-items-center mt-2 mb-1 text-muted small fw-semibold'
-      const iconCls = typeIconMap[type] || 'bi-tag'
-      header.innerHTML =
-        '<i class="bi ' + iconCls + ' me-1"></i>' +
-        escapeHtml(typeLabelMap[type] || type) +
-        '<span class="badge bg-secondary ms-2">' +
-        groups[type].length +
-        '</span>'
+      header.className = 'notification-rule-group-title'
+      const name = document.createElement('span')
+      name.className = 'notification-rule-group-title__name'
+      name.textContent = typeLabelMap[type] || type
+      const count = document.createElement('span')
+      count.className = 'notification-rule-group-title__count'
+      count.textContent = String(groups[type].length)
+      header.appendChild(name)
+      header.appendChild(count)
       frag.appendChild(header)
 
       groups[type].forEach(function (ch) {
         const div = document.createElement('div')
         div.className =
-          'form-check d-flex align-items-center py-2 rounded rule-channel-item'
+          'form-check notification-rule-option rule-channel-item'
         const input = document.createElement('input')
-        input.className = 'form-check-input rule-channel-checkbox me-2'
+        input.className =
+          'form-check-input rule-channel-checkbox notification-rule-option__check'
         input.type = 'checkbox'
         input.id = 'rule-channel-' + ch.identifier
         input.value = ch.identifier
         const label = document.createElement('label')
-        label.className = 'form-check-label flex-grow-1'
+        label.className =
+          'form-check-label notification-rule-option__label flex-grow-1'
         label.htmlFor = 'rule-channel-' + ch.identifier
-        label.innerHTML = escapeHtml(ch.label)
+        label.innerHTML =
+          '<span class="notification-rule-option__name">' +
+          escapeHtml(ch.label) +
+          '</span>'
         div.appendChild(input)
         div.appendChild(label)
         frag.appendChild(div)
@@ -622,26 +620,29 @@ async function loadNotificationTypes(containerId, prefix) {
       if (!groups[cat]) return
       // 分类标题
       const header = document.createElement('div')
-      header.className = 'fw-semibold text-muted small mt-2 mb-1'
+      header.className = 'notification-rule-group-title'
       header.textContent = categoryNames[cat] || cat
       frag.appendChild(header)
       // 该分类下的事件
       groups[cat].forEach(function (t) {
         const div = document.createElement('div')
-        div.className =
-          'form-check d-flex align-items-center py-2 rounded rule-channel-item'
+        div.className = 'form-check notification-rule-option rule-channel-item'
         const input = document.createElement('input')
-        input.className = 'form-check-input me-2'
+        input.className = 'form-check-input notification-rule-option__check'
         input.type = 'checkbox'
         input.id = prefix + t.id
         input.value = t.id
         const label = document.createElement('label')
-        label.className = 'form-check-label flex-grow-1'
+        label.className =
+          'form-check-label notification-rule-option__label flex-grow-1'
         label.htmlFor = prefix + t.id
         label.innerHTML =
-          t.icon + ' ' +
-          '<span class="fw-semibold">' + escapeHtml(t.display_name) + '</span>' +
-          ' <span class="text-muted small">— ' + escapeHtml(t.description) + '</span>'
+          '<span class="notification-rule-option__name">' +
+          escapeHtml(t.display_name) +
+          '</span>' +
+          ' <span class="notification-rule-option__desc">' +
+          escapeHtml(t.description) +
+          '</span>'
         div.appendChild(input)
         div.appendChild(label)
         frag.appendChild(div)

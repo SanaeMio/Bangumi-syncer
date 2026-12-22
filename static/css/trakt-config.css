@@ -1,9 +1,11 @@
-/* Trakt 配置页：连接状态首屏卡、回调地址与授权等待提示 */
+/* Trakt 配置页：连接状态首屏卡、凭证模式、开关对齐、同步控制行与回调地址 */
 .trakt-connect-card .card-body {
     padding: var(--app-space-5) var(--app-space-6);
 }
 
 .trakt-connection {
+    display: flex;
+    align-items: center;
     gap: var(--app-space-2);
     flex-wrap: wrap;
     font-size: var(--app-fs-md);
@@ -12,15 +14,18 @@
 
 .trakt-connection .status-connected,
 .trakt-connection .status-disconnected,
-.trakt-connection .status-pending {
+.trakt-connection .status-pending,
+.trakt-sync-card .status-connected,
+.trakt-sync-card .status-pending {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.45rem;
     font-weight: var(--app-fw-semibold);
     transition: color 0.2s var(--app-ease-smooth);
 }
 
-.trakt-connection .status-connected {
+.trakt-connection .status-connected,
+.trakt-sync-card .status-connected {
     color: var(--app-green);
 }
 
@@ -28,21 +33,27 @@
     color: var(--app-red);
 }
 
-.trakt-connection .status-pending {
-    color: var(--app-text-muted);
+.trakt-connection .status-pending,
+.trakt-sync-card .status-pending {
+    color: var(--app-orange);
 }
 
 .trakt-connection .status-connected::before,
-.trakt-connection .status-disconnected::before {
+.trakt-connection .status-disconnected::before,
+.trakt-connection .status-pending::before,
+.trakt-sync-card .status-connected::before,
+.trakt-sync-card .status-pending::before {
     content: "";
     display: inline-block;
     width: 7px;
     height: 7px;
     border-radius: 50%;
     flex-shrink: 0;
+    background: currentColor;
 }
 
-.trakt-connection .status-connected::before {
+.trakt-connection .status-connected::before,
+.trakt-sync-card .status-connected::before {
     background: var(--app-green);
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--app-green) 40%, transparent);
     animation: trakt-connected-pulse 2.4s var(--app-ease-smooth) infinite;
@@ -93,6 +104,210 @@
     min-height: var(--app-control-h);
 }
 
+/* 卡片标题旁的问号说明：可键盘聚焦，长文案 tooltip 自动换行 */
+.trakt-tooltip-trigger {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--app-radius-pill);
+    cursor: help;
+}
+
+.trakt-tooltip-trigger:focus-visible {
+    outline: 2px solid var(--app-primary);
+    outline-offset: 2px;
+}
+
+.trakt-help-tooltip .tooltip-inner {
+    max-width: min(27rem, calc(100vw - 2rem));
+    padding: 0.55rem 0.8rem;
+    line-height: var(--app-lh-base);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* 凭证模式：两张单选卡片等高，保存按钮与卡片行垂直居中 */
+.trakt-auth-mode {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+}
+
+.trakt-auth-mode > .form-label {
+    margin-bottom: 0;
+}
+
+.trakt-auth-mode__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3) var(--app-space-4);
+}
+
+.trakt-auth-mode__choices {
+    flex: 1 1 24rem;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--app-space-2);
+}
+
+.trakt-auth-mode__choices .form-check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background: var(--app-bg-input);
+    transition: border-color 0.2s var(--app-ease-smooth),
+        background-color 0.2s var(--app-ease-smooth);
+}
+
+.trakt-auth-mode__choices .form-check:hover,
+.trakt-auth-mode__choices .form-check:focus-within {
+    border-color: var(--app-border-focus);
+}
+
+.trakt-auth-mode__choices .form-check:has(.form-check-input:checked) {
+    border-color: var(--app-border-focus);
+    background: color-mix(in srgb, var(--app-bg-input) 88%, var(--app-primary-soft));
+}
+
+.trakt-auth-mode__choices .form-check-input {
+    float: none;
+    margin: 0.2rem 0 0;
+    flex: 0 0 auto;
+}
+
+.trakt-auth-mode__choices .form-check-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.trakt-auth-mode__title {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    color: var(--app-text);
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-auth-mode__tag {
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-size: var(--app-fs-xs);
+    font-weight: var(--app-fw-semibold);
+    line-height: 1.5;
+}
+
+.trakt-auth-mode__desc {
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-auth-mode__actions {
+    flex: 0 0 auto;
+}
+
+.trakt-auth-mode__actions .btn {
+    min-height: var(--app-control-h);
+}
+
+/* 开关行：与同列输入框等高，开关与文字垂直居中 */
+.trakt-switch-field.form-check.form-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-height: var(--app-field-h);
+    margin: 0;
+    padding: 0;
+}
+
+.trakt-switch-field .form-check-label {
+    line-height: var(--app-lh-snug);
+}
+
+/* 同步控制：状态、关键指标与操作按钮同处卡片正文一行，不再嵌套内层背景面板 */
+.trakt-sync-card__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3) var(--app-space-5);
+}
+
+.trakt-sync-status {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    flex: 0 0 auto;
+    font-size: var(--app-fs-md);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-sync-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-4);
+    flex: 1 1 20rem;
+    min-width: 0;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+}
+
+.trakt-sync-details:empty {
+    display: none;
+}
+
+.trakt-sync-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.trakt-sync-metric__label {
+    color: var(--app-text-muted);
+    white-space: nowrap;
+}
+
+.trakt-sync-metric__value {
+    color: var(--app-text);
+    font-weight: var(--app-fw-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.trakt-sync-metric__hint {
+    color: var(--app-text-muted);
+}
+
+.trakt-sync-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    flex: 0 0 auto;
+}
+
+.trakt-sync-card__actions .btn {
+    min-height: var(--app-control-h);
+}
+
 .trakt-callback-preview {
     margin: var(--app-space-2) 0 0;
     padding: var(--app-space-2) var(--app-space-3);
@@ -125,5 +340,36 @@
 
     .trakt-connection-actions .btn {
         flex: 1 1 auto;
+    }
+
+    .trakt-auth-mode__choices {
+        flex-basis: 100%;
+    }
+
+    .trakt-auth-mode__actions,
+    .trakt-auth-mode__actions .btn {
+        width: 100%;
+    }
+
+    .trakt-sync-card__actions {
+        width: 100%;
+    }
+
+    .trakt-sync-card__actions .btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .trakt-auth-mode__choices {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trakt-connection .status-connected::before,
+    .trakt-sync-card .status-connected::before {
+        animation: none;
+        box-shadow: none;
     }
 }

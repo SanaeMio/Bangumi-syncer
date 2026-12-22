@@ -461,6 +461,22 @@ async def test_get_sync_records_with_match_filters(
 
 
 @pytest.mark.asyncio
+async def test_get_sync_records_source_trakt_filter(
+    app_with_auth, mock_sync_service, mock_database_manager
+):
+    """来源筛选接受 trakt 并透传给数据库查询"""
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_auth), base_url="http://test"
+    ) as client:
+        response = await client.get("/api/records?source=trakt")
+
+    assert response.status_code == 200
+    mock_database_manager.get_sync_records.assert_called()
+    call_kwargs = mock_database_manager.get_sync_records.call_args.kwargs
+    assert call_kwargs.get("source") == "trakt"
+
+
+@pytest.mark.asyncio
 async def test_get_sync_record_by_id(
     app_with_auth, mock_sync_service, mock_database_manager
 ):

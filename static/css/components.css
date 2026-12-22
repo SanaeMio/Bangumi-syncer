@@ -6,6 +6,37 @@
     margin-bottom: var(--app-space-6);
 }
 
+/* 共享页头：标题与右侧操作同一中线，左右边界与下方卡片内容（卡片头 / 卡体）对齐 */
+.app-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3) var(--app-space-4);
+    padding-left: var(--app-space-5);
+    padding-right: var(--app-space-5);
+}
+
+.app-page-header > .app-page-title {
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.app-page-header > .btn-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--app-space-2);
+    margin-bottom: 0;
+    margin-left: auto;
+}
+
+@media (max-width: 991.98px) {
+    .app-page-header {
+        padding-left: var(--app-space-4);
+        padding-right: var(--app-space-4);
+    }
+}
+
 .card>.card-header {
     padding: var(--app-space-4) var(--app-space-5);
 }
@@ -951,9 +982,14 @@ textarea.form-control:focus {
     transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 下拉箭头只由 app-select.js 注入的 <i> 负责：禁用 Bootstrap caret 与伪元素箭头，
+   避免页面自带装饰箭头叠加时出现两个下拉箭头 */
+.app-select.dropdown-toggle::before,
 .app-select.dropdown-toggle::after,
+.app-select::before,
 .app-select::after {
-    display: none;
+    display: none !important;
+    content: none !important;
 }
 
 .dropdown-menu {
@@ -1041,6 +1077,7 @@ textarea.form-control:focus {
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-input);
     background: var(--app-bg-card);
+    background-image: none;
     color: var(--app-text);
     font-size: 0.9rem;
     font-weight: 400;
@@ -1507,4 +1544,115 @@ textarea.form-control:focus {
 [data-theme="dark"] .badge.rounded-pill.bg-danger {
     background-color: rgba(232, 93, 106, 0.16) !important;
     color: var(--app-red) !important;
+}
+
+/* ========== 筛选栏控件：下拉 / 输入与同行按钮统一到同一控件高度 ==========
+   背景：原生 .form-select / .app-select 默认走 --app-field-h（2.625rem），
+   同行 .btn 走 --app-control-h（2.25rem），筛选栏里会出现下拉比按钮高一截。
+   这里只收敛筛选栏控件（公共 .app-filter-* 结构、仍用 filter_card 的筛选卡、
+   日志筛选工具栏），不改全局表单高度，也不覆盖同步记录 / 待同步队列已对齐的页面规则。 */
+.app-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.app-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.65rem;
+}
+
+.app-filter-control {
+    position: relative;
+    display: inline-flex;
+    flex: 0 1 14rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.app-filter-control__select,
+.app-filter-control .app-select,
+.filter-card .form-select,
+.filter-card .app-select,
+.log-filters__body .form-select,
+.log-filters__body .form-control,
+.log-filters__body .app-select {
+    min-height: var(--app-control-h);
+    height: var(--app-control-h);
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background-color: var(--app-bg-input);
+    font-size: var(--app-fs-base);
+    line-height: 1.5;
+}
+
+.app-filter-control__select {
+    width: 100%;
+    padding-right: 2rem;
+}
+
+.app-filter-control .app-select-host {
+    display: inline-flex;
+    width: 100%;
+    max-width: 100%;
+}
+
+.app-filter-control .app-select {
+    gap: 0.4rem;
+}
+
+.app-filter-control__select:hover:not(:focus),
+.app-filter-control .app-select:hover:not(:focus) {
+    border-color: var(--app-border-strong);
+}
+
+.app-filter-control__select:focus,
+.app-filter-control .app-select:focus,
+.app-filter-control .app-select[aria-expanded="true"] {
+    border-color: var(--app-border-focus);
+    box-shadow: 0 0 0 3px var(--app-state-focus);
+}
+
+.app-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.app-filter-actions .btn,
+.filter-card .btn:not(.btn-sm):not(.btn-close),
+.log-filters__body .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: var(--app-control-h);
+    height: var(--app-control-h);
+    padding: 0.35rem 0.95rem;
+    border-radius: var(--app-radius-btn);
+    font-size: var(--app-fs-base);
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+    .app-filter-control__select,
+    .app-filter-control .app-select,
+    .filter-card .form-select,
+    .filter-card .app-select,
+    .log-filters__body .form-select,
+    .log-filters__body .form-control,
+    .log-filters__body .app-select,
+    .app-filter-actions .btn,
+    .filter-card .btn:not(.btn-sm):not(.btn-close),
+    .log-filters__body .btn {
+        min-height: 2.75rem;
+        height: 2.75rem;
+    }
 }

@@ -185,6 +185,7 @@
     display: flex;
     justify-content: center;
     overflow-x: auto;
+    background-color: transparent;
 }
 
 .heatmap-grid {
@@ -197,10 +198,9 @@
 .heatmap-cell {
     width: 12px;
     height: 12px;
-    border-radius: var(--app-radius-xs);
+    border-radius: calc(var(--app-radius-xs) / 2);
     transition: transform 0.14s var(--app-ease-smooth);
     cursor: pointer;
-    outline: 1px solid var(--app-glass-border);
 }
 
 .heatmap-cell:hover {
@@ -209,47 +209,51 @@
     position: relative;
 }
 
-/* 热力图级别 - 浅色模式 */
-.heatmap-cell--level-0 {
-    background-color: color-mix(in srgb, var(--app-primary) 5%, var(--app-bg-card));
+/* 热力图级别 - 浅色模式（无活动格子用极淡分隔色，不再画描边） */
+.heatmap-cell--level-0,
+.heatmap-legend__cell--l0 {
+    background-color: var(--app-divider);
 }
 
-.heatmap-cell--level-1 {
+.heatmap-cell--level-1,
+.heatmap-legend__cell--l1 {
     background-color: rgba(var(--app-primary-rgb), 0.25);
 }
 
-.heatmap-cell--level-2 {
+.heatmap-cell--level-2,
+.heatmap-legend__cell--l2 {
     background-color: rgba(var(--app-primary-rgb), 0.5);
 }
 
-.heatmap-cell--level-3 {
+.heatmap-cell--level-3,
+.heatmap-legend__cell--l3 {
     background-color: rgba(var(--app-primary-rgb), 0.75);
 }
 
-.heatmap-cell--level-4 {
+.heatmap-cell--level-4,
+.heatmap-legend__cell--l4 {
     background-color: var(--app-primary);
 }
 
-/* 热力图级别 - 暗色模式 */
-[data-theme="dark"] .heatmap-cell--level-0 {
-    background-color: #1f2129;
-    outline-color: rgba(255, 255, 255, 0.05);
+/* 热力图级别 - 暗色模式（空色跟随 --app-divider，避免发亮或发灰） */
+[data-theme="dark"] .heatmap-cell--level-1,
+[data-theme="dark"] .heatmap-legend__cell--l1 {
+    background-color: rgba(var(--app-primary-rgb), 0.18);
 }
 
-[data-theme="dark"] .heatmap-cell--level-1 {
-    background-color: rgba(var(--app-primary-rgb), 0.12);
+[data-theme="dark"] .heatmap-cell--level-2,
+[data-theme="dark"] .heatmap-legend__cell--l2 {
+    background-color: rgba(var(--app-primary-rgb), 0.34);
 }
 
-[data-theme="dark"] .heatmap-cell--level-2 {
-    background-color: rgba(var(--app-primary-rgb), 0.24);
+[data-theme="dark"] .heatmap-cell--level-3,
+[data-theme="dark"] .heatmap-legend__cell--l3 {
+    background-color: rgba(var(--app-primary-rgb), 0.52);
 }
 
-[data-theme="dark"] .heatmap-cell--level-3 {
-    background-color: rgba(var(--app-primary-rgb), 0.38);
-}
-
-[data-theme="dark"] .heatmap-cell--level-4 {
-    background-color: rgba(var(--app-primary-rgb), 0.54);
+[data-theme="dark"] .heatmap-cell--level-4,
+[data-theme="dark"] .heatmap-legend__cell--l4 {
+    background-color: rgba(var(--app-primary-rgb), 0.72);
 }
 
 .heatmap-legend {
@@ -265,17 +269,7 @@
 .heatmap-legend__cell {
     width: 12px;
     height: 12px;
-    border-radius: var(--app-radius-xs);
-    outline: 1px solid var(--app-glass-border);
-}
-
-.heatmap-legend__cell--l0 {
-    background-color: color-mix(in srgb, var(--app-primary) 5%, var(--app-bg-card));
-}
-
-[data-theme="dark"] .heatmap-legend__cell--l0 {
-    background-color: #1f2129;
-    outline-color: rgba(255, 255, 255, 0.05);
+    border-radius: calc(var(--app-radius-xs) / 2);
 }
 
 /* 热力图逐列淡入（仅 .heatmap-animate 时启用） */
@@ -294,6 +288,16 @@
 .sync-timeline {
     display: flex;
     flex-direction: column;
+}
+
+/* 卡片正文留给列表的上下留白略收紧：默认 696px 高（与右列热力图 + 趋势齐底）
+   恰好完整容纳最近 6 条记录，不再因为 1–2px 溢出出现内部滚动条 */
+.dashboard-grid__item .sync-timeline-body {
+    padding: 0.6rem 0.9rem 0.65rem !important;
+}
+
+.sync-timeline .tl-item:last-child {
+    margin-bottom: 0;
 }
 
 /* 时间线轨道（竖线） */
@@ -700,10 +704,13 @@
 
 /* 来源标签 - 自定义配色 */
 .tl-source {
+    display: inline-flex;
+    align-items: center;
     font-size: 0.62rem;
-    padding: 0.15em 0.5em;
-    border-radius: var(--app-radius-sm);
+    padding: 0.15em 0.55em;
+    border-radius: var(--app-radius-pill);
     font-weight: 600;
+    line-height: 1.5;
     letter-spacing: 0.02em;
     text-transform: lowercase;
 }
@@ -731,6 +738,12 @@
     background-color: rgba(var(--app-primary-rgb), 0.08);
     color: var(--app-text-dim);
     border: 1px solid rgba(var(--app-primary-rgb), 0.22);
+}
+
+.tl-source--trakt {
+    background-color: rgba(239, 68, 68, 0.12);
+    color: #b91c1c;
+    border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .tl-source--retry {
@@ -765,6 +778,11 @@
 [data-theme="dark"] .tl-source--jellyfin {
     background-color: rgba(139, 92, 246, 0.15);
     color: #a78bfa;
+}
+
+[data-theme="dark"] .tl-source--trakt {
+    background-color: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
 }
 
 [data-theme="dark"] .tl-source--retry {
@@ -2431,7 +2449,8 @@ body.is-dashboard-editing .dashboard-grid__item.is-resizing {
     outline-color: rgba(var(--app-primary-rgb), 0.7);
 }
 
-/* 高度由栅格决定的卡片：内容超出时内部滚动，而不是把卡片撑破 */
+/* 高度由栅格决定的卡片：内容超出时内部滚动，而不是把卡片撑破；
+   最近同步卡片由 JS 限制最多 6 条且正文留白按 6 条校准，默认高度下不出现滚动条 */
 .dashboard-grid__item .sync-timeline,
 .dashboard-grid__item .heatmap-container {
     min-height: 0;

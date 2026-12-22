@@ -55,6 +55,24 @@ class TestDashboardSnapshot:
         assert records_mock.call_args.kwargs["limit"] == 6
         assert records_mock.call_args.kwargs["skip_count"] is True
 
+    def test_timeline_records_include_trakt_without_source_filter(self):
+        trakt_record = {"id": 7, "status": "success", "source": "trakt"}
+        with (
+            patch.object(
+                sync_api.sync_service, "get_sync_stats", return_value=_stats(1)
+            ),
+            patch.object(sync_api.sync_service, "get_heatmap_stats", return_value=[]),
+            patch.object(
+                sync_api.sync_service,
+                "get_sync_records",
+                return_value={"records": [trakt_record], "total": 1},
+            ) as records_mock,
+        ):
+            snapshot = sync_api._build_dashboard_snapshot()
+
+        assert snapshot["payload"]["records"][0]["source"] == "trakt"
+        assert records_mock.call_args.kwargs.get("source") is None
+
     def test_signature_ignores_unrelated_fields(self):
         with (
             patch.object(

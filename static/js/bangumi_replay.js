@@ -19,7 +19,6 @@ const REPLAY_COLSPAN = 6;
 let _queueSeq = 0;              // 请求序号：丢弃过期的队列响应
 let _queueLoading = false;
 let _lastQueueRecords = new Map(); // id -> record（当前列表已知记录，用于确认文案）
-let _lastResultText = '';
 let _detailRecordId = null;     // 当前详情弹窗对应的任务 id
 let _detailRecordCache = null;
 let _detailTriggerEl = null;    // 打开详情前的焦点元素
@@ -126,7 +125,7 @@ function _findNextRecordId(recordId) {
 }
 
 // ---------------------------------------------------------------------------
-// 页内反馈 / 结果数 / 焦点
+// 页内反馈 / 焦点
 // ---------------------------------------------------------------------------
 
 function _renderFeedbackInto(el, kind, html, opts) {
@@ -170,19 +169,6 @@ function _clearDetailFeedback() {
 function _queueFeedbackVisible() {
     const el = document.getElementById('replay-feedback');
     return !!(el && !el.hidden && el.innerHTML.trim() !== '');
-}
-
-function _setResultBusy(busy) {
-    const el = document.getElementById('replay-result-count');
-    if (!el) return;
-    if (busy) el.setAttribute('aria-busy', 'true');
-    else el.removeAttribute('aria-busy');
-}
-
-function _setResultCount(text, stale) {
-    const el = document.getElementById('replay-result-count');
-    if (!el) return;
-    el.textContent = `${text}${stale ? '（刷新失败，显示上次结果）' : ''}`;
 }
 
 function _focusQueueHeading() {
@@ -263,7 +249,6 @@ async function loadQueue(page, opts) {
     const seq = ++_queueSeq;
     _queueLoading = true;
     showLoading(true, 'replay-queue-table-wrap');
-    _setResultBusy(true);
     const statusEl = document.getElementById('filter-status');
     const status = statusEl ? statusEl.value : '';
     const params = new URLSearchParams({ page: currentPage, limit: pageLimit });
@@ -281,7 +266,7 @@ async function loadQueue(page, opts) {
                 await loadQueue(currentPage, opts);
                 return;
             }
-            displayQueue(records, total, status);
+            displayQueue(records, status);
             renderAppPagination({
                 total: total,
                 currentPage: currentPage,
@@ -297,7 +282,6 @@ async function loadQueue(page, opts) {
     } finally {
         if (seq === _queueSeq) {
             showLoading(false, 'replay-queue-table-wrap');
-            _setResultBusy(false);
             _queueLoading = false;
             _focusAfterDetailClose();
         }
@@ -310,7 +294,6 @@ function _handleQueueLoadError(message, opts) {
     const hasRows = !!(tbody && tbody.querySelector('tr[data-record-id]'));
     if (hasRows) {
         // 刷新失败：保留上次结果，标明可能不是最新，并给出重试
-        _setResultCount(_lastResultText || '队列结果', true);
         if (!(opts && opts.preserveFeedback && _queueFeedbackVisible())) {
             _setQueueFeedback('error',
                 `加载队列失败：${safeMsg}。当前显示的是上次读取的队列结果，可能不是最新。`,
@@ -320,7 +303,6 @@ function _handleQueueLoadError(message, opts) {
     }
     // 首次加载失败 / 当前没有可保留的行：表格内展示错误态与重试
     _renderQueueLoadErrorRow(message);
-    _setResultCount('结果数未知（读取失败）');
 }
 
 function _renderQueueLoadErrorRow(message) {
@@ -425,7 +407,7 @@ function _renderRowHtml(record) {
         + `<td class="col-hide-sm text-nowrap records-table-actions">${actionButtons}</td>`;
 }
 
-function displayQueue(records, total, statusFilter) {
+function displayQueue(records, statusFilter) {
     const tbody = document.querySelector('#replay-queue-table tbody');
     if (!tbody) return;
     const statusEl = document.getElementById('filter-status');
@@ -433,8 +415,6 @@ function displayQueue(records, total, statusFilter) {
     const filterLabel = _statusLabel(rawFilter);
     _lastQueueRecords = new Map();
     (records || []).forEach(function (record) { _rememberRecord(record); });
-    _lastResultText = `共 ${Number(total) || 0} 条 · 当前筛选：${filterLabel}`;
-    _setResultCount(_lastResultText, false);
     tbody.innerHTML = '';
     if (!records || records.length === 0) {
         const emptyRow = document.createElement('tr');

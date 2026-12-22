@@ -128,11 +128,12 @@
     --app-primary-hover: #e89098;
     --app-gradient-primary: linear-gradient(135deg, var(--app-primary), var(--app-primary-hover));
     --theme-dot-color: #f3a2a8;
-    /* 实色主按钮（.btn-primary）专用深面与白字：浅色主题主色偏亮，白字直接压在主色上
-       对比不足；在主题色里混入 40% 黑压出有分量感的主题深面，白字在 14 组主题/明暗下
-       常态、hover、active 均 ≥4.5:1（由 tools/wcag_contrast.py 校验）。 */
-    --app-primary-solid: color-mix(in srgb, var(--app-primary) 60%, #000);
-    --app-primary-solid-hover: color-mix(in srgb, var(--app-primary-hover) 60%, #000);
+    /* 实色主按钮（.btn-primary）专用亮面与白字：每个主题明暗各选一枚
+       同色相、饱和且够深的实面色（不混纯黑，避免发灰发褐），
+       悬停在此基础上压暗 12%；白字在 14 组主题/明暗的常态、悬停、按下均 ≥4.5:1
+       （由 tools/wcag_contrast.py 校验）。 */
+    --app-primary-solid: #cc3f63;
+    --app-primary-solid-hover: color-mix(in srgb, var(--app-primary-solid) 88%, #000);
     --app-on-solid: #ffffff;
 
     /* 主题色语义：主色文字色（保留主色色相，取「对白底/画布恰好过 AA」的最亮值，点缀用不压重）、
@@ -252,13 +253,12 @@
     --bs-dropdown-link-active-bg: var(--app-primary);
 }
 
-/* btn-primary 跟随主题色：实色深面（主题色压暗）+ 白字，
-   告别幽灵浅染，分量感十足；白字对 14 组主题/明暗常态与悬停均 ≥4.5:1，
-   由 tools/wcag_contrast.py 校验。 */
+/* btn-primary 跟随主题色：每个主题明暗各有一枚鲜亮但够深的实色亮面 + 白字，
+   例如默认樱粉主题是莓粉玫瑰色（--app-primary-solid），告别发灰发褐的压暗色；
+   白字对 14 组主题/明暗常态、悬停与按下均 ≥4.5:1，由 tools/wcag_contrast.py 校验。 */
 .btn-primary {
-    /* 文字/图标统一白色（--app-on-solid），底用 --app-primary-solid（60% 主题色 + 40% 黑）：
-       浅色主题主色普遍偏亮（sakura/amber/sanae 等），直接白字达不到 AA；
-       压暗后既保留主题色相，又让明暗主题保持同一套白字观感。 */
+    /* 文字/图标统一白色（--app-on-solid），底用逐主题定义的 --app-primary-solid；
+       悬停态 --app-primary-solid-hover 在常态基础上压暗 12%，保留足够对比度。 */
     --bs-btn-color: var(--app-on-solid);
     --bs-btn-hover-color: var(--app-on-solid);
     --bs-btn-active-color: var(--app-on-solid);
@@ -277,7 +277,8 @@
     background-color: var(--app-primary-solid) !important;
     background-image: none !important;
     border: 1px solid var(--app-primary-solid-hover) !important;
-    box-shadow: 0 1px 3px rgba(var(--app-primary-rgb), 0.30);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        0 1px 3px rgba(var(--app-primary-rgb), 0.30);
     filter: none;
     transition: background-color var(--app-duration) var(--app-ease-smooth),
         border-color var(--app-duration) var(--app-ease-smooth),
@@ -290,7 +291,8 @@
     color: var(--bs-btn-hover-color) !important;
     background-color: var(--app-primary-solid-hover) !important;
     border-color: var(--app-primary-solid-hover) !important;
-    box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.38);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 4px 14px rgba(var(--app-primary-rgb), 0.38);
     filter: none;
 }
 
@@ -345,6 +347,7 @@
     --app-primary-soft: rgba(243, 162, 168, 0.12);
     --app-primary-hover: #e89098;
     --theme-dot-color: #f3a2a8;
+    --app-primary-solid: #cc3f63;
     --app-primary-ink: #c6464e;
     --app-primary-icon: #eb6670;
     --app-on-primary: #7d1018;
@@ -359,6 +362,7 @@
     --app-primary-soft: rgba(247, 140, 80, 0.1);
     --app-primary-hover: #e67a40;
     --theme-dot-color: #f78c50;
+    --app-primary-solid: #c24f1c;
     --app-primary-ink: #af5827;
     --app-primary-icon: #ed681e;
     --app-on-primary: #522309;
@@ -373,6 +377,7 @@
     --app-primary-soft: rgba(233, 72, 94, 0.1);
     --app-primary-hover: #d63d52;
     --theme-dot-color: #e9485e;
+    --app-primary-solid: #c92f48;
     --app-primary-ink: #cb354a;
     --app-primary-icon: #ec5d71;
     --app-on-primary: #070202;
@@ -387,6 +392,7 @@
     --app-primary-soft: rgba(140, 180, 140, 0.12);
     --app-primary-hover: #7aa37a;
     --theme-dot-color: #8cb48c;
+    --app-primary-solid: #2c7f4e;
     --app-primary-ink: #208420;
     --app-primary-icon: #37a546;
     --app-on-primary: #113911;
@@ -401,6 +407,7 @@
     --app-primary-soft: rgba(57, 197, 187, 0.1);
     --app-primary-hover: #2eb3a9;
     --theme-dot-color: #39c5bb;
+    --app-primary-solid: #0b8079;
     --app-primary-ink: #1e7f78;
     --app-primary-icon: #2ea098;
     --app-on-primary: #123f3c;
@@ -415,6 +422,7 @@
     --app-primary-soft: rgba(0, 162, 255, 0.1);
     --app-primary-hover: #0090e8;
     --theme-dot-color: #00a2ff;
+    --app-primary-solid: #0a74c4;
     --app-primary-ink: #2676a5;
     --app-primary-icon: #1296e2;
     --app-on-primary: #06273a;
@@ -429,6 +437,7 @@
     --app-primary-soft: rgba(166, 130, 230, 0.1);
     --app-primary-hover: #9570d8;
     --theme-dot-color: #a682e6;
+    --app-primary-solid: #7a4fd0;
     --app-primary-ink: #8845d3;
     --app-primary-icon: #a17be5;
     --app-on-primary: #240f49;
@@ -540,6 +549,7 @@
     --app-primary-hover: #b87884;
     --app-primary-soft: rgba(200, 134, 146, 0.12);
     --theme-dot-color: #c88692;
+    --app-primary-solid: #bd4863;
     --app-primary-ink: #c88692;
     --app-primary-icon: #d9a3ac;
     --app-on-primary: #42131c;
@@ -554,6 +564,7 @@
     --app-primary-hover: #bf7a4c;
     --app-primary-soft: rgba(208, 136, 88, 0.12);
     --theme-dot-color: #d08858;
+    --app-primary-solid: #b85522;
     --app-primary-ink: #d08858;
     --app-primary-icon: #e0a578;
     --app-on-primary: #351e0f;
@@ -570,6 +581,7 @@
     --app-primary-hover: #c2556a;
     --app-primary-soft: rgba(197, 78, 98, 0.12);
     --theme-dot-color: #c54e62;
+    --app-primary-solid: #bd3d54;
     --app-primary-ink: #d17282;
     --app-primary-icon: #dc8e9b;
     --app-on-primary: #010101;
@@ -584,6 +596,7 @@
     --app-primary-hover: #6f966f;
     --app-primary-soft: rgba(125, 166, 125, 0.12);
     --theme-dot-color: #7da67d;
+    --app-primary-solid: #3a8055;
     --app-primary-ink: #7da67d;
     --app-primary-icon: #9cc19c;
     --app-on-primary: #0d2c0d;
@@ -598,6 +611,7 @@
     --app-primary-hover: #3da39c;
     --app-primary-soft: rgba(69, 181, 173, 0.12);
     --theme-dot-color: #45b5ad;
+    --app-primary-solid: #15827b;
     --app-primary-ink: #45b5ad;
     --app-primary-icon: #76cdc6;
     --app-on-primary: #0f3330;
@@ -612,6 +626,7 @@
     --app-primary-hover: #4f8eb8;
     --app-primary-soft: rgba(90, 158, 204, 0.12);
     --theme-dot-color: #5a9ecc;
+    --app-primary-solid: #2379b5;
     --app-primary-ink: #5a9ecc;
     --app-primary-icon: #8abbdd;
     --app-on-primary: #0e2331;
@@ -626,6 +641,7 @@
     --app-primary-hover: #8a6eb2;
     --app-primary-soft: rgba(154, 124, 196, 0.12);
     --theme-dot-color: #9a7cc4;
+    --app-primary-solid: #7e58c4;
     --app-primary-ink: #a386cb;
     --app-primary-icon: #bba4dd;
     --app-on-primary: #150a24;
@@ -640,8 +656,9 @@
 }
 
 [data-theme="dark"] .btn-primary {
-    /* 暗色主色压暗后的实色深面与白字仍满足 ≥4.5:1；box-shadow 加重以在深色背景上维持浮起感 */
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
+    /* 暗色下主题实色亮面与白字仍满足 ≥4.5:1；补一道柔和高光并加重阴影以在深色背景上维持质感 */
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
 [data-theme="dark"] .btn-primary:hover:not(:disabled):not(.disabled) {
@@ -1067,7 +1084,8 @@ html.is-color-fading .modal-content {
 .sidebar .nav-link {
     color: var(--app-text-dim);
     font-weight: 500;
-    padding: 0.75rem 1rem;
+    padding: 0.6875rem 0.9375rem;
+    min-height: 2.5rem;
     /* 不做颜色/位移动画：切页后文字立刻是最终色，hover 只给一点背景反馈 */
     transition: background-color 0.16s ease;
     border-radius: var(--app-radius-btn);
@@ -1098,7 +1116,7 @@ html.is-sidebar-anim .sidebar .nav-link.active .nav-link__text {
 /* 悬停只做轻微背景反馈：不改颜色、不做位移，避免和选中滑块抢戏，
    也不会挪动 getBoundingClientRect 让滑块定位跑偏 */
 .sidebar .nav-link:hover {
-    background-color: var(--app-surface-hover);
+    background-color: var(--app-state-hover);
 }
 
 /* 选中项的文字永远是最终色（深字），不参与任何过渡 */
@@ -1147,10 +1165,15 @@ html.is-sidebar-anim .sidebar .nav-link.active .nav-link__text {
     opacity: 1;
 }
 
-/* 跨页到达：滑块从上一页的选中项滑到当前选中项（200ms） */
+/* 跨页到达：滑块从上一页的选中项滑到当前选中项（360ms 柔和缓出 + 淡入）。
+   飞行真正开始前（js-nav-flying 尚未挂上）关掉过渡，避免首帧落位时被当成从左上角滑下来。 */
 html.js-nav-arriving .sidebar-nav__slider {
-    transition: transform 0.2s var(--app-ease-smooth), width 0.2s var(--app-ease-smooth),
-        height 0.2s var(--app-ease-smooth), opacity 0.12s linear;
+    transition: transform 0.36s var(--app-ease-smooth), width 0.36s var(--app-ease-smooth),
+        height 0.36s var(--app-ease-smooth), opacity 0.24s ease-out;
+}
+
+html.js-nav-arriving:not(.js-nav-flying) .sidebar-nav__slider {
+    transition: none;
 }
 
 /* 出发条目在滑块离开前保持选中态文字色，滑块起身后不留一半哑色 */
@@ -1174,6 +1197,7 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
 }
 
 .sidebar .nav-link i {
+    flex: 0 0 1.25rem;
     width: 1.25rem;
     text-align: center;
 }
@@ -1189,24 +1213,106 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     color: var(--app-primary-ink) !important;
 }
 
-/* 侧栏导航分组小标签：组名文字全大写、小号、muted 色；不响应点击 */
+/* 离线数据导航项：配置启用后首次出现时单独播放入场（站内跳转 quiet 静默侧栏时也生效），
+   显隐切换时可用 .is-nav-leaving 平滑淡出收起。只动 opacity，避免位移干扰选中滑块定位。 */
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-entering {
+    animation: sidebar-archive-nav-in 0.24s var(--app-ease-smooth) backwards;
+    animation-delay: calc(
+        min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms)
+    );
+}
+
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-entering>.nav-link {
+    animation: none;
+}
+
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-leaving {
+    pointer-events: none;
+    animation: sidebar-archive-nav-out 0.2s var(--app-ease-smooth) forwards;
+}
+
+@keyframes sidebar-archive-nav-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes sidebar-archive-nav-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+/* 侧栏导航分组标题：左侧主题色短竖条 + 次级色小号眉标 + 极淡分隔线，
+   只保留多子项分组（同步管理 / 调试管理），不响应点击。
+   与可点击的图标导航项拉开层级：文字退到次级色、用上间距切分分组节奏，
+   竖条只在主题色系内做小面积点缀，不抢选中项。 */
 .nav-section-label {
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: var(--app-space-5) var(--app-space-2) var(--app-space-2);
+    padding: 0 var(--app-space-3);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-xs);
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-tight);
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--app-text-muted);
-    padding: 1rem 0.75rem 0.25rem;
     pointer-events: none;
     white-space: nowrap;
     overflow: hidden;
     list-style: none;
 }
 
-/* 折叠态：隐藏文字，压缩标签行高避免撑开布局 */
+.nav-section-label::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 0.1875rem;
+    height: 0.8125rem;
+    border-radius: 999px;
+    background: var(--app-primary-icon);
+}
+
+.nav-section-label::after {
+    content: "";
+    flex: 1 1 auto;
+    min-width: var(--app-space-3);
+    height: 1px;
+    background: linear-gradient(90deg, var(--app-divider), transparent);
+}
+
+.nav-section-label > span {
+    flex: 0 0 auto;
+}
+
+/* 移动端顶栏复用同一套分组标题，按抽屉左侧内边距对齐 */
+.app-mobile-navbar .nav-section-label {
+    margin: var(--app-space-4) var(--app-space-4) var(--app-space-1);
+    padding: 0 var(--app-space-1);
+}
+
+/* 折叠态：隐藏文字与分隔线，只留居中短竖条收束分组，避免撑开布局 */
 [data-sidebar="collapsed"] .nav-section-label {
-    padding: 0.35rem 0.5rem 0.15rem;
+    justify-content: center;
+    gap: 0;
+    margin: var(--app-space-4) var(--app-space-2) var(--app-space-1);
+    padding: 0;
     font-size: 0;
+    letter-spacing: 0;
+}
+
+[data-sidebar="collapsed"] .nav-section-label::after {
+    display: none;
 }
 
 [data-sidebar="collapsed"] .nav-section-label span {

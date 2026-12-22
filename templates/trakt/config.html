@@ -1,13 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Trakt 配置 - Bangumi Syncer{% endblock %}
+{% block title %}Trakt 同步 - Bangumi Syncer{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
-{% block page_title %}Trakt.tv 配置{% endblock %}
+{% block page_title %}Trakt 同步{% endblock %}
 {% block page_css %}
     <link href="{{ '/static/css/trakt-config.css' | static_v }}"
           rel="stylesheet">
 {% endblock %}
 {% block content %}
-    <p class="app-page-intro">配置 Trakt.tv 数据同步到 Bangumi</p>
     <!-- 连接状态卡片 -->
     <div class="card mb-4 trakt-connect-card">
         <div class="card-body">
@@ -34,56 +33,95 @@
             </div>
         </div>
     </div>
+    <!-- 同步控制卡片 -->
+    <div class="card mb-4 trakt-sync-card">
+        <div class="card-header py-3">
+            <h5 class="mb-0 card-header-title">
+                <i class="bi bi-play-circle me-2 card-header-icon" aria-hidden="true"></i>同步控制
+                <span class="trakt-tooltip-trigger"
+                      data-bs-toggle="tooltip"
+                      data-bs-container="body"
+                      data-bs-custom-class="trakt-help-tooltip"
+                      title="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"
+                      tabindex="0"
+                      role="img"
+                      aria-label="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"><i class="bi bi-question-circle ms-1 text-muted" aria-hidden="true"></i></span>
+            </h5>
+        </div>
+        <div class="card-body trakt-sync-card__body">
+            <div id="sync-status" class="trakt-sync-status">
+                <div class="loading-spinner me-2"></div>
+                <span>正在检查同步状态...</span>
+            </div>
+            <div id="sync-details" class="trakt-sync-details"></div>
+            <div class="trakt-sync-card__actions">
+                <button id="manual-sync-button" class="btn btn-primary" disabled>
+                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>手动同步
+                </button>
+                <button id="full-sync-button" class="btn btn-outline-primary" disabled>
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>全量同步
+                </button>
+            </div>
+        </div>
+    </div>
     <!-- 凭证模式卡片 -->
     <div class="card mb-4">
         <div class="card-header py-3">
             <h5 class="mb-0 card-header-title">
                 <i class="bi bi-shield-lock me-2 card-header-icon" aria-hidden="true"></i>凭证模式
+                <span class="trakt-tooltip-trigger"
+                      data-bs-toggle="tooltip"
+                      data-bs-container="body"
+                      data-bs-custom-class="trakt-help-tooltip"
+                      title="两种模式互斥且数据域不同：API 应用需先在下方「应用参数与回调」填写后重新授权；Bearer 需在下方「Bearer 凭证」填写。"
+                      tabindex="0"
+                      role="img"
+                      aria-label="两种模式互斥且数据域不同：API 应用需先在下方「应用参数与回调」填写后重新授权；Bearer 需在下方「Bearer 凭证」填写。"><i class="bi bi-question-circle ms-1 text-muted" aria-hidden="true"></i></span>
             </h5>
         </div>
         <div class="card-body">
             <form id="auth-mode-form">
-                <div class="row mb-3">
-                    <div class="col-md-8" role="radiogroup" aria-labelledby="auth-mode-label">
-                        <div id="auth-mode-label" class="form-label">选择凭证模式</div>
-                        <div class="form-check">
-                            <input class="form-check-input"
-                                   type="radio"
-                                   name="auth_type"
-                                   id="auth-type-oauth"
-                                   value="oauth">
-                            <label class="form-check-label" for="auth-type-oauth">
-                                API 应用
-                                <span class="text-muted small">（推荐，令牌自动续期）</span>
-                            </label>
+                <div class="trakt-auth-mode">
+                    <div id="auth-mode-label" class="form-label">选择凭证模式</div>
+                    <div class="trakt-auth-mode__row">
+                        <div class="trakt-auth-mode__choices"
+                             role="radiogroup"
+                             aria-labelledby="auth-mode-label">
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="auth_type"
+                                       id="auth-type-oauth"
+                                       value="oauth">
+                                <label class="form-check-label" for="auth-type-oauth">
+                                    <span class="trakt-auth-mode__title">
+                                        API 应用
+                                        <span class="trakt-auth-mode__tag">推荐</span>
+                                    </span>
+                                    <span class="trakt-auth-mode__desc">令牌自动续期</span>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="auth_type"
+                                       id="auth-type-bearer"
+                                       value="bearer">
+                                <label class="form-check-label" for="auth-type-bearer">
+                                    <span class="trakt-auth-mode__title">Bearer Token</span>
+                                    <span class="trakt-auth-mode__desc">从浏览器粘贴，自动续期</span>
+                                </label>
+                            </div>
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input"
-                                   type="radio"
-                                   name="auth_type"
-                                   id="auth-type-bearer"
-                                   value="bearer">
-                            <label class="form-check-label" for="auth-type-bearer">
-                                Bearer Token
-                                <span class="text-muted small">（从浏览器粘贴，自动续期）</span>
-                            </label>
+                        <div class="trakt-auth-mode__actions">
+                            <button type="submit" class="btn btn-primary" disabled>
+                                <i class="bi bi-save me-1" aria-hidden="true"></i>保存凭证模式
+                            </button>
                         </div>
-                        <div class="form-text">
-                            两种凭证互斥且数据域不同（API 应用走 api.trakt.tv，Bearer 走
-                            apiz.trakt.tv），切换需提供对应模式的新凭证，不能复用另一模式的 token：
-                            API 应用模式需先在「API 配置」卡片填写应用凭证后点击「授权 Trakt」重新授权；
-                            Bearer 模式需在下方「Bearer 凭证」卡片填写凭证（或「通过邮箱登录」）后保存。
-                            未保存就切换 radio 不会改变已保存的模式。
-                        </div>
-                        <div id="auth-mode-hint"
-                             class="alert alert-warning alert-sm small mt-2 mb-0 d-none"></div>
                     </div>
                 </div>
-                <div class="text-end">
-                    <button type="submit" class="btn btn-primary" disabled>
-                        <i class="bi bi-save me-1" aria-hidden="true"></i>保存凭证模式
-                    </button>
-                </div>
+                <div id="auth-mode-hint"
+                     class="alert alert-warning alert-sm small mt-2 mb-0 d-none"></div>
             </form>
         </div>
     </div>
@@ -235,26 +273,26 @@
             </form>
         </div>
     </div>
-    <!-- 同步配置卡片 -->
+    <!-- 其他配置卡片 -->
     <div class="card mb-4">
         <div class="card-header py-3">
             <h5 class="mb-0 card-header-title">
-                <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>同步配置
+                <i class="bi bi-gear me-2 card-header-icon" aria-hidden="true"></i>其他配置
             </h5>
         </div>
         <div class="card-body">
             <form id="sync-config-form">
-                <div class="row mb-3">
+                <div class="row g-3 mb-3">
                     <div class="col-md-6">
-                        <label for="sync-enabled" class="form-label">启用同步</label>
-                        <div class="form-check form-switch">
+                        <div class="form-label">定时同步</div>
+                        <div class="form-check form-switch trakt-switch-field">
                             <input class="form-check-input"
                                    type="checkbox"
                                    id="sync-enabled"
                                    name="enabled">
                             <label class="form-check-label" for="sync-enabled">启用定时同步</label>
                         </div>
-                        <div class="form-text">启用后系统将按照设定的时间间隔自动同步 Trakt 数据</div>
+                        <div class="form-text">启用后按设定的间隔自动同步 Trakt 数据</div>
                     </div>
                     <div class="col-md-6">
                         <label for="sync-interval" class="form-label">
@@ -272,10 +310,10 @@
                                required>
                     </div>
                 </div>
-                <div class="row mb-3">
+                <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <div class="form-label">同步数据类型</div>
-                        <div class="form-check form-switch">
+                        <div class="form-check form-switch trakt-switch-field">
                             <input class="form-check-input"
                                    type="checkbox"
                                    id="sync-history"
@@ -292,7 +330,7 @@
                                title="基于 Trakt 分类（anime / donghua / animation）过滤真人剧类型，自定义映射的条目不受此限制。"
                                aria-hidden="true"></i>
                         </div>
-                        <div class="form-check form-switch">
+                        <div class="form-check form-switch trakt-switch-field">
                             <input class="form-check-input"
                                    type="checkbox"
                                    id="sync-filter-enabled"
@@ -304,111 +342,10 @@
                 </div>
                 <div class="text-end">
                     <button type="submit" class="btn btn-primary" disabled>
-                        <i class="bi bi-save me-1" aria-hidden="true"></i>保存同步配置
+                        <i class="bi bi-save me-1" aria-hidden="true"></i>保存其他配置
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
-    <!-- 同步控制卡片 -->
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <h5 class="mb-0 card-header-title">
-                <i class="bi bi-play-circle me-2 card-header-icon" aria-hidden="true"></i>同步控制
-            </h5>
-        </div>
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <div id="sync-status" class="d-flex align-items-center">
-                        <div class="loading-spinner me-2"></div>
-                        <span>正在检查同步状态...</span>
-                    </div>
-                    <div id="sync-details" class="mt-2 small text-muted"></div>
-                </div>
-                <div class="col-md-4 text-end">
-                    <button id="manual-sync-button" class="btn btn-primary" disabled>
-                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>手动同步
-                    </button>
-                    <button id="full-sync-button" class="btn btn-outline-primary ms-2" disabled>
-                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>全量同步
-                    </button>
-                </div>
-            </div>
-            <div class="row mt-3">
-                <div class="col-12">
-                    <div class="alert alert-primary-soft alert-sm small mb-0">
-                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                        <strong>同步说明：</strong>默认同步为<strong>增量同步</strong>，只会同步自上次同步时间（首次同步时间为授权成功时间）之后的新观看记录。
-                        如果需要同步全部历史记录（包括授权时间之前的观看记录），请点击<strong>「全量同步」</strong>按钮。
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 同步历史卡片 -->
-    <div class="card mb-4">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 card-header-title">
-                <i class="bi bi-clock-history me-2 card-header-icon" aria-hidden="true"></i>同步历史
-            </h5>
-            <button id="refresh-history" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> 刷新
-            </button>
-        </div>
-        <div class="card-body">
-            <div id="sync-history-table-wrap" class="records-table-wrap">
-                <table class="table table-hover table-striped align-middle app-data-table"
-                       id="sync-history-table">
-                    <thead>
-                        <tr>
-                            <th class="col-hide-sm col-hide-md">类型</th>
-                            <th class="col-hide-sm">时间</th>
-                            <th class="records-table-col-title">标题</th>
-                            <th>季/集</th>
-                            <th>状态</th>
-                            <th class="col-hide-sm col-hide-md">消息</th>
-                        </tr>
-                    </thead>
-                    <tbody id="sync-history-body">
-                        <!-- 动态加载 -->
-                    </tbody>
-                </table>
-            </div>
-            <!-- 分页 -->
-            <nav class="app-pagination" id="pagination-nav" aria-label="分页导航">
-                <ul class="pagination app-pagination__list mb-0" id="pagination">
-                    <!-- 动态生成 -->
-                </ul>
-                <div class="app-pagination__summary text-muted" id="pagination-summary"></div>
-            </nav>
-            <!-- 加载状态 -->
-            <div id="sync-history-loading" class="app-loading-state is-hidden">
-                <div class="spinner-border" role="status">
-                    <span class="visually-hidden">加载中...</span>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 同步历史详情模态框（移动端点击行） -->
-    <div class="modal fade"
-         id="syncHistoryDetailModal"
-         tabindex="-1"
-         aria-labelledby="syncHistoryDetailModalLabel"
-         aria-modal="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title" id="syncHistoryDetailModalLabel">同步记录详情</h4>
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="关闭"></button>
-                </div>
-                <div class="modal-body">
-                    <div id="sync-history-detail-content"></div>
-                </div>
-            </div>
         </div>
     </div>
     <!-- 授权模态框 -->
@@ -548,6 +485,5 @@
 {% endblock %}
 {% block scripts %}
     {{ super() }}
-    <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/trakt/config.js' | static_v }}"></script>
 {% endblock %}

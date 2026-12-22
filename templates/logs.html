@@ -18,16 +18,16 @@
     <!-- 日志统计：一行紧凑展示，窄屏两列换行 -->
     <div class="row row-cols-2 row-cols-md-4 g-2 log-stats" aria-label="日志统计">
         <div class="col">
-            {{ stats_card('file-earmark-text', '日志大小', 'log-size', '-', root_class='stats-card log-stat', body_class='log-stat__body') }}
+            {{ stats_card('file-earmark-text', '日志大小', 'log-size', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--size', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            {{ stats_card('list-ol', '日志行数', 'log-lines', '-', root_class='stats-card log-stat', body_class='log-stat__body') }}
+            {{ stats_card('list-ol', '日志行数', 'log-lines', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--lines', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            {{ stats_card('clock', '最后修改', 'log-modified', '-', root_class='stats-card log-stat', body_class='log-stat__body') }}
+            {{ stats_card('clock', '最后修改', 'log-modified', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--modified', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            {{ stats_card('exclamation-triangle', '错误数量', 'log-errors', '-', root_class='stats-card log-stat', body_class='log-stat__body') }}
+            {{ stats_card('exclamation-triangle', '错误数量', 'log-errors', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--errors', body_class='log-stat__body') }}
         </div>
     </div>
     <!-- 日志内容 -->
@@ -38,9 +38,7 @@
                     class="log-wrap-toggle"
                     aria-pressed="true"
                     title="长行自动换行（点击切换为不换行）">
-                <i class="bi bi-text-wrap" aria-hidden="true"></i>
                 <span>自动换行</span>
-                <span class="log-wrap-toggle__state" id="log-wrap-state">开</span>
             </button>
             <div class="form-check form-switch mb-0 log-switch">
                 <input class="form-check-input"

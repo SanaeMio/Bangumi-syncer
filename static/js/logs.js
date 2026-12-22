@@ -224,10 +224,6 @@
                 ? '长行自动换行（点击切换为不换行）'
                 : '长行不换行，可横向滚动（点击切换为自动换行）';
         }
-        const stateEl = document.getElementById('log-wrap-state');
-        if (stateEl) {
-            stateEl.textContent = logWrapEnabled ? '开' : '关';
-        }
     }
 
     // ── 跟随最新 / 回到最新 ────────────────────────────────────────────────
@@ -663,7 +659,7 @@
             sizeEl.textContent = formatFileSize(size);
         }
         if (linesEl) {
-            linesEl.textContent = lines.toLocaleString();
+            animateLogStatNumber(linesEl, lines);
         }
         if (modifiedEl) {
             if (stats.modified) {
@@ -676,8 +672,22 @@
             }
         }
         if (errorsEl) {
-            errorsEl.textContent = errors.toLocaleString();
+            animateLogStatNumber(errorsEl, errors);
             errorsEl.classList.toggle('text-danger', errors > 0);
+        }
+    }
+
+    // 纯数字统计复用看板的数字补间动效（ui-utils.js），保留千分位格式与 reduced-motion 降级
+    function animateLogStatNumber(el, value) {
+        const formatted = value.toLocaleString();
+        if (typeof window.animateStatNumber === 'function') {
+            window.animateStatNumber(el, formatted, {
+                format: function (current) {
+                    return Math.round(current).toLocaleString();
+                },
+            });
+        } else {
+            el.textContent = formatted;
         }
     }
 

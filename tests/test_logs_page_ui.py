@@ -105,7 +105,8 @@ class TestLogsTemplateStructure:
     def test_wrap_toggle_exposes_state(self, html):
         assert 'id="log-wrap-toggle"' in html
         assert 'aria-pressed="true"' in html
-        assert 'id="log-wrap-state">开</span>' in html
+        assert 'id="log-wrap-state"' not in html
+        assert "log-wrap-toggle__state" not in html
         assert "自动换行" in html
 
     def test_back_to_latest_button_starts_hidden(self, html):
@@ -160,7 +161,6 @@ class TestLogsScriptContracts:
         # 新增筛选/换行/跟随/统计控件都必须被脚本实际接管
         for required in (
             "log-wrap-toggle",
-            "log-wrap-state",
             "log-back-to-latest",
             "log-filter-toggle",
             "log-filters",
@@ -171,6 +171,7 @@ class TestLogsScriptContracts:
             "log-errors",
         ):
             assert required in js_ids, required
+        assert "log-wrap-state" not in js_ids
 
     def test_inline_onclick_handlers_are_exported_on_window(self, html, js):
         handlers = set(re.findall(r'onclick="([A-Za-z_$][\w$]*)\(', html))
@@ -276,12 +277,31 @@ class TestLogsScriptContracts:
         assert "style." not in row
         assert "log-line--error" not in row
 
-    def test_wrap_toggle_switches_class_and_state_text(self, js):
+    def test_wrap_toggle_switches_class_and_pressed_state(self, js):
         assert "log-viewer--nowrap" in js
         assert "aria-pressed" in js
-        assert "log-wrap-state" in js
-        assert "logWrapEnabled ? '开' : '关'" in js
+        assert "log-wrap-state" not in js
+        assert "logWrapEnabled ? '开' : '关'" not in js
         assert "logWrapEnabled = !logWrapEnabled" in js
+
+    def test_numeric_stats_reuse_shared_count_animation(self, js):
+        # 日志行数 / 错误数量复用看板的数字补间动效；大小与最后修改保持文本原样
+        assert "window.animateStatNumber" in js
+        stats_fn = js[
+            js.index("function displayLogStats") : js.index(
+                "function animateLogStatNumber"
+            )
+        ]
+        assert "animateLogStatNumber(linesEl, lines)" in stats_fn
+        assert "animateLogStatNumber(errorsEl, errors)" in stats_fn
+        assert "sizeEl.textContent = formatFileSize(size)" in stats_fn
+        assert "modifiedEl.textContent" in stats_fn
+        helper = js[
+            js.index("function animateLogStatNumber") : js.index(
+                "function updateDebugHint"
+            )
+        ]
+        assert "return Math.round(current).toLocaleString();" in helper
 
     def test_follow_state_machine_contract(self, js):
         assert re.search(r"FOLLOW_BOTTOM_THRESHOLD\s*=\s*\d+", js)
@@ -405,9 +425,22 @@ class TestLogsStyles:
         nowrap_rule = _rule(css, ".log-viewer--nowrap .log-line__message")
         assert "white-space: pre" in nowrap_rule
         assert ".log-viewer--nowrap .log-stack__line" in css
-        # 换行开关自身有按下/未按下两态样式
+        # 换行开关自身有按下/未按下两态样式（关闭态沿用轨道默认外观）
+        assert ".log-wrap-toggle::before" in css
         assert ".log-wrap-toggle[aria-pressed='true']" in css
-        assert ".log-wrap-toggle[aria-pressed='false']" in css
+        assert ".log-wrap-toggle__state" not in css
+
+    def test_wrap_toggle_pressed_state_drops_dark_rim(self, css):
+        # 开启态不再叠加深色描边（与旁边 form-switch 选中态一致），只保留主题色胶囊
+        pressed = _rule(css, ".log-wrap-toggle[aria-pressed='true']::before")
+        assert "background-color: var(--app-primary)" in pressed
+        assert "box-shadow: none" in pressed
+        assert "--app-text" not in pressed
+        # 未开启态仍使用 token 边框，键盘焦点环保留
+        off = _rule(css, ".log-wrap-toggle::before")
+        assert "var(--app-border-strong)" in off
+        assert ".log-wrap-toggle:focus-visible" in css
+        assert "outline: 2px solid var(--app-border-focus)" in css
 
     def test_stack_is_a_native_details_with_chevron(self, css):
         assert ".log-stack[open] .log-stack__chevron" in css

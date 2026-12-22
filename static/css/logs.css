@@ -6,51 +6,92 @@
 
 /* ========== 顶部紧凑统计 ========== */
 .log-stats {
-    margin-bottom: var(--app-space-3);
+    --bs-gutter-x: 0.85rem;
+    --bs-gutter-y: 0.85rem;
+    margin-bottom: var(--app-space-4);
 }
 
 .log-stat {
+    --log-stat-accent: var(--app-primary);
+    --log-stat-accent-soft: var(--app-primary-soft);
+    position: relative;
     height: 100%;
     min-width: 0;
-    overflow: visible;
+    overflow: hidden;
     border: 1px solid var(--app-glass-border);
-    border-radius: var(--app-radius-md);
+    border-radius: var(--app-radius-card-sm);
     background: var(--app-bg-card);
-    box-shadow: var(--app-shadow-xs);
-    transition: border-color 0.2s var(--app-ease-smooth), box-shadow 0.2s var(--app-ease-smooth);
+    box-shadow: var(--app-shadow-card);
+    transition: border-color var(--app-duration) var(--app-ease-smooth),
+        box-shadow var(--app-duration) var(--app-ease-smooth),
+        transform var(--app-duration) var(--app-ease-smooth);
+}
+
+.log-stat--lines {
+    --log-stat-accent: var(--app-cyan);
+    --log-stat-accent-soft: var(--app-cyan-soft);
+}
+
+.log-stat--modified {
+    --log-stat-accent: var(--app-orange);
+    --log-stat-accent-soft: var(--app-orange-soft);
+}
+
+.log-stat--errors {
+    --log-stat-accent: var(--app-red);
+    --log-stat-accent-soft: var(--app-red-soft);
 }
 
 .log-stat:hover {
-    border-color: var(--app-border-strong);
-    box-shadow: var(--app-shadow-xs);
+    border-color: color-mix(in srgb, var(--log-stat-accent) 26%, var(--app-glass-border));
+    box-shadow: var(--app-shadow-card-hover);
+    transform: translateY(-1px);
 }
 
-.log-stat > .card-body {
-    --stats-pad: 0.55rem 0.7rem;
-    --stats-icon-size: 1.8rem;
-    --stats-icon-font: 0.85rem;
-    --stats-gap: 0.5rem;
-    --stats-label-font: 0.7rem;
-    --stats-value-font: 1rem;
-    --stats-value-compact-font: 0.95rem;
+.stats-card.log-stat > .log-stat__body {
+    --stats-pad: 0.85rem 0.95rem;
+    --stats-icon-size: 2.4rem;
+    --stats-icon-font: 1.05rem;
+    --stats-gap: 0.75rem;
+    --stats-label-font: 0.72rem;
+    --stats-value-font: 1.28rem;
+    --stats-value-compact-font: 0.98rem;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: flex-start;
     width: 100%;
-    height: auto;
+    height: 100%;
     min-height: 0;
     padding: var(--stats-pad) !important;
+    background:
+        radial-gradient(
+            125% 140% at 100% 0%,
+            color-mix(in srgb, var(--log-stat-accent) 10%, transparent) 0%,
+            transparent 62%
+        ),
+        var(--app-bg-card);
 }
 
-.log-stat > .card-body > .d-flex {
+.stats-card.log-stat > .log-stat__body > .d-flex {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: flex-start;
     gap: var(--stats-gap);
-    width: auto;
+    width: 100%;
     max-width: 100%;
     min-width: 0;
     margin: 0;
+}
+
+.stats-card.log-stat > .log-stat__body > .d-flex > :last-child:not(.stats-icon) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    min-width: 0;
+    text-align: left;
 }
 
 .log-stat .stats-icon {
@@ -58,9 +99,20 @@
     width: var(--stats-icon-size);
     height: var(--stats-icon-size);
     margin-right: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--log-stat-accent) 22%, transparent);
     border-radius: var(--app-radius-sm);
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--log-stat-accent) 20%, var(--app-bg-card)),
+        color-mix(in srgb, var(--log-stat-accent) 8%, var(--app-bg-card))
+    ) !important;
+    color: color-mix(in srgb, var(--log-stat-accent) 72%, var(--app-text)) !important;
     font-size: var(--stats-icon-font);
-    box-shadow: none;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--log-stat-accent) 14%, transparent);
+}
+
+.log-stat .stats-icon .anim-icon {
+    color: inherit;
 }
 
 .log-stat:hover .stats-icon {
@@ -69,10 +121,10 @@
 
 .log-stat .stats-label {
     margin-bottom: 0 !important;
-    color: var(--app-text-dim) !important;
+    color: var(--app-text-muted) !important;
     font-size: var(--stats-label-font);
     font-weight: var(--app-fw-medium) !important;
-    letter-spacing: 0;
+    letter-spacing: 0.02em;
     line-height: var(--app-lh-snug);
     text-transform: none !important;
     white-space: nowrap;
@@ -81,9 +133,11 @@
 .log-stat .stats-value {
     margin: 0;
     color: var(--app-text);
+    font-family: var(--app-font-display);
     font-size: var(--stats-value-font);
-    font-weight: var(--app-fw-semibold) !important;
-    line-height: 1.2;
+    font-weight: 700 !important;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
     overflow-wrap: normal;
     white-space: nowrap;
@@ -91,10 +145,11 @@
 
 /* 极窄屏：宁可让数值换行，也不裁切数字 */
 @media (max-width: 374.98px) {
-    .log-stat > .card-body {
-        --stats-pad: 0.45rem 0.55rem;
-        --stats-icon-size: 1.55rem;
-        --stats-icon-font: 0.75rem;
+    .stats-card.log-stat > .log-stat__body {
+        --stats-pad: 0.65rem 0.7rem;
+        --stats-icon-size: 1.9rem;
+        --stats-icon-font: 0.85rem;
+        --stats-gap: 0.55rem;
     }
 
     .log-stat .stats-label {
@@ -102,7 +157,7 @@
     }
 
     .log-stat .stats-value {
-        font-size: 0.92rem;
+        font-size: 0.95rem;
         overflow-wrap: anywhere;
         white-space: normal;
     }
@@ -150,59 +205,77 @@
     cursor: pointer;
 }
 
+/* 自动换行：与旁边「智能分组 / 自动刷新」共用同一套开关外观，
+   按钮保留 aria-pressed 语义、轨道由 ::before 绘制并由轨道位置表达开关状态。 */
 .log-wrap-toggle {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    min-height: 2rem;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid var(--app-border);
+    gap: 0.3rem;
+    min-height: 1.6rem;
+    margin: 0;
+    padding: 0 0 0 calc(2.75rem + 0.55rem);
+    border: 0;
     border-radius: var(--app-radius-pill);
     background: transparent;
-    color: var(--app-text-muted);
-    font-size: var(--app-fs-xs);
+    color: var(--app-text-dim);
+    font: inherit;
+    font-size: var(--app-fs-sm);
     font-weight: var(--app-fw-medium);
-    line-height: 1.3;
+    line-height: 1.4;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 0.18s var(--app-ease-smooth), border-color 0.18s var(--app-ease-smooth),
-        background-color 0.18s var(--app-ease-smooth);
+    transition: color var(--app-duration) var(--app-ease-smooth);
+}
+
+.log-wrap-toggle::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2.75rem;
+    height: 1.5rem;
+    transform: translateY(-50%);
+    border-radius: var(--app-radius-pill);
+    background-color: var(--app-switch-off-bg);
+    background-image: var(--app-switch-thumb);
+    background-repeat: no-repeat;
+    background-size: 1.2rem 1.2rem;
+    background-position: 0.15rem 50%;
+    box-shadow: inset 0 0 0 1px var(--app-border-strong);
+    transition: background-position 0.26s var(--app-ease-smooth),
+        background-color 0.26s var(--app-ease-smooth),
+        box-shadow 0.22s var(--app-ease-smooth);
 }
 
 .log-wrap-toggle:hover {
     color: var(--app-text);
-    border-color: var(--app-border-strong);
+}
+
+.log-wrap-toggle:hover::before {
+    background-color: var(--app-switch-off-bg-hover);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 42%, var(--app-border-strong));
 }
 
 .log-wrap-toggle[aria-pressed='true'] {
-    color: var(--app-primary);
-    border-color: color-mix(in srgb, var(--app-primary) 38%, var(--app-border));
-    background: var(--app-primary-soft);
+    color: var(--app-text);
+}
+
+.log-wrap-toggle[aria-pressed='true']::before {
+    background-color: var(--app-primary);
+    background-position: calc(100% - 0.15rem) 50%;
+    box-shadow: none;
+}
+
+.log-wrap-toggle[aria-pressed='true']:hover::before {
+    background-color: var(--app-primary-hover);
 }
 
 .log-wrap-toggle:focus-visible,
 .log-filter-toggle:focus-visible,
 .log-follow-btn:focus-visible {
-    outline: 2px solid var(--app-focus-ring);
+    outline: 2px solid var(--app-border-focus);
     outline-offset: 2px;
-}
-
-.log-wrap-toggle__state {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.35rem;
-    padding: 0 0.22rem;
-    border-radius: var(--app-radius-xs);
-    background: var(--app-bg-card-header);
-    color: var(--app-text);
-    font-size: 0.66rem;
-    font-weight: var(--app-fw-semibold);
-    line-height: 1.55;
-}
-
-.log-wrap-toggle[aria-pressed='false'] .log-wrap-toggle__state {
-    color: var(--app-text-muted);
 }
 
 /* ========== 筛选工具栏（紧贴日志正文） ========== */
@@ -398,8 +471,23 @@
     --log-gap: 0.6rem;
     --log-row-x: 0.85rem;
     position: relative;
+    /* 与 .log-card 的外层卡片圆角（24px）对齐，避免内部直角底色把卡片底角切出白边 */
+    border-radius: 0 0 var(--app-radius-card) var(--app-radius-card);
     background: var(--app-bg-card-header);
     font-family: var(--app-font-mono);
+}
+
+/* 分组容器：整块跟随阅读器底部圆角并裁切内部滚动区与悬停背景，四角不再被直角底色切破 */
+.log-viewer.log-viewer--grouped,
+.log-viewer.log-viewer--grouped .log-groups {
+    border-radius: 0 0 var(--app-radius-card) var(--app-radius-card);
+    overflow: hidden;
+    background: var(--app-bg-card-header);
+}
+
+.log-viewer.log-viewer--grouped .log-groups-scroll {
+    border-radius: inherit;
+    overflow-x: hidden;
 }
 
 .log-viewer[data-log-state='loading'],
@@ -841,7 +929,16 @@
 
     .log-stack__chevron,
     .log-filter-toggle__chevron,
-    .log-wrap-toggle {
+    .log-wrap-toggle,
+    .log-wrap-toggle::before {
         transition: none;
+    }
+
+    .log-stat {
+        transition: none;
+    }
+
+    .log-stat:hover {
+        transform: none;
     }
 }

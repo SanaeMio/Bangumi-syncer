@@ -444,8 +444,188 @@ async function confirmAction(message, callback) {
     }
 }
 
+// ── 统计数字滚动动效 ──────────────────────────────────────────────────
+// 首屏从 0 累加，更新从当前显示值补间到新值（reduced-motion 直接落值）。
+// 所有数字共用一条 requestAnimationFrame 调度队列，每帧只写 textContent，避免布局抖动。
+const statAnimations = new Map();
+let statAnimRaf = 0;
+
+function prefersReducedMotionForStats() {
+    try {
+        if (typeof window.prefersReducedMotion === 'function') {
+            return !!window.prefersReducedMotion();
+        }
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (error) {
+        return false;
+    }
+}
+
+// 解析 "123" / "1,234" / "1.2K" / "83.3%" / "120ms" 等展示文本；非数字返回 null
+function parseStatValue(text) {
+    const raw = text == null ? '' : String(text).trim();
+    if (!raw) return null;
+    const matched = raw.match(/^(-?[\d,]+(?:\.\d+)?)(.*)$/);
+    if (!matched) return null;
+    const numericPart = matched[1].replace(/,/g, '');
+    const num = parseFloat(numericPart);
+    if (!isFinite(num)) return null;
+    const suffix = matched[2] || '';
+    const unit = suffix.charAt(0);
+    const multiplier =
+        unit === 'K' ? 1e3 : unit === 'M' ? 1e6 : unit === 'B' ? 1e9 : 1;
+    const decimals = (numericPart.split('.')[1] || '').length;
+    return {
+        num: num,
+        suffix: suffix,
+        multiplier: multiplier,
+        decimals: decimals,
+        actual: num * multiplier,
+    };
+}
+
+// 变化幅度越大给的时间越久，但控制在 700–1000ms，肉眼能看清又不拖慢加载
+function statAnimationDuration(from, to) {
+    const delta = Math.abs(to - from);
+    if (delta <= 0) return 700;
+    return Math.round(700 + Math.min(300, Math.log10(delta + 1) * 100));
+}
+
+function formatStatFrame(value, decimals, suffix) {
+    if (decimals > 0) {
+        const text = value.toFixed(decimals);
+        return (text === '-' + (0).toFixed(decimals) ? (0).toFixed(decimals) : text) + suffix;
+    }
+    return String(Math.round(value) || 0) + suffix;
+}
+
+function cancelStatAnimation(el) {
+    if (!el) return;
+    statAnimations.delete(el);
+    if (statAnimations.size === 0 && statAnimRaf) {
+        cancelAnimationFrame(statAnimRaf);
+        statAnimRaf = 0;
+    }
+}
+
+function finishStatAnimations() {
+    if (statAnimRaf) {
+        cancelAnimationFrame(statAnimRaf);
+        statAnimRaf = 0;
+    }
+    statAnimations.forEach(function (anim) {
+        anim.el.textContent = anim.targetText;
+    });
+    statAnimations.clear();
+}
+
+function statAnimTick(now) {
+    statAnimRaf = 0;
+    if (document.hidden) {
+        finishStatAnimations();
+        return;
+    }
+    statAnimations.forEach(function (anim, el) {
+        const progress = Math.min(1, (now - anim.startedAt) / anim.duration);
+        if (progress >= 1) {
+            el.textContent = anim.targetText;
+            anim.currentActual = anim.targetActual;
+            statAnimations.delete(el);
+            return;
+        }
+        // easeOutCubic：起步就能看到数字变化，收尾平稳停在目标值
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const actualValue =
+            anim.fromActual + (anim.targetActual - anim.fromActual) * eased;
+        anim.currentActual = actualValue;
+        const text = anim.format
+            ? anim.format(actualValue)
+            : formatStatFrame(
+                actualValue / anim.suffixMultiplier,
+                anim.decimals,
+                anim.suffix,
+            );
+        if (text !== anim.lastText) {
+            anim.lastText = text;
+            el.textContent = text;
+        }
+    });
+    if (statAnimations.size > 0) {
+        statAnimRaf = requestAnimationFrame(statAnimTick);
+    }
+}
+
+function animateStatNumber(el, value, options) {
+    if (!el) return;
+
+    const opts = options || {};
+    const formatter = typeof opts.format === 'function' ? opts.format : null;
+    const nextText = value == null ? '' : String(value);
+    const parsedTarget = parseStatValue(nextText);
+    if (!parsedTarget) {
+        cancelStatAnimation(el);
+        el.textContent = nextText;
+        return;
+    }
+
+    const existing = statAnimations.get(el);
+    if (existing && existing.targetText === nextText) return;
+
+    const parsedFrom = parseStatValue(el.textContent);
+    const fromActual = existing
+        ? existing.currentActual
+        : parsedFrom
+            ? parsedFrom.actual
+            : 0;
+    const targetActual = parsedTarget.actual;
+
+    if (prefersReducedMotionForStats() || document.hidden || fromActual === targetActual) {
+        cancelStatAnimation(el);
+        el.textContent = nextText;
+        return;
+    }
+
+    const anim = {
+        el: el,
+        fromActual: fromActual,
+        targetActual: targetActual,
+        currentActual: fromActual,
+        suffix: parsedTarget.suffix,
+        suffixMultiplier: parsedTarget.multiplier,
+        decimals: parsedTarget.decimals,
+        targetText: nextText,
+        startedAt: performance.now(),
+        duration: statAnimationDuration(fromActual, targetActual),
+        lastText: el.textContent,
+        format: formatter,
+    };
+    statAnimations.set(el, anim);
+    if (!statAnimRaf) {
+        statAnimRaf = requestAnimationFrame(statAnimTick);
+    }
+}
+
+// 按元素 id 更新数字：从当前显示值平滑补间到新值；值没变不动
+function setStatValue(id, value, options) {
+    const el = document.getElementById(id);
+    if (!el) return false;
+
+    const next = value == null ? '' : String(value);
+    const existing = statAnimations.get(el);
+    if (existing) {
+        if (existing.targetText === next) return false;
+    } else if (el.textContent === next) {
+        return false;
+    }
+    animateStatNumber(el, value, options);
+    return true;
+}
+
 window.escapeHtml = escapeHtml;
 window.prefersReducedMotion = prefersReducedMotion;
+window.animateStatNumber = animateStatNumber;
+window.setStatValue = setStatValue;
+window.finishStatAnimations = finishStatAnimations;
 window.setButtonLoading = setButtonLoading;
 window.getModal = getModal;
 window.showModal = showModal;

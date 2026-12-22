@@ -193,29 +193,32 @@ class TestWcagContrast:
             # 禁用：WCAG 2.1 1.4.3 豁免非活动控件，opacity 表达禁用态，无需强校验
 
     def test_primary_button_white_text_reaches_aa_across_all_themes_and_states(self):
-        """主按钮实色深面（主题色 60% + 黑 40%）+ 白字，14 组主题 × 常态/悬停/按下均 ≥ 4.5:1。"""
+        """主按钮逐主题实色亮面 + 白字，14 组主题 × 常态/悬停/按下均 ≥ 4.5:1。"""
         sys.path.insert(0, str(_REPO))
         from tools.wcag_contrast import (
             AA,
             ON_SOLID,
-            _primary_solid,
+            _hex,
+            _resolve,
+            _solid_states,
             collect_groups,
             contrast,
-            mix_srgb,
         )
 
         for g in collect_groups():
-            primary = g["--app-primary"]
-            hover = g.get("--app-primary-hover", primary)
-            solid = _primary_solid(primary)
-            solid_hover = _primary_solid(hover)
-            solid_active = mix_srgb(solid_hover, "#000000", 0.90)
+            solid, solid_hover, solid_active = _solid_states(g)
+            on_solid = _resolve(g.get("--app-on-solid", ON_SOLID), g)
+            assert _hex(g.get("--app-primary-solid", "")) is not None, (
+                g["theme"],
+                g["mode"],
+                "solid 需为逐主题显式 hex",
+            )
             for state, bg in (
                 ("normal", solid),
                 ("hover", solid_hover),
                 ("active", solid_active),
             ):
-                ratio = contrast(ON_SOLID, bg)
+                ratio = contrast(on_solid, bg)
                 assert ratio >= AA, (g["theme"], g["mode"], state, round(ratio, 3))
 
     def test_primary_icon_reaches_graphic_threshold(self):
@@ -393,9 +396,9 @@ class TestA11yStaticScan:
                 assert 'aria-modal="true"' in tag, (
                     f"{path.name}: modal 根节点缺 aria-modal -> {tag[:120]}"
                 )
-        # 23 处模态框根节点：22 份页面 / 局部模板里的手写根节点 + 1 份 _macros/ui.html 的 modal 骨架。
+        # 22 处模态框根节点：21 份页面 / 局部模板里的手写根节点 + 1 份 _macros/ui.html 的 modal 骨架。
         # 只增不减：新增弹窗忘写 aria-labelledby 时上面的断言先拦，这里兜底防误删。
-        assert roots == 23, roots
+        assert roots == 22, roots
 
     def test_skip_link_and_main_ids(self):
         """base.html 与 login.html 都有 skip-link 与 main#mainContent tabindex=-1。"""

@@ -4,8 +4,6 @@
 
 class TraktConfigPage {
     constructor() {
-        this.currentPage = 1;
-        this.pageSize = APP_TABLE_PAGE_SIZE;
         this.authWindow = null;
         this.authPollInterval = null;
         // 同一次授权只消费一次成功事件（message / 旧弹窗直调 / 轮询可能同时到达）
@@ -32,7 +30,6 @@ class TraktConfigPage {
         this.bindEvents();
         this.loadConfig();
         this.loadSyncStatus();
-        this.loadSyncHistory();
     }
 
     /**
@@ -75,7 +72,7 @@ class TraktConfigPage {
             this.disconnectTrakt();
         });
 
-        // 保存同步配置表单
+        // 保存其他配置表单
         document.getElementById('sync-config-form').addEventListener('submit', (e) => {
             e.preventDefault();
             this.saveConfig();
@@ -100,7 +97,7 @@ class TraktConfigPage {
         });
 
         // 凭证模式切换时按需显示凭证相关卡片；记录未保存状态，避免
-        // 之后保存同步配置等操作把 radio 弹回服务器端旧值
+        // 之后保存其他配置等操作把 radio 弹回服务器端旧值
         document.querySelectorAll('input[name="auth_type"]').forEach((radio) => {
             radio.addEventListener('change', () => {
                 this._authModeDirty = true;
@@ -143,19 +140,6 @@ class TraktConfigPage {
         // 全量同步按钮
         document.getElementById('full-sync-button').addEventListener('click', () => {
             this.triggerManualSync(true);
-        });
-
-        // 刷新历史按钮
-        document.getElementById('refresh-history').addEventListener('click', () => {
-            this.loadSyncHistory();
-        });
-
-        const syncHistoryDetailModalEl = document.getElementById('syncHistoryDetailModal');
-        if (syncHistoryDetailModalEl) {
-            this.syncHistoryDetailModal = new bootstrap.Modal(syncHistoryDetailModalEl);
-        }
-        bindAppTableMobileRowClick('#sync-history-table', (recordId) => {
-            this.showSyncHistoryDetail(recordId);
         });
 
         // 授权模态框按钮
@@ -674,14 +658,8 @@ class TraktConfigPage {
         const connectionStatus = document.getElementById('connection-status');
         if (connectionStatus) {
             connectionStatus.innerHTML = connected
-                ? `
-                <i class="bi bi-check-circle-fill text-success me-2" aria-hidden="true"></i>
-                <span class="status-connected">已连接 Trakt</span>
-            `
-                : `
-                <i class="bi bi-x-circle-fill text-danger me-2" aria-hidden="true"></i>
-                <span class="status-disconnected">未连接 Trakt</span>
-            `;
+                ? '<span class="status-connected">已连接 Trakt</span>'
+                : '<span class="status-disconnected">未连接 Trakt</span>';
         }
         const connectionDetails = document.getElementById('connection-details');
         if (connectionDetails) {
@@ -856,186 +834,38 @@ class TraktConfigPage {
         const syncDetails = document.getElementById('sync-details');
         const manualSyncButton = document.getElementById('manual-sync-button');
         const fullSyncButton = document.getElementById('full-sync-button');
+        const metricHtml = (label, value) => `
+            <span class="trakt-sync-metric">
+                <span class="trakt-sync-metric__label">${label}</span>
+                <strong class="trakt-sync-metric__value">${this.escapeHtml(value)}</strong>
+            </span>
+        `;
 
         // 更新状态
         if (status.is_running) {
-            syncStatus.innerHTML = `
-                <i class="bi bi-arrow-repeat text-primary me-2"></i>
-                <span class="status-pending">同步进行中</span>
-            `;
-            syncDetails.textContent = '正在同步数据到 Bangumi...';
+            syncStatus.innerHTML = '<span class="status-pending">同步进行中</span>';
+            syncDetails.innerHTML =
+                '<span class="trakt-sync-metric__hint">正在同步数据到 Bangumi...</span>';
             manualSyncButton.disabled = true;
             fullSyncButton.disabled = true;
         } else {
-            syncStatus.innerHTML = `
-                <i class="bi bi-check-circle-fill text-success me-2"></i>
-                <span class="status-connected">同步已就绪</span>
-            `;
-            syncDetails.innerHTML = `
-                最后同步: ${status.last_sync_time ? this.formatDate(status.last_sync_time) : '从未同步'} |
-                下次同步: ${status.next_sync_time ? this.formatDate(status.next_sync_time) : '未知'} |
-                成功率: ${status.total_count > 0 ? Math.round((status.success_count / status.total_count) * 100) : 0}%
-            `;
+            syncStatus.innerHTML = '<span class="status-connected">同步已就绪</span>';
+            const successRate = status.total_count > 0
+                ? Math.round((status.success_count / status.total_count) * 100)
+                : 0;
+            syncDetails.innerHTML = [
+                metricHtml(
+                    '最后同步',
+                    status.last_sync_time ? this.formatDate(status.last_sync_time) : '从未同步'
+                ),
+                metricHtml(
+                    '下次同步',
+                    status.next_sync_time ? this.formatDate(status.next_sync_time) : '未知'
+                ),
+                metricHtml('成功率', `${successRate}%`)
+            ].join('');
             manualSyncButton.disabled = false;
             fullSyncButton.disabled = false;
-        }
-    }
-
-    /**
-     * 同步历史表格加载态
-     */
-    setSyncHistoryLoading(show) {
-        setAppTableLoading(show, 'sync-history-table-wrap', 'sync-history-loading');
-    }
-
-    /**
-     * 加载同步历史
-     */
-    async loadSyncHistory() {
-        try {
-            this.setSyncHistoryLoading(true);
-
-            const result = await apiFetch(`/api/records?limit=${this.pageSize}&offset=${(this.currentPage - 1) * this.pageSize}&source=trakt`);
-            const data = result.data;
-            this.updateSyncHistoryDisplay(data);
-        } catch (error) {
-            console.error('加载同步历史失败:', error);
-            this.showError('sync-history-body', '加载同步历史失败');
-        } finally {
-            this.setSyncHistoryLoading(false);
-        }
-    }
-
-    /**
-     * 更新同步历史显示
-     */
-    updateSyncHistoryDisplay(data) {
-        const tbody = document.getElementById('sync-history-body');
-
-        const total = data?.total || 0;
-        const records = data?.records || [];
-
-        const totalPages = total > 0 ? Math.ceil(total / this.pageSize) : 0;
-
-        if (totalPages > 0 && this.currentPage > totalPages) {
-            this.currentPage = totalPages;
-            this.loadSyncHistory();
-            return;
-        }
-
-        if (!records || records.length === 0) {
-            if (this.currentPage > 1) {
-                this.currentPage--;
-                this.loadSyncHistory();
-                return;
-            }
-
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="6">
-                        ${createAppEmptyStateHtml('暂无同步记录')}
-                    </td>
-                </tr>
-            `;
-            animateAppTableBody(tbody, 'sync-history-table-wrap');
-            renderAppPagination({
-                total,
-                currentPage: this.currentPage,
-                limit: this.pageSize,
-                onPageChange: (page) => {
-                    this.currentPage = page;
-                    this.loadSyncHistory();
-                },
-            });
-            return;
-        }
-
-        let rows = '';
-        records.forEach(record => {
-            const mt = (record.media_type || 'episode').toLowerCase();
-            const message = this.escapeHtml(record.message);
-
-            const title = this.escapeHtml(record.title || record.ori_title || '—');
-            rows += `
-                <tr data-record-id="${record.id}">
-                    <td class="col-hide-sm col-hide-md">${renderMediaTypeBadge(mt)}</td>
-                    <td class="col-hide-sm">${formatDate(record.timestamp)}</td>
-                    <td class="records-table-col-title" title="${title}">${title}</td>
-                    <td>S${String(record.season).padStart(2, '0')}E${String(record.episode).padStart(2, '0')}</td>
-                    <td>${renderSyncStatusBadge(record.status)}</td>
-                    <td class="col-hide-sm col-hide-md text-truncate text-truncate-cell" title="${message}">${message}</td>
-                </tr>
-            `;
-        });
-
-        tbody.innerHTML = rows;
-        animateAppTableBody(tbody, 'sync-history-table-wrap');
-
-        renderAppPagination({
-            total,
-            currentPage: this.currentPage,
-            limit: this.pageSize,
-            onPageChange: (page) => {
-                this.currentPage = page;
-                this.loadSyncHistory();
-            },
-        });
-    }
-
-    /**
-     * 显示同步历史详情（移动端点击行）
-     */
-    async showSyncHistoryDetail(recordId) {
-        try {
-            const result = await apiFetch(`/api/records/${recordId}`);
-            if (result.status !== 'success' || !result.data) {
-                throw new Error('记录不存在');
-            }
-
-            const record = result.data;
-            const content = document.getElementById('sync-history-detail-content');
-            if (!content) return;
-
-            const message = this.escapeHtml(record.message || '—');
-            content.innerHTML = `
-                <div class="row">
-                    <div class="col-md-6">
-                        <strong>类型:</strong> ${renderMediaTypeBadge(record.media_type)}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>时间:</strong> ${formatDate(record.timestamp)}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-md-6">
-                        <strong>标题:</strong> ${this.escapeHtml(record.bgm_title || record.title || '—')}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>季/集:</strong> S${String(record.season).padStart(2, '0')}E${String(record.episode).padStart(2, '0')}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-md-6">
-                        <strong>状态:</strong> ${renderSyncStatusBadge(record.status)}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>来源:</strong> ${renderSourceBadge(record.source)}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-12">
-                        <strong>消息:</strong>
-                        <div class="mt-1 text-break">${message}</div>
-                    </div>
-                </div>
-            `;
-
-            if (this.syncHistoryDetailModal) {
-                this.syncHistoryDetailModal.show();
-            }
-        } catch (error) {
-            console.error('加载同步历史详情失败:', error);
-            this.showNotification('加载同步历史详情失败', 'danger');
         }
     }
 
@@ -1061,11 +891,11 @@ class TraktConfigPage {
                 body: JSON.stringify(config)
             });
 
-            this.showNotification('同步配置保存成功', 'success');
+            this.showNotification('其他配置保存成功', 'success');
             this.updateConfigDisplay(result)
         } catch (error) {
-            console.error('保存配置失败:', error);
-            this.showNotification(`保存配置失败: ${error.message}`, 'danger');
+            console.error('保存其他配置失败:', error);
+            this.showNotification(`保存其他配置失败: ${error.message}`, 'danger');
         }
     }
 

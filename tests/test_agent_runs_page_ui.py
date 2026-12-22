@@ -207,6 +207,29 @@ def test_template_keeps_compatible_ids_and_layered_columns():
         assert f'value="{status}"' in status_block, status
 
 
+def test_filter_and_list_are_separate_cards():
+    """筛选条件与运行列表拆成两张独立卡片：筛选控件只在筛选卡，表格/空态只在列表卡。"""
+    html = _template()
+    filter_start = html.index("ar-filter-card")
+    list_start = html.index('id="agent-runs-list-card"')
+    assert filter_start < list_start
+    filter_block = html[filter_start:list_start]
+    assert 'id="filter-status"' in filter_block
+    assert 'id="filter-task-type"' in filter_block
+    assert 'id="filter-days"' in filter_block
+    assert 'id="agent-runs-table"' not in filter_block
+    list_block = html[list_start:]
+    assert 'id="agent-runs-table"' in list_block
+    assert "empty_state('agent-runs-empty'" in list_block
+    assert 'id="filter-status"' not in list_block
+    # 列表卡正文不留白，表格直接铺满卡片；筛选卡沿用公共 filter-card 外壳
+    css = _css_text()
+    assert "filter-card" in html
+    body = css.split(".ar-list-card > .card-body {", 1)[1].split("}", 1)[0]
+    assert "padding: 0;" in body
+    assert ".ar-filter-card" in css and ".ar-list-card" in css
+
+
 def test_template_actions_and_detail_modal_contract():
     html = _template()
     for handler in (
