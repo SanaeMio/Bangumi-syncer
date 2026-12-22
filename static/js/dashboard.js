@@ -1379,19 +1379,9 @@
     return reconcileTimeline(records, true)
   }
 
-  // 数字滚动动效已抽到共享的 ui-utils.js（日志页统计卡复用同一套 rAF 补间队列）
-  function animateStatNumber(el, value) {
-    window.animateStatNumber(el, value)
-  }
-
-  function finishStatAnimations() {
-    window.finishStatAnimations()
-  }
-
-  // 实时/兜底数字更新：从当前显示值平滑补间到新值；值没变不动
-  function setStatValue(id, value) {
-    return window.setStatValue(id, value)
-  }
+  // 数字滚动、实时/兜底数字更新与补间队列由 ui-utils.js 提供全局实现
+  // （日志页统计卡复用同一套 rAF 补间）。此处不要再声明同名函数包装，
+  // 否则顶层声明会覆盖 window 上的共享实现并导致自递归。
 
   // 应用一帧实时数据：统计卡片、趋势、热力图、最近同步
   function applyDashboardPayload(payload) {

@@ -24,7 +24,11 @@ def test_records_page_retry_modal_dom(authed_page, base_url: str):
     """
     page = authed_page
     page.goto(f"{base_url}/records")
-    page.wait_for_load_state("networkidle")
+    # 记录页会请求封面/海报等后台接口，不能依赖 networkidle；等 load 与入口脚本就绪
+    page.wait_for_load_state("load")
+    page.wait_for_function(
+        "() => typeof window.retrySync === 'function'", timeout=10000
+    )
 
     # 重试日志 modal 容器存在
     assert page.locator("#retryLogModal").count() > 0, "重试日志 modal 未渲染"

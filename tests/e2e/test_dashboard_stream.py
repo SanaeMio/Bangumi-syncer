@@ -93,6 +93,26 @@ FAKE_STREAM_INIT_SCRIPT = r"""
   FakeEventSource.CLOSED = 2;
   window.EventSource = FakeEventSource;
 
+  // 预置发行说明缓存，避免 /api/app/release-info 异步返回 github_error 时
+  // 在隐藏弹窗里插入 <p>，干扰“主题切换不新增 DOM 节点”的断言。
+  try {
+    const releaseBody = {
+      current_version: '0.0.0.dev',
+      current_version_display: 'dev',
+      remote_loaded: true,
+      github_error: null,
+      update_available: false,
+      updates_behind: 0,
+      newer_releases: [],
+      release_history: [],
+    };
+    const releaseRec = JSON.stringify({ t: Date.now(), body: releaseBody });
+    sessionStorage.setItem('bangumi-syncer:release-info:auth', releaseRec);
+    sessionStorage.setItem('bangumi-syncer:release-info:anon', releaseRec);
+  } catch (e) {
+    /* sessionStorage 不可用时忽略，由接口返回兜底 */
+  }
+
   window.__latestStream = () => stats.instances[stats.instances.length - 1];
   window.__openStreamCount = () =>
     stats.instances.filter((s) => s.readyState === 1).length;
@@ -269,6 +289,17 @@ def _install_dashboard(page, state: DashboardState) -> None:
         elif path == "/api/bgm/subjects/posters":
             state.calls["posters"] += 1
             body = {"status": "success", "posters": {}}
+        elif path == "/api/app/release-info":
+            body = {
+                "current_version": "0.0.0.dev",
+                "current_version_display": "dev",
+                "remote_loaded": True,
+                "github_error": None,
+                "update_available": False,
+                "updates_behind": 0,
+                "newer_releases": [],
+                "release_history": [],
+            }
         else:
             route.continue_()
             return

@@ -237,6 +237,8 @@ def test_config_directory_removed_and_toolbar_layout(authed_page, base_url: str)
             const tRect = toolbar.getBoundingClientRect();
             const titleRect = title.getBoundingClientRect();
             const headerRect = header.getBoundingClientRect();
+            const headerContentRight =
+                headerRect.right - parseFloat(getComputedStyle(header).paddingRight || '0');
             return {
                 beforeForm: !!(
                     toolbar.compareDocumentPosition(form) &
@@ -266,7 +268,7 @@ def test_config_directory_removed_and_toolbar_layout(authed_page, base_url: str)
                     ) < 1,
                 titleMarginBottom: getComputedStyle(title).marginBottom,
                 titleLeftOfToolbar: titleRect.right <= tRect.left,
-                rightAlignedToHeader: Math.abs(headerRect.right - tRect.right) < 2,
+                rightAlignedToHeader: Math.abs(headerContentRight - tRect.right) < 2,
             };
         }"""
     )

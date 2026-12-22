@@ -182,6 +182,11 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
     margin-right: 0.28rem !important;
     font-size: 0.9em;
   }
+
+  /* 窄屏宽度有限：隐藏按钮装饰图标，保证开关与备份/恢复按钮在 360px 下仍单行对齐 */
+  .config-toolbar__actions .btn > .bi {
+    display: none;
+  }
 }
 
 /* 配置页内部分组标题：左侧主题色短竖条 + 右侧渐隐细线，主/子分组轻微分层 */

@@ -365,8 +365,13 @@ class TestDashboardRealtime:
         """数字变化通过逐帧数字补间展现；共用 rAF 调度，值没变不动。"""
         js = (_REPO_ROOT / "static/js/dashboard.js").read_text(encoding="utf-8")
         util = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
-        assert "function setStatValue(id, value)" in js
-        assert "function animateStatNumber(el, value)" in js
+        # 共享实现位于 ui-utils.js；dashboard.js 不能声明同名函数覆盖全局实现
+        assert "function setStatValue(" not in js
+        assert "function animateStatNumber(" not in js
+        assert "function finishStatAnimations(" not in js
+        assert "function setStatValue(id, value, options)" in util
+        assert "function animateStatNumber(el, value, options)" in util
+        assert "window.setStatValue = setStatValue" in util
         assert "window.animateStatNumber = animateStatNumber" in util
         assert "const statAnimations = new Map()" in util
         assert "statAnimRaf = requestAnimationFrame(statAnimTick)" in util
@@ -381,7 +386,7 @@ class TestDashboardRealtime:
             in js
         )
         # 实时更新同样从当前显示值补间到新值
-        assert "animateStatNumber(el, value)" in js
+        assert "setStatValue('total-syncs', payload.stats.total_syncs)" in js
 
         css = _css("dashboard.css")
         assert "stats-value--updated" not in css
