@@ -41,7 +41,7 @@
     overflow-y: auto;
     background: var(--app-bg-card);
     border: 1px solid var(--app-glass-border);
-    border-radius: var(--app-radius-md);
+    border-radius: var(--app-radius-card-sm);
     padding: 0.35rem;
     gap: 0.1rem;
     box-shadow: var(--app-shadow-card-hover);
@@ -122,6 +122,21 @@
 
 .theme-color-item--active .theme-color-dot {
     box-shadow: 0 0 0 2px rgba(var(--app-primary-rgb), 0.45);
+    animation: theme-dot-select 0.3s var(--app-ease-smooth);
+}
+
+@keyframes theme-dot-select {
+    0% {
+        transform: scale(0.85);
+    }
+
+    55% {
+        transform: scale(1.2);
+    }
+
+    100% {
+        transform: scale(1);
+    }
 }
 
 .theme-color-item__label {
@@ -183,9 +198,9 @@
     width: 12px;
     height: 12px;
     border-radius: var(--app-radius-xs);
-    transition: transform 0.12s ease;
+    transition: transform 0.14s var(--app-ease-smooth);
     cursor: pointer;
-    outline: 1px solid rgba(0, 0, 0, 0.06);
+    outline: 1px solid var(--app-glass-border);
 }
 
 .heatmap-cell:hover {
@@ -251,7 +266,7 @@
     width: 12px;
     height: 12px;
     border-radius: var(--app-radius-xs);
-    outline: 1px solid rgba(0, 0, 0, 0.06);
+    outline: 1px solid var(--app-glass-border);
 }
 
 .heatmap-legend__cell--l0 {
@@ -1002,7 +1017,8 @@
 }
 
 .tl-item.tl-item--new .tl-dot::after {
-    animation: tl-dot-bloom 0.86s var(--app-ease-smooth) 160ms backwards;
+    animation: tl-dot-bloom 0.86s var(--app-ease-smooth) 160ms backwards,
+        tl-dot-latest 2.8s var(--app-ease-smooth) 1.02s infinite;
 }
 
 @keyframes tl-dot-bloom {
@@ -1019,6 +1035,23 @@
     100% {
         opacity: 0;
         transform: scale(2.05);
+    }
+}
+
+@keyframes tl-dot-latest {
+    0% {
+        opacity: 0.45;
+        transform: scale(0.95);
+    }
+
+    70% {
+        opacity: 0;
+        transform: scale(1.75);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.75);
     }
 }
 
