@@ -115,6 +115,7 @@
     pruneStalePosterCache()
     loadDashboardData().finally(function () {
       dashboardLoaded = true
+      dashboardInitialLoadFresh = true
       connectDashboardStream()
       // 首屏加载期间如果已经通过恢复后的流收到首包，此时再应用
       if (pendingStreamPayload && !document.hidden) {
@@ -1426,18 +1427,50 @@
   // 首页实时推送：一条 SSE 连接，服务端只在数据变化时下发
   let dashboardStream = null
   let dashboardStreamFirstTimer = 0
+  let dashboardStreamRetryTimer = 0
+  let dashboardStreamRetryDelay = 0
   let pendingStreamPayload = null
+  // 首屏一次性数据刚落地：首个 SSE 连接若立即失败（如超出连接上限返回 429），
+  // 首屏已有最新数据，不必再重复请求一次兜底接口
+  let dashboardInitialLoadFresh = false
+  // 同一次断线期间兜底只补一次，避免重连连续失败时反复刷读取接口
+  let dashboardFallbackUsedInOutage = false
+  const DASHBOARD_STREAM_RETRY_BASE_MS = 2000
+  const DASHBOARD_STREAM_RETRY_MAX_MS = 30000
 
   function closeDashboardStream() {
     if (dashboardStreamFirstTimer) {
       clearTimeout(dashboardStreamFirstTimer)
       dashboardStreamFirstTimer = 0
     }
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
     if (dashboardStream) {
       const source = dashboardStream
       dashboardStream = null
       source.close()
     }
+  }
+
+  // 连接被服务端关闭（如 429 超出连接上限）后按指数退避重试，
+  // 旧连接释放后下一次重试即可恢复实时更新
+  function scheduleDashboardStreamReconnect() {
+    if (dashboardStreamRetryTimer || document.hidden) return
+    if (!dashboardStreamRetryDelay) {
+      dashboardStreamRetryDelay = DASHBOARD_STREAM_RETRY_BASE_MS
+    }
+    const delay = dashboardStreamRetryDelay
+    dashboardStreamRetryDelay = Math.min(
+      delay * 2,
+      DASHBOARD_STREAM_RETRY_MAX_MS,
+    )
+    dashboardStreamRetryTimer = setTimeout(function () {
+      dashboardStreamRetryTimer = 0
+      if (document.hidden || dashboardStream) return
+      connectDashboardStream()
+    }, delay)
   }
 
   // 首包失败（连接被关闭/长时间没有收到 dashboard 快照）时，用现有读取接口兜底。
@@ -1508,6 +1541,15 @@
       cancelAnimationFrame(viewRaf)
       viewRaf = 0
     }
+    // 恢复可见时立即尝试一次（清掉可能挂着的旧退避定时器）
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
+    dashboardStreamRetryDelay = 0
+    // 经过一次隐藏/恢复后不再属于「首屏刚加载完」的首次连接
+    dashboardInitialLoadFresh = false
+    dashboardFallbackUsedInOutage = false
     connectDashboardStream()
     // 隐藏期间宽度可能变了：恢复时按当前宽度重排，再提交一帧
     refreshDashboardLayout()
@@ -1517,6 +1559,10 @@
     if (document.hidden) return
     if (!window.EventSource) return
     if (dashboardStream) return
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
 
     const source = new EventSource('/api/stats/stream')
     dashboardStream = source
@@ -1532,6 +1578,9 @@
         return
       }
       gotPacket = true
+      dashboardInitialLoadFresh = false
+      dashboardStreamRetryDelay = 0
+      dashboardFallbackUsedInOutage = false
       if (dashboardStreamFirstTimer) {
         clearTimeout(dashboardStreamFirstTimer)
         dashboardStreamFirstTimer = 0
@@ -1554,7 +1603,17 @@
           dashboardStreamFirstTimer = 0
         }
         dashboardStream = null
-        if (!gotPacket) loadDashboardFallback()
+        if (!gotPacket) {
+          // 首屏一次性数据刚落地时跳过兜底，避免第 4 个标签页这类
+          // 一开流就 429 的场景重复请求首屏接口
+          const skipFallback = dashboardInitialLoadFresh
+          dashboardInitialLoadFresh = false
+          if (!skipFallback && !dashboardFallbackUsedInOutage) {
+            dashboardFallbackUsedInOutage = true
+            loadDashboardFallback()
+          }
+        }
+        scheduleDashboardStreamReconnect()
       }
     })
 
@@ -1562,7 +1621,10 @@
     dashboardStreamFirstTimer = setTimeout(function () {
       dashboardStreamFirstTimer = 0
       if (sourceInstance === dashboardStream && !gotPacket) {
-        loadDashboardFallback()
+        if (!dashboardFallbackUsedInOutage) {
+          dashboardFallbackUsedInOutage = true
+          loadDashboardFallback()
+        }
       }
     }, 6000)
   }

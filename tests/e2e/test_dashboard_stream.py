@@ -733,7 +733,7 @@ def test_stream_pauses_when_hidden_and_falls_back_after_first_packet_failure(
     )
 
     page.wait_for_timeout(150)
-    # 兜底只走读取接口一次，不重开 SSE，也不无条件拉 LLM
+    # 兜底只走读取接口一次，且不会立即重开 SSE（后续进入退避重试）
     assert page.evaluate("() => window.__streamStats.instances.length") == 3
     assert state.calls["stats"] == 2
     assert state.calls["records"] == 2
@@ -744,6 +744,66 @@ def test_stream_pauses_when_hidden_and_falls_back_after_first_packet_failure(
             "() => document.querySelectorAll('#sync-timeline .tl-item').length"
         )
         == 1
+    )
+
+    assert errors == []
+
+
+def test_stream_limit_close_skips_duplicate_first_load_and_retries(
+    authed_page, base_url
+):
+    """首屏刚加载完就因连接上限被关闭：不重复请求首屏接口，退避后自动重连。"""
+    page = authed_page
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    state = DashboardState(
+        stats=_stats(total=10, today=3, daily_today=3),
+        heatmap=_heatmap(2),
+        records=[_record(101, title="作品101")],
+    )
+    _install_dashboard(page, state)
+    _goto_dashboard(page, base_url)
+
+    assert state.calls["stats"] == 1
+    assert state.calls["records"] == 1
+    assert state.calls["heatmap"] == 1
+    assert page.evaluate("() => window.__streamStats.instances.length") == 1
+
+    # 模拟第 4 个标签页：开流即被服务端以 429 关闭，未收到任何快照
+    assert page.evaluate("() => window.__failOpenStream()") is True
+    page.wait_for_timeout(250)
+
+    # 首屏数据刚落地，不再重复请求三个读取接口，也不立即重建连接
+    assert state.calls["stats"] == 1
+    assert state.calls["records"] == 1
+    assert state.calls["heatmap"] == 1
+    assert page.evaluate("() => window.__streamStats.instances.length") == 1
+
+    # 退避重试后自动建立新连接（旧标签页关闭释放名额后的恢复路径）
+    page.wait_for_function(
+        """() => window.__streamStats.instances.length === 2
+            && window.__streamStats.instances[1].readyState === 1""",
+        timeout=6000,
+    )
+    assert state.calls["stats"] == 1
+
+    _emit(
+        page,
+        {
+            "stats": _stats(total=456, daily_today=6),
+            "heatmap": _heatmap(3),
+            "records": [_record(202, title="重连后作品")],
+        },
+    )
+    page.wait_for_function(
+        """() => {
+            const total = document.getElementById('total-syncs');
+            const ids = Array.from(document.querySelectorAll('#sync-timeline .tl-item'))
+                .map(el => el.getAttribute('data-record-id'));
+            return total && total.textContent === '456' && ids.join(',') === '202';
+        }""",
+        timeout=5000,
     )
 
     assert errors == []
