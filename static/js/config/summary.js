@@ -387,36 +387,3 @@ async function triggerSummaryJob(name) {
     }
   })
 }
-
-// ========== 动态通知类型 (AI 追番总结) ==========
-
-async function loadSummaryNotificationTypes(containerId, selectedTypesStr) {
-  try {
-    const container = document.getElementById(containerId)
-    if (!container) return
-    container
-      .querySelectorAll('.summary-type-option')
-      .forEach((el) => el.remove())
-
-    const d = await apiFetch('/api/summary/jobs')
-    if (d.status !== 'success' || !d.data || d.data.length === 0) return
-
-    const selectedTypes = selectedTypesStr ? selectedTypesStr.split(',') : []
-
-    d.data.forEach((job) => {
-      const div = document.createElement('div')
-      div.className = 'form-check summary-type-option'
-      div.innerHTML = `
-              <input class="form-check-input" type="checkbox"
-                     value="${job.notification_type}" id="${containerId.replace('s-container', '')}-${job.notification_type}"
-                     ${selectedTypes.includes(job.notification_type) ? 'checked' : ''}>
-              <label class="form-check-label" for="${containerId.replace('s-container', '')}-${job.notification_type}">
-                  AI 追番 - ${escapeHtml(job.name)}
-              </label>
-          `
-      container.appendChild(div)
-    })
-  } catch (e) {
-    /* 如果 summary API 不可用，就不显示追番总结类型 */
-  }
-}

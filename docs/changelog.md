@@ -19,7 +19,7 @@ order: 45
 - 新增番剧放送日历视图与 API 端点，仪表板展示 30 天追番日程 `2026-07-31`
 - 新增 `airing_today` 今日放送提醒定时任务，每日推送当日放送汇总 `2026-07-31`
 - 新增 Bangumi Archive 离线查询层，把全站数据快照下载到本地 SQLite [#210](https://github.com/SanaeMio/Bangumi-syncer/pull/210) `2026-07-29`
-- 新增 Bangumi Replay 自动补发，API 不可达时入队暂存、恢复后秒级补发 [#210](https://github.com/SanaeMio/Bangumi-syncer/pull/210) `2026-07-29`
+- 新增 Bangumi Replay 待同步队列补发，API 不可达时入队暂存、恢复后秒级补发 [#210](https://github.com/SanaeMio/Bangumi-syncer/pull/210) `2026-07-29`
 - 新增匹配追踪（MatchTrace）可视化，同步记录详情展示流水线各阶段 [#200](https://github.com/SanaeMio/Bangumi-syncer/pull/200) `2026-07-17`
 - 通知系统重构，引入「事件 → 规则 → 渠道 → 模板」四层架构 [#219](https://github.com/SanaeMio/Bangumi-syncer/pull/219) `2026-07-31`
 - 新增 AI 追番总结，支持每日 / 每周 / 每月 / 每季度 / 年度任务 [#205](https://github.com/SanaeMio/Bangumi-syncer/pull/205) `2026-07-26`

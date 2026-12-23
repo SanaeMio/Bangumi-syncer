@@ -1184,15 +1184,10 @@
     }
 }
 
-/* ---- 动效：行入场错峰、hover 箭头轻推、删除行滑出（降级见 motion.css） ---- */
+/* ---- 动效：行入场错峰、hover 箭头轻推（降级见 motion.css） ---- */
 #mappings-table tbody tr.mapping-row {
     animation: app-fade-up 0.26s var(--app-ease-smooth) backwards;
     animation-delay: calc(min(var(--mapping-i, 0), 8) * 35ms);
-}
-
-/* 放在入场规则之后：同优先级下删除滑出覆盖入场动画 */
-#mappings-table tbody tr.mapping-row--removing {
-    animation: mapping-row-out 0.26s var(--app-ease-smooth) forwards;
 }
 
 #mappings-table tbody tr.mapping-row:hover .mapping-arrow .bi {
@@ -1210,13 +1205,6 @@
 
     100% {
         transform: translateX(0);
-    }
-}
-
-@keyframes mapping-row-out {
-    to {
-        opacity: 0;
-        transform: translateX(16px);
     }
 }
 

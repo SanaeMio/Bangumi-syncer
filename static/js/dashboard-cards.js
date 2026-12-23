@@ -534,14 +534,6 @@
         return height
     }
 
-    function restackCluster(members, y, gap) {
-        var nextY = y
-        members.forEach(function (id) {
-            state.layout[id].y = nextY
-            nextY += state.layout[id].h + gap
-        })
-    }
-
     /** 拖动结束：占位框缩回一张卡的高度，同列下面的成员能上提的提回来（只上提到不 overlap 为止） */
     function settleCluster(id, gap) {
         var members = columnCluster(id, state.layout, gap)
@@ -877,40 +869,6 @@
             cur.w = next.w
             cur.h = next.h
         })
-    }
-
-    /**
-     * 与 columnCluster 相同，但只在「不包含被拖集群成员」的卡片间成簇。
-     * y 判断以 base 为准（拖底那一刻的布局，之后每帧都从它推）。
-     */
-    function columnClusterIn(id, base, gap, excludeIds) {
-        var item = base[id]
-        if (!item) return [id]
-        var col = visibleLayoutIds().filter(function (otherId) {
-            if (excludeIds.indexOf(otherId) !== -1) return false
-            var other = base[otherId]
-            return other && other.x === item.x && other.w === item.w
-        })
-        col.sort(function (a, b) {
-            return base[a].y - base[b].y
-        })
-        var index = col.indexOf(id)
-        if (index < 0) return [id]
-        var start = index
-        var end = index
-        while (start > 0) {
-            var above = base[col[start - 1]]
-            var current = base[col[start]]
-            if (Math.abs(above.y + above.h + gap - current.y) < 0.5) start -= 1
-            else break
-        }
-        while (end < col.length - 1) {
-            var currentEnd = base[col[end]]
-            var below = base[col[end + 1]]
-            if (Math.abs(currentEnd.y + currentEnd.h + gap - below.y) < 0.5) end += 1
-            else break
-        }
-        return col.slice(start, end + 1)
     }
 
     /**
@@ -2144,20 +2102,6 @@
             '编辑态键盘操作：Tab 聚焦卡片标题或右下角把手；方向键换位 / 切换宽（列）高（行）档位，' +
             'Home / End 到首尾，Enter 或空格进入拖动模式（再按一次放下），Esc 取消。'
         return box
-    }
-
-    /** 按阅读顺序（行 → 列）列出卡片 id；只读，空位不影响 */
-    function readingCardIds(gap) {
-        var columns = metrics().columns
-        var clusters = readingOrder(allClusters(state.layout, gap))
-        var slots = measurePack(clusters, gap, columns)
-        var order = []
-        slots.forEach(function (slot) {
-            slot.cluster.ids.forEach(function (id) {
-                order.push(id)
-            })
-        })
-        return order
     }
 
     function readingOrder(clusters) {

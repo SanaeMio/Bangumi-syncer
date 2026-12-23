@@ -166,14 +166,6 @@ function resetAgentRunFiltersAndReload() {
     loadAgentRuns(1);
 }
 
-function openAgentRunFilterSheet() {
-    _agentRunsFilter.openSheet();
-}
-
-function closeAgentRunFilterSheet(options) {
-    _agentRunsFilter.closeSheet(options);
-}
-
 function cancelAgentRunFilterSheet() {
     _agentRunsFilter.cancelSheet();
 }

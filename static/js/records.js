@@ -220,14 +220,6 @@ function resetRecordFiltersAndReload() {
     loadRecords(1, currentLimit, { force: true });
 }
 
-function openRecordFilterSheet() {
-    recordsFilter.openSheet();
-}
-
-function closeRecordFilterSheet(options) {
-    recordsFilter.closeSheet(options);
-}
-
 function cancelRecordFilterSheet() {
     recordsFilter.cancelSheet();
 }

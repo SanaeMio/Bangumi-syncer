@@ -255,24 +255,6 @@
     animation: none;
 }
 
-#replay-queue-table tbody tr.rp-row--replaying {
-    animation: rp-row-replay 0.5s var(--app-ease-smooth) forwards;
-}
-
-@keyframes rp-row-replay {
-    0% {
-        background: color-mix(in srgb, var(--app-primary) 10%, transparent);
-    }
-
-    60% {
-        background: color-mix(in srgb, var(--app-primary) 5%, transparent);
-    }
-
-    100% {
-        opacity: 0.4;
-    }
-}
-
 #replay-queue-table tbody td {
     padding: 0.52rem 0.6rem;
     border-bottom: 1px solid var(--app-divider);

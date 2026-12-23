@@ -278,8 +278,10 @@ def test_trigger_summary_job_handles_skipped_status():
     text = text + summary_js
     signature = "async function triggerSummaryJob(name)"
     start = text.index(signature)
-    # 到下一个顶层函数定义之前（跳过函数自身的定义行）。
-    end = text.index("function ", start + len(signature))
+    # 到下一个顶层函数定义之前（跳过函数自身的定义行）；它是文件最后一个函数时截到末尾。
+    end = text.find("function ", start + len(signature))
+    if end == -1:
+        end = len(text)
     seg = text[start:end]
     assert "'skipped'" in seg, "triggerSummaryJob 应判断 d.status === 'skipped'"
     assert "正在执行中" in seg, (

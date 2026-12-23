@@ -109,15 +109,15 @@
     }
 }
 
-/* 已是最新：与「最近同步」成功节点同语汇——空心底 + 淡主题色描边勾，不要实心主色圆底白勾 */
+/* 已是最新：与左侧收件箱图标同一套样式——浅主题色圆底 + 淡主题色描边 SVG 勾 */
 .app-version-banner__header-chip-icon--latest {
-    background: transparent;
+    background: var(--app-primary-soft);
     color: var(--app-primary-icon);
 }
 
 .app-version-banner__header-chip-icon--latest .anim-icon {
-    width: 1.15em;
-    height: 1.15em;
+    width: 1.05em;
+    height: 1.05em;
 }
 
 .app-version-banner__header-chip-track:is(:hover, :focus-within) .app-version-banner__header-chip-icon--latest {

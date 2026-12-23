@@ -216,8 +216,8 @@
                                autocomplete="off"
                                required>
                         <div class="form-text">
-                            只需 <strong>Refresh Token</strong>：保存时后端会用它验证并旋转刷新，
-                            自动换取新的 access/refresh。不会回显；已配置时留空表示不修改。
+                            只需填写 <strong>Refresh Token</strong>：保存时系统会验证它，并自动换发一套新凭证。
+                            不会回显已保存的内容；已配置时留空表示不修改。
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -254,14 +254,14 @@
                                         复制其中的 <code>refresh_token</code> 粘贴到上方输入框并保存
                                     </li>
                                 </ol>
-                                <div class="mb-0">保存时后端会立即验证并旋转刷新凭证（refresh 为旋转式，旧值作废）。</div>
+                                <div class="mb-0">保存时系统会立即校验并换发新凭证，旧的 refresh_token 随即失效。</div>
                             </div>
                         </div>
                         <div class="alert alert-warning alert-sm small mt-2 mb-2">
                             <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
-                            <strong>保存会立即旋转 refresh_token：</strong>你刚从浏览器复制的那份
-                            refresh_token 会在保存瞬间作废（Trakt 官网会话也可能被踢下线），
-                            保存成功后请使用系统自动保存的新凭证。
+                            <strong>保存后会立即换发一套新凭证：</strong>你刚从浏览器复制的那份
+                            refresh_token 在保存时就会失效（Trakt 官网可能因此退出登录）。
+                            保存成功后，后续同步会直接使用系统自动保存的新凭证。
                         </div>
                     </div>
                 </div>

@@ -197,7 +197,7 @@ archive 数据来自 Bangumi 官方 dump，可能存在数据延迟或边缘情�
 
 ## 7. Bangumi Replay 待同步队列问题
 
-启用了 [Bangumi Replay 自动补发](/config/bangumi-replay) 后，API 不可达时的写操作会进入待同步队列。本节列出 replay 相关的常见问题，**未启用 Replay 可跳过本节**。
+启用了 [Bangumi Replay 待同步队列补发](/config/bangumi-replay) 后，API 不可达时的写操作会进入待同步队列。本节列出 replay 相关的常见问题，**未启用 Replay 可跳过本节**。
 
 ::: tip Replay 默认开启
 Replay 默认就是开启的（与 Archive 互相独立）。如果你没专门关闭过它，本节内容可能与你相关。
@@ -218,7 +218,7 @@ Replay 默认就是开启的（与 Archive 互相独立）。如果你没专门�
 
 ### 7.2 API 一直不可达
 
-「待同步队列」页面在队列为空时点击空状态里的「探测 API 可达性」，或通过调度器日志确认 API 一直不可达：
+「待同步队列」页面点击「探测 API」或调度器日志一直报告不可达：
 
 1. **检查 Bangumi 账号配置**：探测使用当前首选的 Bangumi 账号，若账号未配置或访问令牌为空会直接返回失败（日志：`📚 无可用账号配置用于探测 API`）。可在「配置管理」→「Bangumi 账号配置」中通过 OAuth 授权或手动添加账号。
 2. **检查代理与 SSL**：「高级配置」里的 HTTP 代理不通或 SSL 校验配置错误都会让探测请求失败。
@@ -231,7 +231,7 @@ Replay 默认就是开启的（与 Archive 互相独立）。如果你没专门�
 - 可在队列页手动删除不需要的任务（如已用映射解决的旧失败记录）。
 - 长时间堆积通常意味着 Bangumi API 长期不可达，建议先解决 API 可达性问题（代理 / token / 网络）。
 
-更详细的 replay 说明请看 [🔄 Bangumi Replay 自动补发](/config/bangumi-replay)。
+更详细的 replay 说明请看 [🔄 Bangumi Replay 待同步队列补发](/config/bangumi-replay)。
 
 ---
 

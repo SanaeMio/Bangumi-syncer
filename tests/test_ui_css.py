@@ -2281,8 +2281,8 @@ class TestDashboardThemePolish:
             'class="inbox-header-chip__badge badge rounded-pill bg-danger' not in html
         )
         block = _block(_css("dashboard.css"), ".inbox-header-chip__badge")
-        assert "background: var(--app-primary) !important" in block
-        assert "color: var(--app-on-primary) !important" in block
+        assert "background: var(--app-primary-solid) !important" in block
+        assert "color: var(--app-on-solid) !important" in block
 
     def test_time_capsule_icon_is_dedicated_layered_svg(self):
         """时间胶囊使用专用分层图标（胶囊开合 + 星屑），管理卡片仍用九宫格 grid。"""
@@ -2617,7 +2617,7 @@ class TestDashboardThemePolish:
         )
         assert ".app-version-banner__header-chip-icon .anim-icon {" in css
         latest = _block(css, ".app-version-banner__header-chip-icon--latest")
-        assert "background: transparent" in latest
+        assert "background: var(--app-primary-soft)" in latest
         assert "color: var(--app-primary-icon)" in latest
         assert "var(--app-primary-solid)" not in latest
         assert "var(--app-on-solid)" not in latest
@@ -2627,7 +2627,7 @@ class TestDashboardThemePolish:
         latest_icon = _block(
             css, ".app-version-banner__header-chip-icon--latest .anim-icon"
         )
-        assert "width: 1.15em" in latest_icon
+        assert "width: 1.05em" in latest_icon
         hover_latest = _block(
             css,
             ".app-version-banner__header-chip-track:is(:hover, :focus-within) "

@@ -1,9 +1,9 @@
 ---
-title: 🔄 Bangumi Replay 自动补发
+title: 🔄 Bangumi Replay 待同步队列补发
 order: 34
 ---
 
-# 🔄 Bangumi Replay 自动补发
+# 🔄 Bangumi Replay 待同步队列补发
 
 Bangumi Replay 是一项**写降级与自动补发**功能：当 Bangumi API 不可达时，已匹配到番剧的写操作（点在看 / 标章节）不会直接失败，而是进入本地待同步队列暂存，待 API 恢复后由调度器自动补发。
 
@@ -32,7 +32,7 @@ Replay 与 [Archive](/config/bangumi-archive) 是两个**互相独立**的功能
 
 ## 配置项
 
-在 Web 的「配置管理」→「Bangumi Replay 自动补发」卡片里填写，对应 `config.ini` 的 `[bangumi-replay]` 段。
+在 Web 的「配置管理」→「Bangumi Replay 待同步队列补发」卡片里填写，对应 `config.ini` 的 `[bangumi-replay]` 段。
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ pending  ──补发成功──→  synced
 
 ### 待同步队列一直显示「API 不可达」
 
-队列页在队列为空时点击空状态里的「探测 API 可达性」，或调度器日志一直报告不可达时，按以下顺序排查：
+队列页点击「探测 API」或调度器日志一直报告不可达时，按以下顺序排查：
 
 1. **检查 Bangumi 账号配置**：探测使用的账号来自 `[sync] mode` 对应的段
    - `mode = single`（默认）→ 读 `[bangumi]` 段的 `username` / `access_token`
@@ -142,5 +142,5 @@ pending  ──补发成功──→  synced
 ## 接下来
 
 - 想了解读降级（API 不可达时仍能匹配新条目）？看 [🗄️ Bangumi Archive 离线查询层](/config/bangumi-archive)。
-- 想配置参数？看 [⚙️ 配置说明](/config/configuration) 的「Bangumi Replay 自动补发」段。
+- 想配置参数？看 [⚙️ 配置说明](/config/configuration) 的「Bangumi Replay 待同步队列补发」段。
 - 同步失败排查？看 [🔧 常见同步失败原因](/troubleshooting)。

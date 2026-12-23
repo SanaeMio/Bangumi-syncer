@@ -7,10 +7,6 @@
  */
 
 /* ===== 列表页通用（表格动画 / 空状态 / 分页） ===== */
-.text-truncate-cell {
-    max-width: 200px;
-}
-
 .is-hidden {
     display: none !important;
 }

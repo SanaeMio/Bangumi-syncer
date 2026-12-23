@@ -246,26 +246,18 @@
 
     /* ===== 全页精修新增动效降级（与各页面 CSS 新增 keyframes 配套） ===== */
     /* records */
-    .records-chip.is-active,
-    .app-active-chip,
-    .records-result-count--update,
-    .records-more-toggle .bi { animation: none !important; }
+    .app-active-chip { animation: none !important; }
     .records-table--v2 tbody tr { transition: none !important; }
     .app-live-filter__backdrop,
     .app-main > .app-live-filter,
     body.app-filters-open .app-live-filter { transition: none !important; animation: none !important; }
     /* config + trakt */
     .config-page--advanced .config-reveal--advanced-section > .config-reveal__inner,
-    .config-page--advanced .config-reveal--advanced-item > .config-reveal__inner,
-    .config-save-status--saved { animation: none !important; }
+    .config-page--advanced .config-reveal--advanced-item > .config-reveal__inner { animation: none !important; }
     .trakt-connection .status-connected::before { animation: none !important; box-shadow: none !important; }
     /* candidates + mappings */
     .pc-candidate,
-    .pc-row--confirming,
-    .pc-row--rejecting,
-    .pc-candidate--recommend,
     .mapping-row,
-    .mapping-row--removing,
     .mapping-row:hover .mapping-pair .bi-arrow-right,
     .mapping-row:hover .mapping-pair .bi-chevron-right,
     #mappings-table tbody tr.mapping-row:hover .mapping-arrow .bi { animation: none !important; }
@@ -276,18 +268,14 @@
     .log-follow-btn:not([hidden]),
     .log-follow-btn:not(.is-hidden),
     .ar-run-row .badge,
-    .ar-timeline-line,
     .ar-step::before,
     .ar-run-row .ar-col-tokens,
     .debug-result,
-    .debug-submit--loading,
     .debug-step:hover .debug-step__num { animation: none !important; }
     .ar-step-panel { transition: none !important; }
     /* replay + archive + dashboard */
     #replay-queue-table tbody tr,
-    .rp-scheduler-active .rp-scheduler-dot,
     .rp-status-bar .rp-status-item > .badge.bg-success:not(.rounded-pill)::before,
-    #replay-queue-table tbody tr.rp-row--replaying,
     .archive-page .archive-action-status.is-success,
     .archive-page .archive-rows > *,
     .archive-page .archive-rows > .archive-row,

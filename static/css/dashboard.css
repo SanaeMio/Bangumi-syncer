@@ -1521,10 +1521,10 @@ body.is-dashboard-editing .timeline-poster-hint {
     min-width: 1.05rem;
     padding: 0.18em 0.38em;
     line-height: 1.1;
-    background: var(--app-primary) !important;
-    color: var(--app-on-primary) !important;
+    background: var(--app-primary-solid) !important;
+    color: var(--app-on-solid) !important;
     border: 1px solid transparent;
-    box-shadow: 0 1px 2px rgba(var(--app-primary-rgb), 0.25);
+    box-shadow: 0 1px 2px rgba(var(--app-primary-rgb), 0.32);
 }
 
 /* 仪表盘顶栏：统一控件高度与胶囊风格（PC / 移动共用基础） */

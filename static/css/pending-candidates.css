@@ -700,33 +700,11 @@
     color: var(--app-text-muted);
 }
 
-/* ---- 动效：候选卡入场 + 确认/忽略行滑出（降级见 motion.css） ---- */
+/* ---- 动效：候选卡入场（降级见 motion.css） ---- */
 @keyframes pc-candidate-in {
     from {
         opacity: 0;
         transform: translateY(8px);
-    }
-}
-
-#pending-candidates-table tbody tr.pc-row--confirming {
-    animation: pc-row-confirm 0.3s var(--app-ease-smooth) forwards;
-}
-
-@keyframes pc-row-confirm {
-    to {
-        opacity: 0;
-        transform: translateX(12px);
-    }
-}
-
-#pending-candidates-table tbody tr.pc-row--rejecting {
-    animation: pc-row-reject 0.28s var(--app-ease-smooth) forwards;
-}
-
-@keyframes pc-row-reject {
-    to {
-        opacity: 0;
-        transform: translateX(-10px);
     }
 }
 

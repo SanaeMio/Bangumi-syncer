@@ -182,25 +182,6 @@
     }
   }
 
-  function expandCardIfCollapsed(card) {
-    if (!card || !card.classList.contains('bangumi-account-card--collapsed')) return
-    const toggle = card.querySelector('.bangumi-account-collapse-btn')
-    setAccountCollapsed(card, toggle, false, false)
-  }
-
-  function expandAncestors(el) {
-    let node = el
-    while (node && node !== document.body) {
-      if (node.dataset && node.dataset.configCollapse !== undefined) {
-        revealCollapse(node)
-      }
-      if (node.classList && node.classList.contains('bangumi-account-card')) {
-        expandCardIfCollapsed(node)
-      }
-      node = node.parentElement
-    }
-  }
-
   function expandSectionById(id) {
     const section = document.getElementById(id)
     if (!section) return null

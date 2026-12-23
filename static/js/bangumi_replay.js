@@ -135,14 +135,6 @@ function resetReplayFiltersAndReload() {
     loadQueue(1);
 }
 
-function openReplayFilterSheet() {
-    _replayFilter.openSheet();
-}
-
-function closeReplayFilterSheet(options) {
-    _replayFilter.closeSheet(options);
-}
-
 function cancelReplayFilterSheet() {
     _replayFilter.cancelSheet();
 }

@@ -928,19 +928,6 @@ pre {
     min-height: 0;
 }
 
-.log-text {
-    color: var(--app-text);
-    font-family: var(--app-font-mono);
-    font-size: var(--app-fs-base);
-    line-height: 1.5;
-    margin: 0;
-    padding: 1rem;
-    background-color: transparent;
-    border: none;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-}
-
 .log-viewer::-webkit-scrollbar {
     width: 8px;
 }
