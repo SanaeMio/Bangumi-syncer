@@ -579,6 +579,56 @@ class TestCompleteEmailLogin:
             assert not lock.locked()  # 落库后已释放
             saved = mock_db.save_trakt_config.call_args[0][0]
             assert saved["auth_type"] == "bearer"
+            # 新建配置：以登录时间为增量起点（#303）
+            assert saved["last_sync_time"] is not None
+            assert abs(saved["last_sync_time"] - time.time()) < 60
+
+    @pytest.mark.asyncio
+    async def test_persist_tokens_preserves_existing_last_sync_time(self):
+        """已有 last_sync_time：邮箱登录落库时不重置"""
+        lock = asyncio.Lock()
+        with (
+            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch(
+                "app.services.trakt.email_login._get_refresh_lock",
+                new_callable=AsyncMock,
+                return_value=lock,
+            ),
+            patch("app.services.trakt.email_login._ensure_media_server_username"),
+        ):
+            mock_db.get_trakt_config.return_value = _make_config_dict(
+                last_sync_time=1234567890
+            )
+
+            expires_at = await email_login._persist_tokens("u1", _token_response())
+
+            assert expires_at is not None
+            saved = mock_db.save_trakt_config.call_args[0][0]
+            assert saved["last_sync_time"] == 1234567890
+
+    @pytest.mark.asyncio
+    async def test_persist_tokens_fills_missing_last_sync_time(self):
+        """既有配置缺少 last_sync_time：邮箱登录落库时补齐为当前时间（#303）"""
+        lock = asyncio.Lock()
+        with (
+            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch(
+                "app.services.trakt.email_login._get_refresh_lock",
+                new_callable=AsyncMock,
+                return_value=lock,
+            ),
+            patch("app.services.trakt.email_login._ensure_media_server_username"),
+        ):
+            mock_db.get_trakt_config.return_value = _make_config_dict(
+                last_sync_time=None
+            )
+
+            expires_at = await email_login._persist_tokens("u1", _token_response())
+
+            assert expires_at is not None
+            saved = mock_db.save_trakt_config.call_args[0][0]
+            assert saved["last_sync_time"] is not None
+            assert abs(saved["last_sync_time"] - time.time()) < 60
 
     @pytest.mark.asyncio
     async def test_exchange_failure_clears_pending(self):

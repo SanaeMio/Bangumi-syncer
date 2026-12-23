@@ -172,6 +172,11 @@ async def validate_and_save_bearer(user_id: str, refresh_token: str) -> dict:
         config.access_token = access
         config.refresh_token = refresh  # 旋转式，落库新值
         config.expires_at = _resolve_expires_at(data)
+        # 首次连接/重连时以当前时间作为增量起点（与 OAuth 授权回调一致），
+        # 避免首次定时同步因 last_sync_time 为空而退化为全量同步；
+        # 已有同步时间则保留，避免重新粘贴凭证时漏掉上次同步后的记录。
+        if config.last_sync_time is None:
+            config.last_sync_time = int(time.time())
         database_manager.save_trakt_config(config.to_dict())
         logger.info(
             f"用户 {user_id} 的 Trakt Bearer 凭证已验证并保存，"

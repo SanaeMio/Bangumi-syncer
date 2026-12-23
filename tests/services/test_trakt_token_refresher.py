@@ -124,6 +124,52 @@ class TestValidateAndSaveBearer:
             saved = mock_db.save_trakt_config.call_args[0][0]
             assert saved["user_id"] == "u1"
             assert saved["auth_type"] == "bearer"
+            # 首次连接：以当前时间作为增量起点（#303）
+            assert saved["last_sync_time"] is not None
+            assert abs(saved["last_sync_time"] - time.time()) < 60
+
+    @pytest.mark.asyncio
+    async def test_fills_missing_last_sync_time(self):
+        """既有配置缺少 last_sync_time：保存凭证时补齐为当前时间（#303）"""
+        with (
+            patch("app.services.trakt.token_refresher.database_manager") as mock_db,
+            patch(
+                "app.services.trakt.token_refresher._call_oauth_token",
+                new_callable=AsyncMock,
+            ) as mock_call,
+        ):
+            mock_db.get_trakt_config.return_value = _make_config_dict(
+                last_sync_time=None
+            )
+            mock_call.return_value = ("ok", _token_response(), None)
+
+            result = await validate_and_save_bearer("u1", "ref1")
+
+            assert result["success"] is True
+            saved = mock_db.save_trakt_config.call_args[0][0]
+            assert saved["last_sync_time"] is not None
+            assert abs(saved["last_sync_time"] - time.time()) < 60
+
+    @pytest.mark.asyncio
+    async def test_preserves_existing_last_sync_time(self):
+        """已有 last_sync_time：重新保存凭证时不重置"""
+        with (
+            patch("app.services.trakt.token_refresher.database_manager") as mock_db,
+            patch(
+                "app.services.trakt.token_refresher._call_oauth_token",
+                new_callable=AsyncMock,
+            ) as mock_call,
+        ):
+            mock_db.get_trakt_config.return_value = _make_config_dict(
+                last_sync_time=1234567890
+            )
+            mock_call.return_value = ("ok", _token_response(), None)
+
+            result = await validate_and_save_bearer("u1", "ref1")
+
+            assert result["success"] is True
+            saved = mock_db.save_trakt_config.call_args[0][0]
+            assert saved["last_sync_time"] == 1234567890
 
 
 class TestRefreshUserBearer:

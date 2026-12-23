@@ -320,6 +320,11 @@ async def _persist_tokens(user_id: str, tokens: dict) -> int | None:
         config.access_token = access
         config.refresh_token = refresh  # 旋转式，落库新值
         config.expires_at = _resolve_expires_at(tokens)
+        # 首次连接/重连时以当前时间作为增量起点（与 OAuth 授权回调一致），
+        # 避免首次定时同步因 last_sync_time 为空而退化为全量同步；
+        # 已有同步时间则保留，避免重新登录时漏掉上次同步后的记录。
+        if config.last_sync_time is None:
+            config.last_sync_time = int(time.time())
         database_manager.save_trakt_config(config.to_dict())
         _ensure_media_server_username(user_id)
         logger.info(
