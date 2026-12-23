@@ -62,64 +62,58 @@
                        rel="noopener">GitHub Releases</a>
                     下载，再上传导入。仅支持 .zip 文件，最大 1GB；一个导入任务运行期间，其他导入操作会被锁定。
                 </p>
-                <div class="row g-3 archive-actions-grid">
-                    <div class="col-12 col-lg-5">
-                        <div class="archive-action-group">
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <button type="button"
-                                        class="btn btn-outline-warning"
-                                        id="archiveTriggerBtn"
-                                        onclick="triggerArchiveUpdate(false)">
-                                    <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>手动触发更新
-                                </button>
-                                <span class="archive-force-wrap">
-                                    <button type="button"
-                                            class="btn btn-outline-danger"
-                                            id="archiveForceBtn"
-                                            onclick="triggerArchiveUpdate(true)"
-                                            aria-describedby="archiveForceHint"
-                                            title="忽略 dump_date 一致性检查强制更新">
-                                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>强制更新
-                                    </button>
-                                    <span class="archive-action-hint" id="archiveForceHint" role="tooltip">强制更新会忽略 dump 日期检查，重复导入同一份数据。</span>
+                <div class="archive-actions-grid">
+                    <div class="archive-action-group">
+                        <button type="button"
+                                class="btn btn-outline-warning"
+                                id="archiveTriggerBtn"
+                                onclick="triggerArchiveUpdate(false)">
+                            <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>手动触发更新
+                        </button>
+                        <span class="archive-force-wrap">
+                            <button type="button"
+                                    class="btn btn-outline-danger"
+                                    id="archiveForceBtn"
+                                    onclick="triggerArchiveUpdate(true)"
+                                    aria-describedby="archiveForceHint"
+                                    title="忽略 dump_date 一致性检查强制更新">
+                                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>强制更新
+                            </button>
+                            <span class="archive-action-hint" id="archiveForceHint" role="tooltip">强制更新会忽略 dump 日期检查，重复导入同一份数据。</span>
+                        </span>
+                    </div>
+                    <form id="archive-upload-form"
+                          class="archive-action-group archive-action-group--upload"
+                          enctype="multipart/form-data">
+                        <div class="input-group archive-upload-row">
+                            <div class="form-control archive-file-picker">
+                                <input type="file"
+                                       class="archive-file-input"
+                                       id="archive-upload-input"
+                                       name="file"
+                                       accept=".zip"
+                                       aria-label="选择要上传的归档 zip 文件"
+                                       aria-describedby="archive-upload-file-meta archive-upload-status"
+                                       required>
+                                <span class="archive-file-picker__btn" aria-hidden="true">
+                                    <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>选择文件
                                 </span>
+                                <span class="archive-file-picker__name" id="archive-upload-file-name">未选择任何文件</span>
                             </div>
+                            <button class="btn btn-primary"
+                                    type="button"
+                                    id="archive-upload-btn"
+                                    onclick="uploadLocalZip()">
+                                <i class="bi bi-upload me-1" aria-hidden="true"></i>上传并导入
+                            </button>
                         </div>
-                    </div>
-                    <div class="col-12 col-lg-7">
-                        <div class="archive-action-group">
-                            <form id="archive-upload-form" enctype="multipart/form-data">
-                                <div class="input-group archive-upload-row mb-3">
-                                    <div class="form-control archive-file-picker">
-                                        <input type="file"
-                                               class="archive-file-input"
-                                               id="archive-upload-input"
-                                               name="file"
-                                               accept=".zip"
-                                               aria-label="选择要上传的归档 zip 文件"
-                                               aria-describedby="archive-upload-file-meta archive-upload-status"
-                                               required>
-                                        <span class="archive-file-picker__btn" aria-hidden="true">
-                                            <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>选择文件
-                                        </span>
-                                        <span class="archive-file-picker__name" id="archive-upload-file-name">未选择任何文件</span>
-                                    </div>
-                                    <button class="btn btn-primary"
-                                            type="button"
-                                            id="archive-upload-btn"
-                                            onclick="uploadLocalZip()">
-                                        <i class="bi bi-upload me-1" aria-hidden="true"></i>上传并导入
-                                    </button>
-                                </div>
-                                <div class="small text-muted d-none archive-upload-file"
-                                     id="archive-upload-file-meta"></div>
-                                <div class="small text-muted archive-upload-status"
-                                     id="archive-upload-status"
-                                     role="status"
-                                     aria-live="polite"></div>
-                            </form>
-                        </div>
-                    </div>
+                        <div class="small text-muted d-none archive-upload-file"
+                             id="archive-upload-file-meta"></div>
+                        <div class="small text-muted archive-upload-status"
+                             id="archive-upload-status"
+                             role="status"
+                             aria-live="polite"></div>
+                    </form>
                 </div>
                 <div class="archive-mutex-note small d-none"
                      id="archive-mutex-note"

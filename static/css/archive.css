@@ -109,27 +109,37 @@
     word-break: break-all;
 }
 
-/* ---- 导入操作：紧凑提示 + 两列操作区 ---- */
+/* ---- 导入操作：紧凑提示 + 单行左右对齐，无内层井框 ---- */
 .archive-page .archive-actions-hint {
     margin-bottom: var(--app-space-4);
     line-height: var(--app-lh-relaxed);
 }
 
-.archive-page .archive-action-group {
+.archive-page .archive-actions-grid {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--app-space-2);
-    height: 100%;
-    min-width: 0;
-    padding: var(--app-space-3);
-    border: 1px solid var(--app-divider);
-    border-radius: var(--app-radius-sm);
-    background: color-mix(in srgb, var(--app-bg-card-header) 55%, transparent);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3);
 }
 
-.archive-page .archive-actions-grid {
+.archive-page .archive-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-width: 0;
+}
+
+.archive-page .archive-action-group--upload {
+    flex: 1 1 auto;
+    min-width: min(18rem, 100%);
+    flex-direction: column;
     align-items: stretch;
+}
+
+.archive-page .archive-action-group--upload .archive-upload-row {
+    width: 100%;
 }
 
 .archive-page .archive-actions-grid .btn {
@@ -402,6 +412,17 @@
 
 /* 上传按钮在移动端保证 44px 触摸区 */
 @media (max-width: 767.98px) {
+    .archive-page .archive-actions-grid {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .archive-page .archive-action-group--upload {
+        flex: 0 0 auto;
+        min-width: 0;
+        width: 100%;
+    }
+
     .archive-page .archive-upload-row {
         flex-direction: column;
         gap: 0.5rem;

@@ -47,14 +47,17 @@ class TestReplaySelectCaret:
     def test_filter_select_uses_single_app_select_caret(self):
         html = _template("bangumi_replay.html")
         assert "rp-filter-control__caret" not in html
+        assert "app-inline-filter__caret" not in html
         assert 'id="filter-status"' in html
         assert '<i class="bi bi-chevron-down' not in html
 
         css = _css("replay.css")
+        shared = _css("components.css")
         assert ".rp-filter-control__caret" not in css
-        block = _block(css, ".rp-filter-control .app-select")
+        assert ".app-inline-filter__caret" not in shared
+        block = _block(shared, ".app-inline-filter .app-select")
         assert "border-radius: var(--app-radius-pill);" in block
-        assert "padding: 0.25rem 0.65rem 0.25rem 1.95rem;" in block
+        assert "padding: 0.25rem 0.65rem 0.25rem 1.85rem;" in block
 
     def test_app_select_suppresses_pseudo_and_background_arrows(self):
         css = _css("components.css")
@@ -110,9 +113,10 @@ class TestReplayQueueTablePolish:
         assert "display: grid;" in _block(mobile, "#replay-queue-table tbody tr")
         assert "#replay-queue-table tbody td.rp-col-reason" in mobile
         assert "#replay-queue-card > .card-body" in mobile
-        assert "body.rp-filters-open .rp-filter-card" in mobile
-        assert ".rp-filter-footer" in mobile
-        assert ".rp-sheet-trigger" in mobile
+        shared = _css("components.css")
+        assert "body.app-filters-open .app-live-filter" in shared
+        assert ".app-live-filter__footer" in shared
+        assert ".app-live-filter__sheet-trigger" in shared
 
     def test_template_preserves_queue_hooks(self):
         html = _template("bangumi_replay.html")
@@ -132,9 +136,9 @@ class TestReplayQueueTablePolish:
             assert needle in html, needle
         assert 'onclick="loadQueue(1)"' not in html
         js = (_REPO_ROOT / "static/js/bangumi_replay.js").read_text(encoding="utf-8")
-        assert "statusEl.addEventListener('change', onReplayFilterControlChange)" in js
-        assert "if (isReplayMobile()) {\n        updateReplaySheetCounts(draft);" in js
-        assert "commitReplayDraft();" in js
+        assert "function onReplayFilterControlChange()" in js
+        assert "_replayFilter.onControlChange()" in js
+        assert "_replayFilter.commitDraft()" in js
         assert html.count('scope="col"') == 6
 
     def test_result_bar_removed_from_queue_card(self):
@@ -150,17 +154,17 @@ class TestReplayQueueTablePolish:
         assert "replay-result-count" not in js
 
     def test_filter_controls_and_actions_are_grouped_compactly(self):
-        css = _css("replay.css")
-        body = _block(css, ".rp-filter-card > .card-body")
-        assert "padding-top: var(--app-space-3);" in body
-        assert "padding-bottom: var(--app-space-3);" in body
-        control = _block(css, ".rp-filter-control")
-        assert "flex: 0 1 11rem;" in control
-        actions = _block(css, ".rp-filter-actions")
-        assert "margin-left: auto;" not in actions
-        assert ".rp-filter-footer {\n    display: none;" in css
-        assert ".rp-sheet-trigger {\n    display: none;" in css
-        assert ".rp-active-chip" in css
+        shared = _css("components.css")
+        body = _block(shared, ".app-live-filter > .card-body")
+        assert "padding-top: var(--app-space-4);" in body
+        assert "padding-bottom: var(--app-space-4);" in body
+        control = _block(shared, ".app-inline-filter")
+        assert "display: inline-flex;" in control
+        actions = _block(shared, ".app-live-filter__actions")
+        assert "margin-left: auto;" in actions
+        assert ".app-live-filter__footer {\n    display: none;" in shared
+        assert ".app-live-filter__sheet-trigger {\n    display: none;" in shared
+        assert ".app-active-chip" in shared
 
 
 _NODE_HARNESS = r"""
@@ -230,6 +234,11 @@ sandbox.__els['replay-sheet-open'] = { setAttribute: () => {} };
 sandbox.__els['replay-active-filters'] = { innerHTML: '', classList: makeClassList() };
 
 const ctx = vm.createContext(sandbox);
+vm.runInContext(
+  fs.readFileSync(process.env.JS_DIR + '/app-filter.js', 'utf8'),
+  ctx,
+  { filename: 'app-filter.js' },
+);
 vm.runInContext(
   fs.readFileSync(process.env.JS_DIR + '/bangumi_replay.js', 'utf8'),
   ctx,

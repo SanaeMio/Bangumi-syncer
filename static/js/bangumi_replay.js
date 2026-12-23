@@ -15,11 +15,9 @@ let currentPage = 1;
 const pageLimit = APP_TABLE_PAGE_SIZE;
 
 const REPLAY_COLSPAN = 6;
-const REPLAY_MOBILE_QUERY = '(max-width: 991.98px)';
 const REPLAY_STATUS_VALUES = { pending: true, synced: true, abandoned: true };
 
 var _replayCommitted = { status: '' };
-var _replaySheetPrevFocus = null;
 
 let _queueSeq = 0;              // 请求序号：丢弃过期的队列响应
 let _queueLoading = false;
@@ -38,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function () {
         showReplayDetail(recordId);
     });
     bindReplayFilterEvents();
-    _replayCommitted = getReplayDraftFromControls();
+    _replayFilter.setCommitted(getReplayDraftFromControls());
     updateReplayFilterUI();
     document.addEventListener('hidden.bs.modal', _onReplayDetailHidden);
     loadQueue();
@@ -56,7 +54,7 @@ function _statusLabel(status) {
 }
 
 function isReplayMobile() {
-    return !!(window.matchMedia && window.matchMedia(REPLAY_MOBILE_QUERY).matches);
+    return AppFilter.isMobile();
 }
 
 function _normalizeReplayStatus(value) {
@@ -64,251 +62,93 @@ function _normalizeReplayStatus(value) {
     return REPLAY_STATUS_VALUES[status] ? status : '';
 }
 
+var _replayFilter = AppFilter.create({
+    cardId: 'replay-filter-card',
+    triggerId: 'replay-sheet-open',
+    countId: 'replay-sheet-count',
+    chipsId: 'replay-active-filters',
+    backdropId: 'replay-filter-backdrop',
+    regionLabel: '筛选条件',
+    firstFocusId: 'filter-status',
+    fields: [
+        { key: 'status', id: 'filter-status', normalize: _normalizeReplayStatus },
+    ],
+    chips: function (state) {
+        if (!state.status) return [];
+        return [{
+            key: 'status',
+            label: '状态：' + AppFilter.optionLabel('filter-status', state.status, {
+                pending: '待补发', synced: '已同步', abandoned: '已放弃',
+            }),
+        }];
+    },
+    afterUpdate: function (state) {
+        _replayCommitted = Object.assign({}, state);
+    },
+    onCommit: function () {
+        loadQueue(1);
+    },
+    onClearAll: function () {
+        resetReplayFiltersAndReload();
+    },
+    onChipRemove: function () {
+        resetReplayFiltersAndReload();
+    },
+});
+
 function getReplayDraftFromControls() {
-    const statusEl = document.getElementById('filter-status');
-    return { status: _normalizeReplayStatus(statusEl ? statusEl.value : '') };
+    return _replayFilter.getDraft();
 }
 
 function writeReplayDraftToControls(state) {
-    const statusEl = document.getElementById('filter-status');
-    if (statusEl) statusEl.value = _normalizeReplayStatus(state && state.status);
-}
-
-function sameReplayFilterState(a, b) {
-    return _normalizeReplayStatus(a && a.status) === _normalizeReplayStatus(b && b.status);
-}
-
-function _replayOptionLabel(selectId, value) {
-    if (!value) return '';
-    const select = document.getElementById(selectId);
-    if (select && select.options) {
-        for (let i = 0; i < select.options.length; i++) {
-            if (select.options[i].value === value) {
-                return String(select.options[i].textContent || '').trim();
-            }
-        }
-    }
-    return _statusLabel(value);
-}
-
-function _replayActiveFilterCount(state) {
-    return (state && state.status) ? 1 : 0;
+    _replayFilter.writeDraft(state);
 }
 
 function updateReplaySheetCounts(state) {
-    const count = _replayActiveFilterCount(state);
-    const sheetCount = document.getElementById('replay-sheet-count');
-    if (sheetCount) {
-        sheetCount.textContent = String(count);
-        sheetCount.classList.toggle('is-hidden', count === 0);
-    }
-    const trigger = document.getElementById('replay-sheet-open');
-    if (trigger) {
-        trigger.setAttribute(
-            'aria-label',
-            count ? `打开筛选面板，当前 ${count} 个条件已生效` : '打开筛选面板'
-        );
-    }
-}
-
-function updateReplayActiveFilterChips() {
-    const box = document.getElementById('replay-active-filters');
-    if (!box) return;
-    const status = _replayCommitted.status;
-    if (!status) {
-        box.innerHTML = '';
-        box.classList.add('is-hidden');
-        return;
-    }
-    const label = escapeHtml('状态：' + _replayOptionLabel('filter-status', status));
-    box.innerHTML = `<button type="button" class="rp-active-chip" data-filter-key="status" `
-        + `aria-label="移除已生效条件：${label}" title="移除该条件">`
-        + `<span class="rp-active-chip__label">${label}</span>`
-        + `<i class="bi bi-x-lg" aria-hidden="true"></i></button>`;
-    box.classList.remove('is-hidden');
+    _replayFilter.updateSheetCounts(state);
 }
 
 function updateReplayFilterUI() {
-    updateReplaySheetCounts(_replayCommitted);
-    updateReplayActiveFilterChips();
+    _replayFilter.updateUI();
 }
 
 function commitReplayDraft() {
-    const draft = getReplayDraftFromControls();
-    const changed = !sameReplayFilterState(draft, _replayCommitted);
-    _replayCommitted = draft;
-    updateReplayFilterUI();
-    if (!changed) return false;
-    loadQueue(1);
-    return true;
+    return _replayFilter.commitDraft();
 }
 
 function onReplayFilterControlChange() {
-    const draft = getReplayDraftFromControls();
-    writeReplayDraftToControls(draft);
-    if (isReplayMobile()) {
-        updateReplaySheetCounts(draft);
-        return;
-    }
-    commitReplayDraft();
+    _replayFilter.onControlChange();
 }
 
 function applyReplayFilters() {
-    const wasMobile = isReplayMobile();
-    const changed = commitReplayDraft();
-    if (wasMobile) closeReplayFilterSheet({ restoreFocus: true });
-    return changed;
+    return _replayFilter.apply();
 }
 
 function resetReplayFiltersAndReload() {
-    writeReplayDraftToControls({ status: '' });
-    _replayCommitted = { status: '' };
-    updateReplayFilterUI();
-    if (isReplayMobile() && document.body.classList.contains('rp-filters-open')) {
-        closeReplayFilterSheet({ restoreFocus: true });
+    const empty = { status: '' };
+    _replayFilter.writeDraft(empty);
+    _replayFilter.setCommitted(empty);
+    _replayFilter.updateUI();
+    if (isReplayMobile() && _replayFilter.isOpen()) {
+        _replayFilter.closeSheet({ restoreFocus: true });
     }
     loadQueue(1);
 }
 
-function onReplayActiveFilterClick(event) {
-    const button = event.target && event.target.closest
-        ? event.target.closest('[data-filter-key]')
-        : null;
-    if (!button) return;
-    const key = button.dataset.filterKey;
-    if (key === 'all' || key === 'status') {
-        resetReplayFiltersAndReload();
-    }
-}
-
-function getReplaySheetFocusable(card) {
-    const nodes = card.querySelectorAll(
-        'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    );
-    const out = [];
-    for (let i = 0; i < nodes.length; i++) {
-        if (nodes[i].offsetParent !== null) out.push(nodes[i]);
-    }
-    return out;
-}
-
-function onReplaySheetKeydown(event) {
-    if (!document.body.classList.contains('rp-filters-open')) return;
-    if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        cancelReplayFilterSheet();
-        return;
-    }
-    if (event.key !== 'Tab') return;
-    const card = document.getElementById('replay-filter-card');
-    if (!card) return;
-    const focusables = getReplaySheetFocusable(card);
-    if (!focusables.length) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey) {
-        if (document.activeElement === first || !card.contains(document.activeElement)) {
-            event.preventDefault();
-            last.focus();
-        }
-    } else if (document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
-}
-
 function openReplayFilterSheet() {
-    if (!isReplayMobile()) return;
-    if (document.body.classList.contains('rp-filters-open')) return;
-    const card = document.getElementById('replay-filter-card');
-    const trigger = document.getElementById('replay-sheet-open');
-    if (!card) return;
-    _replaySheetPrevFocus = document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : trigger;
-    writeReplayDraftToControls(_replayCommitted);
-    updateReplaySheetCounts(_replayCommitted);
-    document.body.classList.add('rp-filters-open', 'rp-sheet-lock');
-    if (trigger) trigger.setAttribute('aria-expanded', 'true');
-    card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-label', '筛选条件');
-    document.addEventListener('keydown', onReplaySheetKeydown, true);
-    const firstSelect = document.getElementById('filter-status');
-    setTimeout(function () {
-        if (document.body.classList.contains('rp-filters-open')) {
-            (firstSelect || card).focus({ preventScroll: true });
-        }
-    }, 80);
+    _replayFilter.openSheet();
 }
 
 function closeReplayFilterSheet(options) {
-    const opts = options || {};
-    if (!document.body.classList.contains('rp-filters-open')) return;
-    document.body.classList.remove('rp-filters-open', 'rp-sheet-lock');
-    const card = document.getElementById('replay-filter-card');
-    const trigger = document.getElementById('replay-sheet-open');
-    if (trigger) trigger.setAttribute('aria-expanded', 'false');
-    if (card) {
-        card.setAttribute('role', 'region');
-        card.removeAttribute('aria-modal');
-        card.setAttribute('aria-label', '筛选条件');
-    }
-    document.removeEventListener('keydown', onReplaySheetKeydown, true);
-    const prev = _replaySheetPrevFocus;
-    _replaySheetPrevFocus = null;
-    if (opts.restoreFocus === false) return;
-    const target = prev && document.contains(prev) ? prev : trigger;
-    if (target) {
-        setTimeout(function () {
-            if (!document.body.classList.contains('rp-filters-open')) {
-                target.focus({ preventScroll: true });
-            }
-        }, 0);
-    }
+    _replayFilter.closeSheet(options);
 }
 
 function cancelReplayFilterSheet() {
-    if (!document.body.classList.contains('rp-filters-open')) return;
-    writeReplayDraftToControls(_replayCommitted);
-    updateReplaySheetCounts(_replayCommitted);
-    closeReplayFilterSheet({ restoreFocus: true });
-}
-
-function onReplayBreakpointChange(event) {
-    if (event.matches) return;
-    if (document.body.classList.contains('rp-filters-open')) {
-        writeReplayDraftToControls(_replayCommitted);
-        updateReplaySheetCounts(_replayCommitted);
-        closeReplayFilterSheet({ restoreFocus: false });
-    }
+    _replayFilter.cancelSheet();
 }
 
 function bindReplayFilterEvents() {
-    const statusEl = document.getElementById('filter-status');
-    if (statusEl) statusEl.addEventListener('change', onReplayFilterControlChange);
-    const activeBox = document.getElementById('replay-active-filters');
-    if (activeBox) activeBox.addEventListener('click', onReplayActiveFilterClick);
-    const sheetTrigger = document.getElementById('replay-sheet-open');
-    if (sheetTrigger) {
-        sheetTrigger.addEventListener('click', function () { openReplayFilterSheet(); });
-    }
-    const sheetBackdrop = document.getElementById('replay-filter-backdrop');
-    if (sheetBackdrop) {
-        sheetBackdrop.addEventListener('click', function () { cancelReplayFilterSheet(); });
-    }
-    const closeBtn = document.querySelector('.rp-filter-close');
-    if (closeBtn) {
-        closeBtn.addEventListener('click', function () { cancelReplayFilterSheet(); });
-    }
-    if (!window.matchMedia) return;
-    const mq = window.matchMedia(REPLAY_MOBILE_QUERY);
-    if (typeof mq.addEventListener === 'function') {
-        mq.addEventListener('change', onReplayBreakpointChange);
-    } else if (typeof mq.addListener === 'function') {
-        mq.addListener(onReplayBreakpointChange);
-    }
+    _replayFilter.bind();
 }
 
 function _seasonEpisodeLabel(record) {

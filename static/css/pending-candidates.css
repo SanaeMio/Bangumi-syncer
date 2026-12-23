@@ -114,6 +114,10 @@
     margin: var(--app-space-3) var(--app-space-5);
 }
 
+.pc-list-card .app-active-summary {
+    margin: 0;
+}
+
 .pc-list-card .app-pagination {
     margin-top: 0;
     padding: var(--app-space-3) var(--app-space-5);
@@ -122,28 +126,6 @@
 
 .pc-list-card .app-loading-state {
     padding: var(--app-space-6) var(--app-space-5);
-}
-
-/* ---- 筛选栏移动端：窄屏控件与按钮铺满一行，避免挤压 ---- */
-@media (max-width: 575.98px) {
-    .pc-filter-row {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .pc-filter-control {
-        flex: 1 1 auto;
-    }
-
-    .pc-filter-actions {
-        width: 100%;
-        margin-left: 0;
-        gap: 0.5rem;
-    }
-
-    .pc-filter-actions .btn {
-        flex: 1 1 0;
-    }
 }
 
 /* ---- 列表表格：与同步记录页同一套表格语言，透明铺满卡片，不再二次嵌套底色与圆角 ---- */

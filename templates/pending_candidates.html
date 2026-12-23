@@ -23,38 +23,81 @@
         <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
         <span><strong>候选确认说明：</strong>匹配失败但存在候选时，候选会沉淀到此页面。打开「查看候选」对照来源与候选条目后，可「写入映射」或「应用推荐并补发」；写入映射后，后续相同标题的同步将直接命中。</span>
     </div>
-    <!-- 筛选卡：与候选列表各自独立成块，控件复用公共筛选栏（无独立标签、下拉与按钮同行同高） -->
-    <div class="card mb-4 pc-filter-card" id="candidates-filter-card">
-        {{ card_header('funnel', '筛选条件') }}
+    {% set pc_filter_close %}
+        <button type="button"
+                class="btn-close app-live-filter__close d-lg-none"
+                onclick="cancelPendingFilterSheet()"
+                aria-label="关闭筛选面板"></button>
+    {% endset %}
+    <!-- 筛选卡：桌面即改即生效；手机收进底部面板后点应用。与列表卡各自独立成块 -->
+    <div class="card mb-4 pc-filter-card app-live-filter"
+         id="candidates-filter-card"
+         role="region"
+         aria-label="筛选条件">
+        {{ card_header('funnel',
+                '筛选条件',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=pc_filter_close) }}
         <div class="card-body">
             <div class="app-filter-bar">
                 <div class="app-filter-row">
-                    <div class="app-filter-control">
-                        <select class="form-select app-filter-control__select"
-                                id="filter-status"
-                                aria-label="状态">
-                            <option value="">全部</option>
-                            <option value="pending" selected>待确认</option>
-                            <option value="confirmed">已确认</option>
-                            <option value="rejected">已忽略</option>
-                        </select>
+                    <div class="app-inline-filters">
+                        <div class="app-inline-filter">
+                            <label for="filter-status" class="visually-hidden">状态</label>
+                            <i class="bi bi-tag app-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select app-inline-filter__select" id="filter-status">
+                                <option value="">全部状态</option>
+                                <option value="pending" selected>待确认</option>
+                                <option value="confirmed">已确认</option>
+                                <option value="rejected">已忽略</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="app-filter-actions">
+                    <div class="app-live-filter__actions">
                         <button type="button"
                                 class="btn btn-outline-secondary"
+                                id="candidates-filter-reset"
                                 onclick="clearPendingFilters()">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                            <span>重置筛选</span>
+                            <span>重置</span>
                         </button>
                     </div>
                 </div>
             </div>
+            <div class="app-live-filter__footer">
+                <button type="button"
+                        class="btn btn-primary"
+                        id="candidates-filter-apply"
+                        onclick="applyPendingFilters()">
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
+                </button>
+            </div>
         </div>
     </div>
+    {% set pc_list_sheet_trigger %}
+        <button type="button"
+                class="btn btn-sm btn-outline-primary app-live-filter__sheet-trigger d-lg-none"
+                id="candidates-sheet-open"
+                aria-controls="candidates-filter-card"
+                aria-expanded="false">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>筛选</span>
+            <span class="app-live-filter__sheet-count badge rounded-pill bg-primary is-hidden"
+                  id="candidates-sheet-count">0</span>
+        </button>
+    {% endset %}
     <!-- 候选列表卡：表格铺满卡片，与筛选卡保持独立层次 -->
     <div class="card mb-4 pc-list-card" id="candidates-list-card">
-        {{ card_header('list-check', '候选列表') }}
+        {{ card_header('list-check',
+                '候选列表',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=pc_list_sheet_trigger) }}
         <div class="card-body">
+            <div class="app-active-summary">
+                <div id="candidates-active-filters"
+                     class="app-active-filters is-hidden"
+                     aria-label="已生效的筛选条件"></div>
+            </div>
             <!-- 页面级状态：加载失败/操作失败时在这里给出下一步，不只靠 Toast -->
             <div id="pending-candidates-status"
                  class="pc-status"
@@ -124,8 +167,12 @@
     </div>
     <!-- 公共映射弹窗（复用自映射管理） -->
     {% include "_mapping_modal.html" %}
+    <div class="app-live-filter__backdrop"
+         id="candidates-filter-backdrop"
+         aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
+    <script defer src="{{ '/static/js/app-filter.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/mapping-modal.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/agent-run-steps.js' | static_v }}"></script>

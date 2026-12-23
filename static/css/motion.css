@@ -247,10 +247,13 @@
     /* ===== 全页精修新增动效降级（与各页面 CSS 新增 keyframes 配套） ===== */
     /* records */
     .records-chip.is-active,
-    .records-active-chip,
+    .app-active-chip,
     .records-result-count--update,
     .records-more-toggle .bi { animation: none !important; }
     .records-table--v2 tbody tr { transition: none !important; }
+    .app-live-filter__backdrop,
+    .app-main > .app-live-filter,
+    body.app-filters-open .app-live-filter { transition: none !important; animation: none !important; }
     /* config + trakt */
     .config-page--advanced .config-reveal--advanced-section > .config-reveal__inner,
     .config-page--advanced .config-reveal--advanced-item > .config-reveal__inner,

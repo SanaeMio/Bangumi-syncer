@@ -19,12 +19,12 @@
 {% block content %}
     {% set records_filter_close %}
         <button type="button"
-                class="btn-close records-filter-close d-lg-none"
+                class="btn-close app-live-filter__close d-lg-none"
                 onclick="cancelRecordFilterSheet()"
                 aria-label="关闭筛选面板"></button>
     {% endset %}
     <!-- 筛选卡：桌面展开，手机收进底部面板统一应用；与列表卡各自独立成块 -->
-    <div class="card records-filter-card"
+    <div class="card records-filter-card app-live-filter"
          id="records-filter-card"
          role="region"
          aria-label="搜索与筛选">
@@ -33,8 +33,8 @@
                 head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
                 head_extra=records_filter_close) }}
         <div class="card-body">
-            <div class="records-filter-bar">
-                <div class="records-filter-row">
+            <div class="app-filter-bar">
+                <div class="app-filter-row">
                     <div class="records-search">
                         <label for="filter-search" class="visually-hidden">搜索同步记录</label>
                         <i class="bi bi-search records-search__icon" aria-hidden="true"></i>
@@ -51,11 +51,11 @@
                             <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
                     </div>
-                    <div class="records-inline-filters">
-                        <div class="records-inline-filter">
+                    <div class="app-inline-filters">
+                        <div class="app-inline-filter">
                             <label for="filter-status" class="visually-hidden">状态</label>
-                            <i class="bi bi-tag records-inline-filter__icon" aria-hidden="true"></i>
-                            <select class="form-select records-inline-filter__select" id="filter-status">
+                            <i class="bi bi-tag app-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select app-inline-filter__select" id="filter-status">
                                 <option value="">全部状态</option>
                                 <option value="success">成功</option>
                                 <option value="error">失败</option>
@@ -64,11 +64,10 @@
                                 <option value="retried">已重试</option>
                             </select>
                         </div>
-                        <div class="records-inline-filter">
+                        <div class="app-inline-filter">
                             <label for="filter-source" class="visually-hidden">来源</label>
-                            <i class="bi bi-hdd-network records-inline-filter__icon"
-                               aria-hidden="true"></i>
-                            <select class="form-select records-inline-filter__select" id="filter-source">
+                            <i class="bi bi-hdd-network app-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select app-inline-filter__select" id="filter-source">
                                 <option value="">全部来源</option>
                                 <option value="custom">自定义</option>
                                 <option value="plex">Plex</option>
@@ -81,11 +80,11 @@
                                 <option value="retry">重试记录</option>
                             </select>
                         </div>
-                        <div class="records-inline-filter">
+                        <div class="app-inline-filter">
                             <label for="filter-match-method" class="visually-hidden">匹配方式</label>
-                            <i class="bi bi-signpost-split records-inline-filter__icon"
+                            <i class="bi bi-signpost-split app-inline-filter__icon"
                                aria-hidden="true"></i>
-                            <select class="form-select records-inline-filter__select"
+                            <select class="form-select app-inline-filter__select"
                                     id="filter-match-method">
                                 <option value="">全部方式</option>
                                 <option value="custom_mapping">自定义映射</option>
@@ -96,9 +95,9 @@
                             </select>
                         </div>
                     </div>
-                    <div class="records-filter-actions">
+                    <div class="app-live-filter__actions">
                         <button type="button"
-                                class="btn btn-outline-secondary records-filter-reset"
+                                class="btn btn-outline-secondary"
                                 id="records-filter-reset"
                                 onclick="clearRecordFilters()">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
@@ -107,7 +106,7 @@
                     </div>
                 </div>
             </div>
-            <div class="records-filter-footer">
+            <div class="app-live-filter__footer">
                 <button type="button"
                         class="btn btn-primary"
                         id="records-filter-apply"
@@ -119,13 +118,13 @@
     </div>
     {% set records_list_sheet_trigger %}
         <button type="button"
-                class="btn btn-sm btn-outline-primary records-sheet-trigger d-lg-none"
+                class="btn btn-sm btn-outline-primary app-live-filter__sheet-trigger d-lg-none"
                 id="records-sheet-open"
                 aria-controls="records-filter-card"
                 aria-expanded="false">
             <i class="bi bi-funnel" aria-hidden="true"></i>
             <span>筛选</span>
-            <span class="records-sheet-count badge rounded-pill bg-primary is-hidden"
+            <span class="app-live-filter__sheet-count badge rounded-pill bg-primary is-hidden"
                   id="records-sheet-count">0</span>
         </button>
     {% endset %}
@@ -136,10 +135,10 @@
                 head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
                 head_extra=records_list_sheet_trigger) }}
         <div class="card-body">
-            <div class="records-active-summary">
+            <div class="app-active-summary records-active-summary">
                 <span id="records-search-note" class="records-search-note is-hidden"></span>
                 <div id="records-active-filters"
-                     class="records-active-filters is-hidden"
+                     class="app-active-filters is-hidden"
                      aria-label="已生效的筛选条件"></div>
             </div>
             <div id="records-load-error"
@@ -176,11 +175,12 @@
             {{ loading_state() }}
         </div>
     </div>
-    <div class="records-filter-backdrop"
+    <div class="app-live-filter__backdrop"
          id="records-filter-backdrop"
          aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
+    <script defer src="{{ '/static/js/app-filter.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/blocked-keywords.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/records-detail.js' | static_v }}"></script>

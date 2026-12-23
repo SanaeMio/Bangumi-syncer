@@ -34,6 +34,29 @@ def _rule(css, selector):
     return bodies[0]
 
 
+def _media_blocks(css, query):
+    head = f"@media {query} {{"
+    blocks = []
+    pos = 0
+    while True:
+        found = css.find(head, pos)
+        if found == -1:
+            break
+        start = found + len(head)
+        depth = 1
+        idx = start
+        while depth and idx < len(css):
+            if css[idx] == "{":
+                depth += 1
+            elif css[idx] == "}":
+                depth -= 1
+            idx += 1
+        blocks.append(css[start : idx - 1])
+        pos = idx
+    assert blocks, f"missing media block for {query}"
+    return "\n".join(blocks)
+
+
 def _last_media_block(css, query):
     head = f"@media {query} {{"
     start = css.rindex(head) + len(head)
@@ -162,7 +185,7 @@ class TestArchiveLayoutMerge:
             "archive-file-input",
             'id="archive-upload-btn"',
             'onclick="uploadLocalZip()"',
-            'class="input-group archive-upload-row mb-3"',
+            'class="input-group archive-upload-row"',
             'id="archive-upload-file-meta"',
             'id="archive-upload-status"',
             'id="archive-mutex-note"',
@@ -252,8 +275,21 @@ class TestArchiveLayoutMerge:
         assert "var(--app-fs-base)" in meta_value
         hint = _rule(css, ".archive-page .archive-actions-hint")
         assert "var(--app-space-4)" in hint
+        grid = _rule(css, ".archive-page .archive-actions-grid")
+        assert "display: flex;" in grid
+        assert "justify-content: space-between;" in grid
+        assert "align-items: center;" in grid
         group = _rule(css, ".archive-page .archive-action-group")
         assert "var(--app-space-2)" in group
+        assert "border:" not in group
+        assert "padding:" not in group
+        upload = _rule(css, ".archive-page .archive-action-group--upload")
+        assert "flex: 1 1 auto;" in upload
+        mobile = _media_blocks(css, "(max-width: 767.98px)")
+        assert ".archive-page .archive-actions-grid {" in mobile
+        assert "flex-direction: column;" in mobile
+        assert ".archive-page .archive-action-group--upload {" in mobile
+        assert "flex: 0 0 auto;" in mobile
         upload_row = re.search(r"\.archive-page \.archive-upload-row \{([^}]*)\}", css)
         assert upload_row and "flex-direction: column;" in upload_row.group(1)
         assert "min-height: 44px;" in css

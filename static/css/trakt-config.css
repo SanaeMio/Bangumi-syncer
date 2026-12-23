@@ -1,7 +1,7 @@
 /* Trakt 配置页：连接状态首屏卡、凭证模式、开关对齐、同步控制行与回调地址 */
 .trakt-connect-card .card-body {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--app-space-3) var(--app-space-5);
@@ -27,6 +27,7 @@
 .trakt-connection .status-disconnected,
 .trakt-connection .status-pending,
 .trakt-sync-card .status-connected,
+.trakt-sync-card .status-disconnected,
 .trakt-sync-card .status-pending {
     display: inline-flex;
     align-items: center;
@@ -40,7 +41,8 @@
     color: var(--app-green);
 }
 
-.trakt-connection .status-disconnected {
+.trakt-connection .status-disconnected,
+.trakt-sync-card .status-disconnected {
     color: var(--app-red);
 }
 
@@ -53,6 +55,7 @@
 .trakt-connection .status-disconnected::before,
 .trakt-connection .status-pending::before,
 .trakt-sync-card .status-connected::before,
+.trakt-sync-card .status-disconnected::before,
 .trakt-sync-card .status-pending::before {
     content: "";
     display: inline-block;
@@ -70,7 +73,8 @@
     animation: trakt-connected-pulse 2.4s var(--app-ease-smooth) infinite;
 }
 
-.trakt-connection .status-disconnected::before {
+.trakt-connection .status-disconnected::before,
+.trakt-sync-card .status-disconnected::before {
     background: var(--app-red);
 }
 
@@ -90,6 +94,7 @@
     flex-wrap: wrap;
     gap: var(--app-space-1) var(--app-space-4);
     line-height: var(--app-lh-snug);
+    overflow-wrap: anywhere;
 }
 
 .trakt-connection-meta .trakt-meta-item {
@@ -253,13 +258,27 @@
     line-height: var(--app-lh-snug);
 }
 
-/* 同步控制：状态、关键指标与操作按钮同处卡片正文一行，不再嵌套内层背景面板 */
+/* 同步控制：状态文案与操作按钮桌面同一行，不再嵌套内层背景面板 */
 .trakt-sync-card__body {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--app-space-3) var(--app-space-5);
+    height: 100%;
+    padding: var(--app-space-5) var(--app-space-6);
+}
+
+.trakt-sync-card__main {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.trakt-sync-status-row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    flex-wrap: wrap;
 }
 
 .trakt-sync-status {
@@ -276,7 +295,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--app-space-1) var(--app-space-4);
-    flex: 1 1 20rem;
     min-width: 0;
     color: var(--app-text-muted);
     font-size: var(--app-fs-sm);
@@ -320,43 +338,14 @@
     min-height: var(--app-control-h);
 }
 
-.trakt-callback-preview {
-    margin: var(--app-space-2) 0 0;
-    padding: var(--app-space-2) var(--app-space-3);
-    border: 1px dashed var(--app-border);
-    border-radius: var(--app-radius-sm);
-    background: var(--app-bg-input);
-    color: var(--app-text);
-    font-family: var(--app-font-mono);
-    font-size: var(--app-fs-sm);
-    line-height: var(--app-lh-snug);
-    word-break: break-all;
-}
-
-.trakt-callback-preview:empty {
-    display: none;
-}
-
 .trakt-auth-wait-hint {
     min-height: 1.25rem;
 }
 
-@media (min-width: 992px) {
-    /* 两列并排时卡片变窄：操作按钮单独占底行，避免与状态挤在一行 */
-    .trakt-connection-actions,
-    .trakt-sync-card__actions {
-        width: 100%;
-        margin-top: auto;
-        justify-content: flex-end;
-    }
-
-    .trakt-sync-details {
-        flex-basis: 100%;
-    }
-}
-
 @media (max-width: 991.98px) {
-    .trakt-connect-card .card-body {
+    .trakt-connect-card .card-body,
+    .trakt-sync-card__body {
+        flex-wrap: wrap;
         padding: var(--app-space-4);
     }
 

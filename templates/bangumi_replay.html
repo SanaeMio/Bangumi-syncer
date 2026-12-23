@@ -35,12 +35,12 @@
     </div>
     {% set rp_filter_close %}
         <button type="button"
-                class="btn-close rp-filter-close d-lg-none"
+                class="btn-close app-live-filter__close d-lg-none"
                 onclick="cancelReplayFilterSheet()"
                 aria-label="关闭筛选面板"></button>
     {% endset %}
     <!-- 筛选卡：桌面即改即生效；手机收进底部面板后点应用。与结果卡各自独立成块 -->
-    <div class="card mb-4 rp-filter-card"
+    <div class="card mb-4 rp-filter-card app-live-filter"
          id="replay-filter-card"
          role="region"
          aria-label="筛选条件">
@@ -49,21 +49,23 @@
                 head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
                 head_extra=rp_filter_close) }}
         <div class="card-body">
-            <div class="rp-filter-bar">
-                <div class="rp-filter-row">
-                    <div class="rp-filter-control">
-                        <label for="filter-status" class="visually-hidden">状态</label>
-                        <i class="bi bi-tag rp-filter-control__icon" aria-hidden="true"></i>
-                        <select class="form-select rp-filter-control__select" id="filter-status">
-                            <option value="" selected>全部状态</option>
-                            <option value="pending">待补发</option>
-                            <option value="synced">已同步</option>
-                            <option value="abandoned">已放弃</option>
-                        </select>
+            <div class="app-filter-bar">
+                <div class="app-filter-row">
+                    <div class="app-inline-filters">
+                        <div class="app-inline-filter">
+                            <label for="filter-status" class="visually-hidden">状态</label>
+                            <i class="bi bi-tag app-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select app-inline-filter__select" id="filter-status">
+                                <option value="" selected>全部状态</option>
+                                <option value="pending">待补发</option>
+                                <option value="synced">已同步</option>
+                                <option value="abandoned">已放弃</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="rp-filter-actions">
+                    <div class="app-live-filter__actions">
                         <button type="button"
-                                class="btn btn-outline-secondary rp-filter-reset"
+                                class="btn btn-outline-secondary"
                                 id="replay-filter-reset"
                                 onclick="clearReplayFilters()">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
@@ -72,7 +74,7 @@
                     </div>
                 </div>
             </div>
-            <div class="rp-filter-footer">
+            <div class="app-live-filter__footer">
                 <button type="button"
                         class="btn btn-primary"
                         id="replay-filter-apply"
@@ -84,13 +86,13 @@
     </div>
     {% set rp_list_sheet_trigger %}
         <button type="button"
-                class="btn btn-sm btn-outline-primary rp-sheet-trigger d-lg-none"
+                class="btn btn-sm btn-outline-primary app-live-filter__sheet-trigger d-lg-none"
                 id="replay-sheet-open"
                 aria-controls="replay-filter-card"
                 aria-expanded="false">
             <i class="bi bi-funnel" aria-hidden="true"></i>
             <span>筛选</span>
-            <span class="rp-sheet-count badge rounded-pill bg-primary is-hidden"
+            <span class="app-live-filter__sheet-count badge rounded-pill bg-primary is-hidden"
                   id="replay-sheet-count">0</span>
         </button>
     {% endset %}
@@ -102,9 +104,9 @@
                 head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
                 head_extra=rp_list_sheet_trigger) }}
         <div class="card-body">
-            <div class="rp-active-summary">
+            <div class="app-active-summary rp-active-summary">
                 <div id="replay-active-filters"
-                     class="rp-active-filters is-hidden"
+                     class="app-active-filters is-hidden"
                      aria-label="已生效的筛选条件"></div>
             </div>
             <!-- 操作结果 / 刷新失败的页内持久反馈 -->
@@ -175,11 +177,12 @@
             </div>
         </div>
     </div>
-    <div class="rp-filter-backdrop"
+    <div class="app-live-filter__backdrop"
          id="replay-filter-backdrop"
          aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
+    <script defer src="{{ '/static/js/app-filter.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
     <script defer src="{{ '/static/js/bangumi_replay.js' | static_v }}"></script>
 {% endblock %}

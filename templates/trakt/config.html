@@ -35,25 +35,24 @@
         <div class="col-12 col-lg-6">
             <!-- 同步控制卡片 -->
             <div class="card h-100 trakt-sync-card">
-                <div class="card-header py-3">
-                    <h5 class="mb-0 card-header-title">
-                        <i class="bi bi-play-circle me-2 card-header-icon" aria-hidden="true"></i>同步控制
-                        <span class="trakt-tooltip-trigger"
-                              data-bs-toggle="tooltip"
-                              data-bs-container="body"
-                              data-bs-custom-class="trakt-help-tooltip"
-                              title="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"
-                              tabindex="0"
-                              role="img"
-                              aria-label="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"><i class="bi bi-question-circle ms-1 text-muted" aria-hidden="true"></i></span>
-                    </h5>
-                </div>
                 <div class="card-body trakt-sync-card__body">
-                    <div id="sync-status" class="trakt-sync-status">
-                        <div class="loading-spinner me-2"></div>
-                        <span>正在检查同步状态...</span>
+                    <div class="trakt-sync-card__main">
+                        <div class="trakt-sync-status-row">
+                            <div id="sync-status" class="trakt-sync-status">
+                                <div class="loading-spinner me-2"></div>
+                                <span>正在检查同步状态...</span>
+                            </div>
+                            <span class="trakt-tooltip-trigger"
+                                  data-bs-toggle="tooltip"
+                                  data-bs-container="body"
+                                  data-bs-custom-class="trakt-help-tooltip"
+                                  title="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"
+                                  tabindex="0"
+                                  role="img"
+                                  aria-label="默认增量同步；需要同步授权前的历史记录时使用「全量同步」。"><i class="bi bi-question-circle text-muted" aria-hidden="true"></i></span>
+                        </div>
+                        <div id="sync-details" class="trakt-sync-details"></div>
                     </div>
-                    <div id="sync-details" class="trakt-sync-details"></div>
                     <div class="trakt-sync-card__actions">
                         <button id="manual-sync-button" class="btn btn-primary" disabled>
                             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>手动同步
@@ -186,7 +185,6 @@
                                 <i class="bi bi-clipboard me-1" aria-hidden="true"></i>复制
                             </button>
                         </div>
-                        <div class="trakt-callback-preview" id="redirect-uri-preview"></div>
                         <div class="form-text">必须与 Trakt 应用设置中的回调 URL 完全一致；点击「复制」后粘贴到 Trakt 应用设置即可。</div>
                     </div>
                 </div>

@@ -27,7 +27,6 @@ const RECORDS_SEARCH_MAX_SCAN = 2000;
 let recordsSearchCache = null;
 let recordsSearchDebounceTimer = null;
 
-const RECORDS_MOBILE_QUERY = '(max-width: 991.98px)';
 const RECORDS_FILTER_KEYS = ['search', 'status', 'source', 'match_method'];
 const RECORDS_STATUS_LABELS = {
     success: '成功',
@@ -38,10 +37,8 @@ const RECORDS_STATUS_LABELS = {
 };
 const RECORDS_POSTER_CACHE = new Map();
 
-let recordsSheetPrevFocus = null;
-
 function isRecordsMobile() {
-    return window.matchMedia(RECORDS_MOBILE_QUERY).matches;
+    return AppFilter.isMobile();
 }
 
 function normalizeSearchText(value) {
@@ -62,43 +59,10 @@ function buildApiFilters(state) {
     return filters;
 }
 
-function sameFilterState(a, b) {
-    return RECORDS_FILTER_KEYS.every(function(key) {
-        return (a[key] || '') === (b[key] || '');
-    });
-}
-
 function hasActiveRecordFilters(state) {
     return RECORDS_FILTER_KEYS.some(function(key) {
         return Boolean(state[key]);
     });
-}
-
-function getDraftFromControls() {
-    const searchEl = document.getElementById('filter-search');
-    const statusEl = document.getElementById('filter-status');
-    const sourceEl = document.getElementById('filter-source');
-    const methodEl = document.getElementById('filter-match-method');
-    return {
-        search: searchEl ? searchEl.value.trim() : '',
-        status: statusEl ? statusEl.value : '',
-        source: sourceEl ? sourceEl.value : '',
-        match_method: methodEl ? methodEl.value : '',
-    };
-}
-
-function writeDraftToControls(state) {
-    const searchEl = document.getElementById('filter-search');
-    const statusEl = document.getElementById('filter-status');
-    const sourceEl = document.getElementById('filter-source');
-    const methodEl = document.getElementById('filter-match-method');
-    const safe = state || { search: '', status: '', source: '', match_method: '' };
-    const status = RECORDS_STATUS_LABELS[safe.status] ? safe.status : '';
-    if (searchEl) searchEl.value = safe.search || '';
-    if (statusEl) statusEl.value = status;
-    if (sourceEl) sourceEl.value = safe.source || '';
-    if (methodEl) methodEl.value = safe.match_method || '';
-    updateSearchClearButton();
 }
 
 function updateSearchClearButton() {
@@ -108,119 +72,97 @@ function updateSearchClearButton() {
     clearBtn.classList.toggle('is-hidden', searchEl.value.length === 0);
 }
 
-function optionLabel(selectId, value, fallbackLabels) {
-    if (!value) return '';
-    const select = document.getElementById(selectId);
-    if (select && select.options && select.options.length) {
-        const option = Array.from(select.options).find(function(opt) {
-            return opt.value === value;
-        });
-        if (option) return option.textContent.trim();
-    }
-    if (fallbackLabels && fallbackLabels[value]) return fallbackLabels[value];
-    return value;
+const recordsFilter = AppFilter.create({
+    cardId: 'records-filter-card',
+    triggerId: 'records-sheet-open',
+    countId: 'records-sheet-count',
+    chipsId: 'records-active-filters',
+    backdropId: 'records-filter-backdrop',
+    regionLabel: '搜索与筛选',
+    firstFocusId: 'filter-search',
+    fields: [
+        { key: 'search', id: 'filter-search', trim: true, bindChange: false },
+        {
+            key: 'status',
+            id: 'filter-status',
+            normalize: function(value) {
+                return RECORDS_STATUS_LABELS[value] ? value : '';
+            },
+        },
+        { key: 'source', id: 'filter-source' },
+        { key: 'match_method', id: 'filter-match-method' },
+    ],
+    chips: function(state) {
+        const chips = [];
+        if (state.search) chips.push({ key: 'search', label: '搜索：' + state.search });
+        if (state.status) {
+            chips.push({
+                key: 'status',
+                label: '状态：' + AppFilter.optionLabel('filter-status', state.status, RECORDS_STATUS_LABELS),
+            });
+        }
+        if (state.source) {
+            chips.push({
+                key: 'source',
+                label: '来源：' + AppFilter.optionLabel('filter-source', state.source),
+            });
+        }
+        if (state.match_method) {
+            chips.push({
+                key: 'match_method',
+                label: '匹配方式：' + AppFilter.optionLabel('filter-match-method', state.match_method),
+            });
+        }
+        return chips;
+    },
+    afterWrite: function() {
+        updateSearchClearButton();
+    },
+    afterUpdate: function(state) {
+        committedFilterState = Object.assign({}, state);
+        currentFilters = buildApiFilters(state);
+        updateSearchClearButton();
+    },
+    onCommit: function() {
+        loadRecords(1, currentLimit);
+    },
+    onClearAll: function() {
+        resetRecordFiltersAndReload();
+    },
+});
+
+function getDraftFromControls() {
+    return recordsFilter.getDraft();
+}
+
+function writeDraftToControls(state) {
+    recordsFilter.writeDraft(state);
 }
 
 function updateSheetCounts(state) {
-    const safe = state || { search: '', status: '', source: '', match_method: '' };
-    const filterCount = RECORDS_FILTER_KEYS.filter(function(key) {
-        return Boolean(safe[key]);
-    }).length;
-
-    const sheetCount = document.getElementById('records-sheet-count');
-    if (sheetCount) {
-        sheetCount.textContent = String(filterCount);
-        sheetCount.classList.toggle('is-hidden', filterCount === 0);
-    }
-    const trigger = document.getElementById('records-sheet-open');
-    if (trigger) {
-        trigger.setAttribute(
-            'aria-label',
-            filterCount ? `打开筛选面板，当前 ${filterCount} 个条件已生效` : '打开筛选面板'
-        );
-    }
-}
-
-function updateActiveFilterChips() {
-    const box = document.getElementById('records-active-filters');
-    if (!box) return;
-    const state = committedFilterState;
-    const chips = [];
-    if (state.search) {
-        chips.push({ key: 'search', label: `搜索：${state.search}` });
-    }
-    if (state.status) {
-        chips.push({
-            key: 'status',
-            label: `状态：${optionLabel('filter-status', state.status, RECORDS_STATUS_LABELS)}`,
-        });
-    }
-    if (state.source) {
-        chips.push({ key: 'source', label: `来源：${optionLabel('filter-source', state.source)}` });
-    }
-    if (state.match_method) {
-        chips.push({
-            key: 'match_method',
-            label: `匹配方式：${optionLabel('filter-match-method', state.match_method)}`,
-        });
-    }
-
-    if (chips.length === 0) {
-        box.innerHTML = '';
-        box.classList.add('is-hidden');
-        return;
-    }
-
-    let html = chips.map(function(chip) {
-        const label = escapeHtml(chip.label);
-        return `<button type="button" class="records-active-chip" data-filter-key="${chip.key}" ` +
-            `aria-label="移除已生效条件：${label}" title="移除该条件">` +
-            `<span class="records-active-chip__label">${label}</span>` +
-            `<i class="bi bi-x-lg" aria-hidden="true"></i></button>`;
-    }).join('');
-    if (chips.length > 1) {
-        html += '<button type="button" class="records-active-clear" data-filter-key="all">清除全部</button>';
-    }
-    box.innerHTML = html;
-    box.classList.remove('is-hidden');
+    recordsFilter.updateSheetCounts(state);
 }
 
 function updateFilterUI() {
-    updateSheetCounts(committedFilterState);
-    updateActiveFilterChips();
-    updateSearchClearButton();
+    recordsFilter.updateUI();
 }
 
 function resetDraftOnly() {
-    const empty = { search: '', status: '', source: '', match_method: '' };
-    writeDraftToControls(empty);
-    updateSheetCounts(empty);
+    const empty = recordsFilter.emptyState();
+    recordsFilter.writeDraft(empty);
+    recordsFilter.updateSheetCounts(empty);
 }
 
 function commitDraft() {
     clearTimeout(recordsSearchDebounceTimer);
     recordsSearchDebounceTimer = null;
-    const draft = getDraftFromControls();
-    const changed = !sameFilterState(draft, committedFilterState);
-    committedFilterState = draft;
-    currentFilters = buildApiFilters(draft);
-    updateFilterUI();
-    if (!changed) return false;
-    loadRecords(1, currentLimit);
-    return true;
-}
-
-function commitCommittedState() {
-    currentFilters = buildApiFilters(committedFilterState);
-    updateFilterUI();
-    loadRecords(1, currentLimit);
+    return recordsFilter.commitDraft();
 }
 
 function onSearchInput() {
     updateSearchClearButton();
     if (isRecordsMobile()) {
-        // 手机在底部面板里编辑：先只更新计数，点「应用筛选」统一提交
-        updateSheetCounts(getDraftFromControls());
+        recordsFilter.updateSheetCounts(recordsFilter.getDraft());
         return;
     }
     clearTimeout(recordsSearchDebounceTimer);
@@ -242,23 +184,13 @@ function onSearchKeydown(event) {
     }
 }
 
-function onFilterControlChange() {
-    const draft = getDraftFromControls();
-    writeDraftToControls(draft);
-    if (isRecordsMobile()) {
-        updateSheetCounts(draft);
-        return;
-    }
-    commitDraft();
-}
-
 function onSearchClearClick() {
     const searchEl = document.getElementById('filter-search');
     if (!searchEl) return;
     searchEl.value = '';
     updateSearchClearButton();
     if (isRecordsMobile()) {
-        updateSheetCounts(getDraftFromControls());
+        recordsFilter.updateSheetCounts(recordsFilter.getDraft());
         searchEl.focus();
         return;
     }
@@ -266,34 +198,11 @@ function onSearchClearClick() {
     searchEl.focus();
 }
 
-function onActiveFilterClick(event) {
-    const button = event.target.closest('[data-filter-key]');
-    if (!button) return;
-    const key = button.dataset.filterKey;
-    if (key === 'all') {
-        resetRecordFiltersAndReload();
-        return;
-    }
-    if (!RECORDS_FILTER_KEYS.includes(key)) return;
-    const next = Object.assign({}, committedFilterState);
-    next[key] = '';
-    writeDraftToControls(next);
-    committedFilterState = next;
-    commitCommittedState();
-}
-
 function applyFilters() {
-    // 桌面端即时生效；手机端在底部面板点「应用筛选」统一提交后关闭面板
-    const wasMobile = isRecordsMobile();
-    const changed = commitDraft();
-    if (wasMobile) {
-        closeRecordFilterSheet({ restoreFocus: true });
-    }
-    return changed;
+    return recordsFilter.apply();
 }
 
 function clearRecordFilters() {
-    // 重置当前编辑值；手机端仍需点「应用筛选」才提交，取消不改变结果
     clearFilters(['filter-status', 'filter-source', 'filter-match-method']);
     resetDraftOnly();
     if (isRecordsMobile()) return;
@@ -301,121 +210,26 @@ function clearRecordFilters() {
 }
 
 function resetRecordFiltersAndReload() {
-    const empty = { search: '', status: '', source: '', match_method: '' };
-    writeDraftToControls(empty);
-    committedFilterState = empty;
-    currentFilters = {};
-    updateFilterUI();
-    if (isRecordsMobile() && document.body.classList.contains('records-filters-open')) {
-        closeRecordFilterSheet({ restoreFocus: true });
+    const empty = recordsFilter.emptyState();
+    recordsFilter.writeDraft(empty);
+    recordsFilter.setCommitted(empty);
+    recordsFilter.updateUI();
+    if (isRecordsMobile() && recordsFilter.isOpen()) {
+        recordsFilter.closeSheet({ restoreFocus: true });
     }
     loadRecords(1, currentLimit, { force: true });
 }
 
-// ========== 手机底部筛选面板 ==========
-
-function getRecordSheetFocusable(card) {
-    return Array.from(
-        card.querySelectorAll(
-            'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-    ).filter(function(el) {
-        return el.offsetParent !== null;
-    });
-}
-
-function onRecordSheetKeydown(event) {
-    if (!document.body.classList.contains('records-filters-open')) return;
-    if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        cancelRecordFilterSheet();
-        return;
-    }
-    if (event.key !== 'Tab') return;
-    const card = document.getElementById('records-filter-card');
-    if (!card) return;
-    const focusables = getRecordSheetFocusable(card);
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey) {
-        if (document.activeElement === first || !card.contains(document.activeElement)) {
-            event.preventDefault();
-            last.focus();
-        }
-    } else if (document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
-}
-
 function openRecordFilterSheet() {
-    if (!isRecordsMobile()) return;
-    if (document.body.classList.contains('records-filters-open')) return;
-    const card = document.getElementById('records-filter-card');
-    const trigger = document.getElementById('records-sheet-open');
-    if (!card) return;
-    recordsSheetPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
-    // 打开时总是从已生效条件开始编辑
-    writeDraftToControls(committedFilterState);
-    updateSheetCounts(committedFilterState);
-    document.body.classList.add('records-filters-open', 'records-sheet-lock');
-    if (trigger) trigger.setAttribute('aria-expanded', 'true');
-    card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-label', '搜索与筛选');
-    document.addEventListener('keydown', onRecordSheetKeydown, true);
-    const searchEl = document.getElementById('filter-search');
-    setTimeout(function() {
-        if (document.body.classList.contains('records-filters-open')) {
-            (searchEl || card).focus({ preventScroll: true });
-        }
-    }, 80);
+    recordsFilter.openSheet();
 }
 
 function closeRecordFilterSheet(options) {
-    const opts = options || {};
-    const wasOpen = document.body.classList.contains('records-filters-open');
-    if (!wasOpen) return;
-    document.body.classList.remove('records-filters-open', 'records-sheet-lock');
-    const card = document.getElementById('records-filter-card');
-    const trigger = document.getElementById('records-sheet-open');
-    if (trigger) trigger.setAttribute('aria-expanded', 'false');
-    if (card) {
-        card.setAttribute('role', 'region');
-        card.removeAttribute('aria-modal');
-        card.setAttribute('aria-label', '搜索与筛选');
-    }
-    document.removeEventListener('keydown', onRecordSheetKeydown, true);
-    const prev = recordsSheetPrevFocus;
-    recordsSheetPrevFocus = null;
-    if (opts.restoreFocus === false) return;
-    const target = prev && document.contains(prev) ? prev : trigger;
-    if (target) {
-        setTimeout(function() {
-            if (!document.body.classList.contains('records-filters-open')) {
-                target.focus({ preventScroll: true });
-            }
-        }, 0);
-    }
+    recordsFilter.closeSheet(options);
 }
 
 function cancelRecordFilterSheet() {
-    if (!document.body.classList.contains('records-filters-open')) return;
-    // 取消：丢弃面板里的草稿，恢复为已生效条件
-    writeDraftToControls(committedFilterState);
-    updateSheetCounts(committedFilterState);
-    closeRecordFilterSheet({ restoreFocus: true });
-}
-
-function onRecordsBreakpointChange(event) {
-    if (event.matches) return;
-    if (document.body.classList.contains('records-filters-open')) {
-        writeDraftToControls(committedFilterState);
-        updateSheetCounts(committedFilterState);
-        closeRecordFilterSheet({ restoreFocus: false });
-    }
+    recordsFilter.cancelSheet();
 }
 
 // ========== 数据加载 ==========
@@ -968,8 +782,7 @@ function initRecordFiltersFromUrl() {
     };
     writeDraftToControls(state);
     // 校验：URL 里的非法枚举值会在写入控件前被过滤，以控件实际值为准
-    committedFilterState = getDraftFromControls();
-    currentFilters = buildApiFilters(committedFilterState);
+    recordsFilter.setCommitted(getDraftFromControls());
     updateFilterUI();
     const page = parseInt(sp.get('page') || '1', 10);
     return Number.isFinite(page) && page > 0 ? page : 1;
@@ -983,40 +796,7 @@ function bindRecordsFilterEvents() {
     }
     const clearSearchBtn = document.getElementById('filter-search-clear');
     if (clearSearchBtn) clearSearchBtn.addEventListener('click', onSearchClearClick);
-
-    ['filter-status', 'filter-source', 'filter-match-method'].forEach(function(id) {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('change', onFilterControlChange);
-    });
-
-    const activeBox = document.getElementById('records-active-filters');
-    if (activeBox) activeBox.addEventListener('click', onActiveFilterClick);
-
-    const sheetTrigger = document.getElementById('records-sheet-open');
-    if (sheetTrigger) {
-        sheetTrigger.addEventListener('click', function() {
-            openRecordFilterSheet();
-        });
-    }
-    const sheetBackdrop = document.getElementById('records-filter-backdrop');
-    if (sheetBackdrop) {
-        sheetBackdrop.addEventListener('click', function() {
-            cancelRecordFilterSheet();
-        });
-    }
-    const closeBtn = document.querySelector('.records-filter-close');
-    if (closeBtn) {
-        closeBtn.addEventListener('click', function() {
-            cancelRecordFilterSheet();
-        });
-    }
-
-    const mq = window.matchMedia(RECORDS_MOBILE_QUERY);
-    if (typeof mq.addEventListener === 'function') {
-        mq.addEventListener('change', onRecordsBreakpointChange);
-    } else if (typeof mq.addListener === 'function') {
-        mq.addListener(onRecordsBreakpointChange);
-    }
+    recordsFilter.bind();
 }
 
 function bindRecordsRowDblClick() {

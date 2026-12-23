@@ -79,11 +79,24 @@ def test_status_and_sync_cards_share_desktop_row():
     assert html.index("trakt-sync-card") < credential_at
 
     assert ".trakt-connect-card__main" in css
-    assert "@media (min-width: 992px)" in css
-    desktop = css.split("@media (min-width: 992px)", 1)[1].split("@media", 1)[0]
-    assert ".trakt-connection-actions" in desktop
-    assert ".trakt-sync-card__actions" in desktop
-    assert "width: 100%;" in desktop
+    assert ".trakt-sync-card__main" in css
+    connect_body = css.split(".trakt-connect-card .card-body {", 1)[1].split("}", 1)[0]
+    sync_body = css.split(".trakt-sync-card__body {", 1)[1].split("}", 1)[0]
+    assert "flex-wrap: nowrap;" in connect_body
+    assert "flex-wrap: nowrap;" in sync_body
+    connect_actions = css.split(".trakt-connection-actions {", 1)[1].split("}", 1)[0]
+    sync_actions = css.split(".trakt-sync-card__actions {", 1)[1].split("}", 1)[0]
+    assert "flex: 0 0 auto;" in connect_actions
+    assert "width: 100%;" not in connect_actions
+    assert "flex: 0 0 auto;" in sync_actions
+    assert "width: 100%;" not in sync_actions
+    assert "@media (min-width: 992px)" not in css
+    assert "@media (max-width: 991.98px)" in css
+    mobile = css.split("@media (max-width: 991.98px)", 1)[1].split("@media", 1)[0]
+    assert "flex-wrap: wrap;" in mobile
+    assert ".trakt-connection-actions" in mobile
+    assert ".trakt-sync-card__actions" in mobile
+    assert "width: 100%;" in mobile
 
 
 def test_form_contract_ids_are_preserved():
@@ -109,7 +122,6 @@ def test_form_contract_ids_are_preserved():
         "clear-client-secret",
         "redirect-uri",
         "copy-redirect-uri",
-        "redirect-uri-preview",
         "bearer-cred-card",
         "bearer-cred-form",
         "bearer-refresh-token",
@@ -155,17 +167,21 @@ def test_sync_control_card_has_no_nested_panel():
         'id="manual-sync-button"',
         'id="full-sync-button"',
         "trakt-sync-card__body",
+        "trakt-sync-card__main",
+        "trakt-sync-status-row",
     ):
         assert marker in sync_card, marker
+    assert "card-header" not in sync_card
+    assert "</i>同步控制" not in html
 
     body = css.split(".trakt-sync-card__body {", 1)[1].split("}", 1)[0]
     assert "display: flex;" in body
     assert "border" not in body
     assert "background" not in body
-    assert "padding" not in body
 
     # 状态色与减少动效降级仍作用于卡片内的状态元素
     assert ".trakt-sync-card .status-connected" in css
+    assert ".trakt-sync-card .status-disconnected" in css
     assert ".trakt-sync-card .status-pending" in css
     assert ".trakt-sync-card .status-connected::before" in css
     assert "@media (prefers-reduced-motion: reduce)" in css
@@ -242,8 +258,12 @@ def test_notes_replaced_by_accessible_tooltips():
         assert f'title="{tip}"' in html
         assert f'aria-label="{tip}"' in html
 
-    # 两个 tooltip 紧跟对应卡片标题，且具备键盘聚焦与统一样式类
-    assert html.index("同步控制") < html.index(sync_tip)
+    # 同步说明问号跟在状态文案旁（无卡片标题栏）；凭证模式问号仍跟标题
+    sync_card = html.split("<!-- 同步控制卡片 -->", 1)[1].split(
+        "<!-- 凭证模式卡片 -->", 1
+    )[0]
+    assert 'id="sync-status"' in sync_card
+    assert sync_card.index('id="sync-status"') < sync_card.index(sync_tip)
     assert html.index("凭证模式") < html.index(auth_tip)
     assert html.count('data-bs-toggle="tooltip"') >= 4
     assert html.count('data-bs-custom-class="trakt-help-tooltip"') >= 2
@@ -286,3 +306,34 @@ def test_auth_mode_cards_equal_height_and_button_centered():
     assert "@media (max-width: 575.98px)" in css
     mobile = css.split("@media (max-width: 575.98px)", 1)[1]
     assert "grid-template-columns: 1fr;" in mobile
+
+
+def test_redirect_uri_has_input_and_copy_without_preview_box():
+    html = _template()
+    css = _css()
+    js = _js()
+    assert 'id="redirect-uri"' in html
+    assert 'id="copy-redirect-uri"' in html
+    assert "redirect-uri-preview" not in html
+    assert "trakt-callback-preview" not in html
+    assert "trakt-callback-preview" not in css
+    assert "syncRedirectPreview" not in js
+    assert "redirect-uri-preview" not in js
+
+
+def test_sync_status_not_ready_when_disconnected():
+    js = _js()
+    assert "_renderSyncUnavailable" in js
+    assert "无法同步" in js
+    assert "请先连接 Trakt" in js
+    assert "if (!this._isConnected && !(status && status.is_running))" in js
+    display = js.split("updateSyncStatusDisplay(status) {", 1)[1].split(
+        "async saveConfig()", 1
+    )[0]
+    assert "同步已就绪" in display
+    assert "_renderSyncUnavailable" in display
+    unavailable = js.split("_renderSyncUnavailable() {", 1)[1].split(
+        "_refreshSyncStatusUi()", 1
+    )[0]
+    assert "manualSyncButton.disabled = true" in unavailable
+    assert "fullSyncButton.disabled = true" in unavailable

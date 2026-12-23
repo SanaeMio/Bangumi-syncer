@@ -15,6 +15,7 @@ class TraktConfigPage {
         // 最近一次加载到的连接状态与「等待授权中」状态（决定主操作按钮的文案与样式）
         this._isConnected = false;
         this._authBusy = false;
+        this._lastSyncStatus = null;
 
         // 存储实例到全局变量
         window.traktConfigPage = this;
@@ -162,11 +163,6 @@ class TraktConfigPage {
             apiSaveButton.disabled = false;
         }
 
-        // 回调地址：输入即同步下方可折行预览，一键复制当前值
-        const redirectUriInput = document.getElementById('redirect-uri');
-        if (redirectUriInput) {
-            redirectUriInput.addEventListener('input', () => this.syncRedirectPreview());
-        }
         const copyRedirectBtn = document.getElementById('copy-redirect-uri');
         if (copyRedirectBtn) {
             copyRedirectBtn.addEventListener('click', () => this.copyRedirectUri());
@@ -310,7 +306,6 @@ class TraktConfigPage {
             clearSecretCheckbox.checked = false;
         }
         redirectUri.value = config.redirect_uri || 'http://localhost:8000/api/trakt/auth/callback';
-        this.syncRedirectPreview();
 
         // 凭证模式
         const authTypeOauth = document.getElementById('auth-type-oauth');
@@ -686,6 +681,7 @@ class TraktConfigPage {
             disconnectButton.disabled = !connected || this._authBusy;
         }
         this._renderAuthButton();
+        this._refreshSyncStatusUi();
     }
 
     /**
@@ -741,18 +737,6 @@ class TraktConfigPage {
      */
     updateAuthButtonVisibility() {
         this._renderAuthButton();
-    }
-
-    /**
-     * 同步回调地址的折行预览（长地址/带参数时输入框看不全）
-     */
-    syncRedirectPreview() {
-        const input = document.getElementById('redirect-uri');
-        const preview = document.getElementById('redirect-uri-preview');
-        if (!input || !preview) {
-            return;
-        }
-        preview.textContent = (input.value || '').trim();
     }
 
     /**
@@ -827,9 +811,44 @@ class TraktConfigPage {
     }
 
     /**
+     * 未连接 / 令牌无效时，不把同步标成「已就绪」。
+     */
+    _renderSyncUnavailable() {
+        const syncStatus = document.getElementById('sync-status');
+        const syncDetails = document.getElementById('sync-details');
+        const manualSyncButton = document.getElementById('manual-sync-button');
+        const fullSyncButton = document.getElementById('full-sync-button');
+        if (syncStatus) {
+            syncStatus.innerHTML = '<span class="status-disconnected">无法同步</span>';
+        }
+        if (syncDetails) {
+            syncDetails.innerHTML =
+                '<span class="trakt-sync-metric__hint">请先连接 Trakt</span>';
+        }
+        if (manualSyncButton) {
+            manualSyncButton.disabled = true;
+        }
+        if (fullSyncButton) {
+            fullSyncButton.disabled = true;
+        }
+    }
+
+    /**
+     * 连接状态变化后，按最近一次同步接口结果重绘同步卡。
+     */
+    _refreshSyncStatusUi() {
+        if (this._lastSyncStatus) {
+            this.updateSyncStatusDisplay(this._lastSyncStatus);
+        } else if (!this._isConnected) {
+            this._renderSyncUnavailable();
+        }
+    }
+
+    /**
      * 更新同步状态显示
      */
     updateSyncStatusDisplay(status) {
+        this._lastSyncStatus = status;
         const syncStatus = document.getElementById('sync-status');
         const syncDetails = document.getElementById('sync-details');
         const manualSyncButton = document.getElementById('manual-sync-button');
@@ -841,7 +860,11 @@ class TraktConfigPage {
             </span>
         `;
 
-        // 更新状态
+        if (!this._isConnected && !(status && status.is_running)) {
+            this._renderSyncUnavailable();
+            return;
+        }
+
         if (status.is_running) {
             syncStatus.innerHTML = '<span class="status-pending">同步进行中</span>';
             syncDetails.innerHTML =

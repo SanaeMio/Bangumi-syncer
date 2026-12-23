@@ -29,6 +29,7 @@ order: 17
 | `static/js/ui-utils.js` | 通用工具：`escapeHtml`、`prefersReducedMotion()`、弹窗焦点还原、FormValidator |
 | `static/js/confirm-dialog.js` | 全站确认框 `appConfirm({ title, message, confirmText, danger })` → Promise，替代原生 `confirm()` |
 | `static/js/app-select.js` | 自定义下拉：把 `<select class="form-select">` 换成带 listbox 语义的组合框 |
+| `static/js/app-filter.js` | 即时筛选：桌面改控件即拉取、手机底部面板点应用才提交；records / agent-runs / bangumi-replay / pending-candidates 共用 |
 | `static/js/config/page-ui.js` | 配置页交互增强：目录搜索 / 定位 / 折叠、未保存修改提示与底部保存栏 |
 | `static/js/dashboard-cards.js` | 仪表板卡片的拖动 / 拉伸 / 显隐与键盘操作 |
 

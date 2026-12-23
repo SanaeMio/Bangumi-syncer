@@ -10,20 +10,106 @@
  */
 let currentPage = 1;
 const pageLimit = APP_TABLE_PAGE_SIZE;
+const PENDING_DEFAULT_STATUS = 'pending';
+const PENDING_STATUS_VALUES = { pending: true, confirmed: true, rejected: true };
+const PENDING_STATUS_LABELS = {
+    pending: '待确认',
+    confirmed: '已确认',
+    rejected: '已忽略',
+};
+var _pendingCommitted = { status: PENDING_DEFAULT_STATUS };
 // 当前正在查看的候选记录，供「手动指定 ID」流程预填映射弹窗使用
 let _currentCandidateRecord = null;
 
 document.addEventListener('DOMContentLoaded', function () {
     bindAppTableMobileRowClick('#pending-candidates-table', showCandidateDetail);
-    // 状态筛选与同步记录页一致：选择后自动生效
-    const statusFilter = document.getElementById('filter-status');
-    if (statusFilter) {
-        statusFilter.addEventListener('change', function () {
-            loadPendingCandidates(1);
-        });
-    }
+    bindPendingFilterEvents();
+    _pendingFilter.setCommitted(getPendingDraftFromControls());
+    updatePendingFilterUI();
     loadPendingCandidates();
 });
+
+function isPendingMobile() {
+    return AppFilter.isMobile();
+}
+
+function _normalizePendingStatus(value) {
+    var status = String(value == null ? '' : value);
+    return PENDING_STATUS_VALUES[status] ? status : '';
+}
+
+var _pendingFilter = AppFilter.create({
+    cardId: 'candidates-filter-card',
+    triggerId: 'candidates-sheet-open',
+    countId: 'candidates-sheet-count',
+    chipsId: 'candidates-active-filters',
+    backdropId: 'candidates-filter-backdrop',
+    regionLabel: '筛选条件',
+    firstFocusId: 'filter-status',
+    initialState: { status: PENDING_DEFAULT_STATUS },
+    fields: [
+        { key: 'status', id: 'filter-status', normalize: _normalizePendingStatus },
+    ],
+    chips: function (state) {
+        if (!state.status) return [];
+        return [{
+            key: 'status',
+            label: '状态：' + AppFilter.optionLabel('filter-status', state.status, PENDING_STATUS_LABELS),
+        }];
+    },
+    afterUpdate: function (state) {
+        _pendingCommitted = Object.assign({}, state);
+    },
+    onCommit: function () {
+        loadPendingCandidates(1);
+    },
+    onClearAll: function () {
+        var empty = { status: '' };
+        _pendingFilter.writeDraft(empty);
+        _pendingFilter.setCommitted(empty);
+        _pendingFilter.updateUI();
+        if (isPendingMobile() && _pendingFilter.isOpen()) {
+            _pendingFilter.closeSheet({ restoreFocus: true });
+        }
+        loadPendingCandidates(1);
+    },
+});
+
+function getPendingDraftFromControls() {
+    return _pendingFilter.getDraft();
+}
+
+function writePendingDraftToControls(state) {
+    _pendingFilter.writeDraft(state);
+}
+
+function updatePendingSheetCounts(state) {
+    _pendingFilter.updateSheetCounts(state);
+}
+
+function updatePendingFilterUI() {
+    _pendingFilter.updateUI();
+}
+
+function commitPendingDraft() {
+    return _pendingFilter.commitDraft();
+}
+
+function onPendingFilterControlChange() {
+    _pendingFilter.onControlChange();
+}
+
+function applyPendingFilters() {
+    return _pendingFilter.apply();
+}
+
+function cancelPendingFilterSheet() {
+    _pendingFilter.cancelSheet();
+}
+
+function bindPendingFilterEvents() {
+    _pendingFilter.bind();
+}
 
 // ---------------------------------------------------------------
 // 小工具
@@ -163,8 +249,9 @@ async function loadPendingCandidates(page) {
         limit: pageLimit
     });
 
-    const statusEl = document.getElementById('filter-status');
-    const status = statusEl ? statusEl.value : '';
+    const status = _pendingCommitted && _pendingCommitted.status
+        ? _pendingCommitted.status
+        : '';
     if (status) params.append('status', status);
 
     const retryCall = `loadPendingCandidates(${currentPage})`;
@@ -276,9 +363,12 @@ function parseCandidatesCount(jsonStr) {
 }
 
 function clearPendingFilters() {
-    clearFilters([{ id: 'filter-status', value: 'pending' }], function () {
-        loadPendingCandidates(1);
-    });
+    // 重置回页面默认「待确认」；手机端仍需点「应用筛选」才提交，取消不改变结果
+    clearFilters([{ id: 'filter-status', value: PENDING_DEFAULT_STATUS }]);
+    writePendingDraftToControls({ status: PENDING_DEFAULT_STATUS });
+    updatePendingSheetCounts({ status: PENDING_DEFAULT_STATUS });
+    if (isPendingMobile()) return;
+    commitPendingDraft();
 }
 
 // ---------------------------------------------------------------

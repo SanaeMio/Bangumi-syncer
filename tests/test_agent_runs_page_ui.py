@@ -99,6 +99,7 @@ const load = (name) => vm.runInContext(
   ctx,
   { filename: name },
 );
+load('app-filter.js');
 load('agent_runs.js');
 load('agent-run-steps.js');
 
@@ -145,6 +146,12 @@ def _css_text() -> str:
     return _CSS.read_text(encoding="utf-8")
 
 
+def _shared_css() -> str:
+    return (_REPO_ROOT / "static" / "css" / "components.css").read_text(
+        encoding="utf-8"
+    )
+
+
 def _js_text() -> str:
     return _AGENT_JS.read_text(encoding="utf-8")
 
@@ -164,7 +171,7 @@ def test_template_uses_page_css_and_external_defer_scripts():
 
     # 无内联脚本；三个依赖脚本各出现一次且全部 defer、顺序正确
     assert "<script>" not in html
-    names = ("table-utils.js", "agent-run-steps.js", "agent_runs.js")
+    names = ("app-filter.js", "table-utils.js", "agent-run-steps.js", "agent_runs.js")
     positions = []
     for name in names:
         tags = re.findall(r"<script\b[^>]*" + re.escape(name) + r"[^>]*>", html)
@@ -234,7 +241,7 @@ def test_filter_and_list_are_separate_cards():
     body = css.split(".ar-list-card > .card-body {", 1)[1].split("}", 1)[0]
     assert "padding: 0;" in body
     assert ".ar-filter-card" in css and ".ar-list-card" in css
-    assert ".ar-filter-footer {\n    display: none;" in css
+    assert ".app-live-filter__footer {\n    display: none;" in _shared_css()
 
 
 def test_template_actions_and_detail_modal_contract():
@@ -261,9 +268,9 @@ def test_template_actions_and_detail_modal_contract():
     assert html.count("visually-hidden") >= 3
     assert 'id="agent-runs-sheet-open"' in html
     js = _js_text()
-    assert "el.addEventListener('change', onAgentRunFilterControlChange)" in js
-    assert "if (isAgentRunsMobile()) {\n        updateAgentRunSheetCounts(draft);" in js
-    assert "commitAgentRunDraft();" in js
+    assert "function onAgentRunFilterControlChange()" in js
+    assert "_agentRunsFilter.onControlChange()" in js
+    assert "_agentRunsFilter.commitDraft()" in js
 
 
 def test_row_order_matches_plan_and_mobile_meta_retains_details():
@@ -373,12 +380,10 @@ def test_css_responsive_and_motion_rules():
     assert "overflow: auto;" in css
     reduced = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
     assert "transition: none;" in reduced
-    sheet = css.split("@media (max-width: 991.98px)", 1)[1].split(
-        "@media (max-width: 1199.98px)", 1
-    )[0]
-    assert "body.ar-filters-open .ar-filter-card" in sheet
-    assert ".ar-filter-footer" in sheet
-    assert ".ar-sheet-trigger" in sheet
+    shared_mobile = _shared_css().split("@media (max-width: 991.98px)", 1)[-1]
+    assert "body.app-filters-open .app-live-filter" in shared_mobile
+    assert ".app-live-filter__footer" in shared_mobile
+    assert ".app-live-filter__sheet-trigger" in shared_mobile
 
 
 # ---------------------------------------------------------------------------

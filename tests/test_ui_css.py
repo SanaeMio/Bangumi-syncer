@@ -274,7 +274,7 @@ class TestArchiveUploadRow:
 
     def test_archive_upload_row_marked(self):
         """Archive 上传行带专用类名，与按钮胶囊区分。"""
-        assert 'class="input-group archive-upload-row mb-3"' in self._template(
+        assert 'class="input-group archive-upload-row"' in self._template(
             "bangumi_archive.html"
         )
 
@@ -1120,6 +1120,7 @@ class TestRecordsPagePolish:
         assert "records-quick-row" not in html
         assert "records-chip" not in html
         assert "records-inline-filter__caret" not in html
+        assert "app-inline-filter__caret" not in html
 
     def test_source_filter_includes_trakt(self):
         html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
@@ -1128,13 +1129,15 @@ class TestRecordsPagePolish:
 
     def test_filter_cards_use_single_caret_and_active_summary(self):
         css = _css("records-list.css")
+        shared = _css("components.css")
         html = (_REPO_ROOT / "templates/records.html").read_text(encoding="utf-8")
         assert ".records-inline-filter__caret" not in css
-        assert ".records-inline-filter .app-select {" in css
+        assert ".app-inline-filter__caret" not in shared
+        assert ".app-inline-filter .app-select {" in shared
         assert "records-result-bar" not in html
         assert "双击行查看明细" not in html
         assert "records-dblclick-hint" not in css
-        assert "records-active-summary" in html
+        assert "app-active-summary" in html
 
     def test_table_drops_nested_card_and_exaggerated_motion(self):
         css = _css("records-list.css")
@@ -1181,7 +1184,7 @@ class TestRecordsPagePolish:
         pagination = _block(css, ".records-list-card .app-pagination")
         assert "margin-top: 0;" in pagination
         assert "padding: var(--app-space-3) var(--app-space-5);" in pagination
-        summary = _block(css, ".records-active-summary")
+        summary = _block(_css("components.css"), ".app-active-summary")
         assert "var(--app-space-5)" in summary
         error = _block(css, ".records-inline-error")
         assert "margin: var(--app-space-3) var(--app-space-5);" in error
@@ -1222,15 +1225,15 @@ class TestRecordsPagePolish:
 
     def test_inline_filter_icon_and_text_centered(self):
         """筛选胶囊内的图标与文字垂直居中对齐，左右间距一致。"""
-        css = _css("records-list.css")
-        icon = _block(css, ".records-inline-filter__icon")
+        css = _css("components.css")
+        icon = _block(css, ".app-inline-filter__icon")
         assert "display: inline-flex;" in icon
         assert "align-items: center;" in icon
         assert "justify-content: center;" in icon
         assert "line-height: 1;" in icon
         assert "top: 50%;" in icon
         assert "translateY(-50%)" in icon
-        select = _block(css, ".records-inline-filter .app-select")
+        select = _block(css, ".app-inline-filter .app-select")
         assert "align-items: center" not in select  # 继承共享 .app-select 的居中
         assert "padding: 0.25rem 0.65rem 0.25rem 1.85rem;" in select
         shared = _block(_css("components.css"), ".app-select")
@@ -1332,6 +1335,7 @@ class TestPageScriptLoading:
     def test_page_specific_scripts_follow_template_dependencies(self):
         expected = {
             "records.html": (
+                "app-filter.js",
                 "table-utils.js",
                 "blocked-keywords.js",
                 "records-detail.js",
@@ -1341,15 +1345,21 @@ class TestPageScriptLoading:
             "config.html": ("blocked-keywords.js",),
             "mappings.html": ("table-utils.js", "mapping-modal.js", "mappings.js"),
             "pending_candidates.html": (
+                "app-filter.js",
                 "table-utils.js",
                 "mapping-modal.js",
                 "agent-run-steps.js",
                 "pending_candidates.js",
             ),
-            "bangumi_replay.html": ("table-utils.js", "bangumi_replay.js"),
+            "bangumi_replay.html": (
+                "app-filter.js",
+                "table-utils.js",
+                "bangumi_replay.js",
+            ),
             "bangumi_archive.html": ("bangumi_archive.js",),
             "debug.html": ("debug.js",),
             "agent_runs.html": (
+                "app-filter.js",
                 "table-utils.js",
                 "agent-run-steps.js",
                 "agent_runs.js",
