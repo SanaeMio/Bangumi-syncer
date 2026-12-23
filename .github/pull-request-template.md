@@ -1,12 +1,13 @@
-<!-- 请务必在创建PR前，在右侧 Labels 选项中加上label的其中一个: [feature]、[bug] 。以便于Actions自动生成Releases时自动对PR进行归类。-->
+<!-- 创建 PR 前请在右侧 Labels 中选择与标题类型对应的标签（feat / bug / perf / refactor / docs / chore），Actions 会按标签自动归类发布说明。标题风格见 AGENTS.md。-->
 
 ## 📝 PR 描述
 
 ### 变更类型
 <!-- 请从以下选项中选择保留本次变更类型 -->
-✨ 新功能 (feature)
+✨ 新功能 (feat)
 🐛 Bug 修复 (bug)
-🚀 优化/重构 (perf/refactor)
+🚀 优化 (perf)
+🔧 重构 (refactor)
 📚 文档更新 (docs)
 🧰 维护相关 (chore)
 
