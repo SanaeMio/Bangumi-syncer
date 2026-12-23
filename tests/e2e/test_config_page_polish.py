@@ -545,7 +545,7 @@ def test_config_section_order_bangumi_before_sync(authed_page, base_url: str):
 def test_config_network_groups_layout_and_smart_helper_removed(
     authed_page, base_url: str
 ):
-    """网络配置三组顺序、SSL 与 HTTP 同行，且智能配置入口完全移除。"""
+    """网络配置四组顺序、SSL 与 HTTP 同行，且智能配置入口完全移除。"""
     page = authed_page
     page.set_viewport_size({"width": 1920, "height": 1000})
     _open_config(page, base_url)
@@ -563,7 +563,7 @@ def test_config_network_groups_layout_and_smart_helper_removed(
             document.querySelectorAll('#config-section-advanced .config-subsection__title')
         ).map((el) => el.textContent.trim())"""
     )
-    assert titles == ["HTTP 代理", "反向代理", "ECH"]
+    assert titles == ["HTTP 代理", "反向代理", "MCP", "ECH"]
 
     geom = page.evaluate(
         """() => {
