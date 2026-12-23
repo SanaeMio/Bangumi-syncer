@@ -26,7 +26,10 @@ def mock_security_manager():
         mock_security.is_ip_locked.return_value = False
         mock_security.get_lockout_info.return_value = {"locked_until": 0}
         mock_security.get_login_attempts.return_value = {"attempts": 0}
-        mock_security.get_auth_config.return_value = {"max_login_attempts": 5}
+        mock_security.get_auth_config.return_value = {
+            "max_login_attempts": 5,
+            "session_timeout": 86400,
+        }
         mock_security.record_login_failure.return_value = None
 
         yield mock_security
@@ -65,9 +68,11 @@ async def test_login_success(mock_security_manager):
         data = response.json()
         assert data["status"] == "success"
 
-        # 检查 cookie 设置
+        # 检查 cookie 设置（Max-Age 须跟随 auth.session_timeout）
         cookies = response.cookies
         assert "session_token" in cookies
+        set_cookie = response.headers.get("set-cookie", "")
+        assert "Max-Age=86400" in set_cookie
 
 
 @pytest.mark.asyncio
