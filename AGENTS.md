@@ -93,6 +93,19 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 勿将 Bangumi Token、密码、私钥等**写入仓库**或提交到 Git。运行时密钥通过应用配置与环境管理；细节见在线文档与 CONTRIBUTING。
 
+## PR 标题与标签约定
+
+- PR 标题统一使用 Conventional Commits 风格：`<type>(<scope>): <简述>`，例如 `feat(trakt): 支持邮箱一键登录`、`fix(matching): 修正续作季号判定`、`docs(config): 补充配置说明`。
+- `type` 仅使用以下之一，并在右侧选择对应的 PR 标签（`release-drafter` 按标签归类生成发布说明）：
+  - `feat` → `feat`
+  - `fix` → `bug`
+  - `perf` → `perf`
+  - `refactor` → `refactor`
+  - `docs` → `docs`
+  - `chore` → `chore`
+- `scope` 可选，写受影响的模块名（小写，如 `trakt`、`matching`、`ui`、`config`）；跨模块或难以归类时可省略。
+- 破坏性变更在 `type` 后加 `!`（如 `feat(sync)!: ...`），并在 PR 描述中说明影响与迁移方式。
+
 ## PR 与提交前自检
 
 推送或打开 PR 前建议至少执行上文 **Ruff + pytest**（若改模板则加 **djlint**）。**若改运行时依赖**，在 `uv lock` 后按上文单独一节执行 **`uv export` 并提交 `requirements.txt`**。单个 PR 尽量聚焦单一目的，便于审查与回滚。
