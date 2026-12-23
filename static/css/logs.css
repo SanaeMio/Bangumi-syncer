@@ -1,0 +1,944 @@
+/* 日志管理页（/logs）
+ * 仅作用于日志页的类前缀：log-*。
+ * 结构：紧凑统计 → 日志卡（筛选条紧贴正文）→ 日志正文（固定列宽行 + 折叠堆栈）。
+ * 颜色全部取 tokens.css / theme-base.css 的语义变量，随 [data-theme] 切换，不写死黑底。
+ */
+
+/* ========== 顶部紧凑统计 ========== */
+.log-stats {
+    --bs-gutter-x: 0.85rem;
+    --bs-gutter-y: 0.85rem;
+    margin-bottom: var(--app-space-4);
+}
+
+.log-stat {
+    --log-stat-accent: var(--app-primary);
+    --log-stat-accent-soft: var(--app-primary-soft);
+    position: relative;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--app-glass-border);
+    border-radius: var(--app-radius-card-sm);
+    background: var(--app-bg-card);
+    box-shadow: var(--app-shadow-card);
+    transition: border-color var(--app-duration) var(--app-ease-smooth),
+        box-shadow var(--app-duration) var(--app-ease-smooth),
+        transform var(--app-duration) var(--app-ease-smooth);
+}
+
+.log-stat--lines {
+    --log-stat-accent: var(--app-cyan);
+    --log-stat-accent-soft: var(--app-cyan-soft);
+}
+
+.log-stat--modified {
+    --log-stat-accent: var(--app-orange);
+    --log-stat-accent-soft: var(--app-orange-soft);
+}
+
+.log-stat--errors {
+    --log-stat-accent: var(--app-red);
+    --log-stat-accent-soft: var(--app-red-soft);
+}
+
+.log-stat:hover {
+    border-color: color-mix(in srgb, var(--log-stat-accent) 26%, var(--app-glass-border));
+    box-shadow: var(--app-shadow-card-hover);
+    transform: translateY(-1px);
+}
+
+.stats-card.log-stat > .log-stat__body {
+    --stats-pad: 0.85rem 0.95rem;
+    --stats-icon-size: 2.4rem;
+    --stats-icon-font: 1.05rem;
+    --stats-gap: 0.75rem;
+    --stats-label-font: 0.72rem;
+    --stats-value-font: 1.28rem;
+    --stats-value-compact-font: 0.98rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: var(--stats-pad) !important;
+    background:
+        radial-gradient(
+            125% 140% at 100% 0%,
+            color-mix(in srgb, var(--log-stat-accent) 10%, transparent) 0%,
+            transparent 62%
+        ),
+        var(--app-bg-card);
+}
+
+.stats-card.log-stat > .log-stat__body > .d-flex {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--stats-gap);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.stats-card.log-stat > .log-stat__body > .d-flex > :last-child:not(.stats-icon) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    min-width: 0;
+    text-align: left;
+}
+
+.log-stat .stats-icon {
+    flex: 0 0 auto;
+    width: var(--stats-icon-size);
+    height: var(--stats-icon-size);
+    margin-right: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--log-stat-accent) 22%, transparent);
+    border-radius: var(--app-radius-sm);
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--log-stat-accent) 20%, var(--app-bg-card)),
+        color-mix(in srgb, var(--log-stat-accent) 8%, var(--app-bg-card))
+    ) !important;
+    color: color-mix(in srgb, var(--log-stat-accent) 72%, var(--app-text)) !important;
+    font-size: var(--stats-icon-font);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--log-stat-accent) 14%, transparent);
+}
+
+.log-stat .stats-icon .anim-icon {
+    color: inherit;
+}
+
+.log-stat:hover .stats-icon {
+    transform: none;
+}
+
+.log-stat .stats-label {
+    margin-bottom: 0 !important;
+    color: var(--app-text-muted) !important;
+    font-size: var(--stats-label-font);
+    font-weight: var(--app-fw-medium) !important;
+    letter-spacing: 0.02em;
+    line-height: var(--app-lh-snug);
+    text-transform: none !important;
+    white-space: nowrap;
+}
+
+.log-stat .stats-value {
+    margin: 0;
+    color: var(--app-text);
+    font-family: var(--app-font-display);
+    font-size: var(--stats-value-font);
+    font-weight: 700 !important;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+/* 极窄屏：宁可让数值换行，也不裁切数字 */
+@media (max-width: 374.98px) {
+    .stats-card.log-stat > .log-stat__body {
+        --stats-pad: 0.65rem 0.7rem;
+        --stats-icon-size: 1.9rem;
+        --stats-icon-font: 0.85rem;
+        --stats-gap: 0.55rem;
+    }
+
+    .log-stat .stats-label {
+        font-size: 0.65rem;
+    }
+
+    .log-stat .stats-value {
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+}
+
+/* ========== 日志卡头部与开关 ========== */
+.log-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+}
+
+.log-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.85rem;
+    min-width: 0;
+}
+
+.log-controls .log-switch {
+    display: flex;
+    align-items: center;
+    min-height: 1.6rem;
+    margin: 0;
+    padding-left: 2.35em;
+}
+
+.log-controls .log-switch .form-check-input {
+    margin-top: 0;
+    margin-left: -2.35em;
+    cursor: pointer;
+}
+
+.log-controls .log-switch .form-check-label {
+    padding-top: 0;
+    color: var(--app-text-dim);
+    font-size: var(--app-fs-sm);
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* 自动换行：与旁边「智能分组 / 自动刷新」共用同一套开关外观，
+   按钮保留 aria-pressed 语义、轨道由 ::before 绘制并由轨道位置表达开关状态。 */
+.log-wrap-toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.6rem;
+    margin: 0;
+    padding: 0 0 0 calc(2.75rem + 0.55rem);
+    border: 0;
+    border-radius: var(--app-radius-pill);
+    background: transparent;
+    color: var(--app-text-dim);
+    font: inherit;
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-medium);
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--app-duration) var(--app-ease-smooth);
+}
+
+.log-wrap-toggle::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2.75rem;
+    height: 1.5rem;
+    transform: translateY(-50%);
+    border-radius: var(--app-radius-pill);
+    background-color: var(--app-switch-off-bg);
+    background-image: var(--app-switch-thumb);
+    background-repeat: no-repeat;
+    background-size: 1.2rem 1.2rem;
+    background-position: 0.15rem 50%;
+    box-shadow: inset 0 0 0 1px var(--app-border-strong);
+    transition: background-position 0.26s var(--app-ease-smooth),
+        background-color 0.26s var(--app-ease-smooth),
+        box-shadow 0.22s var(--app-ease-smooth);
+}
+
+.log-wrap-toggle:hover {
+    color: var(--app-text);
+}
+
+.log-wrap-toggle:hover::before {
+    background-color: var(--app-switch-off-bg-hover);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 42%, var(--app-border-strong));
+}
+
+.log-wrap-toggle[aria-pressed='true'] {
+    color: var(--app-text);
+}
+
+.log-wrap-toggle[aria-pressed='true']::before {
+    background-color: var(--app-primary);
+    background-position: calc(100% - 0.15rem) 50%;
+    box-shadow: none;
+}
+
+.log-wrap-toggle[aria-pressed='true']:hover::before {
+    background-color: var(--app-primary-hover);
+}
+
+.log-wrap-toggle:focus-visible,
+.log-filter-toggle:focus-visible,
+.log-follow-btn:focus-visible {
+    outline: 2px solid var(--app-border-focus);
+    outline-offset: 2px;
+}
+
+/* ========== 筛选工具栏（紧贴日志正文） ========== */
+.log-filters {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--app-divider);
+    background: var(--app-bg-card);
+}
+
+.log-debug-hint {
+    margin: 0 0 0.5rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--app-radius-sm);
+    font-size: var(--app-fs-xs);
+    line-height: 1.5;
+}
+
+.log-filters__bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.log-filters__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.log-field {
+    min-width: 0;
+}
+
+.log-field--search {
+    flex: 1 1 16rem;
+    min-width: 10rem;
+}
+
+.log-field--level,
+.log-field--limit {
+    flex: 0 1 9.5rem;
+    min-width: 7.5rem;
+}
+
+.log-search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.log-search-wrap > .bi {
+    position: absolute;
+    top: 50%;
+    left: 0.7rem;
+    color: var(--app-text-muted);
+    font-size: 0.8rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.log-search-wrap .form-control {
+    padding-left: 2rem;
+}
+
+.log-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.log-filter-actions .btn {
+    white-space: nowrap;
+}
+
+.log-filter-toggle {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-medium);
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color 0.18s var(--app-ease-smooth), background-color 0.18s var(--app-ease-smooth);
+}
+
+.log-filter-toggle:hover {
+    border-color: var(--app-border-strong);
+    background: var(--app-bg-hover);
+}
+
+.log-filter-toggle > .bi-funnel {
+    color: var(--app-text-muted);
+    font-size: 0.8rem;
+}
+
+.log-filter-toggle__chevron {
+    margin-left: auto;
+    color: var(--app-text-muted);
+    font-size: 0.7rem;
+    transition: transform 0.2s var(--app-ease-smooth);
+}
+
+.log-filters.is-open .log-filter-toggle__chevron {
+    transform: rotate(180deg);
+}
+
+.log-filter-toggle__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.3rem;
+    padding: 0 0.3rem;
+    border-radius: var(--app-radius-pill);
+    background: var(--app-primary-soft);
+    color: var(--app-primary);
+    font-size: 0.68rem;
+    font-weight: var(--app-fw-semibold);
+    line-height: 1.6;
+}
+
+@media (min-width: 992px) {
+    .log-filter-toggle {
+        display: none;
+    }
+
+    .log-filters__body {
+        display: flex;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .log-filter-toggle {
+        display: flex;
+    }
+
+    .log-filters__body {
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+
+    .log-filters.is-open .log-filters__body {
+        display: flex;
+    }
+
+    .log-field--search,
+    .log-field--level,
+    .log-field--limit {
+        flex: none;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .log-filter-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        margin-left: 0;
+    }
+
+    .log-filter-actions .btn {
+        width: 100%;
+    }
+
+    .log-viewer {
+        height: 62vh;
+        height: 62dvh;
+        min-height: 340px;
+        max-height: 560px;
+    }
+}
+
+/* ========== 日志正文容器与状态 ========== */
+.log-viewer-shell {
+    position: relative;
+}
+
+.log-viewer {
+    --log-time-col: 23ch;
+    --log-level-col: 4.8rem;
+    --log-gap: 0.6rem;
+    --log-row-x: 0.85rem;
+    position: relative;
+    /* 与 .log-card 的外层卡片圆角（24px）对齐，避免内部直角底色把卡片底角切出白边 */
+    border-radius: 0 0 var(--app-radius-card) var(--app-radius-card);
+    background: var(--app-bg-card-header);
+    font-family: var(--app-font-mono);
+}
+
+/* 分组容器：整块跟随阅读器底部圆角并裁切内部滚动区与悬停背景，四角不再被直角底色切破 */
+.log-viewer.log-viewer--grouped,
+.log-viewer.log-viewer--grouped .log-groups {
+    border-radius: 0 0 var(--app-radius-card) var(--app-radius-card);
+    overflow: hidden;
+    background: var(--app-bg-card-header);
+}
+
+.log-viewer.log-viewer--grouped .log-groups-scroll {
+    border-radius: inherit;
+    overflow-x: hidden;
+}
+
+.log-viewer[data-log-state='loading'],
+.log-viewer[data-log-state='empty'],
+.log-viewer[data-log-state='error'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1rem;
+}
+
+.log-viewer[data-log-state='loading'] .app-loading-state {
+    width: 100%;
+    max-width: 34rem;
+}
+
+.log-viewer[data-log-state='empty'] .app-empty-state,
+.log-viewer[data-log-state='error'] .app-error-state {
+    width: 100%;
+    max-width: 40rem;
+}
+
+/* 回到最新：仅当用户离开末尾或选中文字时出现，浮在正文底部 */
+.log-follow-btn {
+    position: absolute;
+    left: 50%;
+    bottom: 0.9rem;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-pill);
+    background: var(--app-bg-card);
+    color: var(--app-text);
+    font-family: inherit;
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-semibold);
+    line-height: 1.4;
+    white-space: nowrap;
+    box-shadow: var(--app-shadow-md);
+    transform: translateX(-50%);
+    cursor: pointer;
+    transition: color 0.18s var(--app-ease-smooth), border-color 0.18s var(--app-ease-smooth),
+        box-shadow 0.18s var(--app-ease-smooth);
+}
+
+.log-follow-btn:hover {
+    color: var(--app-primary);
+    border-color: color-mix(in srgb, var(--app-primary) 48%, var(--app-border));
+    box-shadow: var(--app-shadow-lg);
+}
+
+.log-follow-btn:active {
+    transform: translateX(-50%) translateY(1px);
+}
+
+.log-follow-btn:not(.is-hidden) {
+    animation: log-follow-btn-in 0.26s var(--app-ease-smooth);
+}
+
+@keyframes log-follow-btn-in {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(12px) scale(0.92);
+    }
+}
+
+.log-follow-btn__dot {
+    display: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--app-primary);
+    animation: log-follow-dot 1.4s var(--app-ease-in-out) infinite;
+}
+
+.log-follow-btn--new .log-follow-btn__dot {
+    display: inline-block;
+}
+
+@keyframes log-follow-dot {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.45;
+        transform: scale(0.82);
+    }
+}
+
+/* ========== 日志行：时间 / 级别 / 消息 固定起点对齐 ========== */
+.log-lines {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.log-lines--plain {
+    padding: 0.35rem 0 0.85rem;
+}
+
+.log-line {
+    display: grid;
+    grid-template-columns: var(--log-time-col) var(--log-level-col) minmax(0, 1fr);
+    column-gap: var(--log-gap);
+    align-items: start;
+    padding: 0.14rem var(--log-row-x);
+    border-left: 0;
+    background: transparent;
+    color: var(--app-text);
+    font-family: var(--app-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    white-space: normal;
+    word-wrap: normal;
+}
+
+.log-line--alt {
+    background: transparent;
+}
+
+/* 覆盖旧 styles：级别不再整行着色，hover 也不染语义色 */
+.log-viewer .log-line,
+.log-viewer .log-line.log-line--debug,
+.log-viewer .log-line.log-line--info,
+.log-viewer .log-line.log-line--warning,
+.log-viewer .log-line.log-line--error {
+    color: var(--app-text);
+}
+
+.log-viewer .log-line:hover {
+    border-left-color: transparent;
+    background: color-mix(in srgb, var(--app-text) 4.5%, transparent);
+}
+
+/* 新日志行入场；ERROR 行首次出现时额外闪烁一次提示 */
+.log-line--new {
+    animation: log-line-in 0.28s var(--app-ease-smooth) backwards;
+}
+
+.log-viewer .log-line--error.log-line--new {
+    animation: log-line-in 0.28s var(--app-ease-smooth) backwards,
+        log-error-flash 0.6s var(--app-ease-smooth) 0.1s backwards;
+}
+
+@keyframes log-line-in {
+    from {
+        opacity: 0;
+        transform: translateX(8px);
+    }
+}
+
+@keyframes log-error-flash {
+    0% {
+        background: color-mix(in srgb, var(--app-red) 12%, transparent);
+    }
+
+    100% {
+        background: transparent;
+    }
+}
+
+.log-line__time {
+    overflow: hidden;
+    color: var(--app-text-muted);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.63;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.log-time-short {
+    display: none;
+}
+
+.log-line__level {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    padding-top: 0.06rem;
+}
+
+.log-level-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.9rem;
+    max-width: 100%;
+    padding: 0.02rem 0.35rem;
+    border-radius: var(--app-radius-xs);
+    font-family: var(--app-font-mono);
+    font-size: 0.6rem;
+    font-weight: var(--app-fw-semibold);
+    letter-spacing: 0.02em;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.log-level-badge--error {
+    color: var(--app-red);
+    background: var(--app-red-soft);
+}
+
+.log-level-badge--warning {
+    color: var(--app-orange);
+    background: var(--app-orange-soft);
+}
+
+.log-level-badge--info {
+    color: var(--app-primary-ink);
+    background: var(--app-primary-soft);
+}
+
+.log-level-badge--debug {
+    color: var(--app-text-muted);
+    background: var(--app-bg-hover);
+}
+
+.log-line__message {
+    min-width: 0;
+    color: var(--app-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.log-line--fragment .log-line__message {
+    color: var(--app-text-dim);
+}
+
+.log-tag {
+    display: inline-block;
+    margin-right: 0.3rem;
+    padding: 0 0.3rem;
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-hover);
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    line-height: 1.55;
+    white-space: nowrap;
+    vertical-align: baseline;
+}
+
+.log-match {
+    padding: 0 0.08em;
+    border-radius: 2px;
+    background: var(--app-orange-soft);
+    color: inherit;
+}
+
+/* 不换行模式：行内不折行，由日志容器横向滚动；时间/级别列仍保持固定列宽 */
+.log-viewer--nowrap .log-line__message {
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: pre;
+}
+
+.log-viewer--nowrap .log-stack__line {
+    white-space: pre;
+}
+
+/* ========== 异常堆栈折叠 ========== */
+.log-stack {
+    display: block;
+    margin-top: 0.15rem;
+}
+
+.log-stack__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.02rem 0.45rem 0.02rem 0.3rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    color: var(--app-text-muted);
+    font-family: var(--app-font-sans);
+    font-size: var(--app-fs-xs);
+    line-height: 1.6;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s var(--app-ease-smooth), border-color 0.15s var(--app-ease-smooth);
+}
+
+.log-stack__summary::-webkit-details-marker {
+    display: none;
+}
+
+.log-stack__summary:hover {
+    color: var(--app-text);
+    border-color: var(--app-border-strong);
+}
+
+.log-stack__summary:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+}
+
+.log-stack__chevron {
+    font-size: 0.6rem;
+    transition: transform 0.18s var(--app-ease-smooth);
+}
+
+.log-stack[open] .log-stack__chevron {
+    transform: rotate(90deg);
+}
+
+.log-stack__count {
+    color: var(--app-text-muted);
+    opacity: 0.85;
+}
+
+.log-stack__body {
+    margin: 0.3rem 0 0.15rem;
+    padding: 0.35rem 0.6rem;
+    max-width: 100%;
+    overflow-x: auto;
+    border-left: 2px solid var(--app-border-strong);
+    border-radius: 0 var(--app-radius-xs) var(--app-radius-xs) 0;
+    background: color-mix(in srgb, var(--app-bg-card) 78%, transparent);
+}
+
+.log-stack__line {
+    min-height: 1.1em;
+    color: var(--app-text-dim);
+    font-family: var(--app-font-mono);
+    font-size: 0.74rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ========== 对旧 pages.css 日志区块的局部收紧 ========== */
+.log-groups-scroll {
+    padding: 0.7rem 0.85rem 0.9rem;
+}
+
+.log-groups-scroll:empty {
+    display: none;
+}
+
+.log-group-body {
+    padding: 0.2rem 0 0.4rem;
+}
+
+.log-group-body .log-line {
+    padding-left: 0.75rem;
+    padding-right: 1.15rem;
+}
+
+.log-group-body .log-line:first-child {
+    padding-top: 0.28rem;
+}
+
+.log-group-body .log-line:last-child {
+    padding-bottom: 0.28rem;
+}
+
+.log-orphans-body {
+    padding: 0.35rem 0 0.5rem;
+}
+
+/* ========== 窄屏 ========== */
+@media (max-width: 575.98px) {
+    .log-viewer {
+        --log-time-col: 8ch;
+        --log-level-col: 3.6rem;
+        --log-gap: 0.4rem;
+        --log-row-x: 0.6rem;
+    }
+
+    .log-line {
+        font-size: 0.72rem;
+    }
+
+    .log-line__time {
+        font-size: 0.68rem;
+    }
+
+    .log-time-full {
+        display: none;
+    }
+
+    .log-time-short {
+        display: inline;
+    }
+
+    .log-level-badge {
+        min-width: 2.95rem;
+        padding: 0.02rem 0.22rem;
+        font-size: 0.54rem;
+    }
+
+    /* 换行模式下标签不得把消息区撑出横向滚动；不换行模式保持原样 */
+    .log-viewer:not(.log-viewer--nowrap) .log-tag {
+        max-width: 100%;
+        margin-right: 0.12rem;
+        padding: 0 0.18rem;
+        font-size: 0.56rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-all;
+    }
+
+    .log-group-body .log-line {
+        padding-left: 0.62rem;
+        padding-right: 0.75rem;
+    }
+
+    .log-stack__body {
+        padding: 0.3rem 0.45rem;
+    }
+
+    .log-stack__line {
+        font-size: 0.7rem;
+    }
+
+    .log-follow-btn {
+        bottom: 0.65rem;
+    }
+
+    .log-card__header {
+        padding: 0.65rem 0.9rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .log-follow-btn__dot {
+        animation: none;
+    }
+
+    .log-stack__chevron,
+    .log-filter-toggle__chevron,
+    .log-wrap-toggle,
+    .log-wrap-toggle::before {
+        transition: none;
+    }
+
+    .log-stat {
+        transition: none;
+    }
+
+    .log-stat:hover {
+        transform: none;
+    }
+}

@@ -14,6 +14,45 @@ from pathlib import Path
 
 from .app_version import get_version, get_version_name
 
+_stream_checked = False
+
+
+def _ensure_safe_stdout() -> None:
+    """兜底：让 stdout 编码不支持的字符降级为 '?'，避免 GBK 等控制台/重定向下抛 UnicodeEncodeError。
+
+    正常输出路径会先用 ``_can_encode`` 去掉当前编码无法表示的符号，不会走到这个兜底；
+    仅在首次打印时处理一次，不改动编码与正常 UTF-8 输出内容。
+    """
+    global _stream_checked
+    if _stream_checked:
+        return
+    _stream_checked = True
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        try:
+            reconfigure(errors="replace")
+        except (ValueError, OSError, LookupError):
+            pass
+
+
+def _stdout_encoding() -> str:
+    """当前 stdout 的编码名，无法获取时按 UTF-8 处理。"""
+    return getattr(sys.stdout, "encoding", None) or "utf-8"
+
+
+def _can_encode(text: str) -> bool:
+    """当前 stdout 编码能否原样输出该文本（如 GBK 下无法输出 emoji）。"""
+    try:
+        text.encode(_stdout_encoding())
+    except (UnicodeEncodeError, LookupError):
+        return False
+    return True
+
+
+def _prefix(symbol: str, text: str) -> str:
+    """给文本加可选前缀符号：符号在当前 stdout 编码下可表示时原样保留，否则只留文本。"""
+    return f"{symbol} {text}" if _can_encode(symbol) else text
+
 
 class StartupInfo:
     """启动信息显示类"""
@@ -83,6 +122,7 @@ class StartupInfo:
         self, title: str | None = None, version: str | None = None
     ) -> None:
         """打印应用横幅"""
+        _ensure_safe_stdout()
         if title is None:
             title = get_version_name()
         if version is None:
@@ -108,7 +148,8 @@ class StartupInfo:
 
     def print_system_info(self, config_path: Path) -> None:
         """打印系统信息"""
-        print(self.colorize("🔧 系统信息", "bold"))
+        _ensure_safe_stdout()
+        print(self.colorize(_prefix("🔧", "系统信息"), "bold"))
         print(self.colorize("─" * 40, "dim"))
 
         # Python信息
@@ -134,9 +175,16 @@ class StartupInfo:
 
     def print_startup_progress(self, step: int, total: int, message: str) -> None:
         """打印启动进度"""
+        _ensure_safe_stdout()
         progress_bar_width = 30
         filled_width = int(progress_bar_width * step / total)
-        bar = "█" * filled_width + "░" * (progress_bar_width - filled_width)
+        bar_chars = ("█", "░")
+        if not all(_can_encode(c) for c in bar_chars):
+            # 当前编码画不出进度条方块时退回 ASCII，避免变成 '?'
+            bar_chars = ("#", "-")
+        bar = bar_chars[0] * filled_width + bar_chars[1] * (
+            progress_bar_width - filled_width
+        )
         percentage = int(100 * step / total)
 
         progress_text = f"[{bar}] {percentage:3d}% {message}"
@@ -144,44 +192,56 @@ class StartupInfo:
 
     def print_success(self, message: str) -> None:
         """打印成功信息"""
-        print(self.colorize(f"✅ {message}", "green"))
+        _ensure_safe_stdout()
+        print(self.colorize(_prefix("✅", message), "green"))
 
     def print_warning(self, message: str) -> None:
         """打印警告信息"""
-        print(self.colorize(f"⚠️  {message}", "yellow"))
+        _ensure_safe_stdout()
+        print(self.colorize(_prefix("⚠️", message), "yellow"))
 
     def print_error(self, message: str) -> None:
         """打印错误信息"""
-        print(self.colorize(f"❌ {message}", "red"))
+        _ensure_safe_stdout()
+        print(self.colorize(_prefix("❌", message), "red"))
 
     def print_info(self, message: str) -> None:
         """打印信息"""
-        print(self.colorize(f"ℹ️ {message}", "blue"))
+        _ensure_safe_stdout()
+        print(self.colorize(_prefix("ℹ️", message), "blue"))
 
     def print_separator(self) -> None:
         """打印分隔线"""
+        _ensure_safe_stdout()
         print(self.colorize("─" * 50, "dim"))
 
     def print_startup_complete(self, host: str = "0.0.0.0", port: int = 8000) -> None:
         """打印启动完成信息"""
+        _ensure_safe_stdout()
         print()
-        print(self.colorize("🎉 启动完成!", "bold"))
+        print(self.colorize(_prefix("🎉", "启动完成!"), "bold"))
         print(self.colorize("─" * 40, "dim"))
 
         # 根据环境显示不同的访问地址
         if os.environ.get("DOCKER_CONTAINER") or os.path.exists("/.dockerenv"):
             # Docker环境显示localhost
             access_url = f"http://localhost:{port}"
-            print(self.colorize(f"🌐 访问地址: {access_url}", "cyan"))
-            print(self.colorize(f"🔗 容器内地址: http://{host}:{port}", "dim"))
+            print(self.colorize(_prefix("🌐", f"访问地址: {access_url}"), "cyan"))
+            print(
+                self.colorize(_prefix("🔗", f"容器内地址: http://{host}:{port}"), "dim")
+            )
         else:
             # 本地环境显示实际地址
             access_url = f"http://{host}:{port}"
-            print(self.colorize(f"🌐 访问地址: {access_url}", "cyan"))
+            print(self.colorize(_prefix("🌐", f"访问地址: {access_url}"), "cyan"))
 
         print(
             self.colorize(
-                f"🕐 启动时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", "dim"
+                _prefix(
+                    "🕐",
+                    f"启动时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                ),
+                "dim",
             )
         )
         print()

@@ -192,24 +192,102 @@ const MappingModal = (function () {
         toggleSegments(false);
     }
 
+    let _formListenersBound = false;
+
+    function _bindFormListeners() {
+        if (_formListenersBound) return;
+        const form = document.getElementById('mapping-form');
+        if (!form) return;
+        _formListenersBound = true;
+        // 任何字段变化都刷新底部摘要；不覆盖模板里已有的 oninput/onchange 绑定
+        form.addEventListener('input', updatePreview);
+        form.addEventListener('change', updatePreview);
+    }
+
     function _ensureModal() {
         if (!_modal) {
             _modal = getModal('mappingModal');
         }
+        _bindFormListeners();
         return _modal;
     }
 
-    function setMappingType(type) {
-        const exactFields = document.getElementById('exact-fields');
-        const regexFields = document.getElementById('regex-fields');
-        if (!exactFields || !regexFields) return;
-        if (type === 'regex') {
-            exactFields.classList.add('is-hidden');
-            regexFields.classList.remove('is-hidden');
-        } else {
-            exactFields.classList.remove('is-hidden');
-            regexFields.classList.add('is-hidden');
+    /** 清理没有对应可见弹窗的残留遮罩（上一次弹窗关闭动画未走完时的兜底） */
+    function _cleanupStrayBackdrops() {
+        if (document.querySelector('.modal.show')) return;
+        document.querySelectorAll('.modal-backdrop').forEach(function (el) {
+            el.remove();
+        });
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+    }
+
+    /**
+     * 打开映射弹窗时若还有别的弹窗在显示（例如候选详情 → 手动指定映射），
+     * 先等它完全隐藏再打开，避免同时叠两层遮罩。
+     */
+    function _showModalSafely() {
+        const modalEl = document.getElementById('mappingModal');
+        const others = Array.from(document.querySelectorAll('.modal.show')).filter(function (el) {
+            return el !== modalEl;
+        });
+        if (others.length) {
+            let pending = others.length;
+            const open = function () {
+                pending -= 1;
+                if (pending === 0) {
+                    _cleanupStrayBackdrops();
+                    _modal.show();
+                }
+            };
+            others.forEach(function (el) {
+                el.addEventListener('hidden.bs.modal', open, { once: true });
+                bootstrap.Modal.getOrCreateInstance(el).hide();
+            });
+            return;
         }
+        _cleanupStrayBackdrops();
+        _modal.show();
+    }
+
+    /** 在弹窗内常驻显示保存失败/冲突信息（不只靠会自动消失的 Toast） */
+    function _setFormError(message, kind) {
+        const box = document.getElementById('mapping-form-error');
+        if (!box) return;
+        if (!message) {
+            box.className = 'alert alert-danger mapping-form-error d-none';
+            box.textContent = '';
+            return;
+        }
+        box.className = 'alert alert-' + (kind || 'danger') + ' mapping-form-error';
+        box.textContent = message;
+    }
+
+    /** 生成底部摘要/错误提示用的 HTML 转义（ui-utils.js 的全局 escapeHtml） */
+    function _esc(value) {
+        if (typeof escapeHtml === 'function') {
+            return escapeHtml(value === null || value === undefined ? '' : String(value));
+        }
+        return String(value === null || value === undefined ? '' : value).replace(
+            /[&<>"']/g,
+            function (ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            }
+        );
+    }
+
+    function setMappingType(type) {
+        const isRegex = type === 'regex';
+        ['exact-fields', 'exact-corrections'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('is-hidden', isRegex);
+        });
+        ['regex-fields', 'regex-corrections'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('is-hidden', !isRegex);
+        });
+        _updateSummary();
     }
 
     function _resetForm() {
@@ -256,7 +334,8 @@ const MappingModal = (function () {
             const seasonInput = document.getElementById('mapping-season');
             if (seasonInput) seasonInput.value = opts.season;
         }
-        _modal.show();
+        updatePreview();
+        _showModalSafely();
     }
 
     /**
@@ -346,26 +425,135 @@ const MappingModal = (function () {
             }
         }
         updatePreview();
-        _modal.show();
+        _showModalSafely();
+    }
+
+    /**
+     * 根据当前表单生成底部可读摘要：来源 → 目标，外加季集修正/规则说明。
+     * 条目的存在性、与已有映射是否冲突在保存前无法验证，故整体标为「预览」。
+     */
+    function _updateSummary() {
+        const body = document.getElementById('mapping-summary-body');
+        if (!body) return;
+        const typeEl = document.querySelector('input[name="mapping-type"]:checked');
+        const isRegex = typeEl ? typeEl.value === 'regex' : false;
+        const id = _val('mapping-id').trim();
+        const idOk = /^\d+$/.test(id);
+
+        let sourceHtml;
+        if (isRegex) {
+            const pattern = _val('rule-pattern').trim();
+            sourceHtml = pattern
+                ? `正则 <code class="mapping-summary-code">${_esc(pattern)}</code>`
+                : '<span class="mapping-summary-missing">待填写正则表达式</span>';
+        } else {
+            const title = _val('mapping-title').trim();
+            sourceHtml = title
+                ? `「<span class="mapping-summary-source">${_esc(title)}</span>」`
+                : '<span class="mapping-summary-missing">待填写番剧名称</span>';
+        }
+
+        let targetHtml;
+        if (idOk) {
+            targetHtml =
+                `<a href="https://bgm.tv/subject/${encodeURIComponent(id)}" target="_blank" rel="noopener" ` +
+                `class="mapping-summary-target">Bangumi 条目 #${_esc(id)}</a>`;
+        } else if (id) {
+            targetHtml =
+                `<span class="mapping-summary-invalid">Bangumi ID 需为纯数字（当前：${_esc(id)}）</span>`;
+        } else {
+            targetHtml = '<span class="mapping-summary-missing">待填写 Bangumi ID</span>';
+        }
+
+        const mods = [];
+        if (isRegex) {
+            const desc = _val('rule-desc').trim();
+            if (desc) mods.push(`说明：${_esc(desc)}`);
+            const ruleSeasonRaw = _val('rule-season').trim();
+            if (ruleSeasonRaw) {
+                const n = parseInt(ruleSeasonRaw, 10);
+                if (Number.isInteger(n) && n >= 1) {
+                    mods.push(`仅第 ${n} 季生效`);
+                } else {
+                    mods.push(
+                        `<span class="mapping-summary-invalid">限定季度需为正整数（当前：${_esc(ruleSeasonRaw)}）</span>`
+                    );
+                }
+            } else {
+                mods.push('对所有季度生效');
+            }
+        } else {
+            const seasonRaw = _val('mapping-season').trim();
+            if (seasonRaw) {
+                const n = parseInt(seasonRaw, 10);
+                if (Number.isInteger(n) && n >= 1) {
+                    mods.push(`仅第 ${n} 季命中`);
+                } else {
+                    mods.push(
+                        `<span class="mapping-summary-invalid">季度需为正整数（当前：${_esc(seasonRaw)}）</span>`
+                    );
+                }
+            } else {
+                mods.push('所有季度共用');
+            }
+            const segEnabled = document.getElementById('segments-enabled');
+            if (segEnabled && segEnabled.checked) {
+                const seg = buildSegment();
+                if (seg) {
+                    const span = seg.to === null ? `E${seg.from} 起` : `E${seg.from}–E${seg.to}`;
+                    mods.push(`集数分段：${_esc(span)} → 条目 #${_esc(seg.subject_id)}`);
+                } else {
+                    mods.push('<span class="mapping-summary-invalid">集数分段待补全（集号与条目 ID 需为整数）</span>');
+                }
+            }
+            if (_state.editingType === 'exact' && _state.originalSegmentsCount > 1) {
+                mods.push(`保留原有 ${_state.originalSegmentsCount} 条集数分段（本表单不修改）`);
+            }
+        }
+
+        body.innerHTML =
+            `<div class="mapping-summary-line mapping-summary-line--pair">` +
+                `<span class="mapping-summary-key">来源</span>${sourceHtml}` +
+                `<span class="mapping-summary-arrow" aria-hidden="true">→</span>` +
+                `<span class="mapping-summary-key">目标</span>${targetHtml}` +
+            `</div>` +
+            `<div class="mapping-summary-line mapping-summary-mods">` +
+                `<span class="mapping-summary-key">修正</span>` +
+                (mods.length
+                    ? mods.map(function (m) { return `<span class="mapping-summary-mod">${m}</span>`; }).join('')
+                    : '<span class="mapping-summary-missing">无</span>') +
+            `</div>` +
+            `<p class="mapping-summary-note">` +
+                `保存前无法确认条目是否存在、是否与已有映射重复或冲突；<strong>此处仅为预览</strong>，以服务端校验和保存结果为准。` +
+            `</p>`;
     }
 
     function updatePreview() {
         const id = document.getElementById('mapping-id').value;
         const previewId = document.getElementById('preview-id');
         const previewLink = document.getElementById('preview-link');
-        if (!previewId || !previewLink) return;
-        previewId.value = id;
-        if (id) {
-            previewLink.href = `https://bgm.tv/subject/${id}`;
-            previewLink.classList.remove('is-hidden');
-        } else {
-            previewLink.classList.add('is-hidden');
+        if (previewId && previewLink) {
+            previewId.value = id;
+            if (id) {
+                previewLink.href = `https://bgm.tv/subject/${id}`;
+                previewLink.classList.remove('is-hidden');
+            } else {
+                previewLink.classList.add('is-hidden');
+            }
         }
+        _updateSummary();
+    }
+
+    /** 保存失败：弹窗内常驻错误 + 即时提示；输入保持原样，弹窗不关闭 */
+    function _saveFailed(message, kind) {
+        _setFormError(message, kind || 'danger');
+        showAlert(message, kind || 'danger');
     }
 
     async function save() {
         const type = document.querySelector('input[name="mapping-type"]:checked').value;
         const id = document.getElementById('mapping-id').value.trim();
+        _setFormError('');
 
         if (!id) {
             showAlert('请填写 Bangumi ID', 'warning');
@@ -408,7 +596,7 @@ const MappingModal = (function () {
                         body: JSON.stringify(preBody)
                     });
                     if (preResult.status !== 'success') {
-                        showAlert('保存映射失败: ' + preResult.message, 'danger');
+                        _saveFailed('保存映射失败：' + (preResult.message || '无法移除原正则规则，请重试'));
                         return;
                     }
                     _state.currentRules = newRules;
@@ -478,11 +666,11 @@ const MappingModal = (function () {
                         _state.onSaved(id, title, season);
                     }
                 } else {
-                    showAlert('保存映射失败: ' + result.message, 'danger');
+                    _saveFailed('保存映射失败：' + (result.message || '服务端未返回成功状态'));
                 }
             } catch (error) {
                 console.error('保存映射失败:', error);
-                showAlert('保存映射失败', 'danger');
+                _saveFailed('保存映射失败：' + ((error && error.message) || '网络异常，请稍后重试'));
             }
         } else {
             // 正则规则
@@ -535,11 +723,11 @@ const MappingModal = (function () {
                         _state.onSaved(id, pattern, null);
                     }
                 } else {
-                    showAlert('保存规则失败: ' + result.message, 'danger');
+                    _saveFailed('保存规则失败：' + (result.message || '服务端未返回成功状态'));
                 }
             } catch (error) {
                 console.error('保存规则失败:', error);
-                showAlert('保存规则失败', 'danger');
+                _saveFailed('保存规则失败：' + ((error && error.message) || '网络异常，请稍后重试'));
             }
         }
     }

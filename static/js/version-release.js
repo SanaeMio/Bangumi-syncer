@@ -93,7 +93,7 @@
         'error',
     ];
 
-    /** 仪表盘标题行胶囊：左侧状态圆标（绿勾 / 黄箭头等） */
+    /** 仪表盘标题行胶囊：左侧状态圆标（预渲染分层 SVG，仅按状态切换显隐） */
     function setHeaderChipVersionIcon(state) {
         var wraps = document.querySelectorAll(
             '.app-version-banner--header-chip .app-version-banner__header-chip-icon',
@@ -101,24 +101,15 @@
         if (!wraps.length) {
             return;
         }
-        var iconByState = {
-            loading: 'bi-arrow-repeat',
-            latest: 'bi-check-lg',
-            upgrade: 'bi-arrow-up-circle-fill',
-            neutral: 'bi-cpu',
-            error: 'bi-exclamation-triangle-fill',
-        };
-        var iconClass = iconByState[state] || iconByState.neutral;
+        if (HEADER_CHIP_ICON_STATES.indexOf(state) === -1) {
+            state = 'neutral';
+        }
         wraps.forEach(function (wrap) {
             HEADER_CHIP_ICON_STATES.forEach(function (s) {
                 wrap.classList.remove('app-version-banner__header-chip-icon--' + s);
             });
             wrap.classList.toggle('app-version-banner__header-chip-icon--spinning', state === 'loading');
             wrap.classList.add('app-version-banner__header-chip-icon--' + state);
-            var i = wrap.querySelector('i');
-            if (i) {
-                i.className = 'bi ' + iconClass;
-            }
         });
     }
 
@@ -363,6 +354,22 @@
         );
     }
 
+    /** 检查失败原因同步到触发按钮的 title / aria-label，保证悬停、读屏都能获知。 */
+    function setUpdatePillErrorHint(detail) {
+        document.querySelectorAll('.js-app-update-pill').forEach(function (btn) {
+            if (detail) {
+                btn.setAttribute('title', detail);
+                btn.setAttribute(
+                    'aria-label',
+                    '检查失败：' + detail + '。点击查看发行说明',
+                );
+            } else {
+                btn.removeAttribute('title');
+                btn.setAttribute('aria-label', '检查更新与发行说明');
+            }
+        });
+    }
+
     /** 仪表盘「检查更新」按钮：与远端对比后的文案与样式（无按钮的页面直接跳过）。 */
     function applyUpdatePillAfterResponse(j) {
         var btns = document.querySelectorAll('.js-app-update-pill');
@@ -370,6 +377,7 @@
             return;
         }
         setBannerLoading(false);
+        setUpdatePillErrorHint('');
         btns.forEach(function (btn) {
             resetUpdatePillVisual(btn);
             btn.disabled = false;
@@ -386,6 +394,7 @@
             return;
         }
         if (j.github_error) {
+            setUpdatePillErrorHint(j.github_error);
             setClassAll('.js-app-update-pill', 'd-none', false);
             btns.forEach(function (btn) {
                 btn.classList.add('app-version-banner__update--danger');
@@ -414,6 +423,7 @@
 
     function setUpdatePillsFetching() {
         setHeaderChipVersionIcon('loading');
+        setUpdatePillErrorHint('');
         var btns = document.querySelectorAll('.js-app-update-pill');
         if (!btns.length) {
             return;
@@ -429,6 +439,7 @@
 
     function setUpdatePillsRequestFailed(message) {
         setHeaderChipVersionIcon('error');
+        setUpdatePillErrorHint('');
         var btns = document.querySelectorAll('.js-app-update-pill');
         if (!btns.length) {
             return;

@@ -1,0 +1,596 @@
+/** Bangumi 账号列表管理（DB 为唯一真相源）：增删改、设首选与启用/停用。 */
+
+// ========== Bangumi 账号列表管理（DB 为唯一真相源） ==========
+const BANGUMI_USER_PROFILE_BASE = 'https://bgm.tv/user/'
+
+function bangumiUserProfileUrl(username) {
+  const name = String(username || '').trim()
+  return name ? BANGUMI_USER_PROFILE_BASE + encodeURIComponent(name) : ''
+}
+
+function bangumiAccountDisplayName(username, nickname) {
+  const name = String(username || '').trim()
+  const nick = String(nickname || '').trim()
+  return nick || name
+}
+
+function bangumiAccountInitial(name) {
+  const value = String(name || '').trim()
+  if (!value) return ''
+  return Array.from(value)[0].toUpperCase()
+}
+
+function bangumiAccountProfileLabel(username, nickname) {
+  const name = String(username || '').trim()
+  const displayName = bangumiAccountDisplayName(name, nickname)
+  if (!displayName) return ''
+  return displayName !== name ? `${displayName}（@${name}）` : displayName
+}
+
+function bangumiAccountAvatarHtml(username, avatarUrl, nickname = '') {
+  const name = String(username || '').trim()
+  const displayName = bangumiAccountDisplayName(name, nickname)
+  const url = bangumiUserProfileUrl(name)
+  const avatar = String(avatarUrl || '').trim()
+  const initial = bangumiAccountInitial(displayName)
+  // 有真实头像时首字母/图标仅作为加载失败的回退，先隐藏避免叠在头像上
+  const fallbackHidden = avatar ? ' hidden' : ''
+  const fallback = initial
+    ? `<span class="bangumi-account-avatar__initial" aria-hidden="true"${fallbackHidden}>${escapeHtml(initial)}</span>`
+    : `<i class="bi bi-person-fill bangumi-account-avatar__initial" aria-hidden="true"${fallbackHidden}></i>`
+  const altText = `${displayName || 'Bangumi 用户'} 的 Bangumi 头像`
+  const image = avatar
+    ? `<img class="bangumi-account-avatar__img" src="${escapeHtml(avatar)}" alt="${escapeHtml(altText)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.nextElementSibling.hidden=false;this.remove()">`
+    : ''
+  const innerHtml = image + fallback
+  if (!url) return `<span class="bangumi-account-avatar">${innerHtml}</span>`
+  const linkLabel = bangumiAccountProfileLabel(name, nickname)
+  return `<a class="bangumi-account-avatar" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="打开 Bangumi 用户主页：@${escapeHtml(name)}" aria-label="打开 ${escapeHtml(linkLabel)} 的 Bangumi 用户主页">${innerHtml}</a>`
+}
+
+function bangumiAccountNameHtml(username, nickname = '') {
+  const name = String(username || '').trim()
+  if (!name) {
+    return '<span class="bangumi-account-name-text bangumi-account-name-text--empty">未填写用户名</span>'
+  }
+  const displayName = bangumiAccountDisplayName(name, nickname)
+  const url = bangumiUserProfileUrl(name)
+  const linkLabel = bangumiAccountProfileLabel(name, nickname)
+  return `<a class="bangumi-account-name-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="打开 Bangumi 用户主页：@${escapeHtml(name)}" aria-label="打开 ${escapeHtml(linkLabel)} 的 Bangumi 用户主页">${escapeHtml(displayName)}</a>`
+}
+
+const BANGUMI_ACCOUNT_PROFILE_DEBOUNCE_MS = 500
+const bangumiAccountProfileRequests = new Map()
+
+function fetchBangumiAccountProfile(username) {
+  const name = String(username || '').trim()
+  if (!name) return Promise.resolve(null)
+  const key = name.toLowerCase()
+  if (bangumiAccountProfileRequests.has(key)) {
+    return bangumiAccountProfileRequests.get(key)
+  }
+  const request = apiFetch(
+    '/api/bangumi/accounts/profile?username=' + encodeURIComponent(name),
+  )
+    .then((res) => {
+      const data = res && res.data
+      if (!data) return null
+      return {
+        nickname: String(data.nickname || '').trim(),
+        avatar: String(data.avatar || '').trim(),
+      }
+    })
+    .catch(() => null)
+  bangumiAccountProfileRequests.set(key, request)
+  return request
+}
+
+function maybeFetchBangumiAccountProfile(card) {
+  if (!card || !card.isConnected) return
+  const input = card.querySelector('.bangumi-account-username')
+  const username = (input?.value || '').trim()
+  if (!username) return
+  const key = username.toLowerCase()
+  const profileSource = (card.dataset.profileUsername || '').trim().toLowerCase()
+  const nickname = (card.dataset.nickname || '').trim()
+  const avatar = (card.dataset.avatar || '').trim()
+  if (profileSource === key && nickname && avatar) return
+  if ((card.dataset.profileFetchedFor || '').trim().toLowerCase() === key) return
+  card.dataset.profileFetchedFor = username
+  fetchBangumiAccountProfile(username).then((profile) => {
+    if (!card.isConnected) return
+    const current = (
+      card.querySelector('.bangumi-account-username')?.value || ''
+    ).trim()
+    if (current.toLowerCase() !== key) return
+    const sameSource = profileSource === key
+    if (profile && (profile.nickname || profile.avatar)) {
+      card.dataset.profileUsername = current
+      if (profile.nickname) {
+        card.dataset.nickname = profile.nickname
+      } else if (!sameSource) {
+        card.dataset.nickname = ''
+      }
+      if (profile.avatar) {
+        card.dataset.avatar = profile.avatar
+      } else if (!sameSource) {
+        card.dataset.avatar = ''
+      }
+    }
+    document.dispatchEvent(
+      new CustomEvent('config:account-profile-updated', { detail: { card } }),
+    )
+  })
+}
+
+function scheduleBangumiAccountProfileFetch(card, options = {}) {
+  if (!card) return
+  if (card._profileFetchTimer) clearTimeout(card._profileFetchTimer)
+  const debounce = !!(options && options.debounce)
+  card._profileFetchTimer = window.setTimeout(
+    function () {
+      card._profileFetchTimer = 0
+      maybeFetchBangumiAccountProfile(card)
+    },
+    debounce ? BANGUMI_ACCOUNT_PROFILE_DEBOUNCE_MS : 0,
+  )
+}
+
+let bangumiAccountCounter = 0
+
+async function loadBangumiAccounts() {
+  const container = document.getElementById('bangumi-accounts-container')
+  if (!container) return false
+  try {
+    // 先请求成功再清空，避免刷新失败时把已填写的账号表单清掉
+    const res = await apiFetch('/api/bangumi/accounts')
+    document.dispatchEvent(new CustomEvent('config:accounts-loading'))
+    container.innerHTML = ''
+    bangumiAccountCounter = 0
+    if (res && res.data) {
+      res.data.forEach((acc) => {
+        addBangumiAccountRow(acc)
+      })
+      // 标记首选账号
+      if (res.primary) {
+        updatePrimaryBadge(res.primary)
+      }
+    }
+    // 通知页面层：账号列表已刷新（用于重设未保存基线与卡片折叠摘要）
+    document.dispatchEvent(new CustomEvent('config:accounts-loaded'))
+    return true
+  } catch (e) {
+    console.error('加载 Bangumi 账号列表失败:', e)
+    // 失败时也通知页面层结束 loading 状态，避免自动保存被一直阻塞
+    document.dispatchEvent(new CustomEvent('config:accounts-loaded'))
+    return false
+  }
+}
+
+// 账号卡片（「保存配置」按页面顺序收集后与 bulk 响应逐一对应）
+function getBangumiAccountCards() {
+  return Array.from(
+    document.querySelectorAll('#bangumi-accounts-container > [id^="bangumi-account-"]'),
+  )
+}
+
+function sameBangumiStringList(a, b) {
+  const left = (a || []).map((s) => String(s).trim()).sort()
+  const right = (b || []).map((s) => String(s).trim()).sort()
+  return left.length === right.length && left.every((v, i) => v === right[i])
+}
+
+// 表单差异指纹：忽略服务端标识（section_name），供失败后判断用户是否又改过账号
+function bangumiAccountFormFingerprint(accounts) {
+  return JSON.stringify(
+    (accounts || []).map((acc) => ({
+      username: acc.username,
+      token: acc.access_token,
+      media: (acc.media_server_usernames || []).map((s) => String(s).trim()).sort(),
+      private: !!acc.private,
+    })),
+  )
+}
+
+function bangumiAccountMatchesPayload(account, payload) {
+  if (!account || account.username !== payload.username) return false
+  if (Boolean(account.private) !== Boolean(payload.private)) return false
+  if (!sameBangumiStringList(account.media_server_usernames, payload.media_server_usernames))
+    return false
+  // 已有账号留空令牌表示保留原令牌；此时服务端 has_token 为真
+  if (payload.access_token && account.has_token === false) return false
+  return true
+}
+
+// 把 bulk / 列表接口返回的账号标识同步回内存与表单（新账号获得服务端 section_name）
+function applyBangumiAccountBulkResult(cards, result) {
+  const saved = (result && result.data) || []
+  cards.forEach((card, index) => {
+    const item = saved[index]
+    if (!item || !item.section_name) return
+    card.dataset.sectionName = item.section_name
+    card.dataset.isNew = '0'
+  })
+}
+
+function applyBangumiAccountsFromServer(accounts, cards, payload) {
+  const serverAccounts = accounts || []
+  const used = new Set()
+  let matched = 0
+  cards.forEach((card) => {
+    if (card.dataset.sectionName) used.add(card.dataset.sectionName)
+  })
+  cards.forEach((card) => {
+    const existing = card.dataset.sectionName
+    const section = serverAccounts.find((acc) => acc.section_name === existing)
+    if (section) {
+      card.dataset.isNew = '0'
+      matched += 1
+      return
+    }
+    // 仅在本地新增的卡片需要按内容认领服务端刚创建的账号
+    if (existing) return
+    const index = serverAccounts.findIndex(
+      (acc) =>
+        !used.has(acc.section_name) && bangumiAccountMatchesPayload(acc, payload),
+    )
+    if (index === -1) return
+    const matchedAccount = serverAccounts[index]
+    used.add(matchedAccount.section_name)
+    card.dataset.sectionName = matchedAccount.section_name
+    card.dataset.isNew = '0'
+    matched += 1
+  })
+  return matched
+}
+
+function addBangumiAccountRow(accountData = null) {
+  const container = document.getElementById('bangumi-accounts-container')
+  const id = bangumiAccountCounter++
+  const isNew = accountData === null
+  const acc = accountData || {}
+  const sectionName = acc.section_name || ''
+  const isPrimary = acc.is_primary || false
+  const authMethod = acc.auth_method || 'manual'
+  const isEnabled = acc.enabled !== false
+  const username = String(acc.username || '').trim()
+  const nickname = String(acc.nickname || '').trim()
+  const avatarUrl = String(acc.avatar || '').trim()
+  const avatarHtml = bangumiAccountAvatarHtml(username, avatarUrl, nickname)
+  const nameHtml = bangumiAccountNameHtml(username, nickname)
+
+  const accountDiv = document.createElement('div')
+  accountDiv.className = `border rounded p-3 mb-3 bangumi-account-card${isNew ? '' : ' bangumi-account-card--collapsed'}`
+  accountDiv.dataset.sectionName = sectionName
+  accountDiv.dataset.isNew = isNew ? '1' : '0'
+  accountDiv.dataset.authMethod = authMethod
+  accountDiv.dataset.avatar = avatarUrl
+  accountDiv.dataset.nickname = nickname
+  accountDiv.dataset.profileUsername = username
+
+  const primaryBadge = isPrimary
+    ? '<span class="badge bg-success js-primary-badge">首选中</span>'
+    : ''
+  const disabledBadge =
+    !isNew && !isEnabled
+      ? '<span class="badge bg-secondary js-enabled-badge">已停用</span>'
+      : ''
+  // 账号元信息徽标：认证方式 / 令牌过期时间
+  // 取不到的信息直接不显示，避免出现「-」「未知」这类占位
+  const metaBadges = []
+  if (!isNew) {
+    metaBadges.push(
+      authMethod === 'oauth'
+        ? '<span class="badge bg-info">OAuth 授权</span>'
+        : '<span class="badge bg-secondary">手动令牌</span>',
+    )
+    const expTs = Number(acc.expires_at || 0)
+    if (authMethod === 'oauth' && expTs > 0) {
+      const expDate = new Date(expTs * 1000).toLocaleDateString()
+      metaBadges.push(
+        expTs * 1000 <= Date.now()
+          ? `<span class="badge bg-danger" title="令牌已过期，下次调用将自动刷新">令牌 ${expDate} 已过期</span>`
+          : `<span class="badge bg-secondary" title="令牌过期时间">令牌 ${expDate} 到期</span>`,
+      )
+    }
+  }
+  const metaBadgesHtml = metaBadges.join('')
+
+  // OAuth 账号提供「断开 OAuth」按钮（回退为手动模式，保留 access_token）
+  const disconnectBtn =
+    !isNew && authMethod === 'oauth'
+      ? `<button type="button" class="btn btn-sm btn-outline-warning" onclick="disconnectBangumiAccountOAuth(this)">
+           <i class="bi bi-link-45deg"></i> 断开 OAuth
+         </button>`
+      : ''
+
+  // 停用账号仅退出任务同步，条目保留在列表中，可随时「启用」恢复
+  const enabledToggleBtn = isNew
+    ? ''
+    : isEnabled
+      ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="setBangumiAccountEnabled(this, false)">
+           <i class="bi bi-pause-circle"></i> 停用
+         </button>`
+      : `<button type="button" class="btn btn-sm btn-outline-success" onclick="setBangumiAccountEnabled(this, true)">
+           <i class="bi bi-play-circle"></i> 启用
+         </button>`
+
+  accountDiv.innerHTML = `
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 bangumi-account-head">
+          <div class="bangumi-account-identity d-flex align-items-center gap-2">
+              ${avatarHtml}
+              <div class="bangumi-account-heading">
+                  <div class="account-title-row d-flex flex-wrap align-items-center gap-2">
+                      <h6 class="mb-0 bangumi-account-name">${nameHtml}</h6>
+                      ${primaryBadge}
+                      ${disabledBadge}
+                      ${metaBadgesHtml}
+                  </div>
+                  <div class="bangumi-account-subline">
+                      <span class="bangumi-account-index">Bangumi 账号 ${id + 1}</span>
+                      <span class="bangumi-account-alias"></span>
+                  </div>
+              </div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2 ms-auto bangumi-account-controls">
+              ${
+                !isPrimary
+                  ? `<button type="button" class="btn btn-sm btn-outline-success" onclick="setPrimaryBangumiAccount(this)">
+                       <i class="bi bi-check-circle"></i> 设为首选
+                     </button>`
+                  : ''
+              }
+              ${enabledToggleBtn}
+              ${disconnectBtn}
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteBangumiAccountRow(this)">
+                  <i class="bi bi-trash"></i> 删除
+              </button>
+          </div>
+      </div>
+      <div class="bangumi-account-body">
+          <div class="bangumi-account-body__inner">
+              <div class="bangumi-account-fields">
+                  <div class="bangumi-account-field">
+                      <label class="form-label small">Bangumi 用户名</label>
+                      <input type="text" class="form-control bangumi-account-username" value="${escapeHtml(acc.username || '')}" placeholder="Bangumi 用户名或 UID" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
+                  </div>
+                  <div class="bangumi-account-field">
+                      <label class="form-label small" title="Plex/Emby/Jellyfin 登录名，须与媒体服务器一致。多个用户名对应本 Bangumi 账号时可用英文逗号分隔。">
+                          媒体服务器用户名
+                      </label>
+                      <input type="text" class="form-control bangumi-account-media-username" value="${escapeHtml((acc.media_server_usernames || []).join(', '))}" placeholder="多个用英文逗号分隔" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
+                  </div>
+                  <div class="bangumi-account-field">
+                      <label class="form-label small"${authMethod === 'oauth' ? ' title="OAuth 授权账号的访问令牌由系统自动管理"' : ''}>访问令牌</label>
+                      <div class="position-relative">
+                          <input type="password" class="form-control pe-5 bangumi-account-token" value="" placeholder="${authMethod === 'oauth' ? '已由 OAuth 授权' : '粘贴访问令牌'}" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-protonpass-ignore data-form-type="other">
+                          <button class="btn btn-link position-absolute top-50 end-0 translate-middle-y me-1 password-toggle-btn" type="button" aria-label="显示访问令牌" aria-pressed="false" title="显示访问令牌" onclick="toggleTokenVisibility(this)">
+                              <i class="bi bi-eye text-muted" aria-hidden="true"></i>
+                          </button>
+                      </div>
+                  </div>
+                  <div class="bangumi-account-field bangumi-account-field--switch">
+                      <label class="form-label small" for="bangumi-account-private-${id}">观看记录仅自己可见</label>
+                      <div class="form-check form-switch d-flex align-items-center mb-0">
+                          <input class="form-check-input me-2 bangumi-account-private" type="checkbox" id="bangumi-account-private-${id}" ${acc.private ? 'checked' : ''}>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      </div>
+  `
+
+  accountDiv.id = `bangumi-account-${id}`
+  container.appendChild(accountDiv)
+  scheduleBangumiAccountProfileFetch(accountDiv)
+}
+
+function toggleTokenVisibility(btn) {
+  const input = btn.parentElement.querySelector('input')
+  const icon = btn.querySelector('i')
+  const label = input.type === 'password' ? '隐藏访问令牌' : '显示访问令牌'
+  if (input.type === 'password') {
+    input.type = 'text'
+    icon.className = 'bi bi-eye-slash text-muted'
+  } else {
+    input.type = 'password'
+    icon.className = 'bi bi-eye text-muted'
+  }
+  btn.setAttribute('aria-label', label)
+  btn.setAttribute('title', label)
+  btn.setAttribute('aria-pressed', input.type === 'text' ? 'true' : 'false')
+}
+
+// 收集页面上全部账号条目，供「保存配置」统一提交
+// 账号存 DB、常规配置存 INI，保存配置时先提交账号，再提交配置
+
+function collectBangumiAccounts() {
+  // 只取账号卡片本身：卡片内部的「仅自己可见」复选框 id 也以 bangumi-account- 开头
+  const cards = document.querySelectorAll(
+    '#bangumi-accounts-container > [id^="bangumi-account-"]',
+  )
+  const accounts = []
+  cards.forEach((card, index) => {
+    const username = card
+      .querySelector('.bangumi-account-username')
+      .value.trim()
+    if (!username) {
+      throw new Error(`Bangumi 账号 ${index + 1} 的用户名不能为空`)
+    }
+    const mediaUsername = card
+      .querySelector('.bangumi-account-media-username')
+      .value.trim()
+    const token = card.querySelector('.bangumi-account-token').value.trim()
+    const isNew = card.dataset.isNew === '1'
+    // 新账号必须填令牌；已有账号留空表示保留原令牌（OAuth 账号本就由 OAuth 管理）
+    if (isNew && !token) {
+      throw new Error(`Bangumi 账号 ${index + 1} 需要填写访问令牌`)
+    }
+    // 令牌框是 type="password"，浏览器的密码管理器常把登录密码自动填进来，
+    // 存进库里只会换来 401「令牌过期」，所以按令牌形态先挡一道
+    if (token && !/^[A-Za-z0-9._~+/=-]{20,}$/.test(token)) {
+      throw new Error(
+        `Bangumi 账号 ${index + 1} 的访问令牌格式不对（可能被浏览器自动填成了密码），请粘贴 Bangumi 生成的令牌`,
+      )
+    }
+    accounts.push({
+      section_name: isNew ? null : card.dataset.sectionName || null,
+      username: username,
+      access_token: token,
+      media_server_usernames: mediaUsername
+        ? mediaUsername
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+      private: card.querySelector('.bangumi-account-private').checked,
+    })
+  })
+  return accounts
+}
+
+// 批量提交账号；无账号时不发请求
+// 抛出的 Error 带 outcome：'failed' 明确未保存；'unknown' 结果未知（超时/断网/5xx），应先查回状态
+
+async function postBangumiAccountsBulk(accounts) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  let response
+  try {
+    response = await apiFetch('/api/bangumi/accounts/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accounts: accounts }),
+      signal: controller.signal,
+      returnResponse: true,
+    })
+  } catch (error) {
+    const err = new Error(
+      (error && error.message) || '账号保存失败（请求超时或网络异常）',
+    )
+    err.outcome = 'unknown'
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+  let data = null
+  try {
+    data = await response.json()
+  } catch (e) {
+    data = null
+  }
+  if (response.ok && data && data.status === 'success') return data
+  const detail =
+    (data && (data.detail || data.message)) ||
+    (response.ok ? '账号保存失败' : `账号保存失败（HTTP ${response.status}）`)
+  const err = new Error(detail)
+  // 408/5xx 或 2xx 但响应体异常：服务端可能已落库，按结果未知处理
+  err.outcome = response.status >= 500 || response.status === 408 || response.ok ? 'unknown' : 'failed'
+  throw err
+}
+
+async function saveBangumiAccounts(accounts) {
+  if (!accounts.length) return null
+  return postBangumiAccountsBulk(accounts)
+}
+
+async function deleteBangumiAccountRow(btn) {
+  const card = btn.closest('[id^="bangumi-account-"]')
+  if (!card) return
+
+  const sectionName = card.dataset.sectionName || ''
+  const isNew = card.dataset.isNew === '1'
+
+  // 新增未保存的卡片：仅从 DOM 移除
+  if (isNew || !sectionName) {
+    card.remove()
+    return
+  }
+
+  const ok = await appConfirmDialog({
+    title: '删除 Bangumi 账号',
+    message: '确定删除此 Bangumi 账号？将同时断开该账号的 OAuth 连接，此操作不可撤销。',
+    confirmText: '删除账号',
+    danger: true,
+  })
+  if (!ok) return
+
+  try {
+    const res = await apiFetch(`/api/bangumi/accounts/${encodeURIComponent(sectionName)}`, {
+      method: 'DELETE',
+    })
+    if (res.status === 'success') {
+      showAlert('账号已删除', 'success')
+      await loadBangumiAccounts()
+    } else {
+      showAlert(res.detail || '删除失败', 'danger')
+    }
+  } catch (e) {
+    showAlert('删除账号失败: ' + e.message, 'danger')
+  }
+}
+
+async function setPrimaryBangumiAccount(btn) {
+  const card = btn.closest('[id^="bangumi-account-"]')
+  if (!card) return
+  const sectionName = card.dataset.sectionName || ''
+  if (!sectionName) return
+  try {
+    const res = await apiFetch(
+      `/api/bangumi/accounts/${encodeURIComponent(sectionName)}/primary`,
+      { method: 'POST' },
+    )
+    if (res.status === 'success') {
+      showAlert('已切换首选账号', 'success')
+      await loadBangumiAccounts()
+    } else {
+      showAlert(res.detail || '切换失败', 'danger')
+    }
+  } catch (e) {
+    showAlert('切换首选账号失败: ' + e.message, 'danger')
+  }
+}
+
+async function setBangumiAccountEnabled(btn, enabled) {
+  const card = btn.closest('[id^="bangumi-account-"]')
+  if (!card) return
+  const sectionName = card.dataset.sectionName || ''
+  if (!sectionName) return
+  try {
+    const res = await apiFetch(
+      `/api/bangumi/accounts/${encodeURIComponent(sectionName)}/enabled`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enabled }),
+      },
+    )
+    if (res.status === 'success') {
+      showAlert(res.message || '账号状态已更新', 'success')
+      await loadBangumiAccounts()
+    } else {
+      showAlert(res.detail || '设置账号状态失败', 'danger')
+    }
+  } catch (e) {
+    showAlert('设置账号状态失败: ' + e.message, 'danger')
+  }
+}
+
+function updatePrimaryBadge(primarySection) {
+  document
+    .querySelectorAll('#bangumi-accounts-container [id^="bangumi-account-"]')
+    .forEach((card) => {
+      const section = card.dataset.sectionName
+      const titleRow = card.querySelector('.account-title-row')
+      const titleEl = titleRow ? titleRow.querySelector('h6') : null
+      if (!titleRow || !titleEl) return
+      // 仅更新首选徽章，保留 OAuth / 已停用等其余徽章
+      titleRow.querySelectorAll('.js-primary-badge').forEach((b) => b.remove())
+      if (section === primarySection) {
+        const badge = document.createElement('span')
+        badge.className = 'badge bg-success js-primary-badge'
+        badge.textContent = '首选中'
+        titleEl.insertAdjacentElement('afterend', badge)
+      }
+    })
+}

@@ -14,7 +14,8 @@ def test_dashboard_renders(authed_page, base_url: str):
     """仪表盘页面渲染核心元素"""
     page = authed_page
     page.goto(f"{base_url}/dashboard")
-    page.wait_for_load_state("networkidle")
+    # 首页常驻 SSE 连接（/api/stats/stream）不会进入空闲，不能用 networkidle
+    page.wait_for_load_state("load")
 
     # 页面 body 存在且有内容
     assert page.locator("body").is_visible()
@@ -42,46 +43,80 @@ def test_dashboard_scheduler_status_card(authed_page, base_url: str):
 
 
 def test_config_page_renders(authed_page, base_url: str):
-    """配置页渲染核心元素：TOC 侧栏 + 配置卡片"""
+    """配置页渲染核心元素：顶行工具栏 + 全宽配置卡片，无侧栏目录。"""
     page = authed_page
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
 
-    # TOC 侧栏存在（重构后的配置页双栏布局）
-    sidebar = page.locator(".config-sidebar, [data-toc], #config-toc").first
-    assert sidebar.is_visible(), "配置页 TOC 侧栏未渲染"
+    assert page.locator(".config-toolbar").is_visible(), "配置页顶行工具栏未渲染"
+    assert page.locator(".config-main-col").is_visible(), "配置表单主区域未渲染"
+    assert (
+        page.locator(
+            ".config-sidebar, .config-page-toc, #config-page-toc-links, "
+            "#config-mobile-toc, #config-mobile-bar"
+        ).count()
+        == 0
+    ), "目录 / 侧栏 UI 应已移除"
 
-    # 配置卡片存在（至少有 Bangumi 账号段）
+    # 配置卡片存在（至少有账号配置段）
     cards = page.locator(".card, .config-card, [data-section]")
     assert cards.count() > 0, "配置页无配置卡片"
 
 
-def test_config_page_toc_items(authed_page, base_url: str):
-    """配置页 TOC 包含核心配置段"""
+def test_config_page_toolbar_controls(authed_page, base_url: str):
+    """顶行工具栏提供唯一高级设置开关与横向备份 / 恢复操作。"""
     page = authed_page
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
 
-    # TOC 应包含核心配置段名称
-    toc_text = page.locator(".config-sidebar, #config-toc").first.text_content()
-    # 至少包含 "Bangumi" 关键词
-    assert "Bangumi" in toc_text or "bangumi" in toc_text.lower(), (
-        "TOC 未包含 Bangumi 配置段"
+    toolbar = page.locator(".config-toolbar")
+    assert toolbar.is_visible()
+    assert page.locator("#config-show-advanced").is_visible()
+    assert page.locator("[data-config-advanced-toggle]").count() == 1
+    assert page.locator('label[for="config-show-advanced"]').inner_text().strip() == (
+        "显示高级设置"
     )
+    assert toolbar.get_by_role("button", name="备份配置").is_visible()
+    assert toolbar.get_by_role("button", name="恢复配置").is_visible()
 
 
 def test_config_page_save_button(authed_page, base_url: str):
-    """配置页保存按钮存在且可点击"""
+    """配置页已改为自动保存：不渲染手动保存按钮与右下角胶囊，仅保留常驻失败提示位。"""
     page = authed_page
     page.goto(f"{base_url}/config")
-    page.wait_for_load_state("networkidle")
+    page.wait_for_load_state("load")
+    page.wait_for_function(
+        "() => !!window.ConfigPageUI && !!window.ConfigForm",
+        timeout=10000,
+    )
 
-    # 查找保存按钮
-    save_btn = page.locator(
-        "button:has-text('保存'), #save-config, [data-action='save']"
-    ).first
-    assert save_btn.is_visible(), "保存按钮未渲染"
-    assert save_btn.is_enabled(), "保存按钮不可点击"
+    assert page.locator("#config-autosave-status").count() == 0, (
+        "右下角自动保存胶囊应已移除"
+    )
+    assert page.locator("#config-save-status").count() == 0, (
+        "正常加载时不应出现失败提示"
+    )
+    assert page.locator("#save-config").count() == 0
+    assert page.locator('button[onclick="saveConfig()"]').count() == 0
+    assert page.locator("[data-action='save']").count() == 0
+    visible_manual_save = page.evaluate(
+        """() => Array.from(document.querySelectorAll('button')).filter((el) => {
+            const style = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return style.display !== 'none' && style.visibility !== 'hidden'
+                && rect.width > 0
+                && (el.textContent || '').includes('保存配置');
+        }).length"""
+    )
+    assert visible_manual_save == 0, "自动保存改造后不应再出现手动保存按钮"
+    hooks = page.evaluate(
+        """() => {
+            const ui = window.ConfigPageUI || {};
+            return ['flushAutoSave', 'pauseAutoSave', 'resumeAutoSave', 'retryAutoSave']
+                .every((name) => typeof ui[name] === 'function');
+        }"""
+    )
+    assert hooks, "自动保存控制入口未初始化"
 
 
 def test_notification_rule_modal(authed_page, base_url: str):

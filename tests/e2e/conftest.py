@@ -12,19 +12,26 @@ test_server fixture 由 tests/conftest.py 在 HAS_PYTEST_PLAYWRIGHT=True 时定�
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import pytest
 
 
 @pytest.fixture(scope="session")
-def base_url(test_server: str) -> str:
+def base_url(request):
     """覆盖 pytest-playwright 的 base_url，指向 test_server
 
     设为 session 作用域，与 pytest-playwright 的 base_url 作用域一致。
     设置后 page.goto("/login") 会自动拼接为 test_server + "/login"。
+
+    可用 E2E_BASE_URL 指向已在运行的服务（例如 8000 端口被占用时
+    另起 8013 服务），此时不启动 test_server。
     """
-    return test_server
+    override = os.environ.get("E2E_BASE_URL")
+    if override:
+        return override.rstrip("/")
+    return request.getfixturevalue("test_server")
 
 
 def _do_login(page, base_url: str) -> None:
@@ -35,7 +42,8 @@ def _do_login(page, base_url: str) -> None:
     page.fill("#password", "admin")
     page.click("#loginBtn")
     page.wait_for_url("**/dashboard", timeout=10000)
-    page.wait_for_load_state("networkidle")
+    # 首页常驻 SSE 连接（/api/stats/stream）不会进入空闲，不能用 networkidle
+    page.wait_for_load_state("load")
 
 
 @pytest.fixture(scope="session")

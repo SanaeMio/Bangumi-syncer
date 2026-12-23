@@ -1,0 +1,152 @@
+/* 全局悬浮 Toast：顶部居中堆叠，圆角/描边/阴影对齐全站卡片语言 */
+
+#app-toast-stack {
+    position: fixed;
+    top: var(--app-space-4);
+    left: 0;
+    right: 0;
+    z-index: var(--app-z-toast, 1080);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-4);
+    pointer-events: none;
+}
+
+.app-toast {
+    --toast-accent: var(--app-primary);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    width: max-content;
+    max-width: min(34rem, 100%);
+    min-height: 3rem;
+    padding: var(--app-space-2) var(--app-space-3) var(--app-space-2) var(--app-space-2);
+    font-family: var(--app-font-sans);
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-medium);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+    text-align: left;
+    /* 提示本身不拦截页面点击，仅关闭按钮可交互，避免常驻 toast 遮住下方操作 */
+    pointer-events: none;
+    border: 1px solid color-mix(in srgb, var(--toast-accent) 24%, var(--app-glass-border));
+    border-radius: var(--app-radius-card);
+    background: color-mix(in srgb, var(--toast-accent) 8%, var(--app-glass-bg));
+    box-shadow: var(--app-shadow-card-strong);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.app-toast__icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    font-size: var(--app-fs-md);
+    line-height: 1;
+    color: color-mix(in srgb, var(--toast-accent) 50%, var(--app-text));
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--toast-accent) 14%, transparent);
+}
+
+.app-toast__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.app-toast__close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--app-text-muted);
+    cursor: pointer;
+    pointer-events: auto;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    transition:
+        color var(--app-duration-fast) var(--app-ease-smooth),
+        background-color var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.app-toast__close:hover {
+    color: var(--app-text);
+    background: var(--app-surface-hover);
+}
+
+.app-toast__close:focus-visible {
+    color: var(--app-text);
+    background: var(--app-surface-hover);
+    outline: 2px solid var(--app-border-focus);
+    outline-offset: 2px;
+}
+
+/* 语义变体：只切换强调色，背景/描边/图标由 token 自动派生，明暗主题一致 */
+.app-toast--success {
+    --toast-accent: var(--app-green);
+}
+
+.app-toast--danger {
+    --toast-accent: var(--app-red);
+}
+
+.app-toast--warning {
+    --toast-accent: var(--app-orange);
+}
+
+.app-toast--info {
+    --toast-accent: var(--app-primary);
+}
+
+/* 入场 / 离场动画 */
+@keyframes toast-enter {
+    from {
+        transform: translateY(-12px) scale(0.96);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes toast-leave {
+    from {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateY(-8px) scale(0.97);
+        opacity: 0;
+    }
+}
+
+.app-toast--entering {
+    animation: toast-enter var(--app-duration-enter) var(--app-ease-smooth) both;
+}
+
+.app-toast--leaving {
+    pointer-events: none;
+    animation: toast-leave var(--app-duration) var(--app-ease-smooth) both;
+}
+
+@media (max-width: 575.98px) {
+    #app-toast-stack {
+        top: var(--app-space-3);
+        padding: 0 var(--app-space-3);
+    }
+}

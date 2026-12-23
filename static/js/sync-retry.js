@@ -39,8 +39,14 @@ async function retrySync(recordId) {
         return;
     }
 
-    // 确认重试
-    if (!confirm('确定要重试此同步记录吗？')) {
+    // 确认重试（统一站内确认框，替代原生 confirm；Esc/取消/关闭均视为放弃）
+    const confirmed = await window.appConfirm({
+        title: '重试同步记录',
+        message: '确定要重试此同步记录吗？',
+        confirmText: '重试',
+        cancelText: '取消'
+    });
+    if (!confirmed) {
         return;
     }
 

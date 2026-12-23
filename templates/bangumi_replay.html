@@ -1,98 +1,131 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, pagination, loading_state %}
 {% block title %}待同步队列 - Bangumi Syncer{% endblock %}
-{% block page_title %}待同步队列（Replay 补发）{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/replay.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block page_title %}待同步队列{% endblock %}
 {% block page_actions %}
     <div class="btn-group app-action-capsule" role="group">
         <button type="button"
-                class="btn btn-outline-info"
-                onclick="probeApi()"
-                title="手动探测 Bangumi API 可达性">
-            <i class="bi bi-wifi me-1"></i>探测 API
+                class="btn btn-primary"
+                id="replay-batch-btn"
+                onclick="replayBatch()"
+                title="按入队顺序补发服务端最早的 20 条待补发任务（作用于整个待补发队列，不受当前筛选影响）">
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i><span class="rp-btn-label">立即补发</span>
         </button>
-        <button type="button" class="btn btn-primary" onclick="replayBatch()">
-            <i class="bi bi-play-fill me-1"></i>批量补发
-        </button>
-        <button type="button" class="btn btn-outline-primary" onclick="loadQueue()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+        <button type="button"
+                class="btn btn-outline-primary"
+                onclick="loadQueue()"
+                title="重新读取当前页队列与调度器状态">
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息 -->
-    <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
-        <strong>待同步队列说明：</strong>Bangumi API 不可达（5xx/连接错误/超时/429）时，已匹配的同步任务会持久化到此队列，API 恢复后由补发调度器自动重放。也可点击「批量补发」手动触发。
-    </div>
-    <!-- 状态卡片 -->
+    <!-- 调度器状态 -->
     <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-activity me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">调度器状态</h6>
-            </div>
-        </div>
+        {{ card_header('activity', '调度器状态') }}
         <div class="card-body">
-            <div id="replay-status-bar" class="d-flex flex-wrap gap-3">
-                <span class="text-muted">加载中...</span>
+            <div id="replay-status-bar"
+                 class="rp-status-bar"
+                 role="status"
+                 aria-live="polite">
+                <span class="text-muted">正在读取调度器状态...</span>
             </div>
         </div>
     </div>
-    <!-- 筛选条件 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">筛选条件</h6>
-            </div>
-        </div>
+    {% set rp_filter_close %}
+        <button type="button"
+                class="btn-close app-live-filter__close d-lg-none"
+                onclick="cancelReplayFilterSheet()"
+                aria-label="关闭筛选面板"></button>
+    {% endset %}
+    <!-- 筛选卡：桌面即改即生效；手机收进底部面板后点应用。与结果卡各自独立成块 -->
+    <div class="card mb-4 rp-filter-card app-live-filter"
+         id="replay-filter-card"
+         role="region"
+         aria-label="筛选条件">
+        {{ card_header('funnel',
+                '筛选条件',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=rp_filter_close) }}
         <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="filter-status" class="form-label">状态</label>
-                    <select class="form-select" id="filter-status">
-                        <option value="" selected>全部</option>
-                        <option value="pending">待补发</option>
-                        <option value="synced">已同步</option>
-                        <option value="abandoned">已放弃</option>
-                    </select>
+            <div class="app-filter-bar">
+                <div class="app-filter-row">
+                    <div class="app-inline-filters">
+                        <div class="app-inline-filter">
+                            <label for="filter-status" class="visually-hidden">状态</label>
+                            <i class="bi bi-tag app-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select app-inline-filter__select" id="filter-status">
+                                <option value="" selected>全部状态</option>
+                                <option value="pending">待补发</option>
+                                <option value="synced">已同步</option>
+                                <option value="abandoned">已放弃</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="app-live-filter__actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                id="replay-filter-reset"
+                                onclick="clearReplayFilters()">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>重置</span>
+                        </button>
+                    </div>
                 </div>
-                <div class="col-md-3 d-flex align-items-end gap-2">
-                    <button type="button"
-                            class="btn btn-outline-primary flex-fill"
-                            onclick="loadQueue(1)">
-                        <i class="bi bi-funnel me-1"></i>应用筛选
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary flex-fill"
-                            onclick="clearFilters()">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置
-                    </button>
-                </div>
+            </div>
+            <div class="app-live-filter__footer">
+                <button type="button"
+                        class="btn btn-primary"
+                        id="replay-filter-apply"
+                        onclick="applyReplayFilters()">
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
+                </button>
             </div>
         </div>
     </div>
-    <!-- 队列列表 -->
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-clock-history me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">队列列表</h6>
-            </div>
-        </div>
+    {% set rp_list_sheet_trigger %}
+        <button type="button"
+                class="btn btn-sm btn-outline-primary app-live-filter__sheet-trigger d-lg-none"
+                id="replay-sheet-open"
+                aria-controls="replay-filter-card"
+                aria-expanded="false">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>筛选</span>
+            <span class="app-live-filter__sheet-count badge rounded-pill bg-primary is-hidden"
+                  id="replay-sheet-count">0</span>
+        </button>
+    {% endset %}
+    <!-- 结果卡：队列表格直接接在卡片头下方（对齐同步记录页），不再单列结果统计行 -->
+    <div class="card mb-4" id="replay-queue-card">
+        {{ card_header('clock-history',
+                '队列列表',
+                title_class='rp-focus-anchor',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=rp_list_sheet_trigger) }}
         <div class="card-body">
+            <div class="app-active-summary rp-active-summary">
+                <div id="replay-active-filters"
+                     class="app-active-filters is-hidden"
+                     aria-label="已生效的筛选条件"></div>
+            </div>
+            <!-- 操作结果 / 刷新失败的页内持久反馈 -->
+            <div id="replay-feedback"
+                 class="rp-feedback"
+                 role="status"
+                 aria-live="polite"
+                 hidden></div>
             <div id="replay-queue-table-wrap" class="records-table-wrap">
                 <table class="table table-hover table-striped align-middle app-data-table"
                        id="replay-queue-table">
                     <thead>
                         <tr>
-                            <th class="col-hide-sm">入队时间</th>
-                            <th class="records-table-col-title">标题</th>
-                            <th>季/集</th>
-                            <th class="col-hide-sm">条目/章节 ID</th>
-                            <th class="col-hide-sm">来源</th>
-                            <th class="col-hide-sm col-hide-md">重试</th>
-                            <th>状态</th>
-                            <th class="col-hide-sm">操作</th>
+                            <th class="records-table-col-title" scope="col">作品</th>
+                            <th class="rp-col-reason" scope="col">失败原因与下一步</th>
+                            <th class="col-hide-sm" scope="col">重试次数</th>
+                            <th class="col-hide-sm" scope="col">时间</th>
+                            <th class="col-hide-sm col-hide-md" scope="col">队列标识</th>
+                            <th class="col-hide-sm" scope="col">操作</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -101,270 +134,55 @@
                 </table>
             </div>
             <!-- 分页 -->
-            <nav class="app-pagination" id="pagination-nav" aria-label="分页导航">
-                <ul class="pagination app-pagination__list mb-0" id="pagination">
-                    <!-- 动态生成 -->
-                </ul>
-                <div class="app-pagination__summary text-muted" id="pagination-summary"></div>
-            </nav>
+            {{ pagination() }}
             <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="spinner-border" role="status">
-                    <span class="visually-hidden">加载中...</span>
-                </div>
-            </div>
+            {{ loading_state() }}
         </div>
     </div>
-    <!-- 任务详情模态框 -->
-    <div class="modal fade" id="recordDetailModal" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <!-- 任务详情模态框（与 base.html 的 #recordDetailModal 是两套，id 不得重复） -->
+    <div class="modal fade"
+         id="replayDetailModal"
+         tabindex="-1"
+         aria-labelledby="replayDetailModalLabel"
+         aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered replay-detail-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">
-                        <i class="bi bi-clock-history me-2"></i>任务详情
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="replayDetailModalLabel">
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>任务详情
+                    </h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
-                    <pre id="record-detail-content" class="mb-0 small"></pre>
+                    <div id="replay-detail-feedback"
+                         class="rp-feedback"
+                         role="status"
+                         aria-live="polite"
+                         hidden></div>
+                    <div id="replay-detail-body" class="rp-detail-body">
+                        <p class="text-muted mb-0">正在读取任务信息...</p>
+                    </div>
+                    <details class="rp-detail-raw" id="replay-detail-raw">
+                        <summary>任务原始数据（JSON）</summary>
+                        <pre id="replay-detail-content" class="mb-0 small"></pre>
+                    </details>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer rp-detail-footer">
+                    <div id="replay-detail-actions" class="rp-detail-actions"></div>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                 </div>
             </div>
         </div>
     </div>
+    <div class="app-live-filter__backdrop"
+         id="replay-filter-backdrop"
+         aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
-    <script>
-let currentPage = 1;
-const pageLimit = APP_TABLE_PAGE_SIZE;
-
-function showLoading(show) {
-    setAppTableLoading(show, 'replay-queue-table-wrap');
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    bindAppTableMobileRowClick('#replay-queue-table', showRecordDetail);
-    loadQueue();
-    loadStatus();
-});
-
-async function loadQueue(page) {
-    if (page) currentPage = page;
-    showLoading(true);
-    const params = new URLSearchParams({ page: currentPage, limit: pageLimit });
-    const status = document.getElementById('filter-status').value;
-    if (status) params.append('status', status);
-    try {
-        const data = await apiFetch('/api/bangumi_replay/queue?' + params);
-        if (data.status === 'success') {
-            displayQueue(data.data.records, data.data.total);
-            renderAppPagination({
-                total: data.data.total,
-                currentPage: currentPage,
-                limit: pageLimit,
-                onPageChange: loadQueue,
-            });
-        } else {
-            showAlert('加载队列失败', 'danger');
-        }
-    } catch (error) {
-        console.error('加载队列失败:', error);
-        showAlert('加载队列失败', 'danger');
-    } finally {
-        showLoading(false);
-    }
-}
-
-function displayQueue(records, total) {
-    const tbody = document.querySelector('#replay-queue-table tbody');
-    tbody.innerHTML = '';
-    if (!records || records.length === 0) {
-        const emptyRow = document.createElement('tr');
-        applyAppTableRowEnter(emptyRow, 0);
-        emptyRow.innerHTML = `<td colspan="8">${createAppEmptyStateHtml('队列为空', 'API 不可达时已匹配的同步任务会自动入队')}</td>`;
-        tbody.appendChild(emptyRow);
-        replayAppTableAnimation('replay-queue-table-wrap');
-        return;
-    }
-    records.forEach((record, index) => {
-        const row = document.createElement('tr');
-        row.dataset.recordId = String(record.id);
-        applyAppTableRowEnter(row, index);
-        const title = escapeHtml(record.title || '');
-        const statusBadge = renderStatusBadge(record.status);
-        const subjectId = record.subject_id || '-';
-        const epId = record.episode_id || '-';
-        const source = record.source || '-';
-        const attempts = record.attempts || 0;
-        const season = record.season != null ? String(record.season).padStart(2, '0') : '--';
-        const episode = record.episode != null ? String(record.episode).padStart(2, '0') : '--';
-        row.innerHTML = `
-            <td class="col-hide-sm"><small>${formatDate(record.created_at)}</small></td>
-            <td class="records-table-col-title" title="${title}">${title}</td>
-            <td>S${season}E${episode}</td>
-            <td class="col-hide-sm"><small>${escapeHtml(String(subjectId))} / ${escapeHtml(String(epId))}</small></td>
-            <td class="col-hide-sm">${escapeHtml(source)}</td>
-            <td class="col-hide-sm col-hide-md"><span class="badge rounded-pill bg-secondary">${attempts}</span></td>
-            <td>${statusBadge}</td>
-            <td class="col-hide-sm text-nowrap records-table-actions">
-                <button type="button" class="btn btn-action btn-outline-primary" onclick="showRecordDetail(${record.id})" title="查看详情">
-                    <i class="bi bi-list-ul"></i>
-                </button>
-                ${record.status === 'pending' ? `
-                    <button type="button" class="btn btn-action btn-outline-success" onclick="replaySingle(${record.id})" title="手动补发">
-                        <i class="bi bi-play-fill"></i>
-                    </button>
-                    <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteRecord(${record.id})" title="删除">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                ` : `
-                    <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteRecord(${record.id})" title="删除">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                `}
-            </td>
-        `;
-        tbody.appendChild(row);
-    });
-    replayAppTableAnimation('replay-queue-table-wrap');
-}
-
-function renderStatusBadge(status) {
-    const map = {
-        pending: { cls: 'bg-warning', text: '待补发' },
-        synced: { cls: 'bg-success', text: '已同步' },
-        abandoned: { cls: 'bg-secondary', text: '已放弃' },
-    };
-    const info = map[status] || { cls: 'bg-secondary', text: status || '-' };
-    return `<span class="badge rounded-pill ${info.cls}">${info.text}</span>`;
-}
-
-function clearFilters() {
-    document.getElementById('filter-status').value = '';
-    loadQueue(1);
-}
-
-
-async function showRecordDetail(recordId) {
-    try {
-        const data = await apiFetch(`/api/bangumi_replay/queue/${recordId}`);
-        if (data.status !== 'success') {
-            showAlert('获取详情失败', 'danger');
-            return;
-        }
-        const record = data.data.record;
-        document.getElementById('record-detail-content').textContent = JSON.stringify(record, null, 2);
-        showModal('recordDetailModal');
-    } catch (error) {
-        console.error('获取详情失败:', error);
-        showAlert('获取详情失败', 'danger');
-    }
-}
-
-async function replayBatch() {
-    if (!confirm('确认手动触发批量补发？')) return;
-    try {
-        const data = await apiFetch('/api/bangumi_replay/replay?limit=20', {
-            method: 'POST',
-        });
-        if (data.status === 'success') {
-            const s = data.data || {};
-            showAlert(`补发完成：总计 ${s.total || 0}，成功 ${s.success || 0}，失败 ${s.failed || 0}，仍不可达 ${s.still_unreachable || 0}`, 'success');
-            loadQueue();
-            loadStatus();
-        } else {
-            showAlert('补发失败', 'danger');
-        }
-    } catch (error) {
-        console.error('补发失败:', error);
-        showAlert('补发失败', 'danger');
-    }
-}
-
-async function replaySingle(recordId) {
-    try {
-        const data = await apiFetch(`/api/bangumi_replay/replay/${recordId}`, {
-            method: 'POST',
-        });
-        if (data.status === 'success') {
-            const r = data.data || {};
-            const msg = r.success ? `补发成功：${r.message || ''}` : `补发失败：${r.message || ''}`;
-            showAlert(msg, r.success ? 'success' : 'warning');
-            loadQueue();
-            loadStatus();
-        } else {
-            showAlert('补发失败', 'danger');
-        }
-    } catch (error) {
-        console.error('补发失败:', error);
-        showAlert('补发失败', 'danger');
-    }
-}
-
-async function deleteRecord(recordId) {
-    if (!confirm('确认删除此任务？')) return;
-    try {
-        const data = await apiFetch(`/api/bangumi_replay/queue/${recordId}`, {
-            method: 'DELETE',
-        });
-        if (data.status === 'success') {
-            showAlert('已删除', 'success');
-            loadQueue();
-            loadStatus();
-        } else {
-            showAlert('删除失败', 'danger');
-        }
-    } catch (error) {
-        console.error('删除失败:', error);
-        showAlert('删除失败', 'danger');
-    }
-}
-
-async function probeApi() {
-    try {
-        const data = await apiFetch('/api/bangumi_replay/probe', {
-            method: 'POST',
-        });
-        if (data.status === 'success') {
-            const r = data.data || {};
-            showAlert(r.message || (r.reachable ? 'API 可达' : 'API 不可达'), r.reachable ? 'success' : 'warning');
-        } else {
-            showAlert('探测失败', 'danger');
-        }
-    } catch (error) {
-        console.error('探测失败:', error);
-        showAlert('探测失败', 'danger');
-    }
-}
-
-async function loadStatus() {
-    try {
-        const data = await apiFetch('/api/bangumi_replay/status');
-        const bar = document.getElementById('replay-status-bar');
-        if (!data || data.enabled == null) {
-            bar.innerHTML = '<span class="text-muted">无法获取状态</span>';
-            return;
-        }
-        const stats = data.queue_stats || {};
-        const runningBadge = data.running
-            ? '<span class="badge bg-success">运行中</span>'
-            : '<span class="badge bg-secondary">已停止</span>';
-        const enabledBadge = data.enabled
-            ? '<span class="badge bg-primary">已启用</span>'
-            : '<span class="badge bg-secondary">未启用</span>';
-        bar.innerHTML = `
-            ${enabledBadge}
-            ${runningBadge}
-            <span class="text-muted small">Cron: <code>${escapeHtml(data.cron || '-')}</code></span>
-            <span class="badge rounded-pill bg-warning" title="待补发">待补发 ${stats.pending || 0}</span>
-            <span class="badge rounded-pill bg-success" title="已同步">已同步 ${stats.synced || 0}</span>
-            <span class="badge rounded-pill bg-secondary" title="已放弃">已放弃 ${stats.abandoned || 0}</span>
-        `;
-    } catch (error) {
-        console.error('加载状态失败:', error);
-    }
-}
-    </script>
+    <script defer src="{{ '/static/js/app-filter.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/bangumi_replay.js' | static_v }}"></script>
 {% endblock %}

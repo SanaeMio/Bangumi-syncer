@@ -1,110 +1,184 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, loading_state %}
 {% block title %}映射管理 - Bangumi Syncer{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/mappings.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block page_title %}映射管理{% endblock %}
 {% block page_actions %}
     <div class="btn-group app-action-capsule app-action-capsule--inline"
          role="group">
-        <button type="button" class="btn btn-primary" onclick="showAddMappingModal()">
-            <i class="bi bi-plus-circle me-1"></i>添加映射
+        <button type="button"
+                class="btn btn-primary"
+                id="add-mapping-btn"
+                onclick="showAddMappingModal()">
+            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>添加映射
         </button>
         <button type="button"
                 class="btn btn-outline-secondary"
                 onclick="loadMappings()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新
         </button>
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 说明信息 -->
-    <div class="alert alert-info" role="alert">
-        <i class="bi bi-info-circle me-2"></i>
-        <strong>自定义映射说明：</strong>当程序无法自动匹配番剧时，可以手动添加映射关系。映射格式为"番剧名 → Bangumi ID"，其中Bangumi ID可以从番剧页面URL中获取。
-        <hr class="my-2">
-        <strong>季度感知映射：</strong>填写季度后仅在该季度匹配时命中，适合同一标题不同季度对应不同条目。留空则所有季度共用。
-        <br>
-        <strong>正则规则：</strong>添加映射时类型选择"正则规则"，用正则表达式匹配标题，适合续作/特殊命名。匹配顺序：季度感知 → 简单格式 → 正则规则。
-    </div>
+    <!-- 长说明收进折叠：默认只占一行，需要时展开 -->
+    <details class="mapping-disclosure mapping-rules-help">
+        <summary>
+            <span class="mapping-disclosure__icon">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+            </span>
+            <span class="mapping-disclosure__title">匹配规则说明</span>
+        </summary>
+        <div class="mapping-disclosure__body mapping-rules-help__body">
+            <p class="mb-2">
+                <strong>自定义映射：</strong>程序无法自动匹配番剧时，可以手动添加映射关系。一条映射读作
+                <strong>来源名称 → Bangumi 条目</strong>：媒体库里的番剧名命中后，进度写入对应的 Bangumi 条目。
+                Bangumi ID 可从条目页面 URL（<code>https://bgm.tv/subject/386809</code>）中获取。
+            </p>
+            <p class="mb-2">
+                <strong>季度感知映射：</strong>填写季度后仅在该季度匹配时命中，适合同一标题不同季度对应不同条目；留空则所有季度共用。
+            </p>
+            <p class="mb-0">
+                <strong>正则规则：</strong>类型选择「正则规则」时，用正则表达式匹配标题，适合续作/特殊命名。匹配顺序：季度感知 → 简单格式 → 正则规则。
+            </p>
+        </div>
+    </details>
     <!-- 映射列表 -->
-    <div class="card mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-diagram-3 me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">自定义映射列表</h6>
-                <span id="mappings-count" class="badge bg-secondary ms-2">0</span>
+    {% set mappings_count %}
+        <span id="mappings-count" class="badge bg-secondary ms-2">0</span>
+    {% endset %}
+    <!-- 批量操作收进列表卡片头部，不再单独占一张卡 -->
+    {% set mapping_batch_actions %}
+        <div class="mapping-batch-toolbar">
+            <div class="btn-group app-action-capsule app-action-capsule--fill"
+                 role="group"
+                 aria-label="批量操作，作用于全部映射与正则规则">
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        title="批量导入映射（作用于全部映射与正则规则）"
+                        onclick="showImportModal()">
+                    <i class="bi bi-upload me-1" aria-hidden="true"></i>批量导入
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="导出全部映射与正则规则"
+                        onclick="exportMappings()">
+                    <i class="bi bi-download me-1" aria-hidden="true"></i>导出映射
+                </button>
+                <button type="button"
+                        class="btn btn-outline-danger"
+                        id="clear-all-mappings-btn"
+                        title="清空全部映射与正则规则"
+                        onclick="clearAllMappings()">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>清空所有
+                </button>
             </div>
         </div>
+    {% endset %}
+    <div class="card mb-4 mapping-list-card">
+        {{ card_header("diagram-3", "自定义映射列表", extra_class="mapping-list-card__header", actions=mappings_count, head_extra=mapping_batch_actions, head_wrapper_class="mapping-list-card__head") }}
         <div class="card-body">
+            <!-- 页面级状态：加载失败等给出下一步，不只靠 Toast -->
+            <div id="mappings-status"
+                 class="mp-status"
+                 role="status"
+                 aria-live="polite"
+                 hidden></div>
             <div id="mappings-table-wrap" class="table-responsive">
                 <table class="table table-hover align-middle app-data-table"
-                       id="mappings-table">
-                    <thead>
-                        <tr>
-                            <th>类型</th>
-                            <th>名称 / 正则</th>
-                            <th>Bangumi ID</th>
-                            <th>季度 / 说明</th>
-                            <th>Bangumi链接</th>
-                            <th>操作</th>
-                        </tr>
-                    </thead>
+                       id="mappings-table"
+                       aria-label="自定义映射列表">
                     <tbody>
                         <!-- 动态加载 -->
                     </tbody>
                 </table>
             </div>
-            <!-- 空状态 -->
+            <!-- 空状态：给出下一步（添加第一条 / 批量导入） -->
             <div id="empty-state" class="app-empty-state is-hidden">
-                <i class="bi bi-inbox app-empty-state__icon"></i>
-                <h5 class="text-muted mt-3">暂无自定义映射</h5>
-                <p class="text-muted mb-0">点击上方"添加映射"按钮来创建第一个映射</p>
-            </div>
-            <!-- 加载状态 -->
-            <div id="loading" class="app-loading-state is-hidden">
-                <div class="spinner-border" role="status">
-                    <span class="visually-hidden">加载中...</span>
+                <i class="bi bi-inbox app-empty-state__icon" aria-hidden="true"></i>
+                <h3 class="text-muted mt-3">暂无自定义映射</h3>
+                <p class="text-muted mb-0">目前没有「来源名称 → Bangumi 条目」映射；添加第一条后，相同标题的同步会直接命中。</p>
+                <div class="mapping-empty-actions">
+                    <button type="button"
+                            class="btn btn-primary btn-sm"
+                            onclick="showAddMappingModal()">
+                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>添加第一条映射
+                    </button>
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            onclick="showImportModal()">
+                        <i class="bi bi-upload me-1" aria-hidden="true"></i>批量导入 JSON
+                    </button>
                 </div>
             </div>
+            <!-- 加载状态 -->
+            {{ loading_state() }}
         </div>
     </div>
     <!-- 添加/编辑映射模态框（公共组件） -->
     {% include "_mapping_modal.html" %}
     <!-- 删除确认模态框 -->
-    <div class="modal fade" id="deleteModal" tabindex="-1">
-        <div class="modal-dialog">
+    <div class="modal fade"
+         id="deleteModal"
+         tabindex="-1"
+         aria-labelledby="deleteModalLabel"
+         aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered mapping-delete-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">确认删除</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="deleteModalLabel">确认删除</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
-                    <p>
+                    <p class="mapping-delete-scope">
                         确定要删除 <span id="delete-mapping-type" class="fw-semibold">映射</span> "<span id="delete-mapping-title"></span>" 吗？
                     </p>
-                    <p class="text-muted">此操作不可撤销。</p>
+                    <p class="text-muted mb-0">只删除这一条，其他映射与正则规则不受影响。</p>
+                    <div class="mapping-delete-warning">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <span>此操作不可撤销。</span>
+                    </div>
+                    <div id="delete-error"
+                         class="alert alert-danger mt-3 mb-0 d-none"
+                         role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-danger" onclick="confirmDelete()">删除</button>
+                    <button type="button"
+                            class="btn btn-danger"
+                            id="delete-confirm-btn"
+                            onclick="confirmDelete()">删除</button>
                 </div>
             </div>
         </div>
     </div>
     <!-- 批量导入模态框 -->
-    <div class="modal fade" id="importModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
+    <div class="modal fade"
+         id="importModal"
+         tabindex="-1"
+         aria-labelledby="importModalLabel"
+         aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable mapping-import-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">批量导入映射</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="importModalLabel">批量导入映射</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
+                    <div id="import-error" class="alert alert-danger d-none" role="alert"></div>
                     <div class="mb-3">
                         <label for="import-text" class="form-label">映射数据 (JSON格式)</label>
                         <textarea class="form-control"
                                   id="import-text"
                                   rows="10"
+                                  aria-describedby="import-format-hint"
                                   placeholder='{"番剧名1": "bangumi_id1", "番剧名2": "bangumi_id2"}'></textarea>
-                        <div class="form-text">
+                        <div class="form-text" id="import-format-hint">
                             支持两种格式：
                             <br>
                             1. 简单映射：<code>{"番剧名": "bangumi_id"}</code>
@@ -134,43 +208,12 @@
             </div>
         </div>
     </div>
-    <!-- 额外操作按钮 -->
+    <!-- 正则匹配测试 -->
     <div class="card">
         <div class="card-header py-3">
             <div class="d-flex align-items-center">
-                <i class="bi bi-tools me-2 text-warning"></i>
-                <h6 class="m-0 fw-semibold">批量操作</h6>
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="d-flex justify-content-center">
-                <div class="btn-group app-action-capsule app-action-capsule--fill"
-                     role="group">
-                    <button type="button"
-                            class="btn btn-outline-primary"
-                            onclick="showImportModal()">
-                        <i class="bi bi-upload me-1"></i>批量导入
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-success"
-                            onclick="exportMappings()">
-                        <i class="bi bi-download me-1"></i>导出映射
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-warning"
-                            onclick="clearAllMappings()">
-                        <i class="bi bi-trash me-1"></i>清空所有
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 正则匹配测试 -->
-    <div class="card mt-4">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-lightning me-2 text-warning"></i>
-                <h6 class="m-0 fw-semibold">正则匹配测试</h6>
+                <i class="bi bi-lightning me-2 text-warning" aria-hidden="true"></i>
+                <h5 class="m-0 fw-semibold">正则匹配测试</h5>
                 <small class="text-muted ms-2">输入正则表达式和标题，测试正则是否能匹配标题</small>
             </div>
         </div>
@@ -194,73 +237,83 @@
                 </div>
                 <div class="col-md-2">
                     <button type="button" class="btn btn-primary w-100" onclick="testMatch()">
-                        <i class="bi bi-lightning me-1"></i>测试
+                        <i class="bi bi-lightning me-1" aria-hidden="true"></i>测试
                     </button>
                 </div>
             </div>
             <!-- 测试结果 -->
-            <div id="test-result" class="is-hidden"></div>
+            <div id="test-result" class="is-hidden" role="status" aria-live="polite"></div>
             <!-- 常见规则提示 -->
             <div class="mt-3">
-                <details>
-                    <summary class="text-muted small cursor-pointer">常见正则规则与标题示例</summary>
-                    <div class="mt-2 p-3 border rounded bg-body-secondary">
-                        <table class="table table-sm table-borderless mb-0 small">
-                            <thead>
-                                <tr>
-                                    <th style="width: 35%;">正则表达式</th>
-                                    <th style="width: 35%;">匹配标题示例</th>
-                                    <th>说明</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <code>^.*之.*刃$</code>
-                                    </td>
-                                    <td>鬼灭之刃、鬼灭之刃 第二季</td>
-                                    <td>匹配以「之刃」结尾的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^Re:.*</code>
-                                    </td>
-                                    <td>Re:从零开始的异世界生活</td>
-                                    <td>匹配以「Re:」开头的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^.*剧场版.*$</code>
-                                    </td>
-                                    <td>剧场版 鬼灭之刃 无限列车篇</td>
-                                    <td>匹配含「剧场版」的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^.*第[一二三四五六七八九十]+季.*$</code>
-                                    </td>
-                                    <td>凡人修仙传 第五季</td>
-                                    <td>匹配含「第N季」的标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>^进击的巨人$</code>
-                                    </td>
-                                    <td>进击的巨人</td>
-                                    <td>精确匹配特定标题</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <code>(?i).*ova.*</code>
-                                    </td>
-                                    <td>某番剧 OVA、某番剧 OAD</td>
-                                    <td>匹配含 OVA/OAD（不区分大小写）</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <div class="form-text mt-2">
-                            <i class="bi bi-info-circle me-1"></i>
-                            正则使用 Python 语法（<code>re.search</code>）。点击示例可填入测试框。
+                <details class="mapping-disclosure mapping-disclosure--inset">
+                    <summary>
+                        <span class="mapping-disclosure__icon">
+                            <i class="bi bi-regex" aria-hidden="true"></i>
+                        </span>
+                        <span class="mapping-disclosure__title">常见正则规则与标题示例</span>
+                        <span class="mapping-disclosure__hint">点击示例填入测试框</span>
+                    </summary>
+                    <div class="mapping-disclosure__body">
+                        <div class="mapping-rule-examples">
+                            <div class="mapping-rule-examples__scroll">
+                                <table class="mapping-rule-examples__table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">正则表达式</th>
+                                            <th scope="col">匹配标题示例</th>
+                                            <th scope="col">说明</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*之.*刃$</code>
+                                            </td>
+                                            <td data-label="示例">鬼灭之刃、鬼灭之刃 第二季</td>
+                                            <td data-label="说明">匹配以「之刃」结尾的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^Re:.*</code>
+                                            </td>
+                                            <td data-label="示例">Re:从零开始的异世界生活</td>
+                                            <td data-label="说明">匹配以「Re:」开头的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*剧场版.*$</code>
+                                            </td>
+                                            <td data-label="示例">剧场版 鬼灭之刃 无限列车篇</td>
+                                            <td data-label="说明">匹配含「剧场版」的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^.*第[一二三四五六七八九十]+季.*$</code>
+                                            </td>
+                                            <td data-label="示例">凡人修仙传 第五季</td>
+                                            <td data-label="说明">匹配含「第N季」的标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>^进击的巨人$</code>
+                                            </td>
+                                            <td data-label="示例">进击的巨人</td>
+                                            <td data-label="说明">精确匹配特定标题</td>
+                                        </tr>
+                                        <tr>
+                                            <td data-label="正则">
+                                                <code>(?i).*ova.*</code>
+                                            </td>
+                                            <td data-label="示例">某番剧 OVA、某番剧 OAD</td>
+                                            <td data-label="说明">匹配含 OVA/OAD（不区分大小写）</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="mapping-rule-examples__note">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                <span>正则使用 Python 语法（<code>re.search</code>）；点击任意示例行即可填入上方测试框。</span>
+                            </p>
                         </div>
                     </div>
                 </details>
@@ -269,504 +322,7 @@
     </div>
 {% endblock %}
 {% block scripts %}
-    <script>
-let currentMappings = {};
-let currentRules = [];
-let deleteModal;
-let importModal;
-
-document.addEventListener('DOMContentLoaded', function() {
-    deleteModal = getModal('deleteModal');
-    importModal = getModal('importModal');
-
-    loadMappings();
-
-    // 支持通过 URL 参数预填映射表单（从匹配记录跳转）
-    const params = new URLSearchParams(window.location.search);
-    const preTitle = params.get('title');
-    const preSeason = params.get('season');
-    if (preTitle) {
-        MappingModal.showAdd({
-            title: preTitle,
-            season: preSeason,
-            currentMappings: currentMappings,
-            currentRules: currentRules,
-            onSaved: () => {
-                loadMappings();
-            }
-        });
-        // 同时填入正则测试的标题框
-        const testInput = document.getElementById('test-title-input');
-        if (testInput) testInput.value = preTitle;
-    }
-
-    // 常见规则示例点击填入测试框
-    document.querySelectorAll('#test-result + .mt-3 details tbody tr').forEach(function(tr) {
-        tr.style.cursor = 'pointer';
-        tr.addEventListener('click', function() {
-            const codeEl = tr.querySelector('td:first-child code');
-            const titleEl = tr.querySelector('td:nth-child(2)');
-            if (codeEl) document.getElementById('test-regex-input').value = codeEl.textContent;
-            if (titleEl) {
-                const firstTitle = titleEl.textContent.split('、')[0].trim();
-                document.getElementById('test-title-input').value = firstTitle;
-            }
-        });
-    });
-});
-
-async function loadMappings() {
-    showLoading(true);
-
-    try {
-        const data = await apiFetch('/api/mappings');
-
-        if (data.status === 'success') {
-            currentMappings = data.data.mappings || {};
-            currentRules = data.data.rules || [];
-            displayMappings();
-        } else {
-            showAlert('加载映射失败', 'danger');
-        }
-    } catch (error) {
-        console.error('加载映射失败:', error);
-        showAlert('加载映射失败', 'danger');
-    } finally {
-        showLoading(false);
-    }
-}
-
-function displayMappings() {
-    const tbody = document.querySelector('#mappings-table tbody');
-    const emptyState = document.getElementById('empty-state');
-    const table = document.getElementById('mappings-table');
-    const countBadge = document.getElementById('mappings-count');
-
-    tbody.innerHTML = '';
-
-    const mappingCount = Object.keys(currentMappings).length;
-    const totalCount = mappingCount + currentRules.length;
-    if (countBadge) countBadge.textContent = totalCount;
-
-    if (totalCount === 0) {
-        table.classList.add('is-hidden');
-        emptyState.classList.remove('is-hidden');
-        return;
-    }
-
-    table.classList.remove('is-hidden');
-    emptyState.classList.add('is-hidden');
-
-    // 精确映射
-    Object.entries(currentMappings).forEach(([title, value]) => {
-        let id = '';
-        let season = '';
-        let segBadge = '';
-        if (typeof value === 'object' && value !== null) {
-            id = value.subject_id || '';
-            season = value.season || '';
-            // 集数分段（segments）不由本页编辑，仅作提示，避免用户以为
-            // 这只是条普通映射而误删或不解其行为
-            const segCount = Array.isArray(value.segments) ? value.segments.length : 0;
-            if (segCount > 0) {
-                segBadge = `<span class="badge bg-warning text-dark ms-1" title="该条目配置了集数分段映射，需通过导入/导出或直接编辑配置文件维护">集数×${segCount}</span>`;
-            }
-        } else {
-            id = value;
-        }
-        const seasonText = season ? `<span class="badge bg-info">S${season}</span>` : '<span class="text-muted">-</span>';
-        const escapedTitle = title.replace(/'/g, "\\'");
-        const row = document.createElement('tr');
-        row.innerHTML = `
-            <td><span class="badge bg-primary">精确</span></td>
-            <td>${title}${segBadge}</td>
-            <td>${id}</td>
-            <td>${seasonText}</td>
-            <td>
-                <a href="https://bgm.tv/subject/${id}" target="_blank" class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>查看
-                </a>
-            </td>
-            <td>
-                <div class="btn-group btn-group-sm app-action-capsule" role="group">
-                    <button type="button" class="btn btn-outline-secondary" onclick="editMapping('exact', '${escapedTitle}')">
-                        <i class="bi bi-pencil"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" onclick="deleteMapping('exact', '${escapedTitle}')">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </div>
-            </td>
-        `;
-        tbody.appendChild(row);
-    });
-
-    // 正则规则
-    currentRules.forEach((rule, idx) => {
-        const pattern = rule.pattern || '';
-        const sid = rule.subject_id || '';
-        const desc = rule.description || '';
-        const row = document.createElement('tr');
-        row.innerHTML = `
-            <td><span class="badge bg-info">正则</span></td>
-            <td><code class="text-info">${pattern}</code></td>
-            <td>${sid}</td>
-            <td>${desc || '<span class="text-muted">-</span>'}</td>
-            <td>
-                <a href="https://bgm.tv/subject/${sid}" target="_blank" class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-box-arrow-up-right me-1"></i>查看
-                </a>
-            </td>
-            <td>
-                <div class="btn-group btn-group-sm app-action-capsule" role="group">
-                    <button type="button" class="btn btn-outline-secondary" onclick="editMapping('regex', ${idx})">
-                        <i class="bi bi-pencil"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" onclick="deleteMapping('regex', ${idx})">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </div>
-            </td>
-        `;
-        tbody.appendChild(row);
-    });
-}
-
-// ===== 类型切换 =====
-
-function setMappingType(type) {
-    const exactFields = document.getElementById('exact-fields');
-    const regexFields = document.getElementById('regex-fields');
-    if (type === 'regex') {
-        exactFields.classList.add('is-hidden');
-        regexFields.classList.remove('is-hidden');
-    } else {
-        exactFields.classList.remove('is-hidden');
-        regexFields.classList.add('is-hidden');
-    }
-}
-
-// ===== 添加/编辑 =====
-
-function showAddMappingModal() {
-    MappingModal.showAdd({
-        currentMappings: currentMappings,
-        currentRules: currentRules,
-        onSaved: () => {
-            loadMappings();
-        }
-    });
-}
-
-function editMapping(type, key) {
-    MappingModal.showEdit({
-        type: type,
-        key: key,
-        currentMappings: currentMappings,
-        currentRules: currentRules,
-        onSaved: () => {
-            loadMappings();
-        }
-    });
-}
-
-// ===== 删除 =====
-
-function deleteMapping(type, key) {
-    if (type === 'exact') {
-        const title = key;
-        document.getElementById('delete-mapping-type').textContent = '精确映射';
-        document.getElementById('delete-mapping-title').textContent = title;
-        deleteModal._deleteType = 'exact';
-        deleteModal._deleteKey = title;
-    } else {
-        const idx = key;
-        const rule = currentRules[idx];
-        if (!rule) return;
-        document.getElementById('delete-mapping-type').textContent = '正则规则';
-        document.getElementById('delete-mapping-title').textContent = rule.pattern || '';
-        deleteModal._deleteType = 'regex';
-        deleteModal._deleteKey = idx;
-    }
-    deleteModal.show();
-}
-
-async function confirmDelete() {
-    const type = deleteModal._deleteType;
-    const key = deleteModal._deleteKey;
-
-    if (type === 'exact') {
-        const title = key;
-        try {
-            const result = await apiFetch(`/api/mappings/${encodeURIComponent(title)}`, {
-                method: 'DELETE'
-            });
-
-            if (result.status === 'success') {
-                showAlert('映射删除成功', 'success');
-                deleteModal.hide();
-                loadMappings();
-            } else {
-                showAlert('删除映射失败: ' + result.message, 'danger');
-            }
-        } catch (error) {
-            console.error('删除映射失败:', error);
-            showAlert('删除映射失败', 'danger');
-        }
-    } else {
-        const idx = key;
-        let newRules = [...currentRules];
-        newRules.splice(idx, 1);
-
-        try {
-            const result = await apiFetch('/api/mappings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mappings: currentMappings, rules: newRules })
-            });
-            if (result.status === 'success') {
-                showAlert('规则删除成功', 'success');
-                deleteModal.hide();
-                loadMappings();
-            } else {
-                showAlert('删除规则失败: ' + result.message, 'danger');
-            }
-        } catch (error) {
-            console.error('删除规则失败:', error);
-            showAlert('删除规则失败', 'danger');
-        }
-    }
-}
-
-// ===== 导入/导出/清空 =====
-
-function showImportModal() {
-    document.getElementById('import-text').value = '';
-    document.getElementById('import-file').value = '';
-    document.getElementById('merge-mappings').checked = true;
-    importModal.show();
-}
-
-// fongmi: 文件上传读取
-document.addEventListener('DOMContentLoaded', function() {
-    const fileInput = document.getElementById('import-file');
-    if (fileInput) {
-        fileInput.addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(ev) {
-                document.getElementById('import-text').value = ev.target.result;
-            };
-            reader.onerror = function() {
-                showAlert('文件读取失败', 'danger');
-            };
-            reader.readAsText(file);
-        });
-    }
-});
-
-async function importMappings() {
-    const importText = document.getElementById('import-text').value.trim();
-    const mergeMappings = document.getElementById('merge-mappings').checked;
-
-    if (!importText) {
-        showAlert('请输入映射数据', 'warning');
-        return;
-    }
-
-    try {
-        const importData = JSON.parse(importText);
-
-        if (typeof importData !== 'object' || importData === null || Array.isArray(importData)) {
-            throw new Error('数据格式错误');
-        }
-
-        // 解析两种格式：简单映射或含 rules 的扩展格式
-        let importMappings = {};
-        let importRules = null;
-
-        if (importData.mappings || importData.rules) {
-            // 扩展格式：{"mappings": {...}, "rules": [...]}
-            importMappings = importData.mappings || {};
-            importRules = importData.rules || null;
-        } else {
-            // 简单格式：{"番剧名": "id"}
-            importMappings = importData;
-        }
-
-        let newMappings = mergeMappings ? { ...currentMappings } : {};
-
-        // 验证并添加映射
-        for (const [title, value] of Object.entries(importMappings)) {
-            if (typeof title !== 'string') {
-                throw new Error(`映射键 "${title}" 必须是字符串`);
-            }
-            // 兼容简单格式和高级格式
-            let sid;
-            if (typeof value === 'object' && value !== null) {
-                sid = value.subject_id;
-            } else {
-                sid = value;
-            }
-            if (typeof sid !== 'string' || !/^\d+$/.test(sid)) {
-                throw new Error(`Bangumi ID "${sid}" 必须是数字`);
-            }
-            newMappings[title] = value;
-        }
-
-        // 处理正则规则
-        let newRules = currentRules;
-        let rulesCount = 0;
-        if (importRules !== null) {
-            if (!Array.isArray(importRules)) {
-                throw new Error('rules 必须是数组');
-            }
-            newRules = mergeMappings ? [...currentRules] : [];
-            for (const rule of importRules) {
-                if (!rule.pattern || !rule.subject_id) {
-                    throw new Error('正则规则必须包含 pattern 和 subject_id');
-                }
-                if (!/^\d+$/.test(rule.subject_id)) {
-                    throw new Error(`规则 Bangumi ID "${rule.subject_id}" 必须是数字`);
-                }
-                newRules.push(rule);
-                rulesCount++;
-            }
-        }
-
-        const body = { mappings: newMappings };
-        if (importRules !== null) {
-            body.rules = newRules;
-        }
-
-        const result = await apiFetch('/api/mappings', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-        });
-
-        if (result.status === 'success') {
-            let msg = `成功导入 ${Object.keys(importMappings).length} 个映射`;
-            if (rulesCount > 0) {
-                msg += `、${rulesCount} 条正则规则`;
-            }
-            showAlert(msg, 'success');
-            importModal.hide();
-            loadMappings();
-        } else {
-            showAlert('导入映射失败: ' + result.message, 'danger');
-        }
-    } catch (error) {
-        console.error('导入映射失败:', error);
-        showAlert('导入失败: ' + error.message, 'danger');
-    }
-}
-
-function exportMappings() {
-    if (Object.keys(currentMappings).length === 0 && currentRules.length === 0) {
-        showAlert('没有可导出的映射', 'warning');
-        return;
-    }
-
-    // 统一导出 mappings + rules 格式
-    const exportData = { mappings: currentMappings, rules: currentRules };
-    const dataStr = JSON.stringify(exportData, null, 2);
-    const dataBlob = new Blob([dataStr], { type: 'application/json' });
-
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(dataBlob);
-    link.download = `bangumi_mappings_${new Date().toISOString().split('T')[0]}.json`;
-    link.click();
-
-    showAlert('映射导出成功', 'success');
-}
-
-async function clearAllMappings() {
-    if (Object.keys(currentMappings).length === 0 && currentRules.length === 0) {
-        showAlert('没有可清空的映射', 'warning');
-        return;
-    }
-
-    if (!confirm('确定要清空所有映射和正则规则吗？此操作不可撤销！')) {
-        return;
-    }
-
-    try {
-        const result = await apiFetch('/api/mappings', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ mappings: {}, rules: [] })
-        });
-
-        if (result.status === 'success') {
-            showAlert('所有映射已清空', 'success');
-            loadMappings();
-        } else {
-            showAlert('清空映射失败: ' + result.message, 'danger');
-        }
-    } catch (error) {
-        console.error('清空映射失败:', error);
-        showAlert('清空映射失败', 'danger');
-    }
-}
-
-function showLoading(show) {
-    setAppTableLoading(show, 'mappings-table-wrap');
-    // 加载时隐藏 empty-state，加载完成后由 displayMappings 控制显隐
-    if (show) {
-        const emptyState = document.getElementById('empty-state');
-        if (emptyState) emptyState.classList.add('is-hidden');
-    }
-}
-
-// ===== 正则匹配测试 =====
-
-function testMatch() {
-    const pattern = document.getElementById('test-regex-input').value.trim();
-    const title = document.getElementById('test-title-input').value.trim();
-    const resultDiv = document.getElementById('test-result');
-
-    if (!pattern || !title) {
-        resultDiv.classList.add('is-hidden');
-        return;
-    }
-
-    resultDiv.classList.remove('is-hidden');
-    try {
-        const re = new RegExp(pattern);
-        const matched = re.test(title);
-        if (matched) {
-            resultDiv.innerHTML = `
-                <div class="alert alert-success mb-0 d-flex align-items-center">
-                    <i class="bi bi-check-circle-fill me-2"></i>
-                    <div class="flex-grow-1">
-                        <strong>匹配成功</strong> — 正则 <code>${pattern}</code> 命中标题 "${title}"
-                    </div>
-                </div>
-            `;
-        } else {
-            resultDiv.innerHTML = `
-                <div class="alert alert-warning mb-0 d-flex align-items-center">
-                    <i class="bi bi-x-circle-fill me-2"></i>
-                    <div class="flex-grow-1">
-                        <strong>未匹配</strong> — 正则 <code>${pattern}</code> 未命中标题 "${title}"
-                    </div>
-                </div>
-            `;
-        }
-    } catch (e) {
-        resultDiv.innerHTML = `
-            <div class="alert alert-danger mb-0">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <strong>正则语法错误</strong> — <code>${pattern}</code>: ${e.message}
-            </div>
-        `;
-    }
-}
-    </script>
+    <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/mapping-modal.js' | static_v }}"></script>
+    <script defer src="{{ '/static/js/mappings.js' | static_v }}"></script>
 {% endblock %}

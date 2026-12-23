@@ -1,0 +1,622 @@
+/* ==========================================================================
+   离线数据（Bangumi Archive）页面样式
+   作用域：全部限定在 .archive-page 内；page-title-sub 仅本页使用。
+   使用设计 token，不覆盖公共层。
+   ========================================================================== */
+
+/* 页面副标题（主标题下方/右侧的英文名，弱化处理） */
+.page-title-sub {
+    display: inline-block;
+    margin-left: 0.5rem;
+    font-size: 0.55em;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--app-text-muted);
+    vertical-align: middle;
+}
+
+.archive-page {
+    --archive-mono: var(--app-font-mono);
+}
+
+/* ---- 统计卡：复用看板 stats-card 结构 + 容器查询字号，仅补入场错峰 ---- */
+.archive-page .archive-stats > .col {
+    animation: app-fade-up 0.22s var(--app-ease-smooth) backwards;
+    animation-delay: calc(
+        min(var(--app-stagger-i, 0), var(--app-stagger-max, 3)) * var(--app-stagger-step, 14ms)
+    );
+}
+
+.archive-page .stats-card .stats-label {
+    font-size: var(--stats-label-font, var(--app-fs-xs));
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-snug);
+    letter-spacing: 0.04em;
+}
+
+.archive-page .stats-card .stats-value {
+    font-family: var(--app-font-display);
+    font-size: var(--stats-value-font, var(--app-fs-2xl));
+    font-weight: 700;
+    line-height: var(--app-lh-tight);
+    letter-spacing: -0.01em;
+}
+
+.archive-page .stats-card .stats-value--compact {
+    font-size: var(--stats-value-compact-font, var(--app-fs-md));
+    line-height: var(--app-lh-snug);
+    overflow-wrap: anywhere;
+}
+
+.archive-page .stats-card .stats-icon .anim-icon {
+    color: inherit;
+    transition: transform var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .stats-card:is(:hover, :focus-within) .stats-icon .anim-icon {
+    transform: scale(1.06);
+}
+
+/* ---- 导入状态：最近导入摘要（随卡片高度拉伸的指标小卡）+ 当前任务进度 ---- */
+.archive-page .archive-status-card > .card-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.archive-page .archive-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: var(--app-space-3);
+    flex: 1 1 auto;
+    padding-bottom: var(--app-space-4);
+    margin-bottom: var(--app-space-4);
+    border-bottom: 1px dashed var(--app-divider);
+}
+
+.archive-page .archive-meta-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-divider);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-bg-card-header) 60%, transparent);
+}
+
+.archive-page .archive-meta__label {
+    margin-bottom: var(--app-space-1);
+    font-size: var(--app-fs-xs);
+    line-height: var(--app-lh-snug);
+}
+
+.archive-page .archive-meta__value {
+    min-width: 0;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--app-lh-snug);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-meta__value code {
+    font-family: var(--archive-mono);
+    font-size: var(--app-fs-sm);
+    color: var(--app-text);
+    word-break: break-all;
+}
+
+/* ---- 导入操作：紧凑提示 + 单行左右对齐，无内层井框 ---- */
+.archive-page .archive-actions-hint {
+    margin-bottom: var(--app-space-4);
+    line-height: var(--app-lh-relaxed);
+}
+
+.archive-page .archive-actions-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+}
+
+.archive-page .archive-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-width: 0;
+}
+
+.archive-page .archive-action-group--upload {
+    flex: 1 1 auto;
+    min-width: min(18rem, 100%);
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.archive-page .archive-action-group--upload .archive-upload-row {
+    width: 100%;
+}
+
+.archive-page .archive-actions-grid .btn {
+    min-height: 2.625rem;
+}
+
+.archive-page .archive-force-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+/* 强制更新说明改为悬浮气泡：默认隐藏，悬停或键盘聚焦按钮时显示；只用动效 token，
+   颜色走卡片/描边/阴影 token，暗色模式自动跟随。 */
+.archive-page .archive-action-hint {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: var(--app-z-tooltip);
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    box-shadow: var(--app-shadow-sm);
+    color: var(--app-text);
+    font-size: var(--app-fs-xs);
+    line-height: var(--app-lh-snug);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-2px);
+    transition: opacity var(--app-duration-fast) var(--app-ease-smooth),
+        transform var(--app-duration-fast) var(--app-ease-smooth),
+        visibility var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .archive-force-wrap:is(:hover, :focus-within) .archive-action-hint,
+.archive-page .archive-force-wrap.is-open .archive-action-hint {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+/* ---- 顶部状态读取失败提示 ---- */
+.archive-page .archive-status-error {
+    font-size: 0.9rem;
+}
+
+.archive-page .archive-status-error .bi {
+    flex: 0 0 auto;
+}
+
+/* ---- 未启用提示 ---- */
+.archive-page .archive-disabled-hint {
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.archive-page .archive-disabled-hint a {
+    font-weight: 600;
+}
+
+/* ---- 键值列表（最近导入 / 数据源与路径） ---- */
+.archive-page .archive-kv > dt,
+.archive-page .archive-kv > dd {
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.45rem;
+    font-size: 0.875rem;
+    border-bottom: 1px dashed var(--app-divider);
+}
+
+.archive-page .archive-kv > dt {
+    font-weight: 500;
+}
+
+.archive-page .archive-kv > dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-kv > dt:last-of-type,
+.archive-page .archive-kv > dd:last-of-type {
+    border-bottom: 0;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* ---- 当前任务 ---- */
+.archive-page .archive-stage-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.archive-page .archive-progress {
+    height: 0.5rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--app-surface-hover);
+}
+
+.archive-page .archive-progress .progress-bar {
+    border-radius: 999px;
+    transition: width 0.5s var(--app-ease-smooth);
+}
+
+.archive-page .archive-progress.is-stale .progress-bar {
+    opacity: 0.45;
+}
+
+.archive-page .archive-log {
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--app-glass-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-surface-hover);
+    font-family: var(--archive-mono);
+    font-size: 0.78rem;
+    line-height: 1.65;
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-log > div {
+    white-space: pre-wrap;
+}
+
+.archive-page .archive-log > div + div {
+    margin-top: 0.1rem;
+}
+
+.archive-page .archive-log__meta {
+    color: var(--app-text-muted);
+}
+
+/* ---- 导入操作：互斥说明 / 操作结果 / 上传文件信息 ---- */
+.archive-page .archive-mutex-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin-top: var(--app-space-3);
+    padding: 0.4rem 0.65rem;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-btn);
+    color: var(--app-text-muted);
+    background: var(--app-surface-hover);
+}
+
+.archive-page .archive-action-status {
+    margin-top: 0.5rem;
+    font-weight: 500;
+}
+
+.archive-page .archive-action-status.is-success {
+    color: var(--bs-success);
+    animation: archive-status-in 0.3s var(--app-ease-smooth);
+}
+
+@keyframes archive-status-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+.archive-page .archive-action-status.is-error {
+    color: var(--bs-danger);
+}
+
+.archive-page .archive-action-status.is-warning {
+    color: var(--bs-warning-text-emphasis, var(--bs-warning));
+}
+
+.archive-page .archive-upload-row .form-control {
+    min-width: 0;
+}
+
+/* 自定义文件选择框：透明原生 input 覆盖整块区域，内层按钮/文件名统一 flex 居中，避免原生方块错位 */
+.archive-page .archive-upload-row .archive-file-picker {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    min-height: 2.625rem;
+    padding: 0.25rem 0.5rem;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.archive-page .archive-file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.archive-page .archive-file-picker:focus-within {
+    border-color: var(--app-border-focus);
+    box-shadow: var(--app-ring);
+    outline: none;
+}
+
+.archive-page .archive-file-picker__btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--app-radius-pill);
+    background: var(--app-surface-hover);
+    color: var(--app-text-dim);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    pointer-events: none;
+    transition: background-color var(--app-duration-fast) var(--app-ease-smooth),
+        color var(--app-duration-fast) var(--app-ease-smooth);
+}
+
+.archive-page .archive-file-picker:hover .archive-file-picker__btn {
+    background: var(--app-state-hover);
+    color: var(--app-text);
+}
+
+.archive-page .archive-file-picker__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-sm);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.archive-page .archive-file-picker__name.is-selected {
+    color: var(--app-text);
+}
+
+.archive-page .archive-upload-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin: -0.25rem 0 0.5rem;
+    padding: 0.4rem 0.65rem;
+    border-radius: var(--app-radius-btn);
+    background: var(--app-surface-hover);
+    color: var(--app-text);
+}
+
+.archive-page .archive-upload-file .archive-upload-file__name {
+    font-family: var(--archive-mono);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-upload-file .archive-upload-file__size {
+    color: var(--app-text-muted);
+}
+
+.archive-page .archive-upload-status:empty {
+    display: none;
+}
+
+/* 上传按钮在移动端保证 44px 触摸区 */
+@media (max-width: 767.98px) {
+    .archive-page .archive-actions-grid {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .archive-page .archive-action-group--upload {
+        flex: 0 0 auto;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .archive-page .archive-upload-row {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .archive-page .archive-upload-row .form-control,
+    .archive-page .archive-upload-row .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .archive-page .archive-copy-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+/* ---- 各表行数 + 数据信息：与左侧导入状态卡同一行并保持等高 ---- */
+.archive-page .archive-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--app-space-4);
+    align-items: stretch;
+}
+
+.archive-page .archive-info-grid > section {
+    display: flex;
+    min-width: 0;
+}
+
+.archive-page .archive-info-grid > section > .card {
+    width: 100%;
+    height: 100%;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.archive-page .archive-info-grid > section > .card > .card-body {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 1199.98px) {
+    .archive-page .archive-info-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---- 各表行数：底部三张并排的小指标卡 ---- */
+.archive-page .archive-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--app-space-3);
+}
+
+.archive-page .archive-rows__empty {
+    grid-column: 1 / -1;
+    padding: 0.35rem 0;
+}
+
+.archive-page .archive-rows > .archive-row {
+    animation: app-fade-up 0.26s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--row-i, 0), 6) * 40ms);
+}
+
+.archive-page .archive-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--app-space-1);
+    min-width: 0;
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-divider);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-bg-card-header) 55%, transparent);
+}
+
+.archive-page .archive-row__key {
+    color: var(--app-text-muted);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+}
+
+.archive-page .archive-row__val {
+    flex: 0 0 auto;
+    color: var(--app-text);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+/* ---- 数据源与路径：并入各表行数卡，作为表格上方的信息区 ---- */
+.archive-page .archive-paths-block {
+    padding-bottom: var(--app-space-4);
+    margin-bottom: var(--app-space-4);
+    border-bottom: 1px dashed var(--app-divider);
+}
+
+/* ---- 路径：可换行、可复制 ---- */
+.archive-page .archive-path-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.archive-page .archive-path {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.2rem 0.45rem;
+    border-radius: 0.4rem;
+    background: var(--app-surface-hover);
+    font-family: var(--archive-mono);
+    font-size: 0.8rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    color: var(--app-text);
+}
+
+.archive-page .archive-copy-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.15rem 0.45rem;
+    line-height: 1;
+}
+
+.archive-page .archive-copy-btn.is-copied {
+    color: var(--bs-success);
+    border-color: var(--bs-success);
+}
+
+/* ---- 错误详情 ---- */
+.archive-page .archive-error-message {
+    max-height: 20rem;
+    overflow-y: auto;
+    padding: 0.75rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-btn);
+    background: var(--app-surface-hover);
+    font-family: var(--archive-mono);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* 移动端：日志与任务卡留足高度但不撑爆屏幕 */
+@media (max-width: 767.98px) {
+    .archive-page .archive-log {
+        max-height: 12rem;
+    }
+
+    .archive-page .archive-rows {
+        grid-template-columns: 1fr;
+    }
+
+    .archive-page .archive-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .archive-page .archive-kv > dt {
+        padding-bottom: 0.1rem;
+        margin-bottom: 0.15rem;
+        border-bottom: 0;
+    }
+
+    .archive-page .archive-kv > dd {
+        padding-bottom: 0.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .archive-page .archive-stats > .col,
+    .archive-page .stats-card .stats-icon .anim-icon {
+        animation: none !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .archive-page .archive-progress .progress-bar {
+        transition: none;
+    }
+
+    .archive-page .archive-action-hint {
+        transition: none;
+    }
+}

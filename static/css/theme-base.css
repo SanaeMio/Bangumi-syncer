@@ -1,61 +1,197 @@
 /* 主题基础：变量 / 暗色模式 / 通用工具类 */
 /* 清新简洁的自定义样式 */
 
+/* 界面字体：Noto Sans SC Variable（SIL OFL 1.1，许可证 static/fonts/noto-sans-sc/OFL.txt）：
+   取自 Google Fonts 的 NotoSansSC[wght].ttf，按 GB2312 全部汉字 + JIS X 0208 第一水准
+   日文汉字与假名 + 常用符号 + 本仓库界面文案用到的字符子集化为可变字重 woff2
+   （约 9185 字形，wght 100–900，单个文件约 2.4MB），中文与日文共用这一份即可覆盖。
+   路径写相对 ../fonts/...，随 CSS 目录与 base path 自动迁移。 */
+@font-face {
+    font-family: "Noto Sans SC Variable";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/noto-sans-sc/NotoSansSC-VF.woff2") format("woff2-variations");
+}
+
+/* 展示标题字体：Resource Han Rounded CN（SIL OFL 1.1，许可证
+   static/fonts/resource-han-rounded/OFL.txt），取自官方 v0.990：
+   - Heavy（900）只裁入页面主标题/登录文案，约 37KB，用于一级大标题；
+   - Medium（500）/ Bold（700）裁入界面文案用字（约 1700 字形），各约 275KB，
+     用于各级标题、卡片标题、侧栏导航、按钮与统计数字的圆润气质。 */
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Medium.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Bold.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Resource Han Rounded";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url("../fonts/resource-han-rounded/ResourceHanRounded-Heavy.woff2") format("woff2");
+}
+
+/* 等宽字体：Maple Mono 拉丁子集（SIL OFL 1.1，许可证 static/fonts/maple-mono/OFL.txt），
+   取自官方 release v7.9 的 Latin + 常用符号子集（约 75KB / 字重），只保留 400 / 600；
+   仅用于代码、日志、编号等 --app-font-mono 场景，中文由 --app-font-mono 栈内后续字体回退。 */
+@font-face {
+    font-family: "Maple Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/maple-mono/MapleMono-Regular.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Maple Mono";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../fonts/maple-mono/MapleMono-SemiBold.woff2") format("woff2");
+}
+
+/* ========== 分层动画图标（templates/_macros/animated_icons.html） ==========
+   整枚图标统一使用主题图标色（单色），每个 SVG 拆成多个 .ico-part 独立图层；
+   悬停时按图层各自播放局部动画（升降 / 滑动 / 旋转 / 描线），互不牵动整个图标。 */
+.anim-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1em;
+    height: 1em;
+    color: var(--app-primary-icon);
+    font-style: normal;
+    line-height: 1;
+    vertical-align: -0.125em;
+}
+
+.anim-icon>svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.anim-icon .ico-part {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
 :root {
     color-scheme: light;
 
     --app-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --app-duration: 0.2s;
+    --app-duration-fast: 0.14s;
+    --app-duration-enter: 0.36s;
     --app-radius-card: 24px;
     --app-radius-card-sm: 16px;
     --app-radius-pill: 999px;
     --app-radius-input: var(--app-radius-pill);
-    --app-radius-btn: 14px;
+    --app-radius-btn: var(--app-radius-pill);
     --app-radius-shell: 28px;
-    --app-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 2px 8px rgba(15, 23, 42, 0.04);
-    --app-shadow-card-hover: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 18px rgba(15, 23, 42, 0.06);
-    --app-shadow-card-strong: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.05);
-    --app-shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --app-control-h: 2.25rem;
+    --app-field-h: 2.625rem;
+    --app-ring: 0 0 0 3px rgba(var(--app-primary-rgb), 0.14);
+    --app-switch-off-bg: #e5e7eb;
+    --app-switch-off-bg-hover: #d9dde3;
+    --app-switch-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.5' fill='%23ffffff' stroke='%23000000' stroke-opacity='0.14' stroke-width='1'/%3E%3C/svg%3E");
+    /* 语义别名指向 tokens.css 的阴影分级（暗色分级由 tokens.css [data-theme="dark"] 覆盖）。
+       浅色卡片阴影恢复分量：叠两层（贴地细影 + 外扩柔影），hover/strong 逐级上浮，
+       避免原先 0.03 透明度形同虚设、卡面浮起感缺失的问题。 */
+    --app-shadow-card: 0 1px 3px rgba(28, 32, 30, 0.07), 0 1px 2px rgba(28, 32, 30, 0.05);
+    --app-shadow-card-hover: 0 4px 16px rgba(28, 32, 30, 0.10), 0 1px 4px rgba(28, 32, 30, 0.07);
+    --app-shadow-card-strong: 0 8px 28px rgba(28, 32, 30, 0.12), 0 2px 8px rgba(28, 32, 30, 0.08);
+    --app-shadow-elevated: var(--app-shadow-lg);
     --app-blur: blur(10px);
     --app-brand-logo-height: 32px;
-    --app-sidebar-logo-width: 175px;
-    --app-sidebar-logo-height: 100px;
+    --app-sidebar-width: 200px;
+    --app-sidebar-collapsed-width: 76px;
 
     /* 主题色 - 默认班娘粉 */
-    --app-primary: #f09199;
-    --app-primary-rgb: 240, 145, 153;
-    --app-primary-soft: rgba(240, 145, 153, 0.1);
-    --app-primary-hover: #e08189;
+    --app-primary: #f3a2a8;
+    --app-primary-rgb: 243, 162, 168;
+    --app-primary-soft: rgba(243, 162, 168, 0.12);
+    --app-primary-hover: #e89098;
     --app-gradient-primary: linear-gradient(135deg, var(--app-primary), var(--app-primary-hover));
-    --theme-dot-color: #f09199;
+    --theme-dot-color: #f3a2a8;
+    /* 实色主按钮（.btn-primary）专用亮面与白字：每个主题明暗各选一枚
+       同色相、饱和且够深的实面色（不混纯黑，避免发灰发褐），
+       悬停在此基础上压暗 12%；白字在 14 组主题/明暗的常态、悬停、按下均 ≥4.5:1
+       （由 tools/wcag_contrast.py 校验）。 */
+    --app-primary-solid: #cc3f63;
+    --app-primary-solid-hover: color-mix(in srgb, var(--app-primary-solid) 88%, #000);
+    --app-on-solid: #ffffff;
 
-    /* 氛围光晕（同色系、低饱和，避免脏灰混色） */
-    --app-ambient-a: rgba(240, 145, 153, 0.11);
-    --app-ambient-b: rgba(240, 145, 153, 0.07);
-    --app-ambient-c: rgba(240, 145, 153, 0.04);
+    /* 主题色语义：主色文字色（保留主色色相，取「对白底/画布恰好过 AA」的最亮值，点缀用不压重）、
+       纯图形用的中调图标色（比 ink 亮、对白底/画布 ≥3:1）、
+       主色背景上的前景（主色色相的深色而非近黑，对 --app-primary 与 -hover 均 ≥4.5:1），
+       以及交互状态层与 focus ring。12 组取值由 tools/wcag_contrast.py 校验。 */
+    --app-primary-ink: #c6464e;
+    --app-primary-icon: #eb6670;
+    --app-on-primary: #7d1018;
+    --app-state-hover: rgba(var(--app-primary-rgb), 0.08);
+    --app-state-focus: rgba(var(--app-primary-rgb), 0.12);
+    --app-state-pressed: rgba(var(--app-primary-rgb), 0.16);
+    --app-state-selected: rgba(var(--app-primary-rgb), 0.12);
+    --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.45);
+    --app-border-focus: rgba(var(--app-primary-rgb), 0.55);
 
-    /* 玻璃面板 */
+    /* 氛围光晕（同色系、低饱和，避免脏灰混色）；宁淡勿浓，只留一丝主题气息 */
+    --app-ambient-a: rgba(243, 162, 168, 0.035);
+    --app-ambient-b: rgba(243, 162, 168, 0.02);
+    --app-ambient-c: rgba(243, 162, 168, 0.01);
+
+    /* 玻璃面板：描边是一道能看见的 1px 淡线（约 13% 黑），不再是几乎隐形的层 */
     --app-glass-bg: rgba(255, 255, 255, 0.94);
-    --app-glass-border: rgba(30, 30, 36, 0.06);
+    --app-glass-border: rgba(34, 38, 36, 0.13);
 
-    /* 浅色模式：主题晕染画布 + 白色内容面（随 data-color 主色轻微变色） */
-    --app-bg: color-mix(in srgb, #ffffff 90%, var(--app-primary));
+    /* 浅色模式：三层表面 + 白色卡片
+       - 画布 --app-bg：比卡片深一档（93% 白 + 7% 主题色），与纯白卡片拉开肉眼可见的层次
+       - 卡片 --app-bg-card：纯白
+       - 侧栏 --app-bg-sidebar-*：86% 白 + 14% 主题色，比画布再深一档，形成「画布 → 卡片头 → 侧栏」三级分层
+       画布白度从 97% 压到 93%：与纯白卡片、90% 卡片头之间形成肉眼可辨的色差，
+       层次不再靠 1px 描边硬拉。 --app-primary-ink / muted 对画布仍 ≥4.5:1，
+       由 tools/wcag_contrast.py 逐主题校验。 */
+    --app-bg: color-mix(in srgb, #ffffff 93%, var(--app-primary));
     --app-bg-card: #ffffff;
-    --app-bg-shell: color-mix(in srgb, #ffffff 96%, var(--app-primary));
+    --app-bg-shell: color-mix(in srgb, #ffffff 93%, var(--app-primary));
     --app-bg-card-rgb: 255, 255, 255;
-    --app-bg-sidebar-start: color-mix(in srgb, #ffffff 94%, var(--app-primary));
-    --app-bg-sidebar-mid: color-mix(in srgb, #ffffff 92%, var(--app-primary));
-    --app-bg-sidebar-end: color-mix(in srgb, #ffffff 90%, var(--app-primary));
+    --app-bg-sidebar-start: color-mix(in srgb, #ffffff 86%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #ffffff 86%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #ffffff 86%, var(--app-primary));
     --app-bg-sidebar-surface: transparent;
     --app-bg-card-header: color-mix(in srgb, #ffffff 90%, var(--app-primary-soft));
-    --app-bg-hover: rgba(var(--app-primary-rgb), 0.07);
-    --app-bg-input: color-mix(in srgb, #ffffff 98%, var(--app-primary));
-    --app-text: #1a1a22;
-    --app-text-muted: #6e6e7a;
-    --app-text-dim: #45454f;
-    --app-border: rgba(30, 30, 36, 0.08);
-    --app-border-strong: rgba(30, 30, 36, 0.12);
-    --app-divider: rgba(30, 30, 36, 0.05);
-    --app-surface-hover: rgba(255, 255, 255, 0.58);
+    --app-bg-hover: rgba(var(--app-primary-rgb), 0.06);
+    --app-bg-input: color-mix(in srgb, #ffffff 99%, var(--app-primary));
+    /* 文字三级：柔和暖灰主文字 / 浅灰次要 / 介于两者之间（dim 比 muted 深，别再倒挂）
+       对比度：text 对白底 9.3、dim 6.6、muted 5.6；
+       侧栏（86% 白 + 主题 14%）上 text 7.5–8.0、muted 4.7–4.9，均达人，
+       由 tools/wcag_contrast.py 逐主题校验。 */
+    --app-text: #4b454d;
+    --app-text-muted: #6b6570;
+    --app-text-dim: #5f5961;
+    /* 描边回归中性淡灰（约 10–16% 黑），主题色只留在 focus ring 与交互高亮 */
+    --app-border: rgba(34, 38, 36, 0.12);
+    --app-border-strong: rgba(34, 38, 36, 0.18);
+    --app-divider: rgba(34, 38, 36, 0.08);
+    --app-surface-hover: rgba(34, 38, 36, 0.04);
+    /* 侧栏选中 pill：实色浅主题色（36% 主题混入侧栏浅面），比 24% 更有分量感，
+       与画布 / 侧栏两级底色间形成清晰可辨的选中反馈 */
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, var(--app-bg-sidebar-start));
 
     /* 语义色彩（柔和，与主题按钮风格一致） */
     --app-green: #52a67d;
@@ -90,11 +226,23 @@
     --app-gradient-gray: linear-gradient(135deg, #8a939c, #7d868f);
 
     /* 映射到 Bootstrap 变量 */
+    /* 界面字体栈统一走 tokens.css 的 --app-font-sans：拉丁用系统 UI 无衬线，中文/日文走自托管 Noto Sans SC。 */
+    --bs-body-font-family: var(--app-font-sans);
+    /* 等宽栈统一走 tokens.css 的 --app-font-mono；bootstrap.min.css 在 theme-base.css
+       之前加载，这里覆盖后 code / pre / kbd / samp / .font-monospace 都跟着换字样。 */
+    --bs-font-monospace: var(--app-font-mono);
     --bs-primary: var(--app-primary);
     --bs-primary-rgb: var(--app-primary-rgb);
-    --bs-link-color: var(--app-primary);
+    /* 链接文字用主题色深色版：浅色主色压在白/卡底上对比度不足 AA。
+       hover 无独立深色档，与常态同色，靠下划线反馈；--bs-link-color-rgb
+       保持主题色分量，rgba(--bs-link-color-rgb, a) 的弱化链接仍随主题着色。 */
+    --bs-link-color: var(--app-primary-ink);
     --bs-link-color-rgb: var(--app-primary-rgb);
-    --bs-link-hover-color: var(--app-primary-hover);
+    --bs-link-hover-color: var(--app-primary-ink);
+    /* Bootstrap 的正文色默认是冷调 #212529，在暖色底上发硬，显式跟主题文字色 */
+    --bs-body-color: var(--app-text);
+    --bs-emphasis-color: var(--app-text);
+    --bs-secondary-color: var(--app-text-muted);
     --bs-progress-bar-bg: var(--app-primary);
     --bs-progress-bg: var(--app-bg-hover);
     --bs-pagination-active-bg: var(--app-primary);
@@ -105,8 +253,17 @@
     --bs-dropdown-link-active-bg: var(--app-primary);
 }
 
-/* btn-primary 跟随主题色 */
+/* btn-primary 跟随主题色：每个主题明暗各有一枚鲜亮但够深的实色亮面 + 白字，
+   例如默认樱粉主题是莓粉玫瑰色（--app-primary-solid），告别发灰发褐的压暗色；
+   白字对 14 组主题/明暗常态、悬停与按下均 ≥4.5:1，由 tools/wcag_contrast.py 校验。 */
 .btn-primary {
+    /* 文字/图标统一白色（--app-on-solid），底用逐主题定义的 --app-primary-solid；
+       悬停态 --app-primary-solid-hover 在常态基础上压暗 12%，保留足够对比度。 */
+    --bs-btn-color: var(--app-on-solid);
+    --bs-btn-hover-color: var(--app-on-solid);
+    --bs-btn-active-color: var(--app-on-solid);
+    --bs-btn-disabled-color: var(--app-on-solid);
+    --bs-btn-disabled-opacity: 1;
     --bs-btn-bg: transparent;
     --bs-btn-border-color: transparent;
     --bs-btn-hover-bg: transparent;
@@ -114,25 +271,56 @@
     --bs-btn-focus-shadow-rgb: var(--app-primary-rgb);
     --bs-btn-active-bg: transparent;
     --bs-btn-active-border-color: transparent;
-    --bs-btn-disabled-bg: rgba(var(--app-primary-rgb), 0.45);
+    --bs-btn-disabled-bg: transparent;
     --bs-btn-disabled-border-color: transparent;
-    background: var(--app-gradient-primary) !important;
-    border: none !important;
-    box-shadow: 0 2px 10px rgba(var(--app-primary-rgb), 0.22);
-    transition: transform 0.22s var(--app-ease-smooth), box-shadow 0.22s var(--app-ease-smooth),
-        filter 0.22s var(--app-ease-smooth);
+    color: var(--bs-btn-color) !important;
+    background-color: var(--app-primary-solid) !important;
+    background-image: none !important;
+    border: 1px solid var(--app-primary-solid-hover) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        0 1px 3px rgba(var(--app-primary-rgb), 0.30);
+    filter: none;
+    transition: background-color var(--app-duration) var(--app-ease-smooth),
+        border-color var(--app-duration) var(--app-ease-smooth),
+        color var(--app-duration) var(--app-ease-smooth),
+        box-shadow var(--app-duration) var(--app-ease-smooth),
+        transform var(--app-duration-fast) var(--app-ease-smooth);
 }
 
-.btn-primary:hover,
-.btn-primary:focus {
-    filter: brightness(1.03);
-    box-shadow: 0 4px 14px rgba(var(--app-primary-rgb), 0.28);
-    transform: translateY(-1px);
+.btn-primary:hover:not(:disabled):not(.disabled) {
+    color: var(--bs-btn-hover-color) !important;
+    background-color: var(--app-primary-solid-hover) !important;
+    border-color: var(--app-primary-solid-hover) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 4px 14px rgba(var(--app-primary-rgb), 0.38);
+    filter: none;
 }
 
-.btn-primary:active {
-    transform: translateY(0);
-    filter: brightness(0.98);
+.btn-primary:active:not(:disabled):not(.disabled) {
+    color: var(--bs-btn-active-color) !important;
+    background-color: color-mix(in srgb, var(--app-primary-solid-hover) 90%, #000) !important;
+    border-color: var(--app-primary-solid-hover) !important;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18) !important;
+    filter: none;
+    transform: scale(0.985);
+}
+
+.btn-primary:focus-visible {
+    color: var(--bs-btn-hover-color) !important;
+    background-color: var(--app-primary-solid-hover) !important;
+    border-color: var(--app-primary-solid-hover) !important;
+    box-shadow: var(--app-ring) !important;
+}
+
+.btn-primary:disabled,
+.btn-primary.disabled {
+    background-color: var(--app-primary-solid) !important;
+    border-color: var(--app-primary-solid) !important;
+    color: var(--app-on-solid) !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: 0.55 !important;
+    transform: none !important;
 }
 
 /* btn-outline-primary 跟随主题色（柔和描边） */
@@ -154,14 +342,18 @@
 /* ========== ACG 主题色 ========== */
 
 [data-color="sakura"] {
-    --app-primary: #f09199;
-    --app-primary-rgb: 240, 145, 153;
-    --app-primary-soft: rgba(240, 145, 153, 0.1);
-    --app-primary-hover: #e08189;
-    --theme-dot-color: #f09199;
-    --app-ambient-a: rgba(240, 145, 153, 0.12);
-    --app-ambient-b: rgba(240, 145, 153, 0.08);
-    --app-ambient-c: rgba(240, 145, 153, 0.05);
+    --app-primary: #f3a2a8;
+    --app-primary-rgb: 243, 162, 168;
+    --app-primary-soft: rgba(243, 162, 168, 0.12);
+    --app-primary-hover: #e89098;
+    --theme-dot-color: #f3a2a8;
+    --app-primary-solid: #cc3f63;
+    --app-primary-ink: #c6464e;
+    --app-primary-icon: #eb6670;
+    --app-on-primary: #7d1018;
+    --app-ambient-a: rgba(243, 162, 168, 0.035);
+    --app-ambient-b: rgba(243, 162, 168, 0.02);
+    --app-ambient-c: rgba(243, 162, 168, 0.01);
 }
 
 [data-color="amber"] {
@@ -170,9 +362,13 @@
     --app-primary-soft: rgba(247, 140, 80, 0.1);
     --app-primary-hover: #e67a40;
     --theme-dot-color: #f78c50;
-    --app-ambient-a: rgba(247, 140, 80, 0.09);
-    --app-ambient-b: rgba(247, 140, 80, 0.05);
-    --app-ambient-c: rgba(247, 140, 80, 0.03);
+    --app-primary-solid: #c24f1c;
+    --app-primary-ink: #af5827;
+    --app-primary-icon: #ed681e;
+    --app-on-primary: #522309;
+    --app-ambient-a: rgba(247, 140, 80, 0.035);
+    --app-ambient-b: rgba(247, 140, 80, 0.02);
+    --app-ambient-c: rgba(247, 140, 80, 0.01);
 }
 
 [data-color="sakuragi"] {
@@ -181,9 +377,13 @@
     --app-primary-soft: rgba(233, 72, 94, 0.1);
     --app-primary-hover: #d63d52;
     --theme-dot-color: #e9485e;
-    --app-ambient-a: rgba(233, 72, 94, 0.09);
-    --app-ambient-b: rgba(233, 72, 94, 0.05);
-    --app-ambient-c: rgba(233, 72, 94, 0.03);
+    --app-primary-solid: #c92f48;
+    --app-primary-ink: #cb354a;
+    --app-primary-icon: #ec5d71;
+    --app-on-primary: #070202;
+    --app-ambient-a: rgba(233, 72, 94, 0.035);
+    --app-ambient-b: rgba(233, 72, 94, 0.02);
+    --app-ambient-c: rgba(233, 72, 94, 0.01);
 }
 
 [data-color="sanae"] {
@@ -192,9 +392,13 @@
     --app-primary-soft: rgba(140, 180, 140, 0.12);
     --app-primary-hover: #7aa37a;
     --theme-dot-color: #8cb48c;
-    --app-ambient-a: rgba(140, 180, 140, 0.09);
-    --app-ambient-b: rgba(140, 180, 140, 0.05);
-    --app-ambient-c: rgba(140, 180, 140, 0.03);
+    --app-primary-solid: #2c7f4e;
+    --app-primary-ink: #208420;
+    --app-primary-icon: #37a546;
+    --app-on-primary: #113911;
+    --app-ambient-a: rgba(140, 180, 140, 0.035);
+    --app-ambient-b: rgba(140, 180, 140, 0.02);
+    --app-ambient-c: rgba(140, 180, 140, 0.01);
 }
 
 [data-color="hatsune"] {
@@ -203,9 +407,13 @@
     --app-primary-soft: rgba(57, 197, 187, 0.1);
     --app-primary-hover: #2eb3a9;
     --theme-dot-color: #39c5bb;
-    --app-ambient-a: rgba(57, 197, 187, 0.09);
-    --app-ambient-b: rgba(57, 197, 187, 0.05);
-    --app-ambient-c: rgba(57, 197, 187, 0.03);
+    --app-primary-solid: #0b8079;
+    --app-primary-ink: #1e7f78;
+    --app-primary-icon: #2ea098;
+    --app-on-primary: #123f3c;
+    --app-ambient-a: rgba(57, 197, 187, 0.035);
+    --app-ambient-b: rgba(57, 197, 187, 0.02);
+    --app-ambient-c: rgba(57, 197, 187, 0.01);
 }
 
 [data-color="tianyi"] {
@@ -214,9 +422,13 @@
     --app-primary-soft: rgba(0, 162, 255, 0.1);
     --app-primary-hover: #0090e8;
     --theme-dot-color: #00a2ff;
-    --app-ambient-a: rgba(0, 162, 255, 0.09);
-    --app-ambient-b: rgba(0, 162, 255, 0.05);
-    --app-ambient-c: rgba(0, 162, 255, 0.03);
+    --app-primary-solid: #0a74c4;
+    --app-primary-ink: #2676a5;
+    --app-primary-icon: #1296e2;
+    --app-on-primary: #06273a;
+    --app-ambient-a: rgba(0, 162, 255, 0.035);
+    --app-ambient-b: rgba(0, 162, 255, 0.02);
+    --app-ambient-c: rgba(0, 162, 255, 0.01);
 }
 
 [data-color="violet"] {
@@ -225,9 +437,13 @@
     --app-primary-soft: rgba(166, 130, 230, 0.1);
     --app-primary-hover: #9570d8;
     --theme-dot-color: #a682e6;
-    --app-ambient-a: rgba(166, 130, 230, 0.09);
-    --app-ambient-b: rgba(166, 130, 230, 0.05);
-    --app-ambient-c: rgba(166, 130, 230, 0.03);
+    --app-primary-solid: #7a4fd0;
+    --app-primary-ink: #8845d3;
+    --app-primary-icon: #a17be5;
+    --app-on-primary: #240f49;
+    --app-ambient-a: rgba(166, 130, 230, 0.035);
+    --app-ambient-b: rgba(166, 130, 230, 0.02);
+    --app-ambient-c: rgba(166, 130, 230, 0.01);
 }
 
 
@@ -236,30 +452,45 @@
 [data-theme="dark"] {
     color-scheme: dark;
 
-    --app-bg: #1a1b24;
-    --app-bg-card: #24262f;
-    --app-bg-shell: color-mix(in srgb, var(--app-bg-card) 94%, var(--app-primary-soft));
-    --app-bg-card-rgb: 36, 38, 47;
-    --app-bg-sidebar-start: #24262f;
-    --app-bg-sidebar-mid: #24262f;
-    --app-bg-sidebar-end: #24262f;
+    /* 暗色三层：画布最深 → 卡片亮一档 → 侧栏介于两者之间（比卡片深一档、比画布亮一档）
+       侧栏底色调深至 #0d0e14 96%（原 #101217 94%），与画布 #191a22 形成更清晰的分隔 */
+    --app-bg: #191a22;
+    --app-bg-card: #23252e;
+    --app-bg-shell: #191a22;
+    --app-bg-card-rgb: 35, 37, 46;
+    --app-bg-sidebar-start: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
+    --app-bg-sidebar-mid: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
+    --app-bg-sidebar-end: color-mix(in srgb, #0d0e14 96%, var(--app-primary));
     --app-bg-card-header: #2c2e38;
     --app-bg-hover: rgba(255, 255, 255, 0.07);
     --app-bg-input: rgba(255, 255, 255, 0.07);
-    --app-glass-bg: #24262f;
-    --app-glass-border: rgba(255, 255, 255, 0.11);
-    --app-text: #f7f3ff;
-    --app-text-muted: #ada8c1;
-    --app-text-dim: #d8d1ee;
-    --app-border: rgba(255, 255, 255, 0.14);
-    --app-border-strong: rgba(255, 255, 255, 0.22);
-    --app-divider: rgba(255, 255, 255, 0.08);
-    --app-surface-hover: rgba(255, 255, 255, 0.08);
+    --app-switch-off-bg: #3d434d;
+    --app-switch-off-bg-hover: #4a515d;
+    --app-glass-bg: #23252e;
+    --app-glass-border: rgba(255, 255, 255, 0.12);
+    --app-text: #e6e2e8;
+    --app-text-muted: #a6a0a9;
+    --app-text-dim: #beb9c1;
+    --app-border: rgba(255, 255, 255, 0.12);
+    --app-border-strong: rgba(255, 255, 255, 0.2);
+    --app-divider: rgba(255, 255, 255, 0.07);
+    --app-surface-hover: rgba(255, 255, 255, 0.06);
+    /* 暗色选中 pill：同样是在侧栏浅面上叠一层主题色，不是主色实底 */
+    --app-nav-active-bg: color-mix(in srgb, var(--app-primary) 36%, var(--app-bg-sidebar-start));
     --app-bg-sidebar-surface: transparent;
-    --app-shadow-card: 0 4px 20px rgba(0, 0, 0, 0.22);
-    --app-shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.28);
-    --app-shadow-card-strong: 0 12px 36px rgba(0, 0, 0, 0.32);
-    --app-shadow-elevated: 0 16px 48px rgba(0, 0, 0, 0.3);
+    /* 暗色阴影：加重透明度，与深色背景形成可见的层次感 */
+    --app-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --app-shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.36);
+    --app-shadow-card-strong: 0 8px 28px rgba(0, 0, 0, 0.42);
+    --app-shadow-elevated: 0 10px 32px rgba(0, 0, 0, 0.44);
+
+    /* 暗色交互状态层与 focus ring（基于暗色 --app-primary-rgb） */
+    --app-state-hover: rgba(var(--app-primary-rgb), 0.12);
+    --app-state-focus: rgba(var(--app-primary-rgb), 0.18);
+    --app-state-pressed: rgba(var(--app-primary-rgb), 0.22);
+    --app-state-selected: rgba(var(--app-primary-rgb), 0.18);
+    --app-focus-ring: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.55);
+    --app-border-focus: rgba(var(--app-primary-rgb), 0.65);
 
     /* 暗色语义色彩（降低亮度，减轻刺眼感） */
     --app-green: #2ea66e;
@@ -294,14 +525,15 @@
     --app-gradient-gray: linear-gradient(135deg, #868e96, #787f87);
 
     /* 覆盖 Bootstrap 变量 */
-    --bs-body-bg: #1a1b24;
-    --bs-body-color: #f7f3ff;
-    --bs-secondary-color: #ada8c1;
+    --bs-body-bg: #191a22;
+    --bs-body-color: var(--app-text);
+    --bs-emphasis-color: var(--app-text);
+    --bs-secondary-color: var(--app-text-muted);
     --bs-secondary-bg: color-mix(in srgb, var(--app-bg-card-header) 93%, #ffffff);
     /* 分量取值对应上方 color-mix 的计算结果，.bg-body-secondary 等工具类经 -rgb 取色 */
     --bs-secondary-bg-rgb: 59, 61, 70;
     --bs-code-color: #e685b5;
-    --bs-card-bg: #24262f;
+    --bs-card-bg: #23252e;
     --bs-card-border-color: rgba(255, 255, 255, 0.14);
     --bs-tertiary-bg: #2c2e38;
     --bs-tertiary-bg-rgb: 44, 46, 56;
@@ -317,9 +549,13 @@
     --app-primary-hover: #b87884;
     --app-primary-soft: rgba(200, 134, 146, 0.12);
     --theme-dot-color: #c88692;
-    --app-ambient-a: rgba(200, 134, 146, 0.05);
-    --app-ambient-b: rgba(200, 134, 146, 0.03);
-    --app-ambient-c: rgba(200, 134, 146, 0.018);
+    --app-primary-solid: #bd4863;
+    --app-primary-ink: #c88692;
+    --app-primary-icon: #d9a3ac;
+    --app-on-primary: #42131c;
+    --app-ambient-a: rgba(200, 134, 146, 0.025);
+    --app-ambient-b: rgba(200, 134, 146, 0.015);
+    --app-ambient-c: rgba(200, 134, 146, 0.009);
 }
 
 [data-theme="dark"][data-color="amber"] {
@@ -328,20 +564,30 @@
     --app-primary-hover: #bf7a4c;
     --app-primary-soft: rgba(208, 136, 88, 0.12);
     --theme-dot-color: #d08858;
-    --app-ambient-a: rgba(208, 136, 88, 0.05);
-    --app-ambient-b: rgba(208, 136, 88, 0.03);
-    --app-ambient-c: rgba(208, 136, 88, 0.018);
+    --app-primary-solid: #b85522;
+    --app-primary-ink: #d08858;
+    --app-primary-icon: #e0a578;
+    --app-on-primary: #351e0f;
+    --app-ambient-a: rgba(208, 136, 88, 0.025);
+    --app-ambient-b: rgba(208, 136, 88, 0.015);
+    --app-ambient-c: rgba(208, 136, 88, 0.009);
 }
 
 [data-theme="dark"][data-color="sakuragi"] {
     --app-primary: #c54e62;
     --app-primary-rgb: 197, 78, 98;
-    --app-primary-hover: #b44558;
+    /* 暗色下 sakuragi 主色偏深，hover 若再压暗则任何深色前景都过不了 4.5；
+       改为略提亮，与全站「hover 更深」的方向相反，但保住对比度 */
+    --app-primary-hover: #c2556a;
     --app-primary-soft: rgba(197, 78, 98, 0.12);
     --theme-dot-color: #c54e62;
-    --app-ambient-a: rgba(197, 78, 98, 0.05);
-    --app-ambient-b: rgba(197, 78, 98, 0.03);
-    --app-ambient-c: rgba(197, 78, 98, 0.018);
+    --app-primary-solid: #bd3d54;
+    --app-primary-ink: #d17282;
+    --app-primary-icon: #dc8e9b;
+    --app-on-primary: #010101;
+    --app-ambient-a: rgba(197, 78, 98, 0.025);
+    --app-ambient-b: rgba(197, 78, 98, 0.015);
+    --app-ambient-c: rgba(197, 78, 98, 0.009);
 }
 
 [data-theme="dark"][data-color="sanae"] {
@@ -350,9 +596,13 @@
     --app-primary-hover: #6f966f;
     --app-primary-soft: rgba(125, 166, 125, 0.12);
     --theme-dot-color: #7da67d;
-    --app-ambient-a: rgba(125, 166, 125, 0.05);
-    --app-ambient-b: rgba(125, 166, 125, 0.03);
-    --app-ambient-c: rgba(125, 166, 125, 0.018);
+    --app-primary-solid: #3a8055;
+    --app-primary-ink: #7da67d;
+    --app-primary-icon: #9cc19c;
+    --app-on-primary: #0d2c0d;
+    --app-ambient-a: rgba(125, 166, 125, 0.025);
+    --app-ambient-b: rgba(125, 166, 125, 0.015);
+    --app-ambient-c: rgba(125, 166, 125, 0.009);
 }
 
 [data-theme="dark"][data-color="hatsune"] {
@@ -361,9 +611,13 @@
     --app-primary-hover: #3da39c;
     --app-primary-soft: rgba(69, 181, 173, 0.12);
     --theme-dot-color: #45b5ad;
-    --app-ambient-a: rgba(69, 181, 173, 0.05);
-    --app-ambient-b: rgba(69, 181, 173, 0.03);
-    --app-ambient-c: rgba(69, 181, 173, 0.018);
+    --app-primary-solid: #15827b;
+    --app-primary-ink: #45b5ad;
+    --app-primary-icon: #76cdc6;
+    --app-on-primary: #0f3330;
+    --app-ambient-a: rgba(69, 181, 173, 0.025);
+    --app-ambient-b: rgba(69, 181, 173, 0.015);
+    --app-ambient-c: rgba(69, 181, 173, 0.009);
 }
 
 [data-theme="dark"][data-color="tianyi"] {
@@ -372,9 +626,13 @@
     --app-primary-hover: #4f8eb8;
     --app-primary-soft: rgba(90, 158, 204, 0.12);
     --theme-dot-color: #5a9ecc;
-    --app-ambient-a: rgba(90, 158, 204, 0.05);
-    --app-ambient-b: rgba(90, 158, 204, 0.03);
-    --app-ambient-c: rgba(90, 158, 204, 0.018);
+    --app-primary-solid: #2379b5;
+    --app-primary-ink: #5a9ecc;
+    --app-primary-icon: #8abbdd;
+    --app-on-primary: #0e2331;
+    --app-ambient-a: rgba(90, 158, 204, 0.025);
+    --app-ambient-b: rgba(90, 158, 204, 0.015);
+    --app-ambient-c: rgba(90, 158, 204, 0.009);
 }
 
 [data-theme="dark"][data-color="violet"] {
@@ -383,24 +641,32 @@
     --app-primary-hover: #8a6eb2;
     --app-primary-soft: rgba(154, 124, 196, 0.12);
     --theme-dot-color: #9a7cc4;
-    --app-ambient-a: rgba(154, 124, 196, 0.05);
-    --app-ambient-b: rgba(154, 124, 196, 0.03);
-    --app-ambient-c: rgba(154, 124, 196, 0.018);
+    --app-primary-solid: #7e58c4;
+    --app-primary-ink: #a386cb;
+    --app-primary-icon: #bba4dd;
+    --app-on-primary: #150a24;
+    --app-ambient-a: rgba(154, 124, 196, 0.025);
+    --app-ambient-b: rgba(154, 124, 196, 0.015);
+    --app-ambient-c: rgba(154, 124, 196, 0.009);
 }
 
-[data-theme="dark"][data-color] .btn-primary,
-[data-theme="dark"][data-color] .sidebar .nav-link.active,
-[data-theme="dark"][data-color] .stats-icon {
-    filter: saturate(0.96) brightness(0.97);
-}
-
-[data-theme="dark"][data-color] .btn-primary:hover,
-[data-theme="dark"][data-color] .btn-primary:focus {
-    filter: saturate(0.98) brightness(1);
+[data-theme="dark"][data-color] .sidebar .nav-link.active {
+    /* 暗色下同样走浅 pill + 亮字，不再压低饱和度 */
+    filter: none;
 }
 
 [data-theme="dark"] .btn-primary {
-    box-shadow: none;
+    /* 暗色下主题实色亮面与白字仍满足 ≥4.5:1；补一道柔和高光并加重阴影以在深色背景上维持质感 */
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 1px 3px rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled):not(.disabled) {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.46);
+}
+
+[data-theme="dark"] .btn-primary:focus-visible {
+    box-shadow: var(--app-ring) !important;
 }
 
 [data-theme="dark"] .sidebar .nav-link.active {
@@ -509,25 +775,236 @@
     filter: invert(1);
 }
 
-.app-brand-logo {
-    height: var(--app-brand-logo-height);
+/* 顶部导航与侧栏品牌：与登录页一致，用 alpha 蒙版 + 主题色重着色，切换主题色同步联动 */
+.app-brand {
+    gap: 0.45rem;
+}
+
+.app-brand__mark,
+.app-brand__wordmark,
+.sidebar-brand__mark,
+.sidebar-brand__wordmark {
+    display: block;
+    flex: 0 0 auto;
+    background-color: var(--app-primary-ink);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    transition: background-color 0.24s var(--app-ease-smooth);
+}
+
+.app-brand__mark,
+.sidebar-brand__mark {
+    aspect-ratio: 1;
+    -webkit-mask-image: url("../apple-touch-icon.png");
+    mask-image: url("../apple-touch-icon.png");
+}
+
+.app-brand__wordmark,
+.sidebar-brand__wordmark {
     width: auto;
-    object-fit: contain;
+    aspect-ratio: 400 / 49;
+    -webkit-mask-image: url("../logo-wordmark.png");
+    mask-image: url("../logo-wordmark.png");
 }
 
-.app-sidebar-logo {
-    width: var(--app-sidebar-logo-width);
-    height: var(--app-sidebar-logo-height);
-    object-fit: contain;
+.app-brand .app-brand__mark {
+    width: var(--app-brand-logo-height);
+    height: var(--app-brand-logo-height);
 }
 
-.app-sidebar-brand-link {
-    transition: opacity 0.2s ease, transform 0.22s var(--app-ease-smooth);
+.app-brand .app-brand__wordmark {
+    height: 13px;
 }
 
-.app-sidebar-brand-link:hover {
-    opacity: 0.92;
-    transform: scale(1.02);
+/* 站内跳转只让右侧内容重新入场：侧栏保持静止，不再重播淡入与错峰上浮 */
+html[data-nav="quiet"] .sidebar .nav.flex-column>.nav-item>.nav-link,
+html[data-nav="quiet"] .sidebar-brand__mark,
+html[data-nav="quiet"] .sidebar-brand__wordmark {
+    animation: none;
+}
+
+/* 侧栏品牌：两种状态共用同一个方形图标，展开时右侧跟站名，折叠时只留图标，
+   行高恒为 34px，所以收起/展开时下方菜单不会上下跳 */
+.sidebar-brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.125rem;
+    padding: 0 0.75rem;
+    margin-bottom: 1.4rem;
+}
+
+.sidebar-brand__link {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    text-decoration: none;
+    transition: opacity 0.2s ease;
+}
+
+.sidebar-brand__link:hover {
+    opacity: 0.88;
+}
+
+.sidebar-brand__mark {
+    width: 34px;
+    height: 34px;
+    animation: app-fade-in 0.5s ease 0.05s backwards;
+    transition: background-color 0.24s var(--app-ease-smooth);
+}
+
+.sidebar-brand__wordmark {
+    height: 15px;
+    transition: opacity 0.18s var(--app-ease-smooth), transform 0.24s var(--app-ease-smooth),
+        background-color 0.24s var(--app-ease-smooth);
+}
+
+/* 折叠按钮：浮在品牌行右端、压着侧栏分隔线。展开时也常驻可见可点，
+   平时用略低的透明度收着，悬停或键盘聚焦时回到满不透明；不做位移缩放，
+   免得每次掠过品牌行都闪一下 */
+.sidebar-brand__toggle {
+    position: absolute;
+    top: 50%;
+    right: -0.8rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    font-size: 0.72rem;
+    color: var(--app-text-muted);
+    background-color: var(--app-bg-card);
+    border: 1px solid var(--app-divider);
+    border-radius: 50%;
+    box-shadow: var(--app-shadow-card);
+    cursor: pointer;
+    opacity: 0.85;
+    pointer-events: auto;
+    transform: translateY(-50%);
+    transition: opacity 0.16s var(--app-ease-smooth), color 0.18s var(--app-ease-smooth),
+        border-color 0.18s var(--app-ease-smooth), background-color 0.18s var(--app-ease-smooth);
+}
+
+.sidebar-brand__toggle:hover,
+.sidebar-brand__toggle:focus-visible {
+    opacity: 1;
+    color: var(--app-primary-ink);
+    border-color: var(--app-primary);
+}
+
+.sidebar-brand__toggle:focus-visible {
+    outline: 2px solid var(--app-primary);
+    outline-offset: 2px;
+}
+
+.sidebar-brand__toggle:active {
+    background-color: var(--app-surface-hover);
+}
+
+.sidebar-brand__toggle-icon {
+    display: inline-flex;
+    width: 1.05rem;
+    height: 1.05rem;
+    font-size: 0.92rem;
+    color: inherit;
+    transition: transform 0.28s var(--app-ease-smooth);
+}
+
+/* 折叠态整枚面板图标旋转 180°：分隔线到右侧、箭头指向右（展开方向） */
+html[data-sidebar="collapsed"] .sidebar-brand__toggle-icon {
+    transform: rotate(180deg);
+}
+
+.sidebar-brand__toggle-icon .ico-chevron--outer {
+    --chevron-shift: -1.6px;
+}
+
+.sidebar-brand__toggle-icon .ico-collapse-frame,
+.sidebar-brand__toggle-icon .ico-collapse-divider {
+    transform-origin: 50% 50%;
+}
+
+.sidebar-brand__toggle:hover .ico-chevron--outer,
+.sidebar-brand__toggle:focus-visible .ico-chevron--outer {
+    animation: chevron-slide 0.54s var(--app-ease-smooth) 25ms;
+}
+
+.sidebar-brand__toggle:hover .ico-collapse-frame,
+.sidebar-brand__toggle:focus-visible .ico-collapse-frame {
+    animation: collapse-frame-pulse 0.54s var(--app-ease-smooth);
+}
+
+.sidebar-brand__toggle:hover .ico-collapse-divider,
+.sidebar-brand__toggle:focus-visible .ico-collapse-divider {
+    animation: collapse-divider-pulse 0.54s var(--app-ease-smooth) 45ms;
+}
+
+@keyframes collapse-frame-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.045);
+    }
+
+    68% {
+        transform: scale(0.985);
+    }
+
+    86% {
+        transform: scale(1.012);
+    }
+}
+
+@keyframes collapse-divider-pulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+
+    40% {
+        opacity: 0.55;
+        transform: scaleY(0.88);
+    }
+
+    72% {
+        opacity: 0.9;
+        transform: scaleY(1.02);
+    }
+}
+
+@keyframes chevron-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    28% {
+        transform: translateX(var(--chevron-shift, -3px));
+    }
+
+    52% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.22));
+    }
+
+    72% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.78));
+    }
+
+    88% {
+        transform: translateX(calc(var(--chevron-shift, -3px) * 0.12));
+    }
 }
 
 html {
@@ -535,19 +1012,39 @@ html {
     overflow-x: hidden;
 }
 
-/* 使用系统字体替代Google Fonts */
+/* 全局界面字体：拉丁字母 / 数字优先系统 UI 无衬线，中文 / 日文回退到自托管 Noto Sans SC */
 body,
 .navbar,
 .sidebar,
-.btn,
 .form-control,
 .form-select {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: var(--app-font-sans);
+}
+
+/* 圆润气质：标题、卡片/弹窗标题、侧栏导航、按钮、徽标、统计数字与表头统一走资源圆体；
+   字重由 @font-face 的 500 / 700 / 900 承接，正文与输入框保持无衬线便于阅读。 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.modal-title,
+.card-header-title,
+.card-title,
+.sidebar .nav-link,
+.app-mobile-navbar .nav-link,
+.btn,
+.badge,
+.stats-label,
+th {
+    font-family: var(--app-font-display);
 }
 
 body {
     background-color: var(--app-bg);
     color: var(--app-text);
+    line-height: 1.5;
     min-height: 100vh;
     min-height: 100dvh;
     overflow-x: hidden;
@@ -556,7 +1053,23 @@ body {
     text-rendering: optimizeLegibility;
 }
 
-/* 侧边栏：与主区同画布，仅保留轻分隔 */
+hr {
+    border-color: var(--app-divider);
+}
+
+/* 主色切换降级（无 View Transitions）：只让表面色短淡变 160ms，不克隆整页、不打断其他动画 */
+html.is-color-fading body,
+html.is-color-fading .card,
+html.is-color-fading .sidebar,
+html.is-color-fading .app-mobile-navbar,
+html.is-color-fading .dropdown-menu,
+html.is-color-fading .modal-content {
+    transition: background-color 160ms var(--app-ease-smooth),
+        border-color 160ms var(--app-ease-smooth),
+        color 160ms var(--app-ease-smooth);
+}
+
+/* 侧边栏：比主画布深一档的浅色面（纯色，不是透明），靠背景色与外框分带 */
 .sidebar {
     position: sticky;
     top: 0;
@@ -566,49 +1079,1764 @@ body {
     height: 100%;
     min-height: 100%;
     border-right: 1px solid var(--app-divider);
-    background: transparent;
+    background: var(--app-bg-sidebar-start);
 }
 
 .sidebar .nav-link {
-    color: var(--app-text-muted);
+    color: var(--app-text-dim);
     font-weight: 500;
-    padding: 0.75rem 1rem;
-    transition: color 0.22s var(--app-ease-smooth), background-color 0.22s var(--app-ease-smooth),
-        transform 0.24s var(--app-ease-smooth), box-shadow 0.22s var(--app-ease-smooth);
+    padding: 0.6875rem 0.9375rem;
+    min-height: 2.5rem;
+    /* 不做颜色/位移动画：切页后文字立刻是最终色，hover 只给一点背景反馈 */
+    transition: background-color 0.16s ease;
     border-radius: var(--app-radius-btn);
     margin: 0 0.5rem;
     display: flex;
     align-items: center;
+    white-space: nowrap;
     border-left: none;
 }
 
-.sidebar .nav-link:hover {
-    color: var(--app-text);
-    background-color: var(--app-surface-hover);
-    transform: translateX(2px);
+/* 菜单文字用 max-width 过渡：折叠时文字滑出。只在侧栏宽度也在过渡的期间
+   （html.is-sidebar-anim）才让 max-width/opacity 慢慢变；其余时间文字宽度跟滑块一样
+   即时生效。选中项在过渡期间也不参与 max-width 过渡：滑块宽度每帧跟着它走，
+   文字宽度还在缓动的话，滑块永远比选中项慢一帧，看起来就是宽度在拖尾。 */
+.sidebar .nav-link__text {
+    overflow: hidden;
+    max-width: 12rem;
 }
 
+html.is-sidebar-anim .sidebar .nav-link__text {
+    transition: max-width 0.3s var(--app-ease-smooth), opacity 0.18s var(--app-ease-smooth);
+}
+
+html.is-sidebar-anim .sidebar .nav-link.active .nav-link__text {
+    transition: none;
+}
+
+/* 悬停只做轻微背景反馈：不改颜色、不做位移，避免和选中滑块抢戏，
+   也不会挪动 getBoundingClientRect 让滑块定位跑偏 */
+.sidebar .nav-link:hover {
+    background-color: var(--app-state-hover);
+}
+
+/* 选中项的文字永远是最终色（深字），不参与任何过渡 */
+.sidebar .nav-link.active:hover {
+    background-color: transparent;
+}
+
+/* 选中态：T3 风实色浅 pill + 深字，不用渐变也不用彩色投影 */
 .sidebar .nav-link.active {
-    color: var(--app-primary) !important;
-    background: var(--app-gradient-primary);
+    color: var(--app-text) !important;
+    background: var(--app-nav-active-bg);
     background-size: 100%;
-    box-shadow: 0 2px 10px rgba(var(--app-primary-rgb), 0.18);
+    box-shadow: none;
     margin-left: 0.5rem;
     font-weight: 600;
 }
 
 .sidebar .nav-link.active,
 .sidebar .nav-link.active i {
-    color: #fff !important;
+    color: var(--app-text) !important;
+}
+
+/* 侧栏选中滑块：与选中项同一个浅 pill 颜色。
+   基态没有过渡——位置由 ResizeObserver / 折叠跟随逐帧写入，过渡会变成拖尾；
+   只有跨页到达（html.js-nav-arriving）这一次飞行才临时开启 transform/size 过渡，
+   飞完 JS 摘掉这个类，滑块又回到即时贴合。 */
+.sidebar-nav {
+    position: relative;
+}
+
+.sidebar-nav__slider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: var(--app-radius-btn);
+    background: var(--app-nav-active-bg);
+    box-shadow: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+    will-change: transform;
+}
+
+.sidebar-nav__slider--visible {
+    opacity: 1;
+}
+
+/* 跨页到达：滑块从上一页的选中项滑到当前选中项（360ms 柔和缓出 + 淡入）。
+   飞行真正开始前（js-nav-flying 尚未挂上）关掉过渡，避免首帧落位时被当成从左上角滑下来。 */
+html.js-nav-arriving .sidebar-nav__slider {
+    transition: transform 0.36s var(--app-ease-smooth), width 0.36s var(--app-ease-smooth),
+        height 0.36s var(--app-ease-smooth), opacity 0.24s ease-out;
+}
+
+html.js-nav-arriving:not(.js-nav-flying) .sidebar-nav__slider {
+    transition: none;
+}
+
+/* 出发条目在滑块离开前保持选中态文字色，滑块起身后不留一半哑色 */
+html.js-nav-arriving .sidebar-nav .nav-link.is-nav-origin {
+    color: var(--app-text) !important;
+}
+
+/* 选中项自身不再画底（JS 失败时仍保留 .sidebar .nav-link.active 的旧样式） */
+html.js-nav-slider .sidebar-nav .nav-link {
+    position: relative;
+    z-index: 1;
+}
+
+html.js-nav-slider .sidebar-nav .nav-link.active {
+    background: transparent;
+    box-shadow: none;
+}
+
+html.js-nav-slider .sidebar-nav .nav-link.active:hover {
+    background: transparent;
 }
 
 .sidebar .nav-link i {
+    flex: 0 0 1.25rem;
     width: 1.25rem;
     text-align: center;
 }
 
+.sidebar .nav-link i.anim-icon {
+    display: inline-flex;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--app-primary-icon);
+}
+
+.sidebar .nav-link.active i.anim-icon {
+    color: var(--app-primary-ink) !important;
+}
+
+/* 离线数据导航项：配置启用后首次出现时单独播放入场（站内跳转 quiet 静默侧栏时也生效），
+   显隐切换时可用 .is-nav-leaving 平滑淡出收起。只动 opacity，避免位移干扰选中滑块定位。 */
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-entering {
+    animation: sidebar-archive-nav-in 0.24s var(--app-ease-smooth) backwards;
+    animation-delay: calc(
+        min(var(--app-stagger-i, 0), var(--app-stagger-max, 8)) * var(--app-stagger-step, 40ms)
+    );
+}
+
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-entering>.nav-link {
+    animation: none;
+}
+
+.sidebar .nav.flex-column>.nav-item.sidebar-nav__archive.is-nav-leaving {
+    pointer-events: none;
+    animation: sidebar-archive-nav-out 0.2s var(--app-ease-smooth) forwards;
+}
+
+@keyframes sidebar-archive-nav-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes sidebar-archive-nav-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+/* 侧栏导航分组眉标：与配置页小节同一套「短竖条 + 字 + 渐隐线」，
+   不铺胶囊底、不做光点圆标，避免和可点击 nav-link / 选中 pill 同形。
+   只保留多子项分组（同步管理 / 调试管理），不响应点击。
+   折叠态只留居中短竖条标示分组节奏。 */
+.nav-section-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 1.1rem 0.95rem 0.3rem;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-xs);
+    font-weight: var(--app-fw-semibold);
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    color: var(--app-text-muted);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    list-style: none;
+}
+
+.nav-section-label::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 3px;
+    height: 0.7em;
+    border-radius: var(--app-radius-pill);
+    background: var(--app-primary-icon);
+    box-shadow: 0 0 0 3px rgba(var(--app-primary-rgb), 0.1);
+}
+
+.nav-section-label::after {
+    content: "";
+    flex: 1 1 auto;
+    min-width: var(--app-space-3);
+    height: 1px;
+    border-radius: var(--app-radius-pill);
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--app-primary) 32%, var(--app-divider)),
+        var(--app-divider) 48%,
+        transparent
+    );
+}
+
+.nav-section-label > span {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+/* 移动端顶栏复用同一套分组眉标，按抽屉左侧内边距对齐 */
+.app-mobile-navbar .nav-section-label {
+    margin: var(--app-space-4) var(--app-space-3) var(--app-space-1);
+    padding: 0;
+}
+
+/* 折叠态：只收桌面侧栏，隐藏文字与分隔线，只留居中短竖条；
+   选择器必须带 .sidebar，避免 html[data-sidebar] 误伤移动端抽屉里的同名眉标。 */
+[data-sidebar="collapsed"] .sidebar .nav-section-label {
+    align-self: center;
+    justify-content: center;
+    gap: 0;
+    margin: var(--app-space-4) 0 var(--app-space-1);
+    padding: 0;
+    min-width: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 0;
+    letter-spacing: 0;
+}
+
+[data-sidebar="collapsed"] .sidebar .nav-section-label::before {
+    height: 0.7rem;
+    box-shadow: none;
+}
+
+[data-sidebar="collapsed"] .sidebar .nav-section-label::after {
+    display: none;
+}
+
+[data-sidebar="collapsed"] .sidebar .nav-section-label span {
+    display: none;
+}
+
+.app-mobile-navbar .nav-link i.anim-icon {
+    color: var(--app-primary-icon);
+}
+
+/* 各图标的分层悬停动画：只驱动对应 SVG 图层，其余部件保持不动 */
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-roof {
+    animation: ico-home-roof 0.66s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-chimney {
+    animation: ico-home-chimney 0.66s var(--app-ease-smooth) 45ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--home .ico-door {
+    animation: ico-home-door 0.6s var(--app-ease-smooth) 70ms;
+}
+
+.anim-icon .ico-door,
+.anim-icon .ico-chimney {
+    transform-origin: 50% 100%;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--gear .ico-gear {
+    animation: ico-gear-turn 0.84s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--gear .ico-gear-core {
+    animation: ico-gear-core 0.68s var(--app-ease-smooth) 80ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--records .ico-fold {
+    animation: ico-fold-flap 0.64s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--records .ico-line {
+    animation: ico-line-slide 0.58s var(--app-ease-smooth) var(--line-delay, 0ms);
+}
+
+.anim-icon--records .ico-fold {
+    transform-origin: 0 0;
+}
+
+.anim-icon--records .ico-line--1 {
+    --line-shift: 2px;
+    --line-delay: 0ms;
+}
+
+.anim-icon--records .ico-line--2 {
+    --line-shift: 1.2px;
+    --line-delay: 55ms;
+}
+
+.anim-icon--records .ico-line--3 {
+    --line-shift: 2.4px;
+    --line-delay: 110ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-links {
+    animation: ico-links-glow 0.64s ease;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--top {
+    animation: ico-map-top 0.68s var(--app-ease-smooth) 30ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--left {
+    animation: ico-map-left 0.68s var(--app-ease-smooth) 70ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--mappings .ico-node--right {
+    animation: ico-map-right 0.68s var(--app-ease-smooth) 70ms;
+}
+
+.anim-icon--candidates .ico-list-line {
+    --list-shift: 1.6px;
+    --list-delay: 0ms;
+}
+
+.anim-icon--candidates .ico-list-line--2 {
+    --list-shift: 1.1px;
+    --list-delay: 50ms;
+}
+
+.anim-icon--candidates .ico-list-line--3 {
+    --list-shift: 0.6px;
+    --list-delay: 100ms;
+}
+
+.ico-check-mark {
+    stroke-dasharray: 1;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-list-line {
+    animation: ico-list-shift 0.56s var(--app-ease-smooth) var(--list-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-check-ring {
+    animation: ico-check-ring 0.64s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--candidates .ico-check-mark {
+    animation: ico-check-draw 0.6s ease 90ms both;
+}
+
+.anim-icon--activity .ico-side--l {
+    --side-shift: -1.6px;
+}
+
+.anim-icon--activity .ico-side--r {
+    --side-shift: 1.6px;
+}
+
+.ico-pulse {
+    stroke-dasharray: 1;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--activity .ico-side {
+    animation: ico-pulse-side 0.62s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--activity .ico-pulse {
+    animation: ico-pulse-draw 0.68s ease 40ms both;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-bug-body {
+    animation: ico-bug-bob 0.64s ease;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-antenna {
+    animation: ico-bug-antenna 0.62s var(--app-ease-smooth) var(--ant-delay, 0ms);
+}
+
+.anim-icon--bug .ico-antenna--l {
+    --ant-rot: -16deg;
+    --ant-delay: 0ms;
+    transform-origin: 50% 100%;
+}
+
+.anim-icon--bug .ico-antenna--r {
+    --ant-rot: 16deg;
+    --ant-delay: 55ms;
+    transform-origin: 50% 100%;
+}
+
+.anim-icon--bug .ico-leg--l1 {
+    --leg-x: -1.4px;
+    --leg-y: -0.5px;
+    --leg-delay: 20ms;
+}
+
+.anim-icon--bug .ico-leg--l2 {
+    --leg-x: -1.2px;
+    --leg-y: 0px;
+    --leg-delay: 50ms;
+}
+
+.anim-icon--bug .ico-leg--r1 {
+    --leg-x: 1.4px;
+    --leg-y: -0.5px;
+    --leg-delay: 35ms;
+}
+
+.anim-icon--bug .ico-leg--r2 {
+    --leg-x: 1.2px;
+    --leg-y: 0px;
+    --leg-delay: 65ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--bug .ico-leg {
+    animation: ico-bug-leg 0.6s var(--app-ease-smooth) var(--leg-delay, 0ms);
+}
+
+.anim-icon--logs .ico-log-line--1 {
+    --log-shift: -1.8px;
+    --log-delay: 0ms;
+}
+
+.anim-icon--logs .ico-log-line--2 {
+    --log-shift: -1.2px;
+    --log-delay: 55ms;
+}
+
+.anim-icon--logs .ico-log-line--3 {
+    --log-shift: -2px;
+    --log-delay: 110ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--logs .ico-log-line {
+    animation: ico-log-scroll 0.58s ease var(--log-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--logs .ico-log-dot {
+    animation: ico-log-blink 0.62s ease 60ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-top {
+    animation: ico-db-top 0.7s cubic-bezier(0.22, 1, 0.36, 1) 20ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-mid {
+    animation: ico-db-mid 0.7s var(--app-ease-smooth) 55ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--archive .ico-db-bottom {
+    animation: ico-db-bottom 0.7s cubic-bezier(0.22, 1, 0.36, 1) 20ms;
+}
+
+.anim-icon--replay .ico-hand,
+.anim-icon--replay .ico-clock-ring {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+}
+
+.anim-icon--replay .ico-hand--minute {
+    --hand-swing: 110deg;
+    --hand-delay: 0ms;
+}
+
+.anim-icon--replay .ico-hand--hour {
+    --hand-swing: 38deg;
+    --hand-delay: 45ms;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-clock-ring {
+    animation: ico-clock-ring 0.66s var(--app-ease-smooth);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-hand {
+    animation: ico-hand-swing 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--hand-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--replay .ico-clock-pin {
+    animation: ico-clock-pin 0.62s var(--app-ease-smooth) 60ms;
+}
+
+.anim-icon--trakt .ico-antenna--l {
+    --ant-rot: -14deg;
+    --ant-delay: 0ms;
+    transform-origin: 100% 100%;
+}
+
+.anim-icon--trakt .ico-antenna--r {
+    --ant-rot: 14deg;
+    --ant-delay: 45ms;
+    transform-origin: 0 100%;
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--trakt .ico-antenna {
+    animation: ico-tv-antenna 0.62s var(--app-ease-smooth) var(--ant-delay, 0ms);
+}
+
+:is(.sidebar-nav .nav-link, .app-mobile-navbar .nav-link, .card, .tl-item):is(:hover, :focus-visible) .anim-icon--trakt .ico-play {
+    animation: ico-tv-play 0.62s var(--app-ease-smooth) 60ms;
+}
+
+@keyframes ico-home-roof {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    32% {
+        transform: translateY(-1.7px);
+    }
+
+    58% {
+        transform: translateY(-0.4px);
+    }
+
+    78% {
+        transform: translateY(-1.1px);
+    }
+}
+
+@keyframes ico-home-chimney {
+    0%,
+    100% {
+        transform: rotate(0deg) translateY(0);
+    }
+
+    36% {
+        transform: rotate(12deg) translateY(-0.6px);
+    }
+
+    66% {
+        transform: rotate(-8deg);
+    }
+
+    86% {
+        transform: rotate(4deg);
+    }
+}
+
+@keyframes ico-home-door {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(0.9, 0.94) translateY(0.8px);
+    }
+
+    72% {
+        transform: scale(1.05);
+    }
+}
+
+@keyframes ico-gear-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes ico-gear-core {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.34);
+    }
+
+    66% {
+        transform: scale(0.88);
+    }
+
+    84% {
+        transform: scale(1.1);
+    }
+}
+
+@keyframes ico-fold-flap {
+    0%,
+    100% {
+        transform: rotate(0deg) translate(0, 0);
+    }
+
+    35% {
+        transform: rotate(-16deg) translate(-0.4px, 0.4px);
+    }
+
+    65% {
+        transform: rotate(7deg);
+    }
+
+    85% {
+        transform: rotate(-3deg);
+    }
+}
+
+@keyframes ico-line-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    34% {
+        transform: translateX(var(--line-shift, 2px));
+        opacity: 0.45;
+    }
+
+    68% {
+        transform: translateX(calc(var(--line-shift, 2px) * 0.25));
+        opacity: 1;
+    }
+}
+
+@keyframes ico-links-glow {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    40% {
+        opacity: 0.45;
+    }
+
+    72% {
+        opacity: 0.85;
+    }
+}
+
+@keyframes ico-map-top {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    34% {
+        transform: translateY(-1.7px);
+    }
+
+    62% {
+        transform: translateY(0.4px);
+    }
+
+    82% {
+        transform: translateY(-0.6px);
+    }
+}
+
+@keyframes ico-map-left {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(-1.6px, 0.7px);
+    }
+
+    64% {
+        transform: translate(0.4px, -0.2px);
+    }
+
+    84% {
+        transform: translate(-0.6px, 0.3px);
+    }
+}
+
+@keyframes ico-map-right {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(1.6px, 0.7px);
+    }
+
+    64% {
+        transform: translate(-0.4px, -0.2px);
+    }
+
+    84% {
+        transform: translate(0.6px, 0.3px);
+    }
+}
+
+@keyframes ico-list-shift {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    38% {
+        transform: translateX(var(--list-shift, 1.4px));
+        opacity: 0.5;
+    }
+
+    70% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-check-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    36% {
+        transform: scale(1.2);
+    }
+
+    64% {
+        transform: scale(0.9);
+    }
+
+    84% {
+        transform: scale(1.08);
+    }
+}
+
+@keyframes ico-check-draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0;
+    }
+
+    22% {
+        opacity: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@keyframes ico-pulse-side {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    38% {
+        transform: translateX(var(--side-shift, 1.5px));
+        opacity: 0.5;
+    }
+
+    72% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-pulse-draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0;
+    }
+
+    18% {
+        opacity: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@keyframes ico-bug-bob {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    34% {
+        transform: translateY(-0.7px);
+    }
+
+    64% {
+        transform: translateY(0.3px);
+    }
+
+    82% {
+        transform: translateY(-0.3px);
+    }
+}
+
+@keyframes ico-bug-antenna {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    28% {
+        transform: rotate(var(--ant-rot, 14deg));
+    }
+
+    54% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * -0.55));
+    }
+
+    78% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * 0.28));
+    }
+}
+
+@keyframes ico-bug-leg {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(var(--leg-x, 1px), var(--leg-y, 0));
+    }
+
+    66% {
+        transform: translate(calc(var(--leg-x, 1px) * 0.25), 0);
+    }
+
+    84% {
+        transform: translate(calc(var(--leg-x, 1px) * 0.7), var(--leg-y, 0));
+    }
+}
+
+@keyframes ico-log-scroll {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    32% {
+        transform: translateX(var(--log-shift, -1.6px));
+        opacity: 0.35;
+    }
+
+    64% {
+        transform: translateX(0);
+        opacity: 0.9;
+    }
+}
+
+@keyframes ico-log-blink {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    40% {
+        transform: scale(1.45);
+        opacity: 0.55;
+    }
+
+    70% {
+        transform: scale(0.9);
+        opacity: 1;
+    }
+}
+
+@keyframes ico-db-top {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    36% {
+        transform: translateY(-1.9px) scale(1.04);
+    }
+
+    64% {
+        transform: translateY(-0.5px) scale(1);
+    }
+
+    84% {
+        transform: translateY(-1.2px) scale(1.02);
+    }
+}
+
+@keyframes ico-db-mid {
+    0%,
+    100% {
+        transform: scaleX(1);
+    }
+
+    42% {
+        transform: scaleX(1.06);
+    }
+
+    72% {
+        transform: scaleX(0.98);
+    }
+}
+
+@keyframes ico-db-bottom {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    36% {
+        transform: translateY(1.7px);
+    }
+
+    64% {
+        transform: translateY(0.4px);
+    }
+
+    84% {
+        transform: translateY(1px);
+    }
+}
+
+@keyframes ico-clock-ring {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    40% {
+        transform: rotate(16deg);
+    }
+
+    70% {
+        transform: rotate(-6deg);
+    }
+}
+
+@keyframes ico-hand-swing {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(var(--hand-swing, 90deg));
+    }
+
+    58% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * 0.86));
+    }
+
+    78% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * -0.12));
+    }
+
+    92% {
+        transform: rotate(calc(var(--hand-swing, 90deg) * 0.04));
+    }
+}
+
+@keyframes ico-clock-pin {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.38);
+    }
+
+    72% {
+        transform: scale(0.9);
+    }
+}
+
+@keyframes ico-tv-antenna {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    30% {
+        transform: rotate(var(--ant-rot, 14deg));
+    }
+
+    56% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * -0.55));
+    }
+
+    80% {
+        transform: rotate(calc(var(--ant-rot, 14deg) * 0.25));
+    }
+}
+
+@keyframes ico-tv-play {
+    0%,
+    100% {
+        transform: translateX(0) scale(1);
+    }
+
+    38% {
+        transform: translateX(1px) scale(1.14);
+    }
+
+    66% {
+        transform: translateX(0.2px) scale(0.96);
+    }
+}
+
+/* 登出图标跟随链接语义红，门框 / 箭杆 / 箭头三层分别动画 */
+.sidebar-user-block .nav-link.text-danger .anim-icon,
+.dropdown-item .anim-icon--logout {
+    color: inherit;
+}
+
+.anim-icon--logout .ico-logout-door {
+    transform-origin: 50% 50%;
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-door,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-door,
+.dropdown-item:hover .anim-icon--logout .ico-logout-door {
+    animation: ico-logout-door 0.6s var(--app-ease-smooth);
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-arrow,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-arrow,
+.dropdown-item:hover .anim-icon--logout .ico-logout-arrow {
+    animation: ico-logout-arrow 0.62s var(--app-ease-smooth) 20ms;
+}
+
+.sidebar-user-block .nav-link:hover .anim-icon--logout .ico-logout-head,
+.sidebar-user-block .nav-link:focus-visible .anim-icon--logout .ico-logout-head,
+.dropdown-item:hover .anim-icon--logout .ico-logout-head {
+    animation: ico-logout-head 0.62s var(--app-ease-smooth) 45ms;
+}
+
+@keyframes ico-logout-door {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(0.965, 1.02);
+    }
+
+    68% {
+        transform: scale(1.025, 0.99);
+    }
+}
+
+@keyframes ico-logout-arrow {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    34% {
+        transform: translateX(1.4px);
+    }
+
+    62% {
+        transform: translateX(0.4px);
+    }
+
+    82% {
+        transform: translateX(0.9px);
+    }
+}
+
+@keyframes ico-logout-head {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    34% {
+        transform: translateX(2.1px);
+    }
+
+    64% {
+        transform: translateX(0.6px);
+    }
+
+    84% {
+        transform: translateX(1.3px);
+    }
+}
+
+/* 时间胶囊：胶囊上下两半沿轴线轻轻开合、接缝淡出，星屑错峰弹亮 */
+.anim-icon--time-capsule .ico-capsule-spark {
+    opacity: 0.55;
+}
+
+.anim-icon--time-capsule .ico-capsule-spark--a {
+    --spark-delay: 40ms;
+}
+
+.anim-icon--time-capsule .ico-capsule-spark--b {
+    --spark-delay: 110ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-top {
+    animation: ico-capsule-open-top 0.72s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-bottom {
+    animation: ico-capsule-open-bottom 0.72s var(--app-ease-smooth) 30ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-seam {
+    animation: ico-capsule-seam 0.68s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--time-capsule .ico-capsule-spark {
+    animation: ico-capsule-spark 0.72s var(--app-ease-smooth) var(--spark-delay, 0ms);
+}
+
+@keyframes ico-capsule-open-top {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    38% {
+        transform: translateY(-1.5px);
+    }
+
+    68% {
+        transform: translateY(0.35px);
+    }
+
+    84% {
+        transform: translateY(-0.45px);
+    }
+}
+
+@keyframes ico-capsule-open-bottom {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    40% {
+        transform: translateY(0.9px);
+    }
+
+    70% {
+        transform: translateY(-0.25px);
+    }
+
+    86% {
+        transform: translateY(0.2px);
+    }
+}
+
+@keyframes ico-capsule-seam {
+    0%,
+    100% {
+        opacity: 0.9;
+        transform: scaleX(1);
+    }
+
+    36% {
+        opacity: 0.2;
+        transform: scaleX(0.55);
+    }
+
+    72% {
+        opacity: 0.8;
+        transform: scaleX(0.95);
+    }
+}
+
+@keyframes ico-capsule-spark {
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: scale(0.72) rotate(0deg);
+    }
+
+    42% {
+        opacity: 1;
+        transform: scale(1.18) rotate(45deg);
+    }
+
+    72% {
+        opacity: 0.85;
+        transform: scale(0.94) rotate(80deg);
+    }
+}
+
+/* ========== 卡片头 / 统计卡新增分层图标动画 ========== */
+.anim-icon--calendar .ico-cal-ring--l {
+    --ring-delay: 0ms;
+}
+
+.anim-icon--calendar .ico-cal-ring--r {
+    --ring-delay: 60ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--1 {
+    --dot-delay: 0ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--2 {
+    --dot-delay: 45ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--3 {
+    --dot-delay: 90ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--4 {
+    --dot-delay: 130ms;
+}
+
+.anim-icon--calendar .ico-cal-dot--5 {
+    --dot-delay: 170ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-body {
+    animation: ico-cal-breathe 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-ring {
+    animation: ico-cal-pin 0.58s var(--app-ease-smooth) var(--ring-delay, 0ms);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--calendar .ico-cal-dot {
+    animation: ico-cal-dot-pop 0.62s var(--app-ease-smooth) var(--dot-delay, 0ms);
+}
+
+@keyframes ico-cal-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.035);
+    }
+
+    72% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-cal-pin {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    32% {
+        transform: translateY(-1.5px);
+    }
+
+    58% {
+        transform: translateY(0.4px);
+    }
+
+    82% {
+        transform: translateY(-0.7px);
+    }
+}
+
+@keyframes ico-cal-dot-pop {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    34% {
+        transform: scale(1.45);
+        opacity: 1;
+    }
+
+    64% {
+        transform: scale(0.82);
+        opacity: 0.55;
+    }
+
+    84% {
+        transform: scale(1.12);
+        opacity: 1;
+    }
+}
+
+.anim-icon--funnel .ico-funnel-body {
+    transform-origin: 50% 0%;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--funnel .ico-funnel-body {
+    animation: ico-funnel-squeeze 0.62s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--funnel .ico-funnel-drop {
+    animation: ico-funnel-drop 0.66s var(--app-ease-smooth) 60ms;
+}
+
+@keyframes ico-funnel-squeeze {
+    0%,
+    100% {
+        transform: scaleX(1);
+    }
+
+    34% {
+        transform: scaleX(1.045);
+    }
+
+    62% {
+        transform: scaleX(0.965);
+    }
+
+    82% {
+        transform: scaleX(1.018);
+    }
+}
+
+@keyframes ico-funnel-drop {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    36% {
+        transform: translateY(1.1px) scale(1.16);
+    }
+
+    66% {
+        transform: translateY(-0.3px) scale(0.9);
+    }
+
+    84% {
+        transform: translateY(0.5px) scale(1.04);
+    }
+}
+
+.ico-trend-line,
+.ico-check-circle-mark {
+    stroke-dasharray: 1;
+}
+
+.anim-icon--gauge .ico-gauge-needle {
+    transform-box: view-box;
+    transform-origin: 12px 16.6px;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--trend .ico-trend-line {
+    animation: ico-check-draw 0.68s ease both;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--trend .ico-trend-head {
+    animation: ico-trend-head 0.62s var(--app-ease-smooth) 80ms;
+}
+
+@keyframes ico-trend-head {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    36% {
+        transform: translate(1px, -1px) scale(1.08);
+    }
+
+    64% {
+        transform: translate(-0.3px, 0.3px) scale(0.97);
+    }
+
+    82% {
+        transform: translate(0.5px, -0.4px) scale(1.03);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-frame {
+    animation: ico-term-breathe 0.66s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-prompt {
+    animation: ico-term-prompt 0.62s var(--app-ease-smooth) 30ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--terminal .ico-term-cursor {
+    animation: ico-term-cursor 0.68s steps(2, jump-none) 60ms;
+}
+
+@keyframes ico-term-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    40% {
+        transform: scale(1.03);
+    }
+
+    70% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-term-prompt {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    30% {
+        transform: translate(1.2px, -0.3px);
+    }
+
+    58% {
+        transform: translate(-0.3px, 0.2px);
+    }
+
+    80% {
+        transform: translate(0.6px, 0);
+    }
+}
+
+@keyframes ico-term-cursor {
+    0%,
+    49% {
+        opacity: 1;
+    }
+
+    50%,
+    100% {
+        opacity: 0.18;
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-ring {
+    animation: ico-check-circle-ring 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-mark {
+    animation: ico-check-draw 0.62s ease 80ms both;
+}
+
+@keyframes ico-check-circle-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.07);
+    }
+
+    66% {
+        transform: scale(0.975);
+    }
+
+    84% {
+        transform: scale(1.02);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-tri {
+    animation: ico-warn-tilt 0.64s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-bang {
+    animation: ico-warn-bang 0.6s var(--app-ease-smooth) 45ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--warning .ico-warn-dot {
+    animation: ico-warn-dot 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) 70ms;
+}
+
+@keyframes ico-warn-tilt {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(-4deg) scale(1.03);
+    }
+
+    60% {
+        transform: rotate(3deg) scale(0.99);
+    }
+
+    82% {
+        transform: rotate(-1.4deg);
+    }
+}
+
+@keyframes ico-warn-bang {
+    0%,
+    100% {
+        transform: translateY(0) scaleY(1);
+    }
+
+    36% {
+        transform: translateY(-0.9px) scaleY(0.88);
+    }
+
+    64% {
+        transform: translateY(0.3px) scaleY(1.04);
+    }
+}
+
+@keyframes ico-warn-dot {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    42% {
+        transform: scale(1.45);
+    }
+
+    68% {
+        transform: scale(0.86);
+    }
+
+    86% {
+        transform: scale(1.1);
+    }
+}
+
+.anim-icon--list .ico-ol-dot--1,
+.anim-icon--list .ico-ol-line--1 {
+    --item-delay: 0ms;
+}
+
+.anim-icon--list .ico-ol-dot--2,
+.anim-icon--list .ico-ol-line--2 {
+    --item-delay: 55ms;
+}
+
+.anim-icon--list .ico-ol-dot--3,
+.anim-icon--list .ico-ol-line--3 {
+    --item-delay: 110ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--list .ico-ol-dot {
+    animation: ico-ol-dot-pulse 0.58s var(--app-ease-smooth) var(--item-delay, 0ms);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--list .ico-ol-line {
+    animation: ico-ol-line-slide 0.58s var(--app-ease-smooth) var(--item-delay, 0ms);
+}
+
+@keyframes ico-ol-dot-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    38% {
+        transform: scale(1.45);
+    }
+
+    66% {
+        transform: scale(0.88);
+    }
+}
+
+@keyframes ico-ol-line-slide {
+    0%,
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    36% {
+        transform: translateX(1.5px);
+        opacity: 0.55;
+    }
+
+    68% {
+        transform: translateX(0.2px);
+        opacity: 1;
+    }
+}
+
+.anim-icon .ico-robot-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-head {
+    animation: ico-robot-bob 0.68s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-antenna-tip {
+    animation: ico-robot-antenna 0.64s cubic-bezier(0.34, 1.56, 0.64, 1) 40ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-eye {
+    animation: ico-robot-blink 0.68s ease 90ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--robot .ico-robot-mouth {
+    animation: ico-robot-mouth 0.62s var(--app-ease-smooth) 70ms;
+}
+
+@keyframes ico-robot-bob {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    38% {
+        transform: translateY(-0.8px);
+    }
+
+    64% {
+        transform: translateY(0.3px);
+    }
+
+    84% {
+        transform: translateY(-0.3px);
+    }
+}
+
+@keyframes ico-robot-antenna {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+
+    38% {
+        transform: translateY(-1.6px) scale(1.25);
+    }
+
+    66% {
+        transform: translateY(0.3px) scale(0.88);
+    }
+
+    84% {
+        transform: translateY(-0.5px) scale(1.08);
+    }
+}
+
+@keyframes ico-robot-blink {
+    0%,
+    100% {
+        transform: scaleY(1);
+    }
+
+    38% {
+        transform: scaleY(0.14);
+    }
+
+    58% {
+        transform: scaleY(0.14);
+    }
+
+    82% {
+        transform: scaleY(1.12);
+    }
+}
+
+@keyframes ico-robot-mouth {
+    0%,
+    100% {
+        transform: translateY(0) scaleX(1);
+    }
+
+    40% {
+        transform: translateY(0.4px) scaleX(0.82);
+    }
+
+    68% {
+        transform: translateY(-0.2px) scaleX(1.1);
+    }
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-arc {
+    animation: ico-gauge-breathe 0.66s var(--app-ease-smooth);
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-ticks {
+    animation: ico-gauge-ticks 0.62s ease 40ms;
+}
+
+:is(.card, .stats-card):is(:hover, :focus-within) .anim-icon--gauge .ico-gauge-needle {
+    animation: ico-gauge-needle 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ico-gauge-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    44% {
+        transform: scale(1.035);
+    }
+
+    72% {
+        transform: scale(0.992);
+    }
+}
+
+@keyframes ico-gauge-ticks {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    45% {
+        opacity: 0.45;
+    }
+
+    74% {
+        opacity: 0.9;
+    }
+}
+
+@keyframes ico-gauge-needle {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    32% {
+        transform: rotate(-34deg);
+    }
+
+    56% {
+        transform: rotate(28deg);
+    }
+
+    74% {
+        transform: rotate(-14deg);
+    }
+
+    88% {
+        transform: rotate(7deg);
+    }
+}
+
 /* 桌面端：圆角外框应用壳，侧栏与主区在同一面板内 */
-@media (min-width: 768px) {
+@media (min-width: 992px) {
     body.app-body {
         display: flex;
         flex-direction: column;
@@ -644,8 +2872,168 @@ body {
         align-self: stretch;
     }
 
+    /* 侧栏容器铺满整行高度（含滚动后），内部导航 sticky 跟随视口；
+       用户信息贴底，侧栏背景始终到底 */
+    .app-shell__layout>.sidebar {
+        position: static;
+        align-self: stretch;
+        height: auto;
+        min-height: 0;
+    }
+
+    .sidebar>.position-sticky {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        min-height: calc(100dvh - 1.25rem - 2px);
+        padding-bottom: 1rem;
+    }
+
+    .sidebar-user-block {
+        margin-top: auto;
+    }
+
     .app-shell .app-main {
         min-height: auto;
+    }
+}
+
+/* 宽屏：侧栏固定宽度，不再按比例跟着视口一起变宽。
+   992px 起就固定，因为这一档 col-lg-2 只有 165px 左右，放不下图标 + 站名 */
+@media (min-width: 992px) {
+    .app-shell__layout>.sidebar {
+        flex: 0 0 var(--app-sidebar-width);
+        width: var(--app-sidebar-width);
+        max-width: var(--app-sidebar-width);
+    }
+
+    .app-shell__layout>.app-main {
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+    }
+}
+
+/* 侧栏折叠：收成图标栏，状态挂在 html[data-sidebar] 上（见 static/js/sidebar.js） */
+@media (min-width: 992px) {
+    .app-shell__layout>.sidebar {
+        transition: flex-basis 0.3s var(--app-ease-smooth), width 0.3s var(--app-ease-smooth),
+            max-width 0.3s var(--app-ease-smooth);
+    }
+
+    html[data-sidebar="collapsed"] .app-shell__layout>.sidebar {
+        flex: 0 0 var(--app-sidebar-collapsed-width);
+        width: var(--app-sidebar-collapsed-width);
+        max-width: var(--app-sidebar-collapsed-width);
+    }
+
+    html[data-sidebar="collapsed"] .app-shell__layout>.app-main {
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+    }
+
+    /* 折叠态：只留图标，站名绝对定位隐藏，品牌行高度不变 */
+    html[data-sidebar="collapsed"] .sidebar-brand {
+        justify-content: center;
+        gap: 0;
+        padding: 0;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-brand__link {
+        gap: 0;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-brand__wordmark {
+        position: absolute;
+        opacity: 0;
+        transform: translateX(-4px);
+        pointer-events: none;
+    }
+
+    /* 折叠态：按钮留在同一位置，同样常驻可见，只是比展开态再淡一点 */
+    html[data-sidebar="collapsed"] .sidebar-brand__toggle {
+        right: -0.85rem;
+        opacity: 0.68;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-brand__toggle:hover,
+    html[data-sidebar="collapsed"] .sidebar-brand__toggle:focus-visible {
+        opacity: 1;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+        margin: 0 0.5rem;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link__text {
+        max-width: 0;
+        opacity: 0;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link.active {
+        margin-left: 0.5rem;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link i {
+        margin-right: 0 !important;
+        font-size: 1rem;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-user-block>.d-flex {
+        justify-content: center;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-user-block>.d-flex i {
+        margin-right: 0 !important;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-user-block>.d-flex small {
+        display: none;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar-user-block .nav-link {
+        font-size: 0;
+    }
+
+    /* 折叠后文字已隐藏，悬停时用浮层标签说清这是哪个菜单 */
+    html[data-sidebar="collapsed"] .sidebar .nav-link {
+        position: relative;
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link::after {
+        content: attr(data-sidebar-label);
+        position: absolute;
+        left: calc(100% + 0.55rem);
+        top: 50%;
+        z-index: 5;
+        padding: 0.28rem 0.55rem;
+        font-size: 0.78rem;
+        font-weight: 500;
+        line-height: 1.2;
+        color: var(--app-text);
+        white-space: nowrap;
+        background-color: var(--app-bg-card);
+        border: 1px solid var(--app-border);
+        border-radius: var(--app-radius-xs);
+        box-shadow: var(--app-shadow-card);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-50%) scale(0.96);
+        transition: opacity 0.14s ease, transform 0.16s var(--app-ease-smooth);
+    }
+
+    html[data-sidebar="collapsed"] .sidebar .nav-link:hover::after,
+    html[data-sidebar="collapsed"] .sidebar .nav-link:focus-visible::after {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
     }
 }
 
@@ -677,7 +3065,7 @@ main.app-main>.d-flex:first-child {
     border-bottom: 1px solid var(--app-divider);
     border-radius: var(--app-radius-card) var(--app-radius-card) 0 0 !important;
     padding: 1.25rem;
-    background-color: var(--app-bg-card);
+    background-color: var(--app-bg-card-header);
     color: var(--app-text-muted);
     transition: border-color 0.22s var(--app-ease-smooth);
 }
@@ -685,6 +3073,11 @@ main.app-main>.d-flex:first-child {
 /* 全站通用工具类 */
 .app-page-title {
     color: var(--app-text);
+    font-family: var(--app-font-display);
+    font-size: var(--app-fs-2xl);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-weight: 900 !important;
 }
 
 .app-mobile-navbar {
@@ -692,20 +3085,28 @@ main.app-main>.d-flex:first-child {
 }
 
 .sidebar-user-block {
-    border-color: var(--app-border) !important;
+    border-color: rgba(var(--app-primary-rgb), 0.14) !important;
 }
 
+/* 用户区与导航同一套主题配色：头像跟随主题图标色，用户名用更清晰的次级字色 */
 .sidebar-user-text {
-    color: var(--app-text-muted);
+    color: var(--app-text-dim);
+}
+
+.sidebar-user-block i.sidebar-user-text {
+    color: var(--app-primary-icon);
 }
 
 .stats-label {
     font-size: 0.75rem;
     letter-spacing: 0.02em;
+    color: var(--app-text-dim);
 }
 
 .stats-value {
+    font-family: var(--app-font-display);
     color: var(--app-text);
+    font-variant-numeric: tabular-nums;
 }
 
 .stats-value--compact {
@@ -714,7 +3115,13 @@ main.app-main>.d-flex:first-child {
 }
 
 .card-header-icon {
-    color: var(--app-primary);
+    display: inline-block;
+    color: var(--app-primary-icon);
+    transition: color 0.2s var(--app-ease-smooth);
+}
+
+.card:hover .card-header-icon {
+    color: var(--app-primary-ink);
 }
 
 .card-header-title {

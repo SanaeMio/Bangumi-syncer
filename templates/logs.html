@@ -1,171 +1,169 @@
 {% extends "base.html" %}
+{% from "_macros/ui.html" import card_header, stats_card %}
 {% block title %}日志管理 - Bangumi-Syncer{% endblock %}
 {% block page_title %}日志管理{% endblock %}
+{% block page_css %}<link href="{{ '/static/css/logs.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block page_actions %}
     <div class="btn-group app-action-capsule app-action-capsule--inline"
          role="group">
-        <button type="button" class="btn btn-primary" onclick="loadLogs()">
-            <i class="bi bi-arrow-clockwise me-1"></i>刷新日志
+        <button type="button" class="btn btn-primary" onclick="refreshLogs()">
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>刷新日志
         </button>
         <button type="button" class="btn btn-outline-warning" onclick="clearLogs()">
-            <i class="bi bi-trash me-1"></i>清空日志
+            <i class="bi bi-trash me-1" aria-hidden="true"></i>清空日志
         </button>
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 日志统计 -->
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4 mb-4">
+    <!-- 日志统计：一行紧凑展示，窄屏两列换行 -->
+    <div class="row row-cols-2 row-cols-md-4 g-2 log-stats" aria-label="日志统计">
         <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">日志大小</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-size">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{ stats_card('file-earmark-text', '日志大小', 'log-size', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--size', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-list-ol"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">日志行数</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-lines">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{ stats_card('list-ol', '日志行数', 'log-lines', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--lines', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-clock"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">最后修改</div>
-                            <div class="h4 mb-0 fw-bold stats-value stats-value--compact"
-                                 id="log-modified">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{ stats_card('clock', '最后修改', 'log-modified', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--modified', body_class='log-stat__body') }}
         </div>
         <div class="col">
-            <div class="card stats-card h-100">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center">
-                        <div class="stats-icon me-3 bg-primary-soft">
-                            <i class="bi bi-exclamation-triangle"></i>
-                        </div>
-                        <div>
-                            <div class="text-muted fw-semibold text-uppercase mb-1 stats-label">错误数量</div>
-                            <div class="h4 mb-0 fw-bold stats-value" id="log-errors">-</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- 日志筛选 -->
-    <div class="card mb-4 filter-card">
-        <div class="card-header py-3">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-funnel me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">日志筛选</h6>
-            </div>
-        </div>
-        <div class="card-body">
-            <div id="debug-mode-hint" class="alert alert-info py-2 small d-none mb-3">
-                <i class="bi bi-bug me-1"></i>调试模式已开启，日志含 DEBUG 详情
-            </div>
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label for="log-level" class="form-label">日志级别</label>
-                    <select class="form-select" id="log-level">
-                        <option value="">全部</option>
-                        <option value="DEBUG">调试</option>
-                        <option value="INFO">信息</option>
-                        <option value="WARNING">警告</option>
-                        <option value="ERROR">错误</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="log-search" class="form-label">搜索关键词</label>
-                    <input type="text"
-                           class="form-control"
-                           id="log-search"
-                           placeholder="输入关键词搜索">
-                </div>
-                <div class="col-md-3">
-                    <label for="log-lines-limit" class="form-label">显示行数</label>
-                    <select class="form-select" id="log-lines-limit">
-                        <option value="100">最新100行</option>
-                        <option value="500">最新500行</option>
-                        <option value="1000">最新1000行</option>
-                        <option value="all">全部</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="button"
-                            class="btn btn-outline-primary w-100"
-                            onclick="applyLogFilter()">
-                        <i class="bi bi-search me-1"></i>应用筛选
-                    </button>
-                </div>
-            </div>
+            {{ stats_card('exclamation-triangle', '错误数量', 'log-errors', '-', icon_class='log-stat__icon', root_class='stats-card log-stat log-stat--errors', body_class='log-stat__body') }}
         </div>
     </div>
     <!-- 日志内容 -->
-    <div class="card mb-4">
-        <div class="card-header py-3 d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center">
-                <i class="bi bi-terminal me-2 card-header-icon"></i>
-                <h6 class="m-0 fw-semibold card-header-title">日志内容</h6>
+    {% set log_controls %}
+        <div class="log-controls">
+            <button type="button"
+                    id="log-wrap-toggle"
+                    class="log-wrap-toggle"
+                    aria-pressed="true"
+                    title="长行自动换行（点击切换为不换行）">
+                <span>自动换行</span>
+            </button>
+            <div class="form-check form-switch mb-0 log-switch">
+                <input class="form-check-input"
+                       type="checkbox"
+                       role="switch"
+                       id="grouped-view"
+                       checked>
+                <label class="form-check-label" for="grouped-view">智能分组</label>
             </div>
-            <div class="d-flex align-items-center flex-wrap gap-3">
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="grouped-view" checked>
-                    <label class="form-check-label" for="grouped-view">智能分组</label>
-                </div>
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="auto-refresh" checked>
-                    <label class="form-check-label" for="auto-refresh">自动刷新</label>
+            <div class="form-check form-switch mb-0 log-switch">
+                <input class="form-check-input"
+                       type="checkbox"
+                       role="switch"
+                       id="auto-refresh"
+                       checked>
+                <label class="form-check-label" for="auto-refresh">自动刷新</label>
+            </div>
+        </div>
+    {% endset %}
+    <div class="card mb-4 log-card">
+        {{ card_header("terminal", "日志内容", extra_class="log-card__header", head_extra=log_controls) }}
+        <!-- 筛选工具栏：紧贴日志正文，窄屏折叠为一行 -->
+        <div id="log-filters" class="log-filters">
+            <div id="debug-mode-hint" class="alert alert-info log-debug-hint d-none">
+                <i class="bi bi-bug me-1" aria-hidden="true"></i>调试模式已开启，日志含 DEBUG 详情
+            </div>
+            <div class="log-filters__bar">
+                <button type="button"
+                        id="log-filter-toggle"
+                        class="log-filter-toggle"
+                        aria-expanded="false"
+                        aria-controls="log-filter-body">
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
+                    <span>筛选日志</span>
+                    <span id="log-filter-count" class="log-filter-toggle__count is-hidden">0</span>
+                    <i class="bi bi-chevron-down log-filter-toggle__chevron"
+                       aria-hidden="true"></i>
+                </button>
+                <div id="log-filter-body" class="log-filters__body">
+                    <div class="log-field log-field--search">
+                        <div class="log-search-wrap">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input type="text"
+                                   class="form-control"
+                                   id="log-search"
+                                   placeholder="搜索番名、用户名或错误信息"
+                                   aria-label="搜索日志"
+                                   autocomplete="off"
+                                   enterkeyhint="search">
+                        </div>
+                    </div>
+                    <div class="log-field log-field--level">
+                        <select class="form-select" id="log-level" aria-label="日志级别">
+                            <option value="">全部级别</option>
+                            <option value="DEBUG">调试 DEBUG</option>
+                            <option value="INFO">信息 INFO</option>
+                            <option value="WARNING">警告 WARNING</option>
+                            <option value="ERROR">错误 ERROR</option>
+                        </select>
+                    </div>
+                    <div class="log-field log-field--limit">
+                        <select class="form-select" id="log-lines-limit" aria-label="显示行数">
+                            <option value="100">最新100行</option>
+                            <option value="500">最新500行</option>
+                            <option value="1000">最新1000行</option>
+                            <option value="all">全部</option>
+                        </select>
+                    </div>
+                    <div class="log-filter-actions">
+                        <button type="button"
+                                class="btn btn-primary btn-sm"
+                                onclick="applyLogFilter()">
+                            <i class="bi bi-search me-1" aria-hidden="true"></i>应用筛选
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                onclick="resetLogFilters()">重置</button>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="card-body p-0">
-            <div id="log-content" class="log-viewer">
+        <div class="log-viewer-shell">
+            <div id="log-content"
+                 class="log-viewer"
+                 data-log-state="loading"
+                 aria-busy="true">
                 <div class="app-loading-state">
-                    <div class="spinner-border" role="status">
-                        <span class="visually-hidden">加载中...</span>
+                    <div class="app-skeleton-stack" role="status" aria-live="polite">
+                        <span class="visually-hidden">正在加载日志...</span>
+                        <div class="app-skeleton app-skeleton--title"></div>
+                        <div class="app-skeleton app-skeleton--line"></div>
+                        <div class="app-skeleton app-skeleton--line app-skeleton--short"></div>
                     </div>
-                    <p class="mt-2 mb-0">正在加载日志...</p>
                 </div>
             </div>
+            <button type="button"
+                    id="log-back-to-latest"
+                    class="log-follow-btn is-hidden"
+                    aria-hidden="true"
+                    title="回到最新日志并恢复自动跟随"
+                    onclick="returnToLatestLogs()">
+                <span class="log-follow-btn__dot" aria-hidden="true"></span>
+                <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                <span>回到最新</span>
+            </button>
         </div>
     </div>
     <!-- 清空日志确认模态框 -->
-    <div class="modal fade" id="clearLogsModal" tabindex="-1">
+    <div class="modal fade"
+         id="clearLogsModal"
+         tabindex="-1"
+         aria-labelledby="clearLogsModalLabel"
+         aria-modal="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">确认清空日志</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h4 class="modal-title" id="clearLogsModalLabel">确认清空日志</h4>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>警告：</strong>此操作将永久删除所有日志内容，无法恢复。
                     </div>
                     <p>确定要清空所有日志吗？</p>

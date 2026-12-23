@@ -1,0 +1,1028 @@
+/* 列表页通用：表格行入场、空状态 / 加载态、分页入场、筛选卡表头。
+ *
+ * 从 records-detail.css 尾部拆出。.is-hidden 是功能性依赖
+ * （table-utils.js / mapping-modal.js 会 classList 切换它来显隐加载态与空态），
+ * 所以本文件与 records-detail.css 分开：前者常驻 base.html，后者只在
+ * dashboard 与 records 页加载。降级规则统一在 motion.css 的 reduced-motion 块里。
+ */
+
+/* ===== 列表页通用（表格动画 / 空状态 / 分页） ===== */
+.is-hidden {
+    display: none !important;
+}
+
+.app-empty-state {
+    padding: var(--app-space-10) var(--app-space-4);
+    text-align: center;
+    color: var(--app-text-muted);
+}
+
+.app-empty-state__icon {
+    display: block;
+    margin-bottom: var(--app-space-3);
+    font-size: 3rem;
+    opacity: 0.65;
+}
+
+.app-empty-state--sm .app-empty-state__icon {
+    font-size: 2rem;
+}
+
+.app-loading-state {
+    padding: var(--app-space-6);
+    text-align: center;
+    color: var(--app-text-muted);
+}
+
+.app-table-wrap--loading .app-data-table {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 0.22s var(--app-ease-smooth);
+}
+
+/* 同步记录表格：容器淡入保留，行不再做位移/错峰动画 */
+.records-table-wrap.records-table-wrap--enter .app-data-table {
+    animation: app-fade-in 0.28s ease backwards;
+}
+
+.app-pagination.records-pagination--enter {
+    animation: app-fade-up 0.34s var(--app-ease-smooth) 0.08s backwards;
+}
+
+.filter-card .card-header {
+    padding-top: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
+}
+
+/* ===== 03 同步记录：筛选、结果条与列表 =====
+ * 作用域限定在 records 页自有类（.records-*）与 #records-table，
+ * 不改通用 .card / .table / .badge。
+ */
+
+/* 筛选卡与列表卡各自独立成块：独立圆角、间距与阴影，不再粘成一张长卡 */
+.app-main > .records-filter-card,
+.app-main > .records-list-card,
+.app-main > .records-filter-card:hover,
+.app-main > .records-list-card:hover {
+    transform: none;
+}
+
+.app-main > .records-filter-card {
+    margin-bottom: var(--app-space-4);
+    border-radius: var(--app-radius-card);
+    box-shadow: var(--app-shadow-card);
+}
+
+.app-main > .records-filter-card:hover {
+    box-shadow: var(--app-shadow-card-hover);
+}
+
+.app-main > .records-list-card:hover {
+    box-shadow: var(--app-shadow-card);
+}
+
+/* 页头：标题与刷新按钮垂直居中，左右边界与下方卡片对齐 */
+.app-main > .d-flex:first-child:has(.records-refresh-group) {
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.app-main > .d-flex:first-child:has(.records-refresh-group) .app-page-title {
+    margin: 0;
+    line-height: 1.25;
+}
+
+.app-main > .d-flex:first-child:has(.records-refresh-group) .btn-toolbar {
+    align-items: center;
+    margin-top: 0;
+    margin-bottom: 0 !important;
+}
+
+.app-main > .d-flex:first-child:has(.records-refresh-group) .records-refresh-group {
+    display: inline-flex;
+    align-items: center;
+}
+
+.app-main > .d-flex:first-child:has(.records-refresh-group) .records-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.app-main > .d-flex:first-child:has(.records-refresh-group) .records-refresh-btn .bi {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+}
+
+/* 记录列表卡：表格直接铺满卡片宽度，去掉 card-body 四周留白；
+   摘要 / 报错 / 分页各自补回与卡片头一致的内边距 */
+.records-list-card > .card-body {
+    padding: 0;
+}
+
+.records-list-card .app-pagination {
+    margin-top: 0;
+    padding: var(--app-space-3) var(--app-space-5);
+    border-top: 1px solid var(--app-divider);
+}
+
+.records-search {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: 420px;
+}
+
+.records-search__icon {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--app-primary-icon);
+    font-size: 0.85rem;
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.records-search__input {
+    min-height: 2.3rem;
+    padding-left: 2.25rem;
+    padding-right: 2.25rem;
+    border-color: var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background-color: var(--app-bg-input);
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+    transition: border-color var(--app-duration-fast) var(--app-ease-out),
+        box-shadow var(--app-duration-fast) var(--app-ease-out),
+        background-color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-search__input:hover:not(:focus) {
+    border-color: var(--app-border-strong);
+}
+
+.records-search__input:focus {
+    border-color: var(--app-border-focus);
+    background-color: var(--app-bg-card);
+    box-shadow: 0 0 0 3px var(--app-state-focus);
+}
+
+.records-search__clear {
+    position: absolute;
+    right: 0.2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-search__clear:hover {
+    background: var(--app-bg-hover);
+    color: var(--app-text);
+}
+
+.records-search-note {
+    padding: 0.1rem 0.5rem;
+    border: 1px dashed var(--app-border);
+    border-radius: var(--app-radius-pill);
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    line-height: 1.6;
+}
+
+.records-inline-error {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: var(--app-space-3) var(--app-space-5);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--app-red) 32%, var(--app-border));
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
+    color: var(--app-text);
+    font-size: var(--app-fs-sm);
+}
+
+.records-inline-error > .bi {
+    flex: none;
+    color: var(--app-red);
+}
+
+.records-inline-error__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ===== 记录表格（桌面：更紧凑的行高、清晰列宽与层次） ===== */
+.records-table-wrap {
+    overflow-x: auto;
+}
+
+#records-table.records-table--v2 {
+    width: 100%;
+    min-width: 1160px;
+    margin-bottom: 0;
+    border-radius: 0;
+    background: transparent;
+    table-layout: fixed;
+    font-size: var(--app-fs-sm);
+}
+
+#records-table thead th {
+    padding: 0.66rem 0.65rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--app-primary) 16%, var(--app-border));
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--app-bg-card-header) 86%, var(--app-primary-soft)),
+        color-mix(in srgb, var(--app-bg-card-header) 96%, transparent)
+    );
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+#records-table thead th:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#records-table thead th:last-child {
+    padding-right: var(--app-space-5);
+}
+
+.records-col-main {
+    width: auto;
+}
+
+.records-col-source {
+    width: 150px;
+}
+
+.records-col-result {
+    width: 124px;
+    min-width: 0;
+}
+
+.records-col-method {
+    width: 150px;
+}
+
+.records-col-message {
+    width: 240px;
+}
+
+.records-col-actions {
+    width: 192px;
+    text-align: right;
+}
+
+.records-col-time {
+    width: 106px;
+    text-align: right;
+}
+
+#records-table tbody td {
+    padding: 0.62rem 0.65rem;
+    border-bottom: 1px solid var(--app-divider);
+    background: transparent;
+    color: var(--app-text);
+    vertical-align: middle;
+    transition: background-color 0.14s ease;
+}
+
+#records-table tbody td:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#records-table tbody td:last-child {
+    padding-right: var(--app-space-5);
+}
+
+#records-table tbody tr {
+    background: transparent;
+}
+
+#records-table tbody tr:not(.records-empty-row):nth-child(even) td {
+    background: color-mix(in srgb, var(--app-bg-card-header) 45%, transparent);
+}
+
+#records-table tbody tr:not(.records-empty-row):hover td {
+    background: color-mix(in srgb, var(--app-primary) 7%, var(--app-bg-card));
+}
+
+#records-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.records-cell-main {
+    min-width: 0;
+}
+
+#records-table .records-cell-main {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.records-main-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 封面缩略图：有图显示海报，无图保留粉色胶片占位 */
+.records-poster {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 48px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 18%, var(--app-border));
+    border-radius: 8px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--app-primary) 14%, var(--app-bg-card-header)) 0%,
+        color-mix(in srgb, var(--app-primary) 5%, var(--app-bg-card)) 100%
+    );
+    color: var(--app-primary-icon);
+    box-shadow: 0 1px 3px rgba(28, 32, 30, 0.1);
+    transition: border-color var(--app-duration-fast) var(--app-ease-out),
+        box-shadow var(--app-duration-fast) var(--app-ease-out);
+}
+
+.records-poster__icon {
+    font-size: 0.95rem;
+    opacity: 0.75;
+}
+
+.records-poster img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.28s ease;
+}
+
+.records-poster.is-loaded img {
+    opacity: 1;
+}
+
+.records-poster.is-loaded .records-poster__icon {
+    opacity: 0;
+}
+
+.records-cell-source,
+.records-cell-result,
+.records-cell-method,
+.records-cell-message {
+    min-width: 0;
+}
+
+.records-cell-time {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.records-title {
+    display: block;
+    overflow: hidden;
+    color: var(--app-text);
+    font-family: var(--app-font-display);
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.005em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.records-ori-title {
+    overflow: hidden;
+    margin-top: 0.06rem;
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.records-main-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.42rem;
+    margin-top: 0.16rem;
+    color: var(--app-text-muted);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+.records-ep {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.06rem 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 24%, var(--app-border));
+    border-radius: var(--app-radius-pill);
+    background: color-mix(in srgb, var(--app-primary-soft) 72%, var(--app-bg-card));
+    color: var(--app-primary-ink);
+    font-family: var(--app-font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+}
+
+.records-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.16rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 来源徽章：记录页不加载 dashboard.css，这里显式给出各来源的语义色 */
+#records-table .records-cell-source .badge[class*="tl-source--"] {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.24em 0.64em;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background: var(--app-bg-card-header);
+    color: var(--app-text-dim);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+    text-align: center;
+    vertical-align: middle;
+    white-space: normal;
+}
+
+#records-table .records-cell-source .badge.tl-source--plex {
+    border-color: rgba(234, 179, 8, 0.34);
+    background: rgba(234, 179, 8, 0.12);
+    color: #946200;
+}
+
+#records-table .records-cell-source .badge.tl-source--emby {
+    border-color: rgba(16, 185, 129, 0.32);
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+}
+
+#records-table .records-cell-source .badge.tl-source--jellyfin {
+    border-color: rgba(139, 92, 246, 0.32);
+    background: rgba(139, 92, 246, 0.12);
+    color: #6d28d9;
+}
+
+#records-table .records-cell-source .badge.tl-source--fongmi {
+    border-color: rgba(59, 130, 246, 0.32);
+    background: rgba(59, 130, 246, 0.12);
+    color: #1d4ed8;
+}
+
+#records-table .records-cell-source .badge.tl-source--feiniu {
+    border-color: rgba(20, 184, 166, 0.32);
+    background: rgba(20, 184, 166, 0.12);
+    color: #0f766e;
+}
+
+#records-table .records-cell-source .badge.tl-source--retry {
+    border-color: rgba(236, 72, 153, 0.32);
+    background: rgba(236, 72, 153, 0.12);
+    color: #be185d;
+}
+
+#records-table .records-cell-source .badge.tl-source--trakt {
+    border-color: rgba(239, 68, 68, 0.32);
+    background: rgba(239, 68, 68, 0.12);
+    color: #b91c1c;
+}
+
+#records-table .records-cell-source .badge.tl-source--custom,
+#records-table .records-cell-source .badge.tl-source--test {
+    border-color: color-mix(in srgb, var(--app-primary) 30%, var(--app-border));
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--plex {
+    background: rgba(234, 179, 8, 0.18);
+    color: #facc15;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--emby {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--jellyfin {
+    background: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--fongmi {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--feiniu {
+    background: rgba(20, 184, 166, 0.18);
+    color: #5eead4;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--retry {
+    background: rgba(236, 72, 153, 0.18);
+    color: #f9a8d4;
+}
+
+[data-theme="dark"] #records-table .records-cell-source .badge.tl-source--trakt {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+
+.records-method {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    line-height: 1;
+}
+
+.records-method--empty {
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    opacity: 0.55;
+}
+
+#records-table .records-method .badge {
+    max-width: 100%;
+    padding: 0.22em 0.58em;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.records-result-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.22rem 0.28rem;
+}
+
+#records-table .records-result-line > .badge {
+    padding: 0.22em 0.62em;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+#records-table .records-result-line > .badge:first-child {
+    display: inline-flex;
+    align-items: center;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+}
+
+#records-table .records-result-line > .badge:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 0.36rem;
+    height: 0.36rem;
+    margin-right: 0.32rem;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 0.05em;
+}
+
+#records-table .records-result-line > .badge:not(:first-child) {
+    padding: 0.16em 0.48em;
+    font-size: 0.62rem !important;
+    font-weight: 500;
+}
+
+.records-message {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--app-text-muted);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.records-message--empty {
+    display: inline;
+    opacity: 0.55;
+}
+
+.records-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.2rem;
+}
+
+#records-table .records-actions .btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    margin-left: 0;
+    padding: 0;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    line-height: 1;
+    text-decoration: none;
+    box-shadow: none;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+#records-table .records-actions .btn-action:hover {
+    box-shadow: none;
+}
+
+#records-table .records-actions .btn-action:active {
+    transform: none;
+}
+
+#records-table .records-actions .btn-action:focus-visible {
+    outline: none;
+    border-color: var(--app-border-focus);
+    box-shadow: 0 0 0 2px var(--app-bg-card), 0 0 0 4px rgba(var(--app-primary-rgb), 0.35);
+}
+
+#records-table .records-actions .btn-action.btn-outline-primary {
+    border-color: color-mix(in srgb, var(--app-primary) 34%, var(--app-border));
+    background: color-mix(in srgb, var(--app-primary-soft) 64%, var(--app-bg-card));
+    color: var(--app-primary-ink);
+}
+
+#records-table .records-actions .btn-action.btn-outline-primary:hover {
+    border-color: color-mix(in srgb, var(--app-primary) 58%, transparent);
+    background: color-mix(in srgb, var(--app-primary) 18%, var(--app-bg-card));
+    color: var(--app-primary-ink);
+}
+
+#records-table .records-actions .btn-action.btn-outline-secondary:hover {
+    border-color: var(--app-border-strong);
+    background: var(--app-bg-hover);
+    color: var(--app-text);
+}
+
+#records-table .records-actions .btn-action.btn-outline-info:hover {
+    border-color: color-mix(in srgb, var(--app-cyan) 46%, transparent);
+    background: var(--app-cyan-soft);
+    color: color-mix(in srgb, var(--app-cyan) 52%, var(--app-text));
+}
+
+#records-table .records-actions .btn-action.btn-outline-warning:hover {
+    border-color: color-mix(in srgb, var(--app-orange) 46%, transparent);
+    background: var(--app-orange-soft);
+    color: color-mix(in srgb, var(--app-orange) 46%, var(--app-text));
+}
+
+#records-table .records-actions .btn-action.btn-outline-danger:hover {
+    border-color: color-mix(in srgb, var(--app-red) 46%, transparent);
+    background: var(--app-red-soft);
+    color: color-mix(in srgb, var(--app-red) 62%, var(--app-text));
+}
+
+.records-time__datetime {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.02rem;
+    color: var(--app-text-dim);
+    font-family: var(--app-font-mono);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+}
+
+.records-time__date {
+    color: var(--app-text-muted);
+    font-size: 0.66rem;
+    letter-spacing: 0;
+}
+
+.records-time__clock {
+    color: var(--app-text-dim);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.records-empty-state,
+.records-error-state {
+    width: 100%;
+    padding: var(--app-space-8) var(--app-space-4);
+}
+
+#records-table tbody tr.records-empty-row td {
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+}
+
+#records-table tbody tr.records-empty-row:hover td {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* ===== 手机／平板：筛选收进底部面板；列表改为紧凑摘要卡片 ===== */
+@media (max-width: 991.98px) {
+    /* 刷新按钮与页标题同排靠右，保持紧凑不独占整行 */
+    .app-main > .d-flex:first-child:has(.records-refresh-group) {
+        flex-direction: row;
+        align-items: center !important;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .app-main > .d-flex:first-child:has(.records-refresh-group) .app-page-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .app-main > .d-flex:first-child:has(.records-refresh-group) .btn-toolbar {
+        width: auto;
+        flex: 0 0 auto;
+    }
+
+    .app-main > .d-flex:first-child:has(.records-refresh-group) .records-refresh-group {
+        width: auto !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+    }
+
+    .app-main > .d-flex:first-child:has(.records-refresh-group) .records-refresh-group .btn {
+        flex: 0 0 auto;
+        min-height: 2.25rem;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.8125rem;
+        line-height: 1.2;
+    }
+
+    .records-search {
+        flex: 1 1 auto;
+        max-width: none;
+    }
+
+    .records-search__input {
+        min-height: 2.75rem;
+        font-size: 1rem;
+    }
+
+    .records-search__clear {
+        width: 2.35rem;
+        height: 2.35rem;
+    }
+
+    .records-inline-error {
+        margin-left: var(--app-space-4);
+        margin-right: var(--app-space-4);
+    }
+
+    .records-list-card > .card-body {
+        padding: 0;
+    }
+
+    .records-list-card .app-pagination {
+        padding: var(--app-space-3) var(--app-space-4);
+    }
+
+    .records-table-wrap {
+        overflow-x: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    #records-table.records-table--v2 {
+        display: block;
+        min-width: 0;
+        width: 100%;
+        table-layout: auto;
+    }
+
+    #records-table thead {
+        display: none;
+    }
+
+    #records-table tbody {
+        display: block;
+    }
+
+    #records-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "main result"
+            "source time";
+        align-items: center;
+        gap: 0.35rem 0.55rem;
+        padding: 0.62rem var(--app-space-4) 0.56rem;
+        border-bottom: 1px solid var(--app-divider);
+        border-radius: 0;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    #records-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    #records-table tbody tr.records-empty-row {
+        display: block;
+        padding: 0;
+        border-bottom: 0;
+        cursor: default;
+    }
+
+    #records-table tbody td {
+        display: block;
+        width: auto !important;
+        min-width: 0;
+        padding: 0 !important;
+        border: 0;
+        overflow: visible !important;
+        text-align: left;
+        text-overflow: clip !important;
+        white-space: normal !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    /* 主信息：海报 + 标题与集数合并一行，隐藏次要说明以压缩高度 */
+    #records-table .records-cell-main {
+        grid-area: main;
+        align-self: center;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        min-width: 0;
+    }
+
+    #records-table .records-poster {
+        width: 30px;
+        height: 40px;
+        border-radius: 6px;
+    }
+
+    #records-table .records-poster__icon {
+        font-size: 0.82rem;
+    }
+
+    #records-table .records-main-body {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #records-table .records-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 0.86rem;
+        line-height: 1.35;
+        white-space: nowrap;
+    }
+
+    #records-table .records-ori-title {
+        display: none;
+    }
+
+    #records-table .records-main-meta {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 0;
+        margin-top: 0;
+    }
+
+    #records-table .records-main-meta .records-type,
+    #records-table .records-main-meta .records-user {
+        display: none;
+    }
+
+    #records-table .records-ep {
+        padding: 0.04rem 0.34rem;
+        font-size: 0.62rem;
+    }
+
+    #records-table .records-cell-result {
+        grid-area: result;
+        align-self: center;
+        justify-self: end;
+        max-width: 48%;
+        text-align: right;
+    }
+
+    #records-table .records-cell-result .records-result-line {
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        gap: 0.18rem 0.22rem;
+    }
+
+    #records-table .records-result-line > .badge {
+        padding: 0.2em 0.54em;
+        font-size: 0.64rem;
+    }
+
+    #records-table .records-result-line > .badge:first-child::before {
+        width: 0.3rem;
+        height: 0.3rem;
+        margin-right: 0.26rem;
+    }
+
+    /* 移动端卡片保持精简：消息、匹配方式与操作按钮收进详情 */
+    #records-table tbody .records-cell-method,
+    #records-table .records-method,
+    #records-table tbody .records-cell-message,
+    #records-table tbody .records-cell-actions {
+        display: none;
+    }
+
+    /* 来源与时间同一行，左右对齐 */
+    #records-table tbody .records-cell-source {
+        grid-area: source;
+        align-self: center;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    #records-table .records-cell-source .badge[class*="tl-source--"] {
+        padding: 0.18em 0.52em;
+        font-size: 0.64rem;
+    }
+
+    #records-table tbody .records-cell-time {
+        grid-area: time;
+        align-self: center;
+        justify-self: end;
+        text-align: right;
+    }
+
+    #records-table .records-time__datetime {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 0.28rem;
+    }
+
+    #records-table .records-time__date {
+        font-size: 0.64rem;
+    }
+
+    #records-table .records-time__clock {
+        font-size: 0.68rem;
+    }
+
+    #records-table tbody tr[data-record-id]:active {
+        background: var(--app-primary-soft);
+    }
+}

@@ -14,6 +14,14 @@ pytestmark = pytest.mark.e2e
 def _open_config_page(page, base_url: str):
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
+    # AI 追番总结卡片属于高级分区，测试中先展开高级设置
+    if not page.locator("#config-show-advanced").is_checked():
+        page.locator("#config-show-advanced").check()
+    page.wait_for_function(
+        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
+        timeout=5000,
+    )
 
 
 def _open_new_summary_modal(page):
@@ -61,7 +69,7 @@ def test_save_creates_job_with_memory_fields(authed_page, base_url: str):
     assert body["related_limit"] == 2
 
     # 回显验证：编辑该任务时开关开启、条数=3
-    page.wait_for_selector(".toast", timeout=5000)
+    page.wait_for_selector(".app-toast", timeout=5000)
     page.locator("#summary-jobs-list .card", has_text="E2E记忆任务").get_by_role(
         "button", name="编辑"
     ).click()
@@ -84,7 +92,7 @@ def test_clear_memory_button_confirms_and_posts(authed_page, base_url: str):
         page.get_by_role("button", name="保存", exact=True).click()
 
     # 新建态清空按钮禁用 → 编辑已存在任务后可用
-    page.wait_for_selector(".toast", timeout=5000)
+    page.wait_for_selector(".app-toast", timeout=5000)
     btn = page.locator("#summary-job-clear-memory-btn")
     assert btn.is_disabled()
     page.locator("#summary-jobs-list .card", has_text="E2E清空任务").get_by_role(
@@ -93,11 +101,12 @@ def test_clear_memory_button_confirms_and_posts(authed_page, base_url: str):
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
     assert not btn.is_disabled()
 
-    page.on("dialog", lambda dialog: dialog.accept())
     with page.expect_response(
         lambda r: "/clear-memory" in r.url and r.request.method == "POST"
     ) as resp_info:
         btn.click(timeout=10000)
+        page.locator("#appConfirmModal.show").wait_for(state="visible", timeout=5000)
+        page.locator("#appConfirmOk").click()
 
     resp = resp_info.value
     assert resp.status == 200

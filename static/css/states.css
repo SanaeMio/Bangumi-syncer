@@ -1,0 +1,164 @@
+/* 页面状态：空态 / 错误态 / 骨架屏加载态。
+ *
+ * 只被 base.html 引入（排在 records-detail.css 之后），登录页与 trakt 授权页
+ * 没有列表加载场景，不引。结构约定：
+ *   .app-empty-state   __icon / __title / __description / __actions
+ *   .app-error-state   __icon / __title / __description / __retry
+ *   .app-loading-state 内放 .app-skeleton 行（保留 id="loading" 等既有锚点）
+ * 降级规则统一在 motion.css 的唯一 reduced-motion 块里。
+ */
+
+.app-empty-state__title,
+.app-error-state__title {
+    margin: 0;
+    color: var(--app-text);
+    font-size: var(--app-fs-md);
+    font-weight: var(--app-fw-semibold);
+}
+
+.app-empty-state__description,
+.app-error-state__description {
+    max-width: 36rem;
+    margin: var(--app-space-2) auto 0;
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-base);
+}
+
+.app-empty-state__actions,
+.app-error-state__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-4);
+}
+
+.app-error-state {
+    padding: var(--app-space-10) var(--app-space-4);
+    text-align: center;
+}
+
+.app-error-state__icon {
+    display: block;
+    margin-bottom: var(--app-space-3);
+    color: var(--app-red);
+    font-size: 2.5rem;
+    opacity: 0.85;
+}
+
+.app-error-state__retry {
+    min-height: 44px;
+}
+
+/* 骨架屏：占位条带微光。微光只动伪元素 opacity，不触碰背景位置与尺寸。 */
+.app-skeleton {
+    display: block;
+    max-width: 100%;
+    height: 0.9rem;
+    border-radius: var(--app-radius-xs);
+    background-color: var(--app-bg-hover, rgba(127, 127, 127, 0.12));
+    position: relative;
+    overflow: hidden;
+}
+
+.app-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    opacity: 0;
+    animation: app-skeleton-shimmer 1.4s var(--app-ease-in-out) infinite;
+}
+
+[data-theme="dark"] .app-skeleton::after {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+
+.app-skeleton--title {
+    width: 40%;
+    height: 1.1rem;
+    margin-bottom: var(--app-space-3);
+}
+
+.app-skeleton--line {
+    width: 100%;
+    margin-bottom: var(--app-space-2);
+}
+
+.app-skeleton--line:last-child {
+    margin-bottom: 0;
+}
+
+.app-skeleton--short {
+    width: 60%;
+}
+
+.app-loading-state .app-skeleton-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+    margin: 0 auto;
+    max-width: 42rem;
+    text-align: left;
+}
+
+@keyframes app-skeleton-shimmer {
+    from { opacity: 0; }
+    50% { opacity: 1; }
+    to { opacity: 0; }
+}
+
+/* ── 键盘焦点统一 ──────────────────────────────────────────────────────
+ * 键盘导航（:focus-visible）统一用主题色焦点环，并显式兜底去掉浏览器默认轮廓；
+ * 鼠标点击（:focus:not(:focus-visible)）不画环。各组件原有的 :focus 样式保留，
+ * 这里只补「还没单独写 focus 规则」的通用目标。 */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+input[type="file"]:focus-visible,
+.btn:focus-visible,
+.app-select:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.dropdown-item:focus-visible,
+.nav-link:focus-visible,
+.pagination .page-link:focus-visible,
+.list-group-item:focus-visible,
+.skip-link:focus-visible {
+    outline: 2px solid var(--app-border-focus, rgba(var(--app-primary-rgb, 243, 162, 168), 0.55));
+    outline-offset: 2px;
+}
+
+/* 跳过导航链接（skip-link）───────────────────────────────────────────
+ * 位于 body 首位，平时被 .visually-hidden-focusable（Bootstrap 提供）裁成 1px，
+ * 键盘 Tab 到它时浮到左上角。base.html 与 login.html 共用（两页都引本文件）。 */
+.skip-link {
+    position: fixed;
+    top: var(--app-space-2, 0.5rem);
+    left: var(--app-space-2, 0.5rem);
+    z-index: var(--app-z-toast, 1080);
+    padding: var(--app-space-2, 0.5rem) var(--app-space-4, 1rem);
+    border-radius: var(--app-radius-pill, 999px);
+    background: var(--app-bg-card, #fff);
+    color: var(--app-primary-ink, #c84850);
+    box-shadow: var(--app-shadow-elevated, 0 8px 24px rgba(96, 78, 88, 0.06));
+    font-size: var(--app-fs-base, 0.875rem);
+    font-weight: var(--app-fw-semibold, 600);
+    text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+    box-shadow: var(--app-focus-ring, 0 0 0 2px var(--app-bg-card, #fff), 0 0 0 4px rgba(var(--app-primary-rgb, 243, 162, 168), 0.45));
+    text-decoration: underline;
+}
+
+/* 主内容区被 skip-link 或脚本聚焦时不画焦点框；键盘 Tab 进去的交互元素照常显示 */
+main:focus,
+main:focus-visible,
+#mainContent:focus {
+    outline: none;
+}

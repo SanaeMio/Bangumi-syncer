@@ -86,16 +86,31 @@
         return apiFetch(url, options || {});
     }
 
-    function updateBadge(summary) {
-        var badge = document.getElementById('inboxBadge');
-        if (!badge) return;
-        var total = (summary && summary.total) || 0;
-        if (total > 0) {
-            badge.textContent = total > 99 ? '99+' : String(total);
-            badge.classList.remove('d-none');
+    function setCountBadge(el, count) {
+        if (!el) return;
+        if (count > 0) {
+            el.textContent = count > 99 ? '99+' : String(count);
+            el.classList.remove('d-none');
         } else {
-            badge.classList.add('d-none');
+            el.textContent = '0';
+            el.classList.add('d-none');
         }
+    }
+
+    function updateBadge(summary) {
+        // 分标签显示未读数：展开收件箱后能一眼看出哪个分类还有未读
+        setCountBadge(
+            document.getElementById('inboxBadge'),
+            (summary && summary.total) || 0
+        );
+        setCountBadge(
+            document.getElementById('inboxTabAnnCount'),
+            (summary && summary.announcements) || 0
+        );
+        setCountBadge(
+            document.getElementById('inboxTabNotifCount'),
+            (summary && summary.notifications) || 0
+        );
     }
 
     function updateRemoteAlert(remoteError) {
@@ -352,6 +367,85 @@
         }
     }
 
+    function prefersReducedMotion() {
+        return (
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+    }
+
+    /**
+     * 公告 / 通知左右滑动切换：监听 Bootstrap tab 的 show.bs.tab，按两个 pane 在 DOM 中的
+     * 前后顺序决定方向（公告在左、通知在右：切到后面 tab 时内容整体向左滑，反之向右），
+     * 给离场 / 入场 pane 加类由 CSS 关键帧完成滑动 + 淡入淡出；切换期间锁定面板高度并
+     * 裁掉横向溢出，结束后清理临时类。首屏默认公告 active 不触发（只有切换事件才播）。
+     */
+    function bindInboxTabSlide() {
+        var body = document.querySelector('.inbox-panel__body');
+        if (!body) return;
+        var panel = document.getElementById('inboxPanel') || body;
+        var tabs = panel.querySelectorAll('[data-bs-toggle="tab"]');
+        var cleanupTimer = null;
+        var activeSlide = null;
+
+        function finishSlide() {
+            if (cleanupTimer) {
+                window.clearTimeout(cleanupTimer);
+                cleanupTimer = null;
+            }
+            body.classList.remove(
+                'is-tab-switching',
+                'is-sliding-left',
+                'is-sliding-right'
+            );
+            body.style.height = '';
+            Array.prototype.forEach.call(
+                body.querySelectorAll('.inbox-pane-leaving, .inbox-pane-entering'),
+                function (pane) {
+                    pane.classList.remove('inbox-pane-leaving', 'inbox-pane-entering');
+                }
+            );
+            activeSlide = null;
+        }
+
+        function onShowTab(event) {
+            var tab = event.target;
+            if (!tab || typeof tab.getAttribute !== 'function') return;
+            var selector = tab.getAttribute('data-bs-target');
+            if (!selector) return;
+            var nextPane = body.querySelector(selector);
+            if (!nextPane) return;
+            var prevPane = body.querySelector('.tab-pane.active');
+            if (!prevPane || prevPane === nextPane) return;
+            finishSlide();
+            body.scrollTop = 0;
+            if (prefersReducedMotion()) return;
+
+            var panes = Array.prototype.slice.call(body.querySelectorAll('.tab-pane'));
+            var fromIndex = panes.indexOf(prevPane);
+            var toIndex = panes.indexOf(nextPane);
+            var direction = toIndex > fromIndex ? 'left' : 'right';
+            body.style.height = body.getBoundingClientRect().height + 'px';
+            body.classList.add(
+                'is-tab-switching',
+                direction === 'left' ? 'is-sliding-left' : 'is-sliding-right'
+            );
+            prevPane.classList.add('inbox-pane-leaving');
+            nextPane.classList.add('inbox-pane-entering');
+            activeSlide = { nextPane: nextPane };
+            var done = function () {
+                if (activeSlide && activeSlide.nextPane === nextPane) finishSlide();
+            };
+            nextPane.addEventListener('animationend', done, { once: true });
+            // 兜底：动画事件未触发（后台标签页等）时也要清理临时类与高度
+            cleanupTimer = window.setTimeout(done, 300);
+        }
+
+        Array.prototype.forEach.call(tabs, function (tab) {
+            tab.addEventListener('show.bs.tab', onShowTab);
+        });
+    }
+
     function bindEvents() {
         var bellBtn = document.getElementById('inboxBellBtn');
         if (bellBtn) {
@@ -416,6 +510,8 @@
                 /* hidden.bs.modal 统一处理已读 */
             });
         }
+
+        bindInboxTabSlide();
     }
 
     function init() {

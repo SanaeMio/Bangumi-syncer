@@ -23,6 +23,14 @@ pytestmark = pytest.mark.e2e
 def _open_config_page(page, base_url: str):
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
+    # 「匹配增强（LLM）」位于同步配置的高级选项中，默认隐藏
+    if not page.locator("#config-show-advanced").is_checked():
+        page.locator("#config-show-advanced").check()
+    page.wait_for_function(
+        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
+        timeout=5000,
+    )
 
 
 def test_match_assist_switch_hidden_when_llm_not_configured(authed_page, base_url: str):
@@ -76,15 +84,12 @@ def test_match_assist_switch_visible_when_llm_configured(authed_page, base_url: 
     assert switch.is_visible()
     assert not tip.is_visible()
 
-    # 切换开关并保存，验证请求携带 sync.llm_match_assist
-    page.locator("#llm-match-assist").check()
+    # 切换开关后自动保存，验证请求携带 sync.llm_match_assist
     with page.expect_response(
-        lambda r: "/api/config" in r.url and r.request.method == "POST"
+        lambda r: "/api/config" in r.url and r.request.method == "POST",
+        timeout=10000,
     ) as resp_info:
-        # 侧栏与移动端 fallback 各有一个「保存配置」，取可见的那个
-        page.locator("#config-section-actions").get_by_role(
-            "button", name="保存配置"
-        ).click()
+        page.locator("#llm-match-assist").check()
 
     resp = resp_info.value
     assert resp.status == 200

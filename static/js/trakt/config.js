@@ -4,14 +4,18 @@
 
 class TraktConfigPage {
     constructor() {
-        this.currentPage = 1;
-        this.pageSize = APP_TABLE_PAGE_SIZE;
         this.authWindow = null;
         this.authPollInterval = null;
+        // 同一次授权只消费一次成功事件（message / 旧弹窗直调 / 轮询可能同时到达）
+        this._authSuccessHandled = false;
         // 凭证模式 radio 是否有未保存的改动（避免保存其他配置时被服务器值弹回）
         this._authModeDirty = false;
         // 服务器端已保存的凭证模式（保存凭证模式失败时用于回滚）
         this._savedAuthType = 'oauth';
+        // 最近一次加载到的连接状态与「等待授权中」状态（决定主操作按钮的文案与样式）
+        this._isConnected = false;
+        this._authBusy = false;
+        this._lastSyncStatus = null;
 
         // 存储实例到全局变量
         window.traktConfigPage = this;
@@ -27,7 +31,6 @@ class TraktConfigPage {
         this.bindEvents();
         this.loadConfig();
         this.loadSyncStatus();
-        this.loadSyncHistory();
     }
 
     /**
@@ -70,7 +73,7 @@ class TraktConfigPage {
             this.disconnectTrakt();
         });
 
-        // 保存同步配置表单
+        // 保存其他配置表单
         document.getElementById('sync-config-form').addEventListener('submit', (e) => {
             e.preventDefault();
             this.saveConfig();
@@ -95,7 +98,7 @@ class TraktConfigPage {
         });
 
         // 凭证模式切换时按需显示凭证相关卡片；记录未保存状态，避免
-        // 之后保存同步配置等操作把 radio 弹回服务器端旧值
+        // 之后保存其他配置等操作把 radio 弹回服务器端旧值
         document.querySelectorAll('input[name="auth_type"]').forEach((radio) => {
             radio.addEventListener('change', () => {
                 this._authModeDirty = true;
@@ -140,19 +143,6 @@ class TraktConfigPage {
             this.triggerManualSync(true);
         });
 
-        // 刷新历史按钮
-        document.getElementById('refresh-history').addEventListener('click', () => {
-            this.loadSyncHistory();
-        });
-
-        const syncHistoryDetailModalEl = document.getElementById('syncHistoryDetailModal');
-        if (syncHistoryDetailModalEl) {
-            this.syncHistoryDetailModal = new bootstrap.Modal(syncHistoryDetailModalEl);
-        }
-        bindAppTableMobileRowClick('#sync-history-table', (recordId) => {
-            this.showSyncHistoryDetail(recordId);
-        });
-
         // 授权模态框按钮
         document.getElementById('start-auth-button').addEventListener('click', () => {
             this.startAuthProcess();
@@ -171,6 +161,20 @@ class TraktConfigPage {
         const apiSaveButton = document.querySelector('#api-config-form button[type="submit"]');
         if (apiSaveButton) {
             apiSaveButton.disabled = false;
+        }
+
+        const copyRedirectBtn = document.getElementById('copy-redirect-uri');
+        if (copyRedirectBtn) {
+            copyRedirectBtn.addEventListener('click', () => this.copyRedirectUri());
+        }
+
+        // 用户在授权进行中直接关闭弹窗（关闭按钮 / Esc / 遮罩）也视为取消：
+        // 停掉轮询、关掉授权窗口并恢复按钮态，避免后台继续轮询 5 分钟
+        const authModalEl = document.getElementById('authModal');
+        if (authModalEl) {
+            authModalEl.addEventListener('hidden.bs.modal', () => {
+                this.cleanupAuthFlow();
+            });
         }
     }
 
@@ -232,10 +236,6 @@ class TraktConfigPage {
      * 更新配置显示
      */
     updateConfigDisplay(config) {
-        const connectionStatus = document.getElementById('connection-status');
-        const connectionDetails = document.getElementById('connection-details');
-        const authButton = document.getElementById('auth-button');
-        const disconnectButton = document.getElementById('disconnect-button');
         const syncSaveButton = document.querySelector('#sync-config-form button[type="submit"]');
         const apiSaveButton = document.querySelector('#api-config-form button[type="submit"]');
         const syncEnabled = document.getElementById('sync-enabled');
@@ -251,13 +251,8 @@ class TraktConfigPage {
 
         if (!config) {
             // 没有配置
-            connectionStatus.innerHTML = `
-                <i class="bi bi-x-circle-fill text-danger me-2"></i>
-                <span class="status-disconnected">未连接 Trakt</span>
-            `;
-            connectionDetails.textContent = '请先完成 Trakt 授权';
-            authButton.disabled = false;
-            disconnectButton.disabled = true;
+            this._authBusy = false;
+            this._setConnectionState(false, '请先完成 Trakt 授权');
             syncSaveButton.disabled = true;
             // 无配置时仍允许填写 Bearer 凭证直接创建（不依赖 OAuth 授权）
             const authModeSaveButton = document.querySelector('#auth-mode-form button[type="submit"]');
@@ -276,36 +271,17 @@ class TraktConfigPage {
             return;
         }
 
-        // 更新连接状态
+        // 更新连接状态：顶部状态卡 + 主操作按钮统一由 _setConnectionState 渲染
         if (config.is_connected) {
-            connectionStatus.innerHTML = `
-                <i class="bi bi-check-circle-fill text-success me-2"></i>
-                <span class="status-connected">已连接 Trakt</span>
-            `;
-            connectionDetails.innerHTML = `
-                用户ID: ${config.user_id} |
-                最后同步: ${config.last_sync_time ? this.formatDate(config.last_sync_time) : '从未同步'} |
-                令牌过期: ${config.token_expires_at ? this.formatDate(config.token_expires_at) : '未知'}
-            `;
-            authButton.disabled = true;
-            disconnectButton.disabled = false;
+            this._setConnectionState(true, [
+                ['用户', config.user_id ? String(config.user_id) : '—'],
+                ['最后同步', config.last_sync_time ? this.formatDate(config.last_sync_time) : '从未同步'],
+                ['令牌过期', config.token_expires_at ? this.formatDate(config.token_expires_at) : '未知']
+            ]);
             syncSaveButton.disabled = false;
         } else {
-            connectionStatus.innerHTML = `
-                <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
-                <span class="status-pending">连接异常</span>
-            `;
-            connectionDetails.textContent = 'Trakt 授权已过期或无效';
-            authButton.disabled = false;
-            disconnectButton.disabled = false;
+            this._setConnectionState(false, 'Trakt 授权已过期或无效，请重新连接');
             syncSaveButton.disabled = false;
-        }
-
-        // 连接状态：Bearer 模式常驻隐藏「授权 Trakt」（OAuth 授权与 bearer 无关）；
-        // 仅当用户把模式切到 API 应用（从 bearer 切回 oauth）时显示，作为重新授权
-        // 入口。可见性由 toggleCredentialCards → updateAuthButtonVisibility 统一管理。
-        if (authButton) {
-            authButton.classList.remove('d-none');
         }
 
         syncEnabled.checked = config.enabled;
@@ -669,29 +645,121 @@ class TraktConfigPage {
     }
 
     /**
-     * 控制「授权 Trakt」按钮可见性：
-     * - Bearer 模式常驻隐藏（OAuth 授权与 bearer 无关，避免误导）
-     * - 仅当用户把凭证模式切到 API 应用（从 bearer 切回 oauth）时显示，
-     *   作为重新授权（切换）入口
+     * 连接状态卡的唯一渲染入口：状态图标/文案、明细与「断开连接」按钮。
+     * details 可以是字符串，或 [标签, 值] 数组（按 DOM 文本节点安全渲染）。
      */
-    updateAuthButtonVisibility() {
+    _setConnectionState(connected, details) {
+        this._isConnected = !!connected;
+        const connectionStatus = document.getElementById('connection-status');
+        if (connectionStatus) {
+            connectionStatus.innerHTML = connected
+                ? '<span class="status-connected">已连接 Trakt</span>'
+                : '<span class="status-disconnected">未连接 Trakt</span>';
+        }
+        const connectionDetails = document.getElementById('connection-details');
+        if (connectionDetails) {
+            connectionDetails.innerHTML = '';
+            if (Array.isArray(details)) {
+                details.forEach(([label, value]) => {
+                    const item = document.createElement('span');
+                    item.className = 'trakt-meta-item';
+                    const labelEl = document.createElement('span');
+                    labelEl.textContent = label + '：';
+                    const valueEl = document.createElement('strong');
+                    valueEl.textContent = value;
+                    item.append(labelEl, valueEl);
+                    connectionDetails.appendChild(item);
+                });
+            } else if (details) {
+                const span = document.createElement('span');
+                span.textContent = details;
+                connectionDetails.appendChild(span);
+            }
+        }
+        const disconnectButton = document.getElementById('disconnect-button');
+        if (disconnectButton) {
+            disconnectButton.disabled = !connected || this._authBusy;
+        }
+        this._renderAuthButton();
+        this._refreshSyncStatusUi();
+    }
+
+    /**
+     * 主操作按钮（#auth-button）的唯一渲染入口：
+     * 文案/样式/禁用状态由「连接状态 + 等待授权中 + 当前凭证模式」共同决定，
+     * 避免各处各写一份按钮状态互相覆盖。
+     */
+    _renderAuthButton() {
         const authButton = document.getElementById('auth-button');
         if (!authButton) {
             return;
         }
         const radio = document.querySelector('input[name="auth_type"]:checked');
         const selected = radio ? radio.value : this._savedAuthType;
-        const switchingToOauth =
-            selected === 'oauth' && this._savedAuthType === 'bearer';
-        authButton.classList.toggle('d-none', selected === 'bearer');
         if (selected === 'bearer') {
+            // Bearer 模式常驻隐藏（OAuth 授权与 bearer 无关，避免误导）
+            authButton.classList.add('d-none');
+            return;
+        }
+        authButton.classList.remove('d-none');
+        const switchingToOauth = this._savedAuthType === 'bearer';
+        if (this._authBusy) {
+            authButton.textContent = '等待授权中...';
+            authButton.disabled = true;
             return;
         }
         authButton.textContent = switchingToOauth
             ? '授权 Trakt（切换至 API 应用）'
-            : '授权 Trakt';
-        if (switchingToOauth) {
-            authButton.disabled = false;
+            : this._isConnected
+              ? '重新授权'
+              : '连接 Trakt';
+        authButton.disabled = false;
+    }
+
+    /**
+     * 切换「等待授权中」状态：同步按钮文案、断开按钮与等待提示
+     */
+    _setAuthBusy(busy) {
+        this._authBusy = !!busy;
+        const hint = document.getElementById('auth-wait-hint');
+        if (hint) {
+            hint.textContent = busy ? '正在等待授权窗口完成…（每 5 秒自动检查一次）' : '';
+        }
+        const disconnectButton = document.getElementById('disconnect-button');
+        if (disconnectButton) {
+            disconnectButton.disabled = !this._isConnected || this._authBusy;
+        }
+        this._renderAuthButton();
+    }
+
+    /**
+     * 控制「授权 Trakt」按钮可见性（兼容旧调用点，逻辑统一在 _renderAuthButton）
+     */
+    updateAuthButtonVisibility() {
+        this._renderAuthButton();
+    }
+
+    /**
+     * 复制回调地址到剪贴板，方便直接粘贴到 Trakt 应用设置
+     */
+    async copyRedirectUri() {
+        const input = document.getElementById('redirect-uri');
+        const value = input ? (input.value || '').trim() : '';
+        if (!value) {
+            this.showNotification('请先填写回调地址', 'warning');
+            return;
+        }
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(value);
+            } else if (input) {
+                input.select();
+                document.execCommand('copy');
+            }
+            this.showNotification('回调地址已复制', 'success');
+        } catch (error) {
+            console.error('复制回调地址失败:', error);
+            this.showNotification('复制失败，请手动选择输入框复制', 'warning');
         }
     }
 
@@ -743,193 +811,84 @@ class TraktConfigPage {
     }
 
     /**
-     * 更新同步状态显示
+     * 未连接 / 令牌无效时，不把同步标成「已就绪」。
      */
-    updateSyncStatusDisplay(status) {
+    _renderSyncUnavailable() {
         const syncStatus = document.getElementById('sync-status');
         const syncDetails = document.getElementById('sync-details');
         const manualSyncButton = document.getElementById('manual-sync-button');
         const fullSyncButton = document.getElementById('full-sync-button');
+        if (syncStatus) {
+            syncStatus.innerHTML = '<span class="status-disconnected">无法同步</span>';
+        }
+        if (syncDetails) {
+            syncDetails.innerHTML =
+                '<span class="trakt-sync-metric__hint">请先连接 Trakt</span>';
+        }
+        if (manualSyncButton) {
+            manualSyncButton.disabled = true;
+        }
+        if (fullSyncButton) {
+            fullSyncButton.disabled = true;
+        }
+    }
 
-        // 更新状态
+    /**
+     * 连接状态变化后，按最近一次同步接口结果重绘同步卡。
+     */
+    _refreshSyncStatusUi() {
+        if (this._lastSyncStatus) {
+            this.updateSyncStatusDisplay(this._lastSyncStatus);
+        } else if (!this._isConnected) {
+            this._renderSyncUnavailable();
+        }
+    }
+
+    /**
+     * 更新同步状态显示
+     */
+    updateSyncStatusDisplay(status) {
+        this._lastSyncStatus = status;
+        const syncStatus = document.getElementById('sync-status');
+        const syncDetails = document.getElementById('sync-details');
+        const manualSyncButton = document.getElementById('manual-sync-button');
+        const fullSyncButton = document.getElementById('full-sync-button');
+        const metricHtml = (label, value) => `
+            <span class="trakt-sync-metric">
+                <span class="trakt-sync-metric__label">${label}</span>
+                <strong class="trakt-sync-metric__value">${this.escapeHtml(value)}</strong>
+            </span>
+        `;
+
+        if (!this._isConnected && !(status && status.is_running)) {
+            this._renderSyncUnavailable();
+            return;
+        }
+
         if (status.is_running) {
-            syncStatus.innerHTML = `
-                <i class="bi bi-arrow-repeat text-primary me-2"></i>
-                <span class="status-pending">同步进行中</span>
-            `;
-            syncDetails.textContent = '正在同步数据到 Bangumi...';
+            syncStatus.innerHTML = '<span class="status-pending">同步进行中</span>';
+            syncDetails.innerHTML =
+                '<span class="trakt-sync-metric__hint">正在同步数据到 Bangumi...</span>';
             manualSyncButton.disabled = true;
             fullSyncButton.disabled = true;
         } else {
-            syncStatus.innerHTML = `
-                <i class="bi bi-check-circle-fill text-success me-2"></i>
-                <span class="status-connected">同步已就绪</span>
-            `;
-            syncDetails.innerHTML = `
-                最后同步: ${status.last_sync_time ? this.formatDate(status.last_sync_time) : '从未同步'} |
-                下次同步: ${status.next_sync_time ? this.formatDate(status.next_sync_time) : '未知'} |
-                成功率: ${status.total_count > 0 ? Math.round((status.success_count / status.total_count) * 100) : 0}%
-            `;
+            syncStatus.innerHTML = '<span class="status-connected">同步已就绪</span>';
+            const successRate = status.total_count > 0
+                ? Math.round((status.success_count / status.total_count) * 100)
+                : 0;
+            syncDetails.innerHTML = [
+                metricHtml(
+                    '最后同步',
+                    status.last_sync_time ? this.formatDate(status.last_sync_time) : '从未同步'
+                ),
+                metricHtml(
+                    '下次同步',
+                    status.next_sync_time ? this.formatDate(status.next_sync_time) : '未知'
+                ),
+                metricHtml('成功率', `${successRate}%`)
+            ].join('');
             manualSyncButton.disabled = false;
             fullSyncButton.disabled = false;
-        }
-    }
-
-    /**
-     * 同步历史表格加载态
-     */
-    setSyncHistoryLoading(show) {
-        setAppTableLoading(show, 'sync-history-table-wrap', 'sync-history-loading');
-    }
-
-    /**
-     * 加载同步历史
-     */
-    async loadSyncHistory() {
-        try {
-            this.setSyncHistoryLoading(true);
-
-            const result = await apiFetch(`/api/records?limit=${this.pageSize}&offset=${(this.currentPage - 1) * this.pageSize}&source=trakt`);
-            const data = result.data;
-            this.updateSyncHistoryDisplay(data);
-        } catch (error) {
-            console.error('加载同步历史失败:', error);
-            this.showError('sync-history-body', '加载同步历史失败');
-        } finally {
-            this.setSyncHistoryLoading(false);
-        }
-    }
-
-    /**
-     * 更新同步历史显示
-     */
-    updateSyncHistoryDisplay(data) {
-        const tbody = document.getElementById('sync-history-body');
-
-        const total = data?.total || 0;
-        const records = data?.records || [];
-
-        const totalPages = total > 0 ? Math.ceil(total / this.pageSize) : 0;
-
-        if (totalPages > 0 && this.currentPage > totalPages) {
-            this.currentPage = totalPages;
-            this.loadSyncHistory();
-            return;
-        }
-
-        if (!records || records.length === 0) {
-            if (this.currentPage > 1) {
-                this.currentPage--;
-                this.loadSyncHistory();
-                return;
-            }
-
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="6">
-                        ${createAppEmptyStateHtml('暂无同步记录')}
-                    </td>
-                </tr>
-            `;
-            animateAppTableBody(tbody, 'sync-history-table-wrap');
-            renderAppPagination({
-                total,
-                currentPage: this.currentPage,
-                limit: this.pageSize,
-                onPageChange: (page) => {
-                    this.currentPage = page;
-                    this.loadSyncHistory();
-                },
-            });
-            return;
-        }
-
-        let rows = '';
-        records.forEach(record => {
-            const mt = (record.media_type || 'episode').toLowerCase();
-            const message = this.escapeHtml(record.message);
-
-            const title = this.escapeHtml(record.title || record.ori_title || '—');
-            rows += `
-                <tr data-record-id="${record.id}">
-                    <td class="col-hide-sm col-hide-md">${renderMediaTypeBadge(mt)}</td>
-                    <td class="col-hide-sm">${formatDate(record.timestamp)}</td>
-                    <td class="records-table-col-title" title="${title}">${title}</td>
-                    <td>S${String(record.season).padStart(2, '0')}E${String(record.episode).padStart(2, '0')}</td>
-                    <td>${renderSyncStatusBadge(record.status)}</td>
-                    <td class="col-hide-sm col-hide-md text-truncate text-truncate-cell" title="${message}">${message}</td>
-                </tr>
-            `;
-        });
-
-        tbody.innerHTML = rows;
-        animateAppTableBody(tbody, 'sync-history-table-wrap');
-
-        renderAppPagination({
-            total,
-            currentPage: this.currentPage,
-            limit: this.pageSize,
-            onPageChange: (page) => {
-                this.currentPage = page;
-                this.loadSyncHistory();
-            },
-        });
-    }
-
-    /**
-     * 显示同步历史详情（移动端点击行）
-     */
-    async showSyncHistoryDetail(recordId) {
-        try {
-            const result = await apiFetch(`/api/records/${recordId}`);
-            if (result.status !== 'success' || !result.data) {
-                throw new Error('记录不存在');
-            }
-
-            const record = result.data;
-            const content = document.getElementById('sync-history-detail-content');
-            if (!content) return;
-
-            const message = this.escapeHtml(record.message || '—');
-            content.innerHTML = `
-                <div class="row">
-                    <div class="col-md-6">
-                        <strong>类型:</strong> ${renderMediaTypeBadge(record.media_type)}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>时间:</strong> ${formatDate(record.timestamp)}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-md-6">
-                        <strong>标题:</strong> ${this.escapeHtml(record.bgm_title || record.title || '—')}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>季/集:</strong> S${String(record.season).padStart(2, '0')}E${String(record.episode).padStart(2, '0')}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-md-6">
-                        <strong>状态:</strong> ${renderSyncStatusBadge(record.status)}
-                    </div>
-                    <div class="col-md-6">
-                        <strong>来源:</strong> ${renderSourceBadge(record.source)}
-                    </div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-12">
-                        <strong>消息:</strong>
-                        <div class="mt-1 text-break">${message}</div>
-                    </div>
-                </div>
-            `;
-
-            if (this.syncHistoryDetailModal) {
-                this.syncHistoryDetailModal.show();
-            }
-        } catch (error) {
-            console.error('加载同步历史详情失败:', error);
-            this.showNotification('加载同步历史详情失败', 'danger');
         }
     }
 
@@ -955,11 +914,11 @@ class TraktConfigPage {
                 body: JSON.stringify(config)
             });
 
-            this.showNotification('同步配置保存成功', 'success');
+            this.showNotification('其他配置保存成功', 'success');
             this.updateConfigDisplay(result)
         } catch (error) {
-            console.error('保存配置失败:', error);
-            this.showNotification(`保存配置失败: ${error.message}`, 'danger');
+            console.error('保存其他配置失败:', error);
+            this.showNotification(`保存其他配置失败: ${error.message}`, 'danger');
         }
     }
 
@@ -1032,7 +991,14 @@ class TraktConfigPage {
      * 断开 Trakt 连接
      */
     async disconnectTrakt() {
-        if (!confirm('确定要断开 Trakt 连接吗？断开后需要重新授权才能使用。')) {
+        const confirmed = await window.appConfirm({
+            title: '断开 Trakt 连接',
+            message: '断开后需要重新授权才能继续同步，确定要断开吗？',
+            confirmText: '断开连接',
+            cancelText: '取消',
+            danger: true
+        });
+        if (!confirmed) {
             return;
         }
 
@@ -1081,6 +1047,8 @@ class TraktConfigPage {
      * 开始授权流程
      */
     async startAuthProcess() {
+        this._authSuccessHandled = false;
+        this._setAuthBusy(true);
         try {
             this.showAuthStep(2);
 
@@ -1107,7 +1075,7 @@ class TraktConfigPage {
             );
 
             if (!this.authWindow) {
-                throw new Error('无法打开授权窗口，请检查浏览器弹窗设置');
+                throw new Error('无法打开授权窗口，请允许本站弹出窗口后重试');
             }
 
             // 开始轮询授权状态
@@ -1123,79 +1091,99 @@ class TraktConfigPage {
      * 开始轮询授权状态
      */
     startAuthPolling(_state) {
+        // 新一轮授权开始，允许消费一次成功事件
+        this._authSuccessHandled = false;
         // 清理现有轮询
         if (this.authPollInterval) {
             clearInterval(this.authPollInterval);
         }
+        if (this.authTimeout) {
+            clearTimeout(this.authTimeout);
+            this.authTimeout = null;
+        }
 
         let pollCount = 0;
+        let closedChecks = 0; // 授权窗口连续被检测到已关闭的次数
         const maxPolls = 60; // 最多轮询5分钟（每5秒一次）
 
         this.authPollInterval = setInterval(async () => {
             pollCount++;
 
             try {
-                // 检查授权窗口是否已关闭
-                // 如果窗口关闭，可能是用户手动关闭或授权成功后被关闭
-                // 不立即显示错误，继续轮询检查后端状态
-                if (this.authWindow && this.authWindow.closed) {
-                    // 窗口已关闭，但我们还不知道是否成功
-                    // 可以尝试检查后端状态，或者等待成功消息
-                    // 暂时继续轮询，如果超过最大轮询次数再显示错误
-                }
-
-                // 检查授权状态
+                // 先查后端状态：窗口关闭后授权结果可能晚一步落库，多等两轮再判失败
                 const isAuthorized = await this.checkAuthStatus();
                 if (isAuthorized) {
-                    clearInterval(this.authPollInterval);
                     this.handleAuthSuccess();
                     return;
                 }
 
+                if (this.authWindow && this.authWindow.closed) {
+                    closedChecks += 1;
+                    const hint = document.getElementById('auth-wait-hint');
+                    if (hint) {
+                        hint.textContent = '授权窗口已关闭，正在确认授权结果…';
+                    }
+                    if (closedChecks >= 3) {
+                        // 连续三次（约 15 秒）窗口已关且后端仍未连接：及时报错，不拖满 5 分钟
+                        this.showAuthError(
+                            '授权窗口已关闭，未检测到授权结果；如果刚在 Trakt 完成授权，请稍候刷新页面'
+                        );
+                        return;
+                    }
+                } else {
+                    closedChecks = 0;
+                }
+
                 // 如果超过最大轮询次数，停止轮询
                 if (pollCount >= maxPolls) {
-                    clearInterval(this.authPollInterval);
-
-                    // 检查窗口是否已关闭
-                    if (this.authWindow && this.authWindow.closed) {
-                        this.showAuthError('授权超时或窗口已关闭，请检查是否授权成功');
-                    } else {
-                        this.showAuthError('授权超时，请重试');
-                    }
+                    this.showAuthError(
+                        this.authWindow && this.authWindow.closed
+                            ? '授权超时或窗口已关闭，请检查是否授权成功'
+                            : '授权超时，请重试'
+                    );
                 }
 
             } catch (error) {
                 console.error('轮询授权状态失败:', error);
-                clearInterval(this.authPollInterval);
                 this.showAuthError(error.message);
             }
         }, 5000); // 每5秒轮询一次
 
-        // 设置超时（备用）
-        setTimeout(() => {
+        // 兜底超时：轮询请求卡住时也能结束等待
+        this.authTimeout = setTimeout(() => {
             if (this.authPollInterval) {
-                clearInterval(this.authPollInterval);
                 this.showAuthError('授权超时，请重试');
             }
         }, 300000); // 5分钟超时
     }
 
     /**
-     * 取消授权流程
+     * 收尾授权流程：停止轮询/超时计时、关掉授权窗口、复位按钮与等待提示。
+     * 取消按钮、弹窗关闭（Esc/遮罩/×）与授权成功都会走到这里，可重复调用。
      */
-    cancelAuthProcess() {
-        // 清理轮询
+    cleanupAuthFlow() {
         if (this.authPollInterval) {
             clearInterval(this.authPollInterval);
             this.authPollInterval = null;
         }
-
-        // 关闭授权窗口
+        if (this.authTimeout) {
+            clearTimeout(this.authTimeout);
+            this.authTimeout = null;
+        }
         if (this.authWindow && !this.authWindow.closed) {
             this.authWindow.close();
         }
+        this.authWindow = null;
+        this._setAuthBusy(false);
+    }
 
-        // 隐藏模态框
+    /**
+     * 取消授权流程
+     */
+    cancelAuthProcess() {
+        this.cleanupAuthFlow();
+
+        // 隐藏模态框（hidden.bs.modal 会再次调用 cleanupAuthFlow，幂等）
         const modal = bootstrap.Modal.getInstance(document.getElementById('authModal'));
         if (modal) {
             modal.hide();
@@ -1203,9 +1191,10 @@ class TraktConfigPage {
     }
 
     /**
-     * 显示授权错误
+     * 显示授权错误：停止等待并复位按钮，但保留弹窗展示原因
      */
     showAuthError(message) {
+        this.cleanupAuthFlow();
         document.getElementById('auth-error-message').textContent = message;
         this.showAuthStep('error');
     }
@@ -1221,19 +1210,18 @@ class TraktConfigPage {
      * 处理授权成功
      */
     handleAuthSuccess() {
-        // 清理轮询
-        if (this.authPollInterval) {
-            clearInterval(this.authPollInterval);
-            this.authPollInterval = null;
+        // 同一次授权只消费一次：message、旧弹窗直接调用与轮询可能同时到达
+        if (this._authSuccessHandled) {
+            console.log('Trakt 授权成功事件已处理，忽略重复通知');
+            return;
         }
+        this._authSuccessHandled = true;
+
+        // 停止轮询/超时计时与授权窗口，复位按钮态
+        this.cleanupAuthFlow();
 
         // 更新UI
         this.showAuthStep(3);
-
-        // 关闭授权窗口（如果还开着）
-        if (this.authWindow && !this.authWindow.closed) {
-            this.authWindow.close();
-        }
 
         // 刷新配置
         setTimeout(() => {
@@ -1292,13 +1280,14 @@ document.addEventListener('DOMContentLoaded', () => {
     new TraktConfigPage();
 });
 
-// 全局函数，供子窗口调用
+// 全局函数，供旧版子窗口直接调用；走与 postMessage 相同的幂等入口
 function handleTraktAuthSuccess() {
-    // 重新加载配置
     const page = window.traktConfigPage;
-    if (page && typeof page.loadConfig === 'function') {
+    if (page && typeof page.handleAuthSuccessFromChildWindow === 'function') {
+        page.handleAuthSuccessFromChildWindow();
+    } else if (page && typeof page.loadConfig === 'function') {
+        // 兼容只有 loadConfig 的旧页面实现
         page.loadConfig();
-        // 隐藏授权模态框
         const modal = bootstrap.Modal.getInstance(document.getElementById('authModal'));
         if (modal) {
             modal.hide();

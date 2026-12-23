@@ -1,0 +1,738 @@
+/* ==========================================================================
+   候选确认（/pending-candidates，04 页）页面专属样式
+   作用域：全部限定在 .pc-* / #pending-candidates-* / #candidateDetailModal，
+   不覆盖公共层（components.css / pages.css 等），色值一律走设计 token。
+   ========================================================================== */
+
+/* ---- 顶部说明：压成一段可速读的提示 ---- */
+.pc-guide {
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+}
+
+/* ---- 页面级状态区（加载失败/操作失败的内联反馈，不只靠 Toast） ---- */
+.pc-status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-3);
+    margin-bottom: var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+    color: var(--app-text);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+}
+
+.pc-status[hidden] {
+    display: none;
+}
+
+.pc-status > .bi {
+    flex: 0 0 auto;
+    margin-top: 0.15em;
+    font-size: 1rem;
+}
+
+.pc-status-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.pc-status.is-error {
+    border-color: color-mix(in srgb, var(--app-red) 35%, transparent);
+    background: color-mix(in srgb, var(--app-red) 8%, var(--app-bg-card));
+}
+
+.pc-status.is-error > .bi {
+    color: var(--app-red);
+}
+
+.pc-status.is-warning {
+    border-color: color-mix(in srgb, var(--app-orange) 40%, transparent);
+    background: color-mix(in srgb, var(--app-orange) 9%, var(--app-bg-card));
+}
+
+.pc-status.is-success {
+    border-color: color-mix(in srgb, var(--app-green) 35%, transparent);
+    background: color-mix(in srgb, var(--app-green) 8%, var(--app-bg-card));
+}
+
+.pc-status.is-success > .bi {
+    color: var(--app-green);
+}
+
+/* ---- 筛选卡 / 列表卡：各自独立成块（参考同步记录页与待同步队列页） ---- */
+.app-main > .pc-filter-card,
+.app-main > #candidates-list-card,
+.app-main > .pc-filter-card:hover,
+.app-main > #candidates-list-card:hover {
+    transform: none;
+}
+
+.app-main > .pc-filter-card {
+    margin-bottom: var(--app-space-4);
+    border-radius: var(--app-radius-card);
+    box-shadow: var(--app-shadow-card);
+}
+
+.app-main > .pc-filter-card:hover {
+    box-shadow: var(--app-shadow-card-hover);
+}
+
+.app-main > #candidates-list-card {
+    border-radius: var(--app-radius-card);
+    box-shadow: var(--app-shadow-card);
+}
+
+.app-main > #candidates-list-card:hover {
+    box-shadow: var(--app-shadow-card);
+}
+
+.pc-filter-card > .card-header {
+    padding-top: var(--app-space-3);
+    padding-bottom: var(--app-space-3);
+}
+
+.pc-filter-card > .card-body {
+    padding-top: var(--app-space-4);
+    padding-bottom: var(--app-space-4);
+}
+
+/* 列表卡正文不留白：表格、空态、分页直接铺满卡片宽度，避免卡片套卡片 */
+.pc-list-card > .card-body {
+    padding: 0;
+}
+
+.pc-list-card .pc-status {
+    margin: var(--app-space-3) var(--app-space-5);
+}
+
+.pc-list-card .app-active-summary {
+    margin: 0;
+}
+
+.pc-list-card .app-pagination {
+    margin-top: 0;
+    padding: var(--app-space-3) var(--app-space-5);
+    border-top: 1px solid var(--app-divider);
+}
+
+.pc-list-card .app-loading-state {
+    padding: var(--app-space-6) var(--app-space-5);
+}
+
+/* ---- 列表表格：与同步记录页同一套表格语言，透明铺满卡片，不再二次嵌套底色与圆角 ---- */
+#pending-candidates-table-wrap {
+    margin-bottom: 0;
+    overflow-x: auto;
+}
+
+#pending-candidates-table {
+    width: 100%;
+    min-width: 920px;
+    margin-bottom: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: var(--app-fs-sm);
+    --bs-table-bg: transparent;
+    --bs-table-hover-bg: transparent;
+}
+
+#pending-candidates-table thead th {
+    padding: 0.62rem 0.6rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--app-primary) 16%, var(--app-border));
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--app-bg-card-header) 86%, var(--app-primary-soft)),
+        color-mix(in srgb, var(--app-bg-card-header) 96%, transparent)
+    );
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+#pending-candidates-table thead th:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#pending-candidates-table thead th:last-child {
+    padding-right: var(--app-space-5);
+}
+
+#pending-candidates-table tbody td {
+    padding: 0.62rem 0.6rem;
+    border-bottom: 1px solid var(--app-divider);
+    background: transparent;
+    color: var(--app-text);
+    vertical-align: middle;
+    transition: background-color 0.14s ease;
+}
+
+#pending-candidates-table tbody td:first-child {
+    padding-left: var(--app-space-5);
+}
+
+#pending-candidates-table tbody td:last-child {
+    padding-right: var(--app-space-5);
+}
+
+#pending-candidates-table tbody tr {
+    background: transparent;
+}
+
+/* 抵消 table-striped 的 odd 行底色，改用与记录页一致的偶行淡底 + 主题色悬停 */
+#pending-candidates-table.table-striped > tbody > tr:nth-of-type(odd) > * {
+    --bs-table-bg-type: transparent;
+    background-color: transparent;
+}
+
+#pending-candidates-table tbody tr:not(:has(.app-empty-state)):nth-child(even) td {
+    background: color-mix(in srgb, var(--app-bg-card-header) 45%, transparent);
+}
+
+#pending-candidates-table tbody tr:not(:has(.app-empty-state)):hover td {
+    background: color-mix(in srgb, var(--app-primary) 7%, var(--app-bg-card));
+}
+
+#pending-candidates-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+/* 空状态行：不参与斑马纹 / 悬停底色，单元格零内边距由空态自身留白 */
+#pending-candidates-table tbody tr:has(.app-empty-state) td {
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+}
+
+#pending-candidates-table tbody tr:has(.app-empty-state):hover td {
+    background: transparent;
+}
+
+#pending-candidates-table .app-empty-state {
+    padding: var(--app-space-8) var(--app-space-4);
+}
+
+/* 候选数 pill：JS 渲染为通用 .badge.rounded-pill.bg-info（无页面专属类），这里只补数字对齐 */
+#pending-candidates-table tbody td .badge {
+    font-variant-numeric: tabular-nums;
+}
+
+#pending-candidates-table tbody td.records-table-col-title {
+    line-height: var(--app-lh-snug);
+}
+
+/* 操作列：与同步记录 / 待同步队列页一致的精简图标按钮（尺寸 / 圆角 / 间距走 token） */
+#pending-candidates-table .records-table-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+#pending-candidates-table .records-table-actions .btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    margin-left: 0;
+    padding: 0;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-bg-card);
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    line-height: 1;
+    box-shadow: none;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+#pending-candidates-table .records-table-actions .btn-action + .btn-action {
+    margin-left: var(--app-space-1);
+}
+
+#pending-candidates-table .records-table-actions .btn-action:hover {
+    box-shadow: none;
+}
+
+#pending-candidates-table .records-table-actions .btn-action:active {
+    transform: none;
+}
+
+#pending-candidates-table:focus-visible {
+    outline: 2px solid rgba(var(--app-primary-rgb), 0.6);
+    outline-offset: 2px;
+}
+
+.pc-row-title {
+    display: block;
+    color: var(--app-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pc-row-meta {
+    display: none;
+    margin-top: 0.125rem;
+    font-size: var(--app-fs-sm);
+    font-weight: 400;
+    color: var(--app-text-muted);
+    line-height: var(--app-lh-snug);
+}
+
+@media (max-width: 991.98px) {
+    .pc-row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.375rem;
+    }
+
+    .pc-list-card .pc-status {
+        margin-left: var(--app-space-4);
+        margin-right: var(--app-space-4);
+    }
+
+    .pc-list-card .app-pagination {
+        padding: var(--app-space-3) var(--app-space-4);
+    }
+
+    #pending-candidates-table-wrap {
+        overflow-x: visible;
+    }
+
+    #pending-candidates-table {
+        min-width: 0;
+        width: 100%;
+    }
+
+    #pending-candidates-table thead th {
+        padding: 0.5rem 0.4rem;
+    }
+
+    #pending-candidates-table thead th:first-child,
+    #pending-candidates-table tbody td:first-child {
+        padding-left: var(--app-space-4);
+    }
+
+    #pending-candidates-table thead th:last-child,
+    #pending-candidates-table tbody td:last-child {
+        padding-right: var(--app-space-4);
+    }
+
+    #pending-candidates-table tbody td {
+        padding-top: 0.75rem;
+        padding-bottom: 0.75rem;
+    }
+}
+
+/* ---- 候选详情弹窗（#candidateDetailModal） ---- */
+
+/* 顶部固定对照条：来源、季集、年份、状态 */
+.pc-detail-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-2) var(--app-space-4);
+    margin: calc(var(--bs-modal-padding, 1rem) * -1) calc(var(--bs-modal-padding, 1rem) * -1)
+        var(--app-space-3);
+    padding: var(--app-space-3) var(--bs-modal-padding, 1rem);
+    background: var(--app-bg-card);
+    border-bottom: 1px solid var(--app-divider);
+    box-shadow: 0 4px 12px -8px rgba(0, 0, 0, 0.14);
+}
+
+.pc-detail-head-main {
+    flex: 1 1 15rem;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+}
+
+.pc-detail-title {
+    font-size: var(--app-fs-md);
+    font-weight: 600;
+    line-height: var(--app-lh-snug);
+    overflow-wrap: anywhere;
+}
+
+.pc-detail-head-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.875rem;
+}
+
+.pc-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    font-size: var(--app-fs-sm);
+    white-space: nowrap;
+}
+
+.pc-meta-label {
+    color: var(--app-text-muted);
+    font-weight: 500;
+}
+
+.pc-meta-value {
+    font-family: var(--app-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.pc-mono {
+    font-family: var(--app-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 其余记录信息（原始标题 / 记录编号 / 候选数 / 确认条目） */
+.pc-detail-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    margin-bottom: var(--app-space-4);
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-muted);
+    line-height: var(--app-lh-snug);
+}
+
+.pc-detail-facts > div {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pc-fact-label {
+    color: var(--app-text-dim);
+}
+
+.pc-detail-facts a {
+    color: var(--app-primary-ink);
+}
+
+/* 详情内联错误（确认/忽略/删除失败时保留弹窗与选择，可重试） */
+.pc-detail-error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid rgba(var(--bs-danger-rgb), 0.35);
+    border-radius: var(--app-radius-sm);
+    background: rgba(var(--bs-danger-rgb), 0.07);
+    color: var(--app-text);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    overflow-wrap: anywhere;
+}
+
+.pc-detail-error[hidden] {
+    display: none;
+}
+
+.pc-detail-error > .bi {
+    flex: 0 0 auto;
+    margin-top: 0.15em;
+    color: var(--bs-danger);
+}
+
+/* AI 推荐：轻底提示，不代替用户选择 */
+.pc-recommend {
+    margin-bottom: var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid rgba(var(--app-primary-rgb), 0.35);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-primary-soft);
+}
+
+.pc-recommend-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.375rem;
+}
+
+.pc-recommend-badge {
+    background: rgba(var(--app-primary-rgb), 0.2);
+    color: var(--app-primary-ink);
+    border: 1px solid rgba(var(--app-primary-rgb), 0.3);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.pc-recommend-subject {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pc-recommend-reason {
+    margin: 0 0 0.375rem;
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    color: var(--app-text);
+    overflow-wrap: anywhere;
+}
+
+.pc-recommend-hint {
+    margin: 0 0 0.5rem;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+/* 区块标题 */
+.pc-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: var(--app-space-3);
+}
+
+.pc-section-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.375;
+}
+
+.pc-section-hint {
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+/* 候选对照条目：标题、年份、条目 ID、推荐依据 */
+.pc-candidate-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
+}
+
+.pc-candidate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+    transition: border-color 0.16s var(--app-ease-out), background-color 0.16s var(--app-ease-out);
+    animation: pc-candidate-in 0.32s var(--app-ease-smooth) backwards;
+    animation-delay: calc(min(var(--candidate-i, 0), 6) * 50ms);
+}
+
+.pc-candidate:hover {
+    border-color: var(--app-border-strong);
+}
+
+/* 推荐候选（JS 用 .is-recommended）：左侧主题色竖条，内边距减去 3px 保持内容对齐 */
+.pc-candidate.is-recommended {
+    background: var(--app-primary-soft);
+    border-color: rgba(var(--app-primary-rgb), 0.4);
+    border-left: 3px solid var(--app-primary);
+    padding-left: calc(var(--app-space-4) - 3px);
+}
+
+.pc-candidate-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pc-candidate-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3125rem 0.5rem;
+}
+
+.pc-candidate-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    padding: 0 0.25rem;
+    border-radius: var(--app-radius-pill);
+    background: var(--app-surface-hover);
+    color: var(--app-text-muted);
+    font-size: var(--app-fs-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pc-candidate-name {
+    font-size: var(--app-fs-md);
+    font-weight: 600;
+    line-height: var(--app-lh-snug);
+    overflow-wrap: anywhere;
+}
+
+.pc-candidate-year {
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.pc-badge-recommend {
+    background: rgba(var(--app-primary-rgb), 0.2);
+    color: var(--app-primary-ink);
+    border: 1px solid rgba(var(--app-primary-rgb), 0.35);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.pc-candidate-id {
+    margin-top: 0.25rem;
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.pc-candidate-basis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.375rem;
+    font-size: var(--app-fs-sm);
+    color: var(--app-text-muted);
+    line-height: var(--app-lh-snug);
+}
+
+.pc-evidence-item {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pc-evidence-label {
+    color: var(--app-text-dim);
+}
+
+.pc-candidate-action {
+    flex: 0 0 auto;
+}
+
+.pc-candidate-action .btn {
+    white-space: nowrap;
+}
+
+/* 无候选/无数据提示 */
+.pc-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-base);
+    overflow-wrap: anywhere;
+}
+
+.pc-notice--warning {
+    border-color: rgba(var(--bs-warning-rgb), 0.45);
+    background: rgba(var(--bs-warning-rgb), 0.1);
+}
+
+/* AI 评估过程折叠区 + 手动指定区 */
+.pc-agent-run {
+    margin-top: var(--app-space-4);
+}
+
+.pc-agent-run .accordion-button {
+    font-size: var(--app-fs-base);
+    font-weight: 500;
+}
+
+.pc-manual {
+    margin-top: var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-4);
+    border: 1px dashed var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    background: var(--app-bg-card);
+}
+
+.pc-manual-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.375rem;
+    font-size: var(--app-fs-base);
+    font-weight: 600;
+}
+
+.pc-manual-text {
+    margin: 0 0 0.5rem;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-snug);
+    color: var(--app-text-muted);
+}
+
+/* ---- 动效：候选卡入场（降级见 motion.css） ---- */
+@keyframes pc-candidate-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+/* ---- 手机：候选上下排列，主操作整行可达 44px ---- */
+@media (max-width: 767.98px) {
+    .pc-candidate {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--app-space-3);
+    }
+
+    .pc-candidate-action .btn {
+        width: 100%;
+        min-height: 2.75rem;
+    }
+
+    .pc-detail-head {
+        gap: 0.375rem var(--app-space-2);
+    }
+
+    .pc-detail-head-meta {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pc-candidate {
+        transition: none;
+    }
+}

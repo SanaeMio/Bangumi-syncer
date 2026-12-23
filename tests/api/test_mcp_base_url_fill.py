@@ -5,12 +5,13 @@
 ``window.location.origin`` 填入输入框，不自动保存、不自动覆盖已有值。
 
 参照项目既有模式：HTML partial（``templates/config/_advanced.html``）里放
-按钮与 ``onclick``，全局函数定义在 ``templates/config.html`` 的脚本区
-（同 ``showProxyHelper`` / ``testHostConnectivity``）。测试以页面渲染结果为
-准做静态校验（与 ``test_config_page_comments.py`` 同风格）。
+按钮与 ``onclick``，全局函数外部定义在 ``static/js/config/oauth.js``。
+测试以页面渲染结果为准做静态校验
+（与 ``test_config_page_comments.py`` 同风格）。
 """
 
 import re
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -18,9 +19,20 @@ from fastapi.testclient import TestClient
 
 from app.api import pages
 
+_OAUTH_JS = (
+    Path(__file__).resolve().parents[2] / "static/js/config/oauth.js"
+).read_text(encoding="utf-8")
+_COMMON_JS = (
+    Path(__file__).resolve().parents[2] / "static/js/config/common.js"
+).read_text(encoding="utf-8")
+
 
 def _fetch_config_html():
-    """以已认证用户访问 /config，返回完整页面 HTML。"""
+    """以已认证用户访问 /config，返回完整页面 HTML（含外链的配置页脚本源码）。
+
+    配置页脚本已外链到 static/js/config/*；DOMContentLoaded 入口在 common.js，
+    OAuth / MCP 函数在 oauth.js，一并拼接供断言使用。
+    """
     app = FastAPI()
     app.include_router(pages.router)
     with patch.object(
@@ -29,13 +41,13 @@ def _fetch_config_html():
         client = TestClient(app)
         response = client.get("/config", follow_redirects=False)
     assert response.status_code == 200, f"期望 200，实际 {response.status_code}"
-    return response.text
+    return response.text + _COMMON_JS + _OAUTH_JS
 
 
 def _mcp_segment(text):
-    """截取 mcp-base-url 字段（label 起）到下一个字段（bgm-api-proxy）之间的片段。"""
+    """截取 mcp-base-url 字段（label 起）到下一个字段（ech-mode）之间的片段。"""
     start = text.index('for="mcp-base-url"')
-    end = text.index('id="bgm-api-proxy"')
+    end = text.index('id="ech-mode"')
     return text[start:end]
 
 
@@ -92,6 +104,20 @@ def test_mcp_base_url_existing_tooltip_keeps_priority_and_restart_info():
     assert "OAuth issuer" in seg, "tooltip 应保留『OAuth issuer』说明"
     assert "重启服务才生效" in seg, "tooltip 应保留『修改后需要重启服务才生效』说明"
     assert "MCP_BASE_URL" in seg, "tooltip 应保留环境变量优先级说明"
+
+
+def test_mcp_base_url_form_text_moved_into_accessible_tooltip():
+    """底部说明收进标题旁问号 tooltip，并带键盘 focus 所需属性。"""
+    seg = _mcp_segment(_fetch_config_html())
+    assert '<div class="form-text">' not in seg, (
+        "底部单独的 MCP 长说明 form-text 应移除"
+    )
+    assert 'data-bs-toggle="tooltip"' in seg
+    assert 'data-bs-container="body"' in seg
+    assert 'tabindex="0"' in seg, "tooltip 触发器需可键盘聚焦"
+    assert 'role="img"' in seg
+    assert 'aria-label="' in seg
+    assert 'title="' in seg and "MCP 客户端将通过该地址访问" in seg
 
 
 # ---------------------------------------------------------------------------

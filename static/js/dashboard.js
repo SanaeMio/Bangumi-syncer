@@ -41,20 +41,104 @@
   let llmTokensChartInstance = null
   let llmQualityChartInstance = null
 
+  // 图表上次渲染的签名：相同的输入不重复 update，只有画布更换/卸载才 destroy
+  let dailyChartKey = ''
+  let llmTokensChartKey = ''
+  let llmQualityChartKey = ''
+
+  // 时间线保留条数（与后端实时推送的 DASHBOARD_RECENT_LIMIT 对应）
+  const DASHBOARD_TIMELINE_LIMIT = 6
+  // 首屏静态加载是否已落地：落地前忽略 SSE 首帧，避免两路同时渲染
+  let dashboardLoaded = false
+
+  // 一次性读取（首屏/兜底）的请求序号：新快照落地后，旧响应直接丢弃
+  let dashboardDataSeq = 0
+  let dashboardFallbackInFlight = false
+
+  // LLM 用量按需拉取：卡片可见才请求，成功后不再无条件重拉
+  let llmStatsRequested = false
+  let llmStatsInFlight = false
+  let llmStatsSeq = 0
+  let llmDetail = null
+
+  // 视图更新调度：数据 / 尺寸 / 主题变化都先登记，每帧最多提交一次
+  let viewRaf = 0
+  let viewStatsDirty = false
+  let viewChartsDirty = false
+  let viewResizeDirty = false
+  let viewThemeDirty = false
+
+  function scheduleViewCommit() {
+    if (document.hidden) return
+    if (viewRaf) return
+    viewRaf = requestAnimationFrame(commitViewUpdate)
+  }
+
+  function commitViewUpdate() {
+    viewRaf = 0
+    if (document.hidden) return
+    commitHeatmapRender()
+    if (viewStatsDirty) {
+      viewStatsDirty = false
+      if (cachedDailyStats) drawDailyChart(cachedDailyStats)
+    }
+    if (viewChartsDirty) {
+      viewChartsDirty = false
+      if (cachedLlmDaily) drawLlmTrendCharts(cachedLlmDaily)
+    }
+    if (viewResizeDirty) {
+      viewResizeDirty = false
+      resizeDashboardCharts()
+    }
+    if (viewThemeDirty) {
+      viewThemeDirty = false
+      updateHeatmapLegend()
+    }
+  }
+
+  // 主题切换：不重建热力图（只更新图例），图表走 update('none') 而不是从零重播
+  function refreshDashboardTheme() {
+    viewThemeDirty = true
+    if (cachedDailyStats) viewStatsDirty = true
+    if (cachedLlmDaily) viewChartsDirty = true
+    scheduleViewCommit()
+  }
+
+  // 尺寸变化：热力图按新宽度重排，图表只交给 Chart.resize()
+  function refreshDashboardLayout() {
+    if (cachedHeatmapData) renderHeatmap(cachedHeatmapData, false)
+    viewResizeDirty = true
+    scheduleViewCommit()
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     pruneStalePosterCache()
-    loadDashboardData()
-    // 调度器状态卡（独立于仪表板数据，可并行加载）
-    loadSchedulerStatus()
+    loadDashboardData().finally(function () {
+      dashboardLoaded = true
+      dashboardInitialLoadFresh = true
+      connectDashboardStream()
+      // 首屏加载期间如果已经通过恢复后的流收到首包，此时再应用
+      if (pendingStreamPayload && !document.hidden) {
+        const pending = pendingStreamPayload
+        pendingStreamPayload = null
+        ++dashboardDataSeq
+        applyDashboardPayload(pending)
+      }
+      // 首屏不无条件拉 LLM：等 layout 恢复后按卡片可见性决定
+      window.setTimeout(function () {
+        loadLlmStats()
+      }, 0)
+    })
+    // 调度器状态卡（独立于仪表板数据，可并行加载；卡片隐藏时不发请求）
+    initSchedulerStatus()
 
-    // 主题变更时重新绘制图表
+    // 主题变更：合并到下一帧统一提交，图表不从零重播
     if (window.themeManager) {
-      themeManager.onChange(function () {
-        if (cachedDailyStats) drawDailyChart(cachedDailyStats)
-        if (cachedLlmDaily) drawLlmTrendCharts(cachedLlmDaily)
-        if (cachedHeatmapData) renderHeatmap(cachedHeatmapData)
-      })
+      themeManager.onChange(refreshDashboardTheme)
     }
+
+    // 页面隐藏时暂停实时流与渲染；恢复时只开一条流，首包补齐
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     // 热力图 tooltip：事件委托（只绑定 2 个监听器）
     var hmContainer = document.getElementById('heatmap-container')
@@ -90,15 +174,21 @@
       }
     })
 
-    // 窗口 resize 时重绘热力图和图表
+    // 窗口 resize：防抖后按新尺寸重排热力图、图表走 resize()
     var resizeTimer
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer)
-      resizeTimer = setTimeout(function () {
-        if (cachedHeatmapData) renderHeatmap(cachedHeatmapData)
-        if (cachedDailyStats) drawDailyChart(cachedDailyStats)
-        if (cachedLlmDaily) drawLlmTrendCharts(cachedLlmDaily)
-      }, 200)
+      resizeTimer = setTimeout(refreshDashboardLayout, 200)
+    })
+
+    // 卡片拖动 / 拉伸后容器尺寸变化，画布需要按新尺寸重排
+    var layoutTimer
+    document.addEventListener('dashboard:layout-changed', function () {
+      clearTimeout(layoutTimer)
+      layoutTimer = setTimeout(function () {
+        refreshDashboardLayout()
+        loadLlmStats()
+      }, 120)
     })
   })
 
@@ -136,18 +226,35 @@
 
   // getSourceColor 已在 app.js 全局定义（window.getSourceColor），此处不再重复
 
+  // 卡片内容（记录条数、热力图行数等）变化后通知布局层重新贴合高度
+  function notifyContentChanged() {
+    document.dispatchEvent(new CustomEvent('dashboard:content-changed'))
+  }
+
   async function loadDashboardData() {
-    apiFetch('/api/stats')
+    const statsRequest = apiFetch('/api/stats')
       .then(function (statsData) {
         if (statsData.status === 'success') {
           const stats = statsData.data
-          document.getElementById('total-syncs').textContent = stats.total_syncs
-          document.getElementById('success-rate').textContent =
+          animateStatNumber(
+            document.getElementById('total-syncs'),
+            stats.total_syncs
+          )
+          animateStatNumber(
+            document.getElementById('success-rate'),
             stats.success_rate + '%'
-          document.getElementById('today-syncs').textContent = stats.today_syncs
-          document.getElementById('error-syncs').textContent = stats.error_syncs
+          )
+          animateStatNumber(
+            document.getElementById('today-syncs'),
+            stats.today_syncs
+          )
+          animateStatNumber(
+            document.getElementById('error-syncs'),
+            stats.error_syncs
+          )
           cachedDailyStats = stats.daily_stats
-          drawDailyChart(cachedDailyStats)
+          viewStatsDirty = true
+          scheduleViewCommit()
         }
       })
       .catch(function (error) {
@@ -155,7 +262,7 @@
         showAlert('加载数据失败', 'danger')
       })
 
-    apiFetch('/api/records?limit=6&skip_count=true')
+    const recordsRequest = apiFetch('/api/records?limit=6&skip_count=true')
       .then(function (recordsData) {
         if (recordsData.status === 'success') {
           renderTimeline(recordsData.data.records)
@@ -166,7 +273,7 @@
         showAlert('加载数据失败', 'danger')
       })
 
-    apiFetch('/api/stats/heatmap')
+    const heatmapRequest = apiFetch('/api/stats/heatmap')
       .then(function (heatmapData) {
         if (heatmapData.status === 'success') {
           cachedHeatmapData = heatmapData.data
@@ -178,46 +285,15 @@
         showAlert('加载数据失败', 'danger')
       })
 
-    // LLM 用量统计
-    var _llmDetail = null
-    apiFetch('/api/llm/stats?scope=detailed')
-      .then(function (d) {
-        if (d.total_calls > 0 || d.error_count > 0) {
-          document.getElementById('llm-stats-row').style.display = 'flex'
-          document.getElementById('llm-total-calls').textContent =
-            d.total_calls || 0
-          document.getElementById('llm-total-tokens').textContent =
-            formatNumber(d.total_tokens || 0)
-          document.getElementById('llm-avg-latency').textContent =
-            (d.avg_latency_ms || 0) + 'ms'
-          document.getElementById('llm-error-count').textContent =
-            d.error_count || 0
-          // 有数据时显示详情图标
-          if (
-            (d.by_model && d.by_model.length) ||
-            (d.by_job && d.by_job.length) ||
-            (d.daily && d.daily.length)
-          ) {
-            _llmDetail = d
-            document.getElementById('llm-detail-trigger').style.display = ''
-          }
-          if (d.daily && d.daily.length) {
-            cachedLlmDaily = d.daily
-            document.getElementById('llm-trend-row').style.display = 'flex'
-            drawLlmTrendCharts(cachedLlmDaily)
-          }
-        }
-      })
-      .catch(function (e) {
-        /* Silent - LLM not configured or not used */
-      })
-
     // LLM 详情 tooltip
     ;(function () {
       var trigger = document.getElementById('llm-detail-trigger')
       var tooltip = document.getElementById('llm-detail-tooltip')
       var inner = document.getElementById('llm-detail-tooltip-inner')
       var hideTimer = null
+
+      // LLM 卡片未启用时这三个节点都不存在，直接跳过事件绑定
+      if (!trigger || !tooltip || !inner) return
 
       function buildDetailHTML(d) {
         var h = ''
@@ -277,9 +353,9 @@
       }
 
       trigger.addEventListener('mouseenter', function () {
-        if (!_llmDetail) return
+        if (!llmDetail) return
         clearTimeout(hideTimer)
-        inner.innerHTML = buildDetailHTML(_llmDetail)
+        inner.innerHTML = buildDetailHTML(llmDetail)
         tooltip.style.display = 'block'
         var rect = trigger.getBoundingClientRect()
         var left = rect.right + 8
@@ -304,9 +380,101 @@
         tooltip.style.display = 'none'
       })
     })()
+
+    // 四个请求并行，等全部落地再启动实时流，避免首屏与推送两路同时渲染
+    await Promise.all([statsRequest, recordsRequest, heatmapRequest])
+    notifyContentChanged()
+  }
+
+  // LLM 用量只在卡片可见时按需拉取：首屏延迟到布局恢复后，避免无卡页面空请求；
+  // 成功后不再无条件重拉，只有兜底刷新或打开卡片时才 force。
+  function llmCardsVisible() {
+    var cards = document.querySelectorAll('[data-dashboard-card^="llm-"]')
+    for (var i = 0; i < cards.length; i++) {
+      if (!cards[i].classList.contains('d-none')) return true
+    }
+    return false
+  }
+
+  function loadLlmStats(force) {
+    if (!llmCardsVisible()) return
+    if (!force && (llmStatsRequested || llmStatsInFlight)) return
+
+    const seq = ++llmStatsSeq
+    llmStatsInFlight = true
+    apiFetch('/api/llm/stats?scope=detailed')
+      .then(function (d) {
+        if (seq !== llmStatsSeq) return
+        llmStatsRequested = true
+        if (d.total_calls > 0 || d.error_count > 0) {
+          setStatValue('llm-total-calls', d.total_calls || 0)
+          setStatValue('llm-total-tokens', formatNumber(d.total_tokens || 0))
+          setStatValue('llm-avg-latency', (d.avg_latency_ms || 0) + 'ms')
+          setStatValue('llm-error-count', d.error_count || 0)
+          // 有数据时显示详情图标
+          if (
+            (d.by_model && d.by_model.length) ||
+            (d.by_job && d.by_job.length) ||
+            (d.daily && d.daily.length)
+          ) {
+            llmDetail = d
+            var detailTrigger = document.getElementById('llm-detail-trigger')
+            if (detailTrigger) detailTrigger.style.display = ''
+          }
+          if (d.daily && d.daily.length) {
+            cachedLlmDaily = d.daily
+            viewChartsDirty = true
+            scheduleViewCommit()
+          }
+        }
+      })
+      .catch(function (e) {
+        /* Silent - LLM not configured or not used */
+      })
+      .finally(function () {
+        if (seq === llmStatsSeq) llmStatsInFlight = false
+      })
   }
 
   // ========== 调度器状态卡 ==========
+
+  // 调度器状态卡默认隐藏（首页自由网格），隐藏时不发请求
+  let schedulerLoaded = false
+  let schedulerLoading = false
+
+  function schedulerCardVisible() {
+    const el = document.querySelector('[data-dashboard-card="scheduler-status"]')
+    return !el || !el.classList.contains('d-none')
+  }
+
+  /**
+   * 卡片可见且还没加载过时才拉取，用户打开卡片后由事件补触发。
+   */
+  function maybeLoadSchedulerStatus() {
+    if (schedulerLoaded || schedulerLoading) return
+    if (!schedulerCardVisible()) return
+    schedulerLoading = true
+    loadSchedulerStatus().finally(function () {
+      schedulerLoading = false
+      schedulerLoaded = true
+    })
+  }
+
+  /**
+   * 绑定调度器状态卡的加载时机与刷新按钮。
+   */
+  function initSchedulerStatus() {
+    maybeLoadSchedulerStatus()
+    document.addEventListener('dashboard:cards-ready', maybeLoadSchedulerStatus)
+    document.addEventListener('dashboard:layout-changed', maybeLoadSchedulerStatus)
+    const refreshBtn = document.getElementById('scheduler-status-refresh')
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        schedulerLoaded = false
+        maybeLoadSchedulerStatus()
+      })
+    }
+  }
 
   /**
    * 从 /api/scheduler/status 加载调度器状态并渲染到状态卡。
@@ -439,7 +607,7 @@
       : '<div class="tl-msg tl-msg--warn"><i class="bi bi-info-circle-fill me-1"></i>未调度</div>'
 
     return (
-      '<div class="tl-item" style="animation-delay:' + index * 0.06 + 's">' +
+      '<div class="tl-item" style="--app-stagger-i:' + Math.min(index, 8) + '">' +
       '<div class="tl-dot-wrap"><div class="tl-dot ' + dotClass + '" title="' + (isScheduled ? '已调度' : '未调度') + '"></div></div>' +
       '<div class="tl-body">' +
       '<div class="tl-title">' + name + '</div>' +
@@ -510,33 +678,610 @@
     return weeks + '周前'
   }
 
+  // 时间线条目的状态/来源样式映射（整表渲染与实时增量共用）
+  const statusMap = {
+    success: { text: '成功', class: 'success', icon: 'bi-check-circle-fill' },
+    error: { text: '失败', class: 'error', icon: 'bi-x-circle-fill' },
+    ignored: { text: '忽略', class: 'ignored', icon: 'bi-skip-circle-fill' },
+    retried: { text: '已重试', class: 'retried', icon: 'bi-arrow-repeat' },
+  }
+
+  const sourceClassMap = {
+    plex: 'tl-source--plex',
+    emby: 'tl-source--emby',
+    jellyfin: 'tl-source--jellyfin',
+    custom: 'tl-source--custom',
+    trakt: 'tl-source--trakt',
+    feiniu: 'tl-source--feiniu',
+    fongmi: 'tl-source--fongmi',
+    test: 'tl-source--test',
+  }
+
+  // 时间线状态：id → 已合并的记录。顺序以当前可见 DOM 为准；滑出 DOM 的旧记录
+  // 仍保留在 state 里，供后续增量消息按 id 合并字段。
+  const timelineState = new Map()
+  let timelineOrder = []
+
+  // 这些字段会直接反映到时间线条目上。增量消息只合并“明确给出”的字段；
+  // 完整快照按字段存在性合并后，再按服务端顺序对齐 DOM。
+  const TIMELINE_VISIBLE_FIELDS = [
+    'status',
+    'title',
+    'bgm_title',
+    'season',
+    'episode',
+    'media_type',
+    'source',
+    'message',
+    'subject_id',
+    'timestamp',
+  ]
+
+  function normalizeTimelineRecord(record) {
+    const out = Object.assign({}, record)
+    if (out.status == null) out.status = ''
+    if (out.title == null) out.title = ''
+    if (out.bgm_title == null) out.bgm_title = ''
+    if (out.source == null) out.source = ''
+    if (out.season == null) out.season = 0
+    if (out.episode == null) out.episode = 0
+    if (out.message == null) out.message = ''
+    if (out.timestamp == null) out.timestamp = Date.now()
+    return out
+  }
+
+  function mergeTimelineRecord(base, incoming) {
+    const out = Object.assign({}, base)
+    TIMELINE_VISIBLE_FIELDS.forEach(function (field) {
+      if (Object.prototype.hasOwnProperty.call(incoming, field)) {
+        out[field] = incoming[field]
+      }
+    })
+    if (out.id == null) out.id = incoming.id
+    return normalizeTimelineRecord(out)
+  }
+
+  function timelineFieldChanged(prev, next, field) {
+    const a = prev[field] == null ? '' : String(prev[field])
+    const b = next[field] == null ? '' : String(next[field])
+    return a !== b
+  }
+
+  function timelineChangedFields(prev, next) {
+    const changed = {}
+    let any = false
+    TIMELINE_VISIBLE_FIELDS.forEach(function (field) {
+      if (timelineFieldChanged(prev, next, field)) {
+        changed[field] = true
+        any = true
+      }
+    })
+    return any ? changed : null
+  }
+
+  function collectTimelineNodes(track) {
+    const nodes = new Map()
+    track.querySelectorAll('.tl-item').forEach(function (item) {
+      nodes.set(item.getAttribute('data-record-id'), item)
+    })
+    return nodes
+  }
+
+  function timelineStatusMeta(record) {
+    return (
+      statusMap[record.status] || {
+        text: record.status,
+        class: 'error',
+        icon: 'bi-question-circle',
+      }
+    )
+  }
+
+  function buildTimelinePosterHtml(record, index) {
+    return record.subject_id
+      ? '<div class="timeline-poster timeline-poster--loading"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-sid="' + record.subject_id + '" data-idx="' + index + '" alt="" loading="lazy"></div>'
+      : '<div class="timeline-poster timeline-poster--placeholder"><span class="anim-icon anim-icon--film" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="ico-part ico-film-strip" x="3.2" y="5" width="17.6" height="14" rx="2.8"></rect><path class="ico-part ico-film-strip" d="M7.2 5v14M16.8 5v14"></path><path class="ico-part ico-film-play" d="M10.6 9.7 14.6 12l-4 2.3z" fill="currentColor" stroke="none"></path></svg></span></div>'
+  }
+
+  // 只改末尾文本节点，保留前面的图标 / 圆点等子元素；聚焦中的节点不会被替换
+  function setTrailingText(el, text) {
+    if (!el) return
+    const value = String(text == null ? '' : text)
+    const last = el.lastChild
+    if (last && last.nodeType === Node.TEXT_NODE) {
+      if (last.nodeValue !== value) last.nodeValue = value
+      return
+    }
+    el.appendChild(document.createTextNode(value))
+  }
+
+  function timelineMessageKind(record) {
+    if (!record.message) return ''
+    if (record.status === 'error') return 'error'
+    if (record.status === 'success' || record.status === 'retried') {
+      return 'success'
+    }
+    if (record.status === 'ignored') return 'warn'
+    return ''
+  }
+
+  function timelineMessageIcon(status) {
+    if (status === 'error') return 'bi-exclamation-triangle-fill'
+    if (status === 'ignored') return 'bi-info-circle-fill'
+    return ''
+  }
+
+  function syncTimelineMessage(item, record) {
+    const body = item.querySelector('.tl-body')
+    if (!body) return
+    let msgEl = item.querySelector('.tl-msg')
+    const kind = timelineMessageKind(record)
+    if (!kind) {
+      if (msgEl) msgEl.remove()
+      return
+    }
+    if (!msgEl) {
+      msgEl = document.createElement('div')
+      body.appendChild(msgEl)
+    }
+    const text = String(record.message)
+    msgEl.className = 'tl-msg tl-msg--' + kind
+    msgEl.title = text
+    const iconClass = timelineMessageIcon(record.status)
+    let icon = msgEl.querySelector('i')
+    if (!iconClass) {
+      if (icon) icon.remove()
+    } else {
+      if (!icon) {
+        icon = document.createElement('i')
+        msgEl.insertBefore(icon, msgEl.firstChild)
+      }
+      icon.className = 'bi ' + iconClass + ' me-1'
+    }
+    setTrailingText(msgEl, text)
+  }
+
+  function syncTimelineEpisode(item, record) {
+    const ep = item.querySelector('.tl-episode-text')
+    if (!ep) return
+    if (record.media_type === 'movie') {
+      if (ep.classList.contains('tl-episode-movie')) return
+      ep.className = 'tl-episode-text tl-episode-movie'
+      ep.innerHTML = '<i class="bi bi-film me-1"></i>剧场版'
+      return
+    }
+    if (ep.classList.contains('tl-episode-movie')) {
+      ep.className = 'tl-episode-text'
+      ep.textContent = ''
+    }
+    const epText =
+      'S' +
+      String(record.season).padStart(2, '0') +
+      'E' +
+      String(record.episode).padStart(2, '0')
+    setTrailingText(ep, epText)
+  }
+
+  // 状态变化只让该字段短暂变色，条目本身不动（不重播整行入场）
+  function flashTimelineField(el) {
+    if (!el || window.prefersReducedMotion() || document.hidden) return
+    let rgb =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--app-primary-rgb')
+        .trim() || '240, 145, 153'
+    el.animate(
+      [
+        { backgroundColor: 'rgba(' + rgb + ', 0.18)' },
+        { backgroundColor: 'rgba(' + rgb + ', 0)' },
+      ],
+      { duration: 320, easing: 'ease-out' }
+    )
+  }
+
+  function patchTimelineItem(item, record, changed, index) {
+    const status = timelineStatusMeta(record)
+
+    if (changed.status) {
+      const dot = item.querySelector('.tl-dot')
+      if (dot) dot.className = 'tl-dot tl-dot--' + status.class
+      const statusEl = item.querySelector('.tl-status')
+      if (statusEl) {
+        statusEl.className = 'tl-status tl-status--' + status.class
+        setTrailingText(statusEl, status.text)
+        flashTimelineField(statusEl)
+      }
+    }
+
+    if (changed.status || changed.message) syncTimelineMessage(item, record)
+
+    if (changed.title || changed.bgm_title) {
+      const titleEl = item.querySelector('.tl-title')
+      if (titleEl) {
+        setTrailingText(titleEl, record.bgm_title || record.title || '')
+      }
+    }
+
+    if (changed.media_type || changed.season || changed.episode) {
+      syncTimelineEpisode(item, record)
+    }
+
+    if (changed.source) {
+      const sourceEl = item.querySelector('.tl-source')
+      if (sourceEl) {
+        const src = String(record.source || '').toLowerCase()
+        const sourceClass = src.startsWith('retry-')
+          ? 'tl-source--retry'
+          : sourceClassMap[src] || 'tl-source--custom'
+        sourceEl.className = 'tl-source ' + sourceClass
+        setTrailingText(sourceEl, record.source || '')
+      }
+    }
+
+    if (changed.timestamp) {
+      const time = new Date(record.timestamp)
+      const relativeEl = item.querySelector('.tl-relative-time')
+      if (relativeEl) {
+        relativeEl.textContent = formatRelativeTime(record.timestamp)
+      }
+      const timeEl = item.querySelector('.tl-time')
+      if (timeEl) {
+        setTrailingText(
+          timeEl,
+          ' · ' +
+            time.toLocaleTimeString('zh-CN', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+        )
+      }
+    }
+
+    if (changed.subject_id) {
+      const poster = item.querySelector('.timeline-poster')
+      if (poster) poster.outerHTML = buildTimelinePosterHtml(record, index)
+    }
+  }
+
+  // 完整快照按服务端顺序对齐 DOM；已有节点原位更新，缺项移除。
+  // 返回是否真的动过 DOM，重复同一包时返回 false（不读几何、不写 DOM）。
+  function reconcileTimeline(records, isSnapshot) {
+    const container = document.getElementById('sync-timeline')
+    if (!container) return false
+
+    const incoming = (Array.isArray(records) ? records : []).filter(
+      function (record) {
+        return record && record.id != null
+      }
+    )
+
+    const track = container.querySelector('.tl-track')
+    if (!track) {
+      if (incoming.length === 0) return false
+      // 空状态（暂无记录）→ 整表渲染
+      renderTimeline(incoming)
+      return true
+    }
+
+    if (incoming.length === 0) {
+      if (!isSnapshot) return false
+      renderTimeline([])
+      return true
+    }
+
+    const nodes = collectTimelineNodes(track)
+    const currentOrder = []
+    nodes.forEach(function (_node, id) {
+      currentOrder.push(id)
+    })
+
+    const merged = new Map()
+    const changedById = new Map()
+    const newIds = []
+    const incomingOrder = []
+    let fieldChanged = false
+
+    incoming.forEach(function (record) {
+      const id = String(record.id)
+      if (incomingOrder.indexOf(id) !== -1) return
+      incomingOrder.push(id)
+
+      const base = timelineState.get(id)
+      const isDisplayed = nodes.has(id)
+      let next
+      if (base) {
+        next = mergeTimelineRecord(base, record)
+        const changed = timelineChangedFields(base, next)
+        if (changed) {
+          changedById.set(id, changed)
+          fieldChanged = true
+        }
+      } else {
+        next = normalizeTimelineRecord(record)
+        if (isDisplayed) {
+          // DOM 有但 state 丢失（极端情况）：按全字段补丁，保证显示与服务端一致
+          const all = {}
+          TIMELINE_VISIBLE_FIELDS.forEach(function (field) {
+            all[field] = true
+          })
+          changedById.set(id, all)
+          fieldChanged = true
+        }
+      }
+      merged.set(id, next)
+      if (!isDisplayed) newIds.push(id)
+    })
+
+    // 完整快照以服务端顺序为准；增量只把新记录排到最前，旧记录保持现有顺序
+    const finalOrder = isSnapshot
+      ? incomingOrder.slice()
+      : newIds.concat(currentOrder)
+    const removedIds = isSnapshot
+      ? currentOrder.filter(function (id) {
+          return !merged.has(id)
+        })
+      : []
+
+    let orderChanged = finalOrder.length !== currentOrder.length
+    if (!orderChanged) {
+      for (let i = 0; i < finalOrder.length; i++) {
+        if (finalOrder[i] !== currentOrder[i]) {
+          orderChanged = true
+          break
+        }
+      }
+    }
+
+    // 重复同一包：无新增、无字段变化、无顺序/成员变化 → 直接返回
+    if (
+      !fieldChanged &&
+      newIds.length === 0 &&
+      removedIds.length === 0 &&
+      !orderChanged
+    ) {
+      return false
+    }
+
+    const reduceMotion = window.prefersReducedMotion()
+    const structureChanged =
+      newIds.length > 0 || removedIds.length > 0 || orderChanged
+    const activeEl = document.activeElement
+    const activeInTimeline = !!activeEl && track.contains(activeEl)
+
+    // 只有新增/移除/顺序变化才做位移补间；纯字段更新不读几何、不动行位置
+    const beforeTops = new Map()
+    if (!reduceMotion && structureChanged) {
+      track.querySelectorAll('.tl-item').forEach(function (item) {
+        beforeTops.set(item, item.getBoundingClientRect().top)
+      })
+    }
+
+    if (removedIds.length > 0) {
+      removedIds.forEach(function (id) {
+        const node = nodes.get(id)
+        if (node) node.remove()
+      })
+    }
+
+    const scratch = document.createElement('div')
+    if (newIds.length > 0) {
+      scratch.innerHTML = newIds
+        .map(function (id, index) {
+          return buildTimelineItemHtml(merged.get(id), index, 'tl-item--new')
+        })
+        .join('')
+    }
+
+    // 增量消息：只把明确新增的条目插到顶部；已有节点不重建
+    if (newIds.length > 0) {
+      const firstItem = track.firstElementChild
+      while (scratch.firstElementChild) {
+        track.insertBefore(scratch.firstElementChild, firstItem)
+      }
+    }
+
+    // 完整快照：按服务端顺序对齐（appendChild 只移动节点，不重建）
+    if (isSnapshot && orderChanged) {
+      const orderedNodes = collectTimelineNodes(track)
+      finalOrder.forEach(function (id) {
+        const node = orderedNodes.get(id)
+        if (node) track.appendChild(node)
+      })
+    }
+
+    // 原位修正同 ID 条目的可见字段；保留原 DOM 节点，聚焦不丢
+    if (fieldChanged) {
+      const patchedNodes = collectTimelineNodes(track)
+      finalOrder.forEach(function (id, index) {
+        if (newIds.indexOf(id) !== -1) return
+        const node = patchedNodes.get(id)
+        const changed = changedById.get(id)
+        if (node && changed) {
+          patchTimelineItem(node, merged.get(id), changed, index)
+        }
+      })
+    }
+
+    // 行被移动（appendChild）时浏览器可能把焦点丢回 body；原位恢复聚焦的按钮
+    if (
+      activeInTimeline &&
+      activeEl.isConnected &&
+      document.activeElement !== activeEl
+    ) {
+      activeEl.focus({ preventScroll: true })
+    }
+
+    // 时间线只保留最近 6 条：多出来的先脱离文档流占住原位，再滑出淡出
+    const items = Array.prototype.slice.call(
+      track.querySelectorAll('.tl-item')
+    )
+    const overflow = items.slice(DASHBOARD_TIMELINE_LIMIT)
+    const trackRect = overflow.length > 0 ? track.getBoundingClientRect() : null
+    overflow.forEach(function (item) {
+      if (reduceMotion) {
+        item.remove()
+        return
+      }
+      const rect = item.getBoundingClientRect()
+      item.style.position = 'absolute'
+      item.style.left = rect.left - trackRect.left + 'px'
+      item.style.top = rect.top - trackRect.top + 'px'
+      item.style.width = rect.width + 'px'
+      item.style.margin = '0'
+      item.style.pointerEvents = 'none'
+      const anim = item.animate(
+        [
+          { opacity: 1, transform: 'translateY(0)' },
+          { opacity: 0, transform: 'translateY(18px)' },
+        ],
+        { duration: 260, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+      )
+      anim.onfinish = function () {
+        item.remove()
+      }
+    })
+
+    if (!reduceMotion && structureChanged) {
+      // 旧条目：从原位置补间到新位置（新增在顶部时整体下移一格；仅动位移项）
+      track.querySelectorAll('.tl-item').forEach(function (item) {
+        if (overflow.indexOf(item) !== -1) return
+        const before = beforeTops.get(item)
+        if (before == null) return
+        const delta = before - item.getBoundingClientRect().top
+        if (Math.abs(delta) < 1) return
+        item.animate(
+          [
+            { transform: 'translateY(' + delta + 'px)' },
+            { transform: 'translateY(0)' },
+          ],
+          { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        )
+      })
+    }
+
+    if (newIds.length > 0) {
+      const freshNodes = collectTimelineNodes(track)
+      newIds.forEach(function (id) {
+        const node = freshNodes.get(id)
+        if (!node) return
+        // 新行：从顶部轻轻落下并带一点回弹；封面与节点（CSS）稍后错峰弹入
+        if (!reduceMotion && overflow.indexOf(node) === -1) {
+          node.animate(
+            [
+              {
+                opacity: 0,
+                transform: 'translateY(-14px) scale(0.985)',
+              },
+              {
+                opacity: 1,
+                transform: 'translateY(3px) scale(1.004)',
+                offset: 0.62,
+              },
+              { opacity: 1, transform: 'translateY(0) scale(1)' },
+            ],
+            { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          )
+          const poster = node.querySelector('.timeline-poster')
+          if (poster) {
+            poster.animate(
+              [
+                {
+                  opacity: 0,
+                  transform: 'translateY(-3px) scale(0.86)',
+                },
+                {
+                  opacity: 1,
+                  transform: 'translateY(0) scale(1.035)',
+                  offset: 0.62,
+                },
+                { opacity: 1, transform: 'translateY(0) scale(1)' },
+              ],
+              {
+                duration: 660,
+                delay: 110,
+                easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+                fill: 'backwards',
+              }
+            )
+          }
+        }
+        // 高亮 class 2 秒后摘掉，避免越攒越多
+        window.setTimeout(function () {
+          node.classList.remove('tl-item--new')
+        }, 2000)
+      })
+    }
+
+    merged.forEach(function (record, id) {
+      timelineState.set(id, record)
+    })
+    removedIds.forEach(function (id) {
+      timelineState.delete(id)
+    })
+    timelineOrder = finalOrder
+
+    // 只为新增条目或 subject_id 变化的条目补海报
+    const posterRecords = []
+    finalOrder.forEach(function (id) {
+      if (newIds.indexOf(id) !== -1) {
+        posterRecords.push(merged.get(id))
+        return
+      }
+      const changed = changedById.get(id)
+      if (changed && changed.subject_id) posterRecords.push(merged.get(id))
+    })
+    if (posterRecords.length > 0) loadTimelinePosters(posterRecords)
+
+    return true
+  }
+
   function renderTimeline(records) {
     const container = document.getElementById('sync-timeline')
-    if (!records || records.length === 0) {
+    if (!container) return
+
+    const list = Array.isArray(records) ? records : []
+    const previous = new Map(timelineState)
+    timelineState.clear()
+    timelineOrder = []
+
+    if (list.length === 0) {
       container.innerHTML =
         '<div class="app-empty-state"><i class="bi bi-inbox app-empty-state__icon"></i><div>暂无同步记录</div></div>'
       return
     }
 
-    const statusMap = {
-      success: { text: '成功', class: 'success', icon: 'bi-check-circle-fill' },
-      error: { text: '失败', class: 'error', icon: 'bi-x-circle-fill' },
-      ignored: { text: '忽略', class: 'ignored', icon: 'bi-skip-circle-fill' },
-      retried: { text: '已重试', class: 'retried', icon: 'bi-arrow-repeat' },
-    }
+    const normalized = []
+    list.forEach(function (record) {
+      if (!record || record.id == null) return
+      const id = String(record.id)
+      if (timelineState.has(id)) return
+      const base = previous.get(id)
+      const rec = base
+        ? mergeTimelineRecord(base, record)
+        : normalizeTimelineRecord(record)
+      timelineState.set(id, rec)
+      timelineOrder.push(id)
+      normalized.push(rec)
+    })
 
-    const sourceClassMap = {
-      plex: 'tl-source--plex',
-      emby: 'tl-source--emby',
-      jellyfin: 'tl-source--jellyfin',
-      custom: 'tl-source--custom',
-      feiniu: 'tl-source--feiniu',
-      fongmi: 'tl-source--fongmi',
-      test: 'tl-source--test',
+    if (normalized.length === 0) {
+      container.innerHTML =
+        '<div class="app-empty-state"><i class="bi bi-inbox app-empty-state__icon"></i><div>暂无同步记录</div></div>'
+      return
     }
 
     let html = '<div class="tl-track">'
-    records.forEach(function (record, index) {
+    normalized.forEach(function (record, index) {
+      html += buildTimelineItemHtml(record, index, '')
+    })
+    html += '</div>'
+
+    container.innerHTML = html
+
+    loadTimelinePosters(normalized)
+  }
+
+  // 单条时间线条目：整表渲染与实时增量插入共用同一套标记，避免两处走偏
+  function buildTimelineItemHtml(record, index, extraClass) {
       const status = statusMap[record.status] || {
         text: record.status,
         class: 'error',
@@ -570,9 +1315,7 @@
         epHtml = '<span class="tl-episode-text">' + epText + '</span>'
       }
 
-      const posterHtml = record.subject_id
-        ? '<div class="timeline-poster timeline-poster--loading"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-sid="' + record.subject_id + '" data-idx="' + index + '" alt="" loading="lazy"></div>'
-        : '<div class="timeline-poster timeline-poster--placeholder"><i class="bi bi-film"></i></div>'
+      const posterHtml = buildTimelinePosterHtml(record, index)
 
       // 消息
       let msgHtml = ''
@@ -584,7 +1327,7 @@
             '</div>'
         } else if (record.status === 'success' || record.status === 'retried') {
           msgHtml =
-            '<div class="tl-msg tl-msg--success" title="' + escapeHtml(record.message) + '"><i class="bi bi-check-circle-fill me-1"></i>' +
+            '<div class="tl-msg tl-msg--success" title="' + escapeHtml(record.message) + '">' +
             escapeHtml(record.message) +
             '</div>'
         } else if (record.status === 'ignored') {
@@ -595,8 +1338,11 @@
         }
       }
 
-      html +=
-        '<div class="tl-item tl-item--clickable" style="animation-delay:' + index * 0.06 + 's" data-record-id="' + record.id + '" onclick="showRecordDetail(' + record.id + ')">' +
+      return (
+        '<div class="tl-item tl-item--clickable' +
+        (extraClass ? ' ' + extraClass : '') +
+        '" style="--app-stagger-i:' + Math.min(index, 8) +
+        '" data-record-id="' + record.id + '" onclick="showRecordDetail(' + record.id + ')">' +
         '<div class="tl-dot-wrap"><div class="tl-dot tl-dot--' + status.class + '"></div></div>' +
         posterHtml +
         '<div class="tl-body">' +
@@ -620,13 +1366,273 @@
         msgHtml +
         '</div>' +
         '</div>'
-    })
-    html += '</div>'
-
-    container.innerHTML = html
-
-    loadTimelinePosters(records)
+    )
   }
+
+  // 实时增量：只为新增记录与位移项做动画；同 ID 的字段变化原位修正，重复包不动 DOM
+  function prependTimelineRecords(records) {
+    return reconcileTimeline(records, false)
+  }
+
+  // 完整快照（SSE dashboard 包同时带 stats/heatmap/records）：按服务端顺序对齐，
+  // 已有节点原位更新，缺项移除，只为新增与位移项做动画。
+  function syncTimelineSnapshot(records) {
+    return reconcileTimeline(records, true)
+  }
+
+  // 数字滚动、实时/兜底数字更新与补间队列由 ui-utils.js 提供全局实现
+  // （日志页统计卡复用同一套 rAF 补间）。此处不要再声明同名函数包装，
+  // 否则顶层声明会覆盖 window 上的共享实现并导致自递归。
+
+  // 应用一帧实时数据：统计卡片、趋势、热力图、最近同步
+  function applyDashboardPayload(payload) {
+    if (!payload || typeof payload !== 'object') return
+    if (document.hidden) return
+
+    // SSE 的 dashboard 包始终带 stats/heatmap/records（完整快照）；
+    // 只有 records 的包按增量合并，不改其他字段。
+    const fullSnapshot = !!(payload.stats || payload.heatmap)
+    let changed = false
+
+    if (payload.stats) {
+      if (setStatValue('total-syncs', payload.stats.total_syncs)) changed = true
+      if (setStatValue('success-rate', payload.stats.success_rate + '%')) {
+        changed = true
+      }
+      if (setStatValue('today-syncs', payload.stats.today_syncs)) changed = true
+      if (setStatValue('error-syncs', payload.stats.error_syncs)) changed = true
+      if (payload.stats.daily_stats) {
+        cachedDailyStats = payload.stats.daily_stats
+        viewStatsDirty = true
+        scheduleViewCommit()
+      }
+    }
+
+    if (payload.heatmap) {
+      cachedHeatmapData = payload.heatmap
+      renderHeatmap(cachedHeatmapData, true)
+    }
+
+    if (payload.records) {
+      if (fullSnapshot) {
+        if (syncTimelineSnapshot(payload.records)) changed = true
+      } else if (prependTimelineRecords(payload.records)) {
+        changed = true
+      }
+    }
+
+    if (changed) notifyContentChanged()
+  }
+
+  // 首页实时推送：一条 SSE 连接，服务端只在数据变化时下发
+  let dashboardStream = null
+  let dashboardStreamFirstTimer = 0
+  let dashboardStreamRetryTimer = 0
+  let dashboardStreamRetryDelay = 0
+  let pendingStreamPayload = null
+  // 首屏一次性数据刚落地：首个 SSE 连接若立即失败（如超出连接上限返回 429），
+  // 首屏已有最新数据，不必再重复请求一次兜底接口
+  let dashboardInitialLoadFresh = false
+  // 同一次断线期间兜底只补一次，避免重连连续失败时反复刷读取接口
+  let dashboardFallbackUsedInOutage = false
+  const DASHBOARD_STREAM_RETRY_BASE_MS = 2000
+  const DASHBOARD_STREAM_RETRY_MAX_MS = 30000
+
+  function closeDashboardStream() {
+    if (dashboardStreamFirstTimer) {
+      clearTimeout(dashboardStreamFirstTimer)
+      dashboardStreamFirstTimer = 0
+    }
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
+    if (dashboardStream) {
+      const source = dashboardStream
+      dashboardStream = null
+      source.close()
+    }
+  }
+
+  // 连接被服务端关闭（如 429 超出连接上限）后按指数退避重试，
+  // 旧连接释放后下一次重试即可恢复实时更新
+  function scheduleDashboardStreamReconnect() {
+    if (dashboardStreamRetryTimer || document.hidden) return
+    if (!dashboardStreamRetryDelay) {
+      dashboardStreamRetryDelay = DASHBOARD_STREAM_RETRY_BASE_MS
+    }
+    const delay = dashboardStreamRetryDelay
+    dashboardStreamRetryDelay = Math.min(
+      delay * 2,
+      DASHBOARD_STREAM_RETRY_MAX_MS,
+    )
+    dashboardStreamRetryTimer = setTimeout(function () {
+      dashboardStreamRetryTimer = 0
+      if (document.hidden || dashboardStream) return
+      connectDashboardStream()
+    }, delay)
+  }
+
+  // 首包失败（连接被关闭/长时间没有收到 dashboard 快照）时，用现有读取接口兜底。
+  // 每个请求落地前检查序号：SSE 新快照已经应用的话，旧读取响应直接丢弃。
+  function loadDashboardFallback() {
+    if (dashboardFallbackInFlight || document.hidden) return
+    dashboardFallbackInFlight = true
+    const seq = ++dashboardDataSeq
+
+    const statsRequest = apiFetch('/api/stats')
+      .then(function (statsData) {
+        if (seq !== dashboardDataSeq) return
+        if (statsData.status !== 'success') return
+        const stats = statsData.data
+        setStatValue('total-syncs', stats.total_syncs)
+        setStatValue('success-rate', stats.success_rate + '%')
+        setStatValue('today-syncs', stats.today_syncs)
+        setStatValue('error-syncs', stats.error_syncs)
+        cachedDailyStats = stats.daily_stats
+        viewStatsDirty = true
+        scheduleViewCommit()
+      })
+      .catch(function (error) {
+        console.error('兜底加载统计数据失败:', error)
+      })
+
+    const recordsRequest = apiFetch('/api/records?limit=6&skip_count=true')
+      .then(function (recordsData) {
+        if (seq !== dashboardDataSeq) return
+        if (recordsData.status !== 'success') return
+        syncTimelineSnapshot(recordsData.data.records)
+      })
+      .catch(function (error) {
+        console.error('兜底加载同步记录失败:', error)
+      })
+
+    const heatmapRequest = apiFetch('/api/stats/heatmap')
+      .then(function (heatmapData) {
+        if (seq !== dashboardDataSeq) return
+        if (heatmapData.status !== 'success') return
+        cachedHeatmapData = heatmapData.data
+        renderHeatmap(cachedHeatmapData, true)
+      })
+      .catch(function (error) {
+        console.error('兜底加载热力图失败:', error)
+      })
+
+    Promise.all([statsRequest, recordsRequest, heatmapRequest]).finally(
+      function () {
+        dashboardFallbackInFlight = false
+      },
+    )
+
+    loadLlmStats(true)
+  }
+
+  // 页面隐藏时关流、暂停渲染；恢复时只开一条流，首包快照补齐，首包失败再兜底
+  function handleVisibilityChange() {
+    if (document.hidden) {
+      closeDashboardStream()
+      pendingStreamPayload = null
+      // 隐藏时不空转数字动画，直接落到最终值，恢复后等新快照刷新
+      finishStatAnimations()
+      return
+    }
+    if (!dashboardLoaded) return
+    if (viewRaf) {
+      cancelAnimationFrame(viewRaf)
+      viewRaf = 0
+    }
+    // 恢复可见时立即尝试一次（清掉可能挂着的旧退避定时器）
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
+    dashboardStreamRetryDelay = 0
+    // 经过一次隐藏/恢复后不再属于「首屏刚加载完」的首次连接
+    dashboardInitialLoadFresh = false
+    dashboardFallbackUsedInOutage = false
+    connectDashboardStream()
+    // 隐藏期间宽度可能变了：恢复时按当前宽度重排，再提交一帧
+    refreshDashboardLayout()
+  }
+
+  function connectDashboardStream() {
+    if (document.hidden) return
+    if (!window.EventSource) return
+    if (dashboardStream) return
+    if (dashboardStreamRetryTimer) {
+      clearTimeout(dashboardStreamRetryTimer)
+      dashboardStreamRetryTimer = 0
+    }
+
+    const source = new EventSource('/api/stats/stream')
+    dashboardStream = source
+    let gotPacket = false
+    const sourceInstance = source
+
+    source.addEventListener('dashboard', function (event) {
+      if (sourceInstance !== dashboardStream) return
+      let payload = null
+      try {
+        payload = JSON.parse(event.data)
+      } catch (e) {
+        return
+      }
+      gotPacket = true
+      dashboardInitialLoadFresh = false
+      dashboardStreamRetryDelay = 0
+      dashboardFallbackUsedInOutage = false
+      if (dashboardStreamFirstTimer) {
+        clearTimeout(dashboardStreamFirstTimer)
+        dashboardStreamFirstTimer = 0
+      }
+      // 首屏静态数据还没落地：先存着，等首屏完成后再应用
+      if (!dashboardLoaded) {
+        pendingStreamPayload = payload
+        return
+      }
+      // 流上的快照比任何仍在途的一次性读取更新；作废旧响应
+      ++dashboardDataSeq
+      applyDashboardPayload(payload)
+    })
+
+    source.addEventListener('error', function () {
+      if (sourceInstance !== dashboardStream) return
+      if (sourceInstance.readyState === EventSource.CLOSED) {
+        if (dashboardStreamFirstTimer) {
+          clearTimeout(dashboardStreamFirstTimer)
+          dashboardStreamFirstTimer = 0
+        }
+        dashboardStream = null
+        if (!gotPacket) {
+          // 首屏一次性数据刚落地时跳过兜底，避免第 4 个标签页这类
+          // 一开流就 429 的场景重复请求首屏接口
+          const skipFallback = dashboardInitialLoadFresh
+          dashboardInitialLoadFresh = false
+          if (!skipFallback && !dashboardFallbackUsedInOutage) {
+            dashboardFallbackUsedInOutage = true
+            loadDashboardFallback()
+          }
+        }
+        scheduleDashboardStreamReconnect()
+      }
+    })
+
+    // 首包迟迟不来也兜底一次，避免页面停在旧数据上
+    dashboardStreamFirstTimer = setTimeout(function () {
+      dashboardStreamFirstTimer = 0
+      if (sourceInstance === dashboardStream && !gotPacket) {
+        if (!dashboardFallbackUsedInOutage) {
+          dashboardFallbackUsedInOutage = true
+          loadDashboardFallback()
+        }
+      }
+    }, 6000)
+  }
+
+  window.addEventListener('beforeunload', function () {
+    closeDashboardStream()
+    destroyDashboardCharts()
+  })
 
   function removePosterHint() {
     const hint = document.getElementById('timeline-poster-hint')
@@ -639,11 +1645,15 @@
 
     const hint = document.createElement('div')
     hint.id = 'timeline-poster-hint'
-    hint.className =
-      'timeline-poster-hint alert alert-warning py-2 px-3 mb-3 small'
+    hint.className = 'timeline-poster-hint alert alert-warning py-1 px-2 mb-0 small'
     hint.innerHTML =
       '番剧封面无法加载。请前往 <a href="' + appUrl('/config') + '">配置管理</a> 设置 <strong>HTTP 代理</strong>，或配置 <strong>Bangumi API / 图片反代</strong>。详见 <a href="#" id="timeline-poster-hint-announcement">收件箱公告</a>。'
-    timeline.parentNode.insertBefore(hint, timeline)
+    const hintSlot = document.getElementById('timeline-poster-hint-slot')
+    if (hintSlot) {
+      hintSlot.appendChild(hint)
+    } else {
+      timeline.parentNode.insertBefore(hint, timeline)
+    }
 
     const announcementLink = document.getElementById(
       'timeline-poster-hint-announcement',
@@ -672,7 +1682,8 @@
         if (!poster) return
         poster.classList.remove('timeline-poster--loading')
         poster.classList.add('timeline-poster--placeholder')
-        poster.innerHTML = '<i class="bi bi-film"></i>'
+        poster.innerHTML =
+          '<span class="anim-icon anim-icon--film" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="ico-part ico-film-strip" x="3.2" y="5" width="17.6" height="14" rx="2.8"></rect><path class="ico-part ico-film-strip" d="M7.2 5v14M16.8 5v14"></path><path class="ico-part ico-film-play" d="M10.6 9.7 14.6 12l-4 2.3z" fill="currentColor" stroke="none"></path></svg></span>'
       })
   }
 
@@ -780,11 +1791,27 @@
 
   // ========== 热力图 ==========
 
+  // 热力图只在数据/宽度真正变化时重写 DOM；结果先登记，延后到每帧一次的视图提交
+  let heatmapRenderSig = ''
+  let heatmapPendingHtml = null
+  let heatmapPendingAnimate = false
+  let heatmapLegendSig = ''
+
   function renderHeatmap(data, animate) {
+    if (document.hidden) return
     const container = document.getElementById('heatmap-container')
+    if (!container) return
+
     if (!data) {
-      container.innerHTML =
-        '<div class="text-center text-muted py-3">无数据</div>'
+      if (heatmapRenderSig !== 'empty') {
+        heatmapRenderSig = 'empty'
+        heatmapPendingHtml = null
+        heatmapPendingAnimate = false
+        container.innerHTML =
+          '<div class="text-center text-muted py-3">无数据</div>'
+        updateHeatmapLegend()
+        notifyContentChanged()
+      }
       return
     }
 
@@ -844,19 +1871,45 @@
     })
     html += '</div>'
 
-    requestAnimationFrame(function () {
-      container.innerHTML = html
-      var cellEls = container.querySelectorAll('.heatmap-cell')
-      if (animate) {
-        container.classList.add('heatmap-animate')
-        for (var i = 0; i < cellEls.length; i++) {
-          cellEls[i].style.animationDelay = Math.floor(i / 7) * 5 + 'ms'
-        }
-      } else {
-        container.classList.remove('heatmap-animate')
+    // 签名包含格子尺寸与每个格子的值：数据没变、格子尺寸没变就不碰 DOM
+    const signature =
+      cellSize +
+      '|' +
+      cells
+        .map(function (cell) {
+          return cell.date + ':' + cell.count + ':' + cell.level + ':' + cell.dim
+        })
+        .join(',')
+    if (signature === heatmapRenderSig) return
+
+    heatmapRenderSig = signature
+    heatmapPendingHtml = html
+    heatmapPendingAnimate = !!animate
+    scheduleViewCommit()
+  }
+
+  // 视图提交时真正写入热力图（每帧至多一次）
+  function commitHeatmapRender() {
+    if (!heatmapPendingHtml) return
+    const container = document.getElementById('heatmap-container')
+    const html = heatmapPendingHtml
+    const animate = heatmapPendingAnimate
+    heatmapPendingHtml = null
+    heatmapPendingAnimate = false
+    if (!container) return
+
+    container.innerHTML = html
+    var cellEls = container.querySelectorAll('.heatmap-cell')
+    if (animate) {
+      container.classList.add('heatmap-animate')
+      for (var i = 0; i < cellEls.length; i++) {
+        cellEls[i].style.animationDelay = Math.floor(i / 7) * 12 + 'ms'
       }
-      updateHeatmapLegend()
-    })
+    } else {
+      container.classList.remove('heatmap-animate')
+    }
+    updateHeatmapLegend()
+    notifyContentChanged()
   }
 
   function updateHeatmapLegend() {
@@ -865,14 +1918,15 @@
     if (!rgb) return
     const isDark =
       document.documentElement.getAttribute('data-theme') === 'dark'
-    const opacities = isDark ? [0.12, 0.24, 0.38] : [0.25, 0.5, 0.75]
+    const legendSig = primary + '|' + isDark
+    if (legendSig === heatmapLegendSig) return
+    heatmapLegendSig = legendSig
+    const opacities = isDark ? [0.18, 0.34, 0.52] : [0.25, 0.5, 0.75]
     const level4 = isDark
-      ? 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.54)'
+      ? 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.72)'
       : primary
 
-    const style = document.createElement('style')
-    style.id = 'heatmap-dynamic-colors'
-    style.textContent =
+    const css =
       '.heatmap-legend__cell--l1{background-color:rgba(' +
       rgb.r +
       ',' +
@@ -905,8 +1959,14 @@
       '}'
 
     const existing = document.getElementById('heatmap-dynamic-colors')
-    if (existing) existing.remove()
-    document.head.appendChild(style)
+    if (existing) {
+      existing.textContent = css
+    } else {
+      const style = document.createElement('style')
+      style.id = 'heatmap-dynamic-colors'
+      style.textContent = css
+      document.head.appendChild(style)
+    }
   }
 
   function hexToRgb(hex) {
@@ -930,8 +1990,40 @@
 
   function getChartColors() {
     const primary = themeManager ? themeManager.getPrimaryColor() : '#f09199'
+    const solid =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--app-primary-solid')
+        .trim() || primary
     const rgb = hexToRgb(primary) || { r: 59, g: 130, b: 246 }
-    return { primary, rgb }
+    return { primary, solid, rgb }
+  }
+
+  function chartAnimationDuration() {
+    return window.prefersReducedMotion() ? 0 : 240
+  }
+
+  // 尺寸变化只让 Chart.js 自己 resize；不重建实例，也不重播入场动画
+  function resizeDashboardCharts() {
+    ;[dailyChartInstance, llmTokensChartInstance, llmQualityChartInstance].forEach(
+      function (chart) {
+        if (chart && chart.canvas && chart.canvas.isConnected) chart.resize()
+      },
+    )
+  }
+
+  // 只在页面卸载时销毁实例；画布被替换时由各 draw 函数单独 destroy
+  function destroyDashboardCharts() {
+    ;[dailyChartInstance, llmTokensChartInstance, llmQualityChartInstance].forEach(
+      function (chart) {
+        if (chart) chart.destroy()
+      },
+    )
+    dailyChartInstance = null
+    llmTokensChartInstance = null
+    llmQualityChartInstance = null
+    dailyChartKey = ''
+    llmTokensChartKey = ''
+    llmQualityChartKey = ''
   }
 
   // 本地日期字符串 YYYY-MM-DD。不能直接用 toISOString()：
@@ -971,49 +2063,82 @@
     var tokens = series.rows.map(function (r) {
       return r ? r.total_tokens || 0 : 0
     })
-    if (llmTokensChartInstance) {
-      llmTokensChartInstance.destroy()
-      llmTokensChartInstance = null
-    }
+    var barColor =
+      'rgba(' +
+      colors.rgb.r +
+      ',' +
+      colors.rgb.g +
+      ',' +
+      colors.rgb.b +
+      ',' +
+      (isDark ? '0.55' : '0.7') +
+      ')'
+
+    // 复用已有实例：数据/主题变化只 update('none')；只有画布被换掉才销毁重建
     var tokensCanvas = document.getElementById('llmTokensChart')
-    if (tokensCanvas) {
-      llmTokensChartInstance = new Chart(tokensCanvas.getContext('2d'), {
-        type: 'bar',
-        data: {
-          labels: series.dates,
-          datasets: [
-            {
-              label: 'Tokens',
-              data: tokens,
-              backgroundColor:
-                'rgba(' +
-                colors.rgb.r +
-                ',' +
-                colors.rgb.g +
-                ',' +
-                colors.rgb.b +
-                ',' +
-                (isDark ? '0.55' : '0.7') +
-                ')',
-              borderRadius: 4,
+    if (!tokensCanvas) {
+      llmTokensChartKey = ''
+    } else {
+      if (
+        llmTokensChartInstance &&
+        llmTokensChartInstance.canvas !== tokensCanvas
+      ) {
+        llmTokensChartInstance.destroy()
+        llmTokensChartInstance = null
+        llmTokensChartKey = ''
+      }
+      var tokensKey =
+        series.dates.join('|') +
+        '#' +
+        tokens.join(',') +
+        '|' +
+        barColor +
+        '|' +
+        gridColor +
+        '|' +
+        textColor
+      if (!llmTokensChartInstance || llmTokensChartKey !== tokensKey) {
+        if (!llmTokensChartInstance) {
+          llmTokensChartInstance = new Chart(tokensCanvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+              labels: series.dates,
+              datasets: [
+                {
+                  label: 'Tokens',
+                  data: tokens,
+                  backgroundColor: barColor,
+                  borderRadius: 4,
+                },
+              ],
             },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 200 },
-          plugins: { legend: { display: false } },
-          scales: {
-            y: {
-              beginAtZero: true,
-              grid: { color: gridColor },
-              ticks: { color: textColor },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: chartAnimationDuration() },
+              plugins: { legend: { display: false } },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  grid: { color: gridColor },
+                  ticks: { color: textColor },
+                },
+                x: { grid: { color: gridColor }, ticks: { color: textColor } },
+              },
             },
-            x: { grid: { color: gridColor }, ticks: { color: textColor } },
-          },
-        },
-      })
+          })
+        } else {
+          llmTokensChartInstance.data.labels = series.dates
+          llmTokensChartInstance.data.datasets[0].data = tokens
+          llmTokensChartInstance.data.datasets[0].backgroundColor = barColor
+          llmTokensChartInstance.options.scales.y.grid.color = gridColor
+          llmTokensChartInstance.options.scales.y.ticks.color = textColor
+          llmTokensChartInstance.options.scales.x.grid.color = gridColor
+          llmTokensChartInstance.options.scales.x.ticks.color = textColor
+          llmTokensChartInstance.update('none')
+        }
+        llmTokensChartKey = tokensKey
+      }
     }
 
     var errorRate = series.rows.map(function (r) {
@@ -1023,72 +2148,115 @@
     var latency = series.rows.map(function (r) {
       return r ? r.avg_latency_ms || 0 : 0
     })
-    if (llmQualityChartInstance) {
-      llmQualityChartInstance.destroy()
-      llmQualityChartInstance = null
-    }
+
     var qualityCanvas = document.getElementById('llmQualityChart')
-    if (qualityCanvas) {
-      llmQualityChartInstance = new Chart(qualityCanvas.getContext('2d'), {
-        type: 'line',
-        data: {
-          labels: series.dates,
-          datasets: [
+    if (!qualityCanvas) {
+      llmQualityChartKey = ''
+    } else {
+      if (
+        llmQualityChartInstance &&
+        llmQualityChartInstance.canvas !== qualityCanvas
+      ) {
+        llmQualityChartInstance.destroy()
+        llmQualityChartInstance = null
+        llmQualityChartKey = ''
+      }
+      var qualityKey =
+        series.dates.join('|') +
+        '#' +
+        errorRate.join(',') +
+        '|' +
+        latency.join(',') +
+        '|' +
+        colors.primary +
+        '|' +
+        gridColor +
+        '|' +
+        textColor
+      if (!llmQualityChartInstance || llmQualityChartKey !== qualityKey) {
+        if (!llmQualityChartInstance) {
+          llmQualityChartInstance = new Chart(
+            qualityCanvas.getContext('2d'),
             {
-              label: '错误率 %',
-              data: errorRate,
-              borderColor: 'rgb(255, 99, 132)',
-              backgroundColor: 'rgba(255, 99, 132, 0.15)',
-              tension: 0.4,
-              yAxisID: 'y',
-            },
-            {
-              label: '平均延迟 ms',
-              data: latency,
-              borderColor: colors.primary,
-              backgroundColor: 'rgba(0,0,0,0)',
-              tension: 0.4,
-              yAxisID: 'y1',
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 200 },
-          plugins: {
-            legend: {
-              display: true,
-              labels: { color: textColor, boxWidth: 12 },
-            },
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              position: 'left',
-              grid: { color: gridColor },
-              ticks: {
-                color: textColor,
-                callback: function (value) {
-                  return value + '%'
+              type: 'line',
+              data: {
+                labels: series.dates,
+                datasets: [
+                  {
+                    label: '错误率 %',
+                    data: errorRate,
+                    borderColor: 'rgb(255, 99, 132)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.15)',
+                    tension: 0.4,
+                    yAxisID: 'y',
+                  },
+                  {
+                    label: '平均延迟 ms',
+                    data: latency,
+                    borderColor: colors.primary,
+                    backgroundColor: 'rgba(0,0,0,0)',
+                    tension: 0.4,
+                    yAxisID: 'y1',
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: chartAnimationDuration() },
+                plugins: {
+                  legend: {
+                    display: true,
+                    labels: { color: textColor, boxWidth: 12 },
+                  },
+                },
+                scales: {
+                  y: {
+                    beginAtZero: true,
+                    position: 'left',
+                    grid: { color: gridColor },
+                    ticks: {
+                      color: textColor,
+                      callback: function (value) {
+                        return value + '%'
+                      },
+                    },
+                  },
+                  y1: {
+                    beginAtZero: true,
+                    position: 'right',
+                    grid: { drawOnChartArea: false },
+                    ticks: { color: textColor },
+                  },
+                  x: {
+                    grid: { color: gridColor },
+                    ticks: { color: textColor },
+                  },
                 },
               },
             },
-            y1: {
-              beginAtZero: true,
-              position: 'right',
-              grid: { drawOnChartArea: false },
-              ticks: { color: textColor },
-            },
-            x: { grid: { color: gridColor }, ticks: { color: textColor } },
-          },
-        },
-      })
+          )
+        } else {
+          llmQualityChartInstance.data.labels = series.dates
+          llmQualityChartInstance.data.datasets[0].data = errorRate
+          llmQualityChartInstance.data.datasets[1].data = latency
+          llmQualityChartInstance.data.datasets[1].borderColor = colors.primary
+          llmQualityChartInstance.options.plugins.legend.labels.color =
+            textColor
+          llmQualityChartInstance.options.scales.y.grid.color = gridColor
+          llmQualityChartInstance.options.scales.y.ticks.color = textColor
+          llmQualityChartInstance.options.scales.y1.ticks.color = textColor
+          llmQualityChartInstance.options.scales.x.grid.color = gridColor
+          llmQualityChartInstance.options.scales.x.ticks.color = textColor
+          llmQualityChartInstance.update('none')
+        }
+        llmQualityChartKey = qualityKey
+      }
     }
   }
 
   function buildChartData(dailyStats) {
-    const { primary, rgb } = getChartColors()
+    const { primary, solid, rgb } = getChartColors()
     const isDark =
       document.documentElement.getAttribute('data-theme') === 'dark'
     const dates = []
@@ -1107,6 +2275,7 @@
       dates: dates,
       counts: counts,
       primary: primary,
+      solid: solid,
       rgb: rgb,
       isDark: isDark,
       gridColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)',
@@ -1116,15 +2285,73 @@
   }
 
   function drawDailyChart(dailyStats) {
+    if (!Array.isArray(dailyStats)) return
+    var canvas = document.getElementById('dailyChart')
+    if (!canvas) {
+      dailyChartKey = ''
+      return
+    }
     var c = buildChartData(dailyStats)
+    var key =
+      c.dates.join('|') +
+      '#' +
+      c.counts.join(',') +
+      '|' +
+      c.primary +
+      '|' +
+      c.isDark
 
-    if (dailyChartInstance) {
+    if (dailyChartInstance && dailyChartInstance.canvas !== canvas) {
       dailyChartInstance.destroy()
       dailyChartInstance = null
+      dailyChartKey = ''
     }
 
-    var ctx = document.getElementById('dailyChart').getContext('2d')
-    dailyChartInstance = new Chart(ctx, {
+    if (dailyChartInstance) {
+      // 数据、主题都没变就不重复 update；尺寸变化交给 resizeDashboardCharts
+      if (dailyChartKey === key) return
+      dailyChartKey = key
+      dailyChartInstance.data.labels = c.dates
+      var dataset = dailyChartInstance.data.datasets[0]
+      dataset.data = c.counts
+      dataset.borderColor = c.primary
+      dataset.backgroundColor =
+        'rgba(' +
+        c.rgb.r +
+        ',' +
+        c.rgb.g +
+        ',' +
+        c.rgb.b +
+        ',' +
+        (c.isDark ? '0.06' : '0.1') +
+        ')'
+      dataset.pointBackgroundColor = c.solid
+      dataset.pointBorderColor = c.pointBorder
+      dataset.pointHoverBackgroundColor = c.solid
+      dataset.pointHoverBorderColor = c.pointBorder
+      dailyChartInstance.options.scales.y.grid.color = c.gridColor
+      dailyChartInstance.options.scales.y.ticks.color = c.textColor
+      dailyChartInstance.options.scales.x.grid.color = c.gridColor
+      dailyChartInstance.options.scales.x.ticks.color = c.textColor
+      dailyChartInstance.update('none')
+      // Chart.js 的 update('none') 不会刷新点元素的 pointBackgroundColor，
+      // 主题切换后需把已创建的点元素颜色同步到新主题并重绘一次
+      var pointMeta = dailyChartInstance.getDatasetMeta(0)
+      if (pointMeta && Array.isArray(pointMeta.data)) {
+        pointMeta.data.forEach(function (point) {
+          if (!point || !point.options) return
+          point.options.backgroundColor = c.solid
+          point.options.borderColor = c.pointBorder
+          point.options.hoverBackgroundColor = c.solid
+          point.options.hoverBorderColor = c.pointBorder
+        })
+      }
+      if (dailyChartInstance.render) dailyChartInstance.render()
+      return
+    }
+
+    dailyChartKey = key
+    dailyChartInstance = new Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
         labels: c.dates,
@@ -1145,8 +2372,10 @@
               ')',
             tension: 0.4,
             fill: true,
-            pointBackgroundColor: c.primary,
+            pointBackgroundColor: c.solid,
             pointBorderColor: c.pointBorder,
+            pointHoverBackgroundColor: c.solid,
+            pointHoverBorderColor: c.pointBorder,
             pointBorderWidth: 2,
             pointRadius: 6,
           },
@@ -1155,7 +2384,7 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 200 },
+        animation: { duration: chartAnimationDuration() },
         plugins: { legend: { display: false } },
         scales: {
           y: {
