@@ -14,19 +14,19 @@ order: 15
 
 ## 2. Trakt 应用配置
 
-- 访问 [Trakt API 应用页面](https://trakt.tv/oauth/applications)
+- 访问 [Trakt 开发者后台](https://app.trakt.tv/settings/apps/api?mode=media)（或旧入口 [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications)）
 - 点击「新建应用」创建 OAuth 应用
 - 填写应用信息：
   - **Name**：Bangumi-syncer（或自定义名称）
-  - **Redirect uri**：`http://localhost:8000/api/trakt/auth/callback`（`localhost` 需替换为 Bangumi-syncer 实际的 IP + 端口）
+  - **Redirect uri**：`http://localhost:8000/api/trakt/auth/callback`（非本机 HTTPS 部署请参见下文「Trakt 严格校验回调地址的解决方案」）
   - 其他字段可选填
-- 创建后获取 **Client ID** 和 **Client Secret**
+- 创建后获取 **Client ID**（新版 Trakt API 应用默认强制使用 PKCE，不再发放 Client Secret；旧版应用如有 Client Secret 仍可填写兼容）
 
 ## 3. Bangumi-syncer 配置
 
 - 访问 Web 管理界面（`http://localhost:8000`）
 - 登录后进入「Trakt 配置」页面（左侧菜单）
-- 填写第 2 步获取的 Trakt 的 Client ID 和 Client Secret
+- 填写第 2 步获取的 **Client ID**（**Client Secret** 为可选项，新版 PKCE 应用留空即可；若之前填过旧版应用的 Client Secret，勾选「清除已保存的 Client Secret」后保存）
 - **Redirect uri** 与第 2 步保持一致
 - 在「连接状态」区域点击「授权 Trakt」按钮
 - 在弹出的窗口中点击「开始授权」，系统将打开 Trakt 授权页面
