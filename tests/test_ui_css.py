@@ -1917,6 +1917,9 @@ class TestAppSelectAndFlatControls:
         assert "bootstrap.Dropdown.getInstance(btn)" in hide
         assert "dropdown.hide()" in hide
         assert "modal.hide()" in hide
+        # 打开过渡期间 hide() 会被 Bootstrap 忽略，需等 shown 事件再关
+        assert "shown.bs.modal" in hide
+        assert "modal._isTransitioning" in hide
 
     def test_button_radius_uses_pill(self):
         css = _css("theme-base.css")

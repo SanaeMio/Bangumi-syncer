@@ -90,7 +90,20 @@ function hideModal(modalId) {
         });
     }
     const modal = getModal(modalId);
-    if (modal) modal.hide();
+    if (!modal) return modal;
+    // 打开过渡期间 Bootstrap 会忽略 hide()（_isTransitioning 为真）：
+    // 保存接口返回很快时等 shown 事件后再关，避免弹窗卡在打开状态
+    if (el && modal._isTransitioning && modal._isShown) {
+        el.addEventListener(
+            'shown.bs.modal',
+            function () {
+                modal.hide();
+            },
+            { once: true }
+        );
+        return modal;
+    }
+    modal.hide();
     return modal;
 }
 
