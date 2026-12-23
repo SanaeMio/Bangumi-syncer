@@ -471,7 +471,10 @@ class TestOrchestratorExecutionBranch:
         )
         service = SyncService()
 
-        with _make_mock_bangumi_api() as mock_api:
+        with (
+            _make_mock_bangumi_api() as mock_api,
+            patch("app.services.sync_service.time.sleep"),
+        ):
             mock_api.return_value.mark_episode_watched.side_effect = ValueError(
                 "认证失败: access_token 无效"
             )

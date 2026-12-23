@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pre-commit hook：提交前强制执行依赖同步、代码检查、模板格式化与单元测试
+# pre-commit hook：提交前执行依赖同步、代码检查与模板格式化（快速静态检查）
+# 全量单元测试由 pre-push 钩子在推送前执行，避免每个 WIP 提交反复等待。
 #
 # 安装方式（任选其一）：
 #   1. git config core.hooksPath .githooks
@@ -39,7 +40,7 @@ STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
 # ===== 1. 依赖锁文件同步（仅当 pyproject.toml 在暂存区时） =====
 if echo "$STAGED_FILES" | grep -q '^pyproject\.toml$'; then
     if [ "$HAS_UV" = true ]; then
-        echo "==> [1/7] uv lock（pyproject.toml 已修改）"
+        echo "==> [1/5] uv lock（pyproject.toml 已修改）"
         uv lock || { echo "❌ uv lock 失败"; exit 1; }
         echo "    uv export requirements.txt"
         uv export --format requirements.txt --no-dev -o requirements.txt || {
@@ -47,35 +48,35 @@ if echo "$STAGED_FILES" | grep -q '^pyproject\.toml$'; then
         git add uv.lock requirements.txt
         echo "    已重新暂存 uv.lock + requirements.txt"
     else
-        echo "==> [1/7] 跳过 uv lock（未检测到 uv）"
+        echo "==> [1/5] 跳过 uv lock（未检测到 uv）"
     fi
 else
-    echo "==> [1/7] 跳过 uv lock（pyproject.toml 未修改）"
+    echo "==> [1/5] 跳过 uv lock（pyproject.toml 未修改）"
 fi
 
 # ===== 2. Ruff 静态检查（全量） =====
-echo "==> [2/7] ruff check ."
+echo "==> [2/5] ruff check ."
 $PY_RUN ruff check . || {
     echo "❌ ruff check 失败，请修复后再提交（或使用 git commit --no-verify 跳过）"
     exit 1
 }
 
 # ===== 3. Ruff 格式化（全量，会修改文件） =====
-echo "==> [3/7] ruff format ."
+echo "==> [3/5] ruff format ."
 $PY_RUN ruff format . || {
     echo "❌ ruff format 失败"
     exit 1
 }
 
 # ===== 4. DjLint 模板格式化（templates/，会修改文件） =====
-echo "==> [4/7] djlint templates/ --reformat"
+echo "==> [4/5] djlint templates/ --reformat"
 $PY_RUN djlint templates/ --reformat || {
     echo "❌ djlint 失败"
     exit 1
 }
 
 # ===== 5. 自动重新暂存被格式化修改的文件 =====
-echo "==> [5/7] 重新暂存格式化后的文件"
+echo "==> [5/5] 重新暂存格式化后的文件"
 RE_STAGED=""
 if ! git diff --quiet; then
     # 只重新暂存原本就在暂存区中的文件，避免误提交未暂存的改动
@@ -88,26 +89,5 @@ if ! git diff --quiet; then
 fi
 
 
-# ===== 6. 单元测试 + 覆盖率 (增强：动态并行) =====
-echo "==> [6/7] 单元测试 + 覆盖率"
-
-# --- 新增的动态并行逻辑 ---
-# 尝试获取 CPU 核心数，如果失败（如在不支持的系统上）则默认设为 4
-CPU_CORES=$(nproc --all 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
-
-# 计算并行任务数：使用 CPU 核心数，但如果核心数大于 4，则限制为 4
-# 这样既能利用多核优势，又能在核心数很多的机器上避免过度并行化
-PARALLEL_JOBS=$((CPU_CORES > 4 ? 4 : CPU_CORES))
-
-echo "    检测到 $CPU_CORES 个 CPU 核心，将使用 -n $PARALLEL_JOBS 进行并行测试。"
-# --- 新增逻辑结束 ---
-
-echo "    Running: $PY_RUN pytest tests/ -n $PARALLEL_JOBS --dist=loadscope -m 'not slow and not e2e'"
-if ! $PY_RUN pytest tests/ -n $PARALLEL_JOBS --dist=loadscope -m 'not slow and not e2e'; then
-    echo "❌ 单元测试失败，提交已阻止（或使用 git commit --no-verify 跳过）"
-    exit 1
-fi
-
-echo "==> [7/7] 检查完成"
-echo "✅ pre-commit 检查全部通过"
+echo "✅ pre-commit 静态检查通过（单元测试将在 git push 前由 pre-push 执行）"
 exit 0

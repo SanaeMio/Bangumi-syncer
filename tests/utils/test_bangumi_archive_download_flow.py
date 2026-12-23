@@ -1,0 +1,345 @@
+"""Bangumi Archive 下载/校验与进度流程测试（全 mock，无真实网络/大文件）。"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+import pytest
+
+from app.utils.bangumi_archive import _download as dl
+from app.utils.bangumi_archive._archive import (
+    ArchiveStage,
+)
+
+
+def _resp(status=200, json_data=None, headers=None, chunks=None):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.headers = headers or {}
+    if json_data is not None:
+        resp.json.return_value = json_data
+    if chunks is not None:
+
+        async def _aiter(chunk_size=8192):
+            for c in chunks:
+                yield c
+
+        resp.aiter_bytes = _aiter
+    return resp
+
+
+class _StreamCM:
+    def __init__(self, resp):
+        self.resp = resp
+
+    async def __aenter__(self):
+        return self.resp
+
+    async def __aexit__(self, *_exc):
+        return False
+
+
+class _FakeHttpClient:
+    """兼容 AsyncHttpClient(...).prefix(...) 的异步上下文管理器。"""
+
+    def __init__(self, *, get_handler=None, stream_handler=None):
+        self.get_handler = get_handler
+        self.stream_handler = stream_handler
+        self.calls = []
+
+    def prefix(self, *_a, **_k):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_exc):
+        return False
+
+    async def get(self, url):
+        self.calls.append(url)
+        if self.get_handler:
+            result = self.get_handler(url)
+            if asyncio.iscoroutine(result):
+                return await result
+            return result
+        return _resp(200, {})
+
+    def stream(self, method, url):
+        self.calls.append((method, url))
+        result = self.stream_handler(url) if self.stream_handler else _resp(200)
+        if asyncio.iscoroutine(result):
+            raise AssertionError("stream handler should return response")
+        return _StreamCM(result)
+
+
+class TestHelpers:
+    def test_fmt_size_boundaries(self):
+        assert dl._fmt_size(0) == "0B"
+        assert dl._fmt_size(1023) == "1023B"
+        assert dl._fmt_size(1024) == "1KB"
+        assert dl._fmt_size(1024 * 1024 - 1).endswith("KB")
+        assert dl._fmt_size(1024 * 1024) == "1MB"
+        assert dl._fmt_size(5 * 1024 * 1024) == "5MB"
+
+    def test_ordered_sources_github_first_and_mirrors_first(self):
+        with_mirrors = dl.ArchiveDownloader(mirrors=("https://m1/", "https://m2/"))
+        assert with_mirrors._ordered_sources("https://gh/u") == [
+            ("https://m1/https://gh/u", "镜像1"),
+            ("https://m2/https://gh/u", "镜像2"),
+            ("https://gh/u", "GitHub"),
+        ]
+        gh_first = dl.ArchiveDownloader(mirrors=("https://m1/",), github_first=True)
+        assert gh_first._ordered_sources("https://gh/u") == [
+            ("https://gh/u", "GitHub"),
+            ("https://m1/https://gh/u", "镜像1"),
+        ]
+
+    def test_emit_calls_callback_only_when_present(self):
+        events = []
+        cb = lambda *args: events.append(args)  # noqa: E731
+        d = dl.ArchiveDownloader(progress_cb=cb)
+        d._emit("t", ArchiveStage.DOWNLOADING, 20, "m")
+        assert events == [("t", ArchiveStage.DOWNLOADING, 20, "m")]
+        dl.ArchiveDownloader()._emit("t", ArchiveStage.DOWNLOADING, 20, "m")
+
+
+class TestFetchLatest:
+    @pytest.mark.asyncio
+    async def test_fallback_to_next_source_on_failure(self):
+        clients = []
+
+        def make_client(**kwargs):
+            def handler(url):
+                clients.append((url, kwargs))
+                if "m1" in url:
+                    return _resp(502)
+                return _resp(200, {"created_at": "2026-01-01", "name": "x.zip"})
+
+            return _FakeHttpClient(get_handler=handler)
+
+        downloader = dl.ArchiveDownloader(mirrors=("https://m1/",))
+        with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
+            data = await downloader.fetch_latest("https://gh/latest.json")
+
+        assert data["name"] == "x.zip"
+        assert [c[0] for c in clients] == [
+            "https://m1/https://gh/latest.json",
+            "https://gh/latest.json",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_all_sources_fail_raises_aggregate_error(self):
+        def make_client(**_kwargs):
+            return _FakeHttpClient(get_handler=lambda url: _resp(500, json_data={}))
+
+        downloader = dl.ArchiveDownloader(mirrors=("https://m1/",))
+        with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
+            with pytest.raises(RuntimeError, match="已尝试 2 个源"):
+                await downloader.fetch_latest("https://gh/latest.json")
+
+    @pytest.mark.asyncio
+    async def test_invalid_json_counts_as_failure(self):
+        def make_client(**_kwargs):
+            resp = _resp(200)
+            resp.json.side_effect = ValueError("bad json")
+            return _FakeHttpClient(get_handler=lambda url: resp)
+
+        downloader = dl.ArchiveDownloader()
+        with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
+            with pytest.raises(RuntimeError):
+                await downloader.fetch_latest("https://gh/latest.json")
+
+
+class TestDownload:
+    @pytest.mark.asyncio
+    async def test_missing_download_url_raises(self):
+        d = dl.ArchiveDownloader()
+        with pytest.raises(RuntimeError, match="browser_download_url"):
+            await d.download({}, "task", Path("tmp"))
+
+    @pytest.mark.asyncio
+    async def test_success_first_source_emits_and_creates_path(self, tmp_path):
+        events = []
+        d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
+        latest = {
+            "browser_download_url": "https://gh/dump.zip",
+            "name": "dump.zip",
+        }
+
+        async def fake_single(url, zip_path, source_label, task_id):
+            zip_path.write_bytes(b"data")
+
+        with patch.object(d, "_download_single", side_effect=fake_single):
+            zip_path = await d.download(latest, "task-1", tmp_path)
+
+        assert zip_path == tmp_path / "task-1" / "dump.zip"
+        assert zip_path.read_bytes() == b"data"
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_default_filename_when_name_missing(self, tmp_path):
+        d = dl.ArchiveDownloader()
+        latest = {"browser_download_url": "https://gh/dump.zip"}
+
+        async def fake_single(url, zip_path, source_label, task_id):
+            zip_path.write_bytes(b"x")
+
+        with patch.object(d, "_download_single", side_effect=fake_single):
+            zip_path = await d.download(latest, "t", tmp_path)
+        assert zip_path.name == "dump.zip"
+
+    @pytest.mark.asyncio
+    async def test_retry_sleep_mocked_and_switch_source_progress(self, tmp_path):
+        events = []
+        d = dl.ArchiveDownloader(
+            mirrors=("https://m1/",), progress_cb=lambda *a: events.append(a)
+        )
+        latest = {
+            "browser_download_url": "https://gh/dump.zip",
+            "name": "dump.zip",
+        }
+        attempts = {"n": 0}
+
+        async def fake_single(url, zip_path, source_label, task_id):
+            attempts["n"] += 1
+            if attempts["n"] == 1:
+                # 第一次源（镜像）连续 3 次失败
+                raise httpx.TimeoutException("slow")
+            if attempts["n"] == 2:
+                raise httpx.ConnectError("down")
+            if attempts["n"] == 3:
+                raise RuntimeError("bad")
+            zip_path.write_bytes(b"ok")
+
+        with (
+            patch.object(d, "_download_single", side_effect=fake_single),
+            patch.object(dl.asyncio, "sleep", new=AsyncMock()),
+        ):
+            result = await d.download(latest, "t", tmp_path)
+
+        assert result.read_bytes() == b"ok"
+        # 镜像 3 次 + GitHub 首次成功 = 4 次
+        assert attempts["n"] == 4
+        stages = [e[1] for e in events]
+        assert ArchiveStage.DOWNLOAD_RETRY in stages
+        assert ArchiveStage.DOWNLOAD_SWITCH in stages
+
+    @pytest.mark.asyncio
+    async def test_all_sources_fail_cleans_task_dir_and_raises_proxy_hint(
+        self, tmp_path
+    ):
+        d = dl.ArchiveDownloader(mirrors=())
+        latest = {
+            "browser_download_url": "https://gh/dump.zip",
+            "name": "dump.zip",
+        }
+
+        async def always_fail(url, zip_path, source_label, task_id):
+            zip_path.parent.mkdir(parents=True, exist_ok=True)
+            zip_path.write_bytes(b"partial")
+            raise RuntimeError("boom")
+
+        with (
+            patch.object(d, "_download_single", side_effect=always_fail),
+            patch.object(dl.asyncio, "sleep", new=AsyncMock()),
+        ):
+            with pytest.raises(RuntimeError) as ei:
+                await d.download(latest, "t", tmp_path)
+        assert "下载失败" in str(ei.value)
+        assert "http_proxy" in str(ei.value)
+        assert not (tmp_path / "t").exists()
+
+    @pytest.mark.asyncio
+    async def test_failure_with_proxy_omits_proxy_hint(self, tmp_path):
+        d = dl.ArchiveDownloader(http_proxy="http://127.0.0.1:7890")
+
+        async def fail(url, zip_path, source_label, task_id):
+            raise RuntimeError("boom")
+
+        with (
+            patch.object(d, "_download_single", side_effect=fail),
+            patch.object(dl.asyncio, "sleep", new=AsyncMock()),
+        ):
+            with pytest.raises(RuntimeError) as ei:
+                await d.download(
+                    {"browser_download_url": "u", "name": "z.zip"}, "t", tmp_path
+                )
+        assert "http_proxy" not in str(ei.value)
+
+
+class TestDownloadSingle:
+    @pytest.mark.asyncio
+    async def test_success_streams_file_and_emits_progress(self, tmp_path):
+        events = []
+        chunks = [b"abc", b"defg"]
+        resp = _resp(
+            200,
+            headers={"content-length": str(len(b"abcdefg"))},
+            chunks=chunks,
+        )
+        fake = _FakeHttpClient(stream_handler=lambda url: resp)
+        d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
+        zip_path = tmp_path / "dump.zip"
+        with patch.object(dl, "AsyncHttpClient", return_value=fake):
+            await d._download_single("https://gh/d.zip", zip_path, "GitHub", "task-1")
+        assert zip_path.read_bytes() == b"abcdefg"
+        assert any(e[1] == ArchiveStage.DOWNLOADING for e in events)
+
+    @pytest.mark.asyncio
+    async def test_non_200_raises(self, tmp_path):
+        resp = _resp(404)
+        fake = _FakeHttpClient(stream_handler=lambda url: resp)
+        d = dl.ArchiveDownloader()
+        with patch.object(dl, "AsyncHttpClient", return_value=fake):
+            with pytest.raises(RuntimeError, match="HTTP 404"):
+                await d._download_single("https://x", tmp_path / "z.zip", "GitHub", "t")
+
+    @pytest.mark.asyncio
+    async def test_unknown_length_with_chunks(self, tmp_path):
+        events = []
+        resp = _resp(200, headers={}, chunks=[b"0123456789"])
+        fake = _FakeHttpClient(stream_handler=lambda url: resp)
+        d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
+        with patch.object(dl, "AsyncHttpClient", return_value=fake):
+            await d._download_single("https://x", tmp_path / "z.zip", "镜像1", "t")
+        assert (tmp_path / "z.zip").read_bytes() == b"0123456789"
+        # 未知总大小且首块 <100MB 时不推送进度，但文件应完整
+        assert events == []
+
+
+class TestVerifySha256:
+    @pytest.mark.asyncio
+    async def test_empty_digest_skips(self, tmp_path):
+        p = tmp_path / "z.zip"
+        p.write_bytes(b"abc")
+        await dl.ArchiveDownloader().verify_sha256(p, "")
+
+    @pytest.mark.asyncio
+    async def test_valid_digest_and_progress(self, tmp_path):
+        p = tmp_path / "z.zip"
+        data = b"hello archive"
+        p.write_bytes(data)
+        expected = hashlib.sha256(data).hexdigest()
+        events = []
+        d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
+        await d.verify_sha256(p, f"sha256:{expected}", task_id="t")
+        assert events and events[-1][1] == ArchiveStage.VERIFYING
+
+    @pytest.mark.asyncio
+    async def test_invalid_digest_format_raises(self, tmp_path):
+        p = tmp_path / "z.zip"
+        p.write_bytes(b"x")
+        with pytest.raises(RuntimeError, match="digest 格式非法"):
+            await dl.ArchiveDownloader().verify_sha256(p, "md5:abc")
+
+    @pytest.mark.asyncio
+    async def test_mismatch_raises(self, tmp_path):
+        p = tmp_path / "z.zip"
+        p.write_bytes(b"x")
+        with pytest.raises(RuntimeError, match="SHA256 校验失败"):
+            await dl.ArchiveDownloader().verify_sha256(p, "sha256:deadbeef")

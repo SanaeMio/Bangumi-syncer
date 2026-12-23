@@ -272,6 +272,7 @@ async def test_get_related_subjects_async_network_error_returns_empty():
 
     with (
         _patch_async_client(),
+        patch("app.utils.bangumi_api.async_http_layer.asyncio.sleep", new=AsyncMock()),
         patch.object(api._archive, "try_get_related_subjects", return_value=shortcut),
     ):
         result = await api.get_related_subjects_async(1)

@@ -161,6 +161,8 @@ class TestImportOrderGuard:
             env=os.environ.copy(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
 
         assert completed.returncode == 0, (

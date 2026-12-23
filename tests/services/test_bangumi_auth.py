@@ -122,6 +122,8 @@ def svc(monkeypatch):
     monkeypatch.setattr(_dbm, "delete_oauth_state", _del_state)
 
     service = BangumiAuthService()
+    # 隔离真实网络：令牌落地/刷新时会经 /v0/me 补全用户信息，测试不访问外网
+    monkeypatch.setattr(service, "_fetch_me_info", lambda access_token: None)
     return service, store
 
 

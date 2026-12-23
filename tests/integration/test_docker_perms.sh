@@ -31,6 +31,28 @@ cleanup() {
 # 注册清理钩子，脚本退出时自动清理
 trap cleanup EXIT
 
+# 轮询容器权限修复完成：避免固定 sleep 5 浪费时间，同时保留超时兜底。
+# 返回 0 表示容器仍在运行且挂载文件 owner 已变为目标 PUID。
+wait_for_permission_fix() {
+    local container_name="$1"
+    local target_uid="$2"
+    local attempts="${3:-20}"  # 20 * 0.5s = 最长等待 10s
+    local current_uid=""
+
+    while [ "$attempts" -gt 0 ]; do
+        if ! docker ps --format '{{.Names}}' | grep -qx "$container_name"; then
+            return 1
+        fi
+        current_uid=$(docker exec "$container_name" stat -c '%u' /app/data/old_config.json 2>/dev/null || true)
+        if [ "$current_uid" = "$target_uid" ]; then
+            return 0
+        fi
+        attempts=$((attempts - 1))
+        sleep 0.5
+    done
+    return 1
+}
+
 # ==============================================================================
 # 测试函数 1: 基本权限修复测试
 # 验证当从 Root 运行升级到 Appuser 运行时，权限能正确修复
@@ -77,7 +99,12 @@ test_basic_permission_fix() {
 
     # 等待 entrypoint.sh 执行
     echo "⏳ 等待容器初始化和权限修复..."
-    sleep 5
+    if ! wait_for_permission_fix "$CONTAINER_NAME" "$TARGET_PUID"; then
+        echo "❌ 测试失败：容器未在超时时间内完成启动/权限修复！可能是权限错误导致的 Crash。"
+        echo "=== 容器日志 ==="
+        docker logs $CONTAINER_NAME || true
+        return 1
+    fi
 
     # 检查容器是否存活
     if ! docker ps | grep -q $CONTAINER_NAME; then
@@ -155,7 +182,12 @@ test_existing_gid() {
 
     # 等待 entrypoint.sh 执行
     echo "⏳ 等待容器初始化和权限修复..."
-    sleep 5
+    if ! wait_for_permission_fix "$CONTAINER_NAME" "$TARGET_PUID"; then
+        echo "❌ 测试失败：容器未在超时时间内完成启动/权限修复！可能是权限错误导致的 Crash。"
+        echo "=== 容器日志 ==="
+        docker logs $CONTAINER_NAME || true
+        return 1
+    fi
 
     # 检查容器是否存活
     if ! docker ps | grep -q $CONTAINER_NAME; then

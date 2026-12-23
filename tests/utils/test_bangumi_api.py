@@ -1090,6 +1090,7 @@ class TestGetTargetSeasonEpisodeId:
         api = BangumiApi()
         with (
             patch.object(api, "get_subject", return_value=self._MOCK_SUBJECT),
+            patch.object(api, "_check_episode_consistency", return_value=(True, "")),
             patch.object(
                 api,
                 "_find_episode_by_sort",
@@ -1113,6 +1114,7 @@ class TestGetTargetSeasonEpisodeId:
         api = BangumiApi()
         with (
             patch.object(api, "get_subject", return_value=self._MOCK_SUBJECT),
+            patch.object(api, "_check_episode_consistency", return_value=(True, "")),
             patch.object(
                 api,
                 "_find_episode_by_sort",
@@ -1128,6 +1130,7 @@ class TestGetTargetSeasonEpisodeId:
         api = BangumiApi()
         with (
             patch.object(api, "get_subject", return_value=self._MOCK_SUBJECT),
+            patch.object(api, "_check_episode_consistency", return_value=(True, "")),
             patch.object(
                 api,
                 "_find_episode_by_sort",

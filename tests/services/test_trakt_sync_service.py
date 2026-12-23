@@ -1050,7 +1050,10 @@ class TestStartUserSyncTask:
             task_id = await service.start_user_sync_task("u")
             assert task_id.startswith("trakt_sync_u_")
             # 等待内部任务执行
-            await asyncio.sleep(0.1)
+            for _ in range(100):
+                if service.get_sync_result(task_id) is not None:
+                    break
+                await asyncio.sleep(0)
 
     @pytest.mark.asyncio
     async def test_task_exception_recorded(self):
@@ -1061,7 +1064,10 @@ class TestStartUserSyncTask:
         ) as mock_sync:
             mock_sync.side_effect = RuntimeError("fatal")
             task_id = await service.start_user_sync_task("u")
-            await asyncio.sleep(0.1)
+            for _ in range(100):
+                if service.get_sync_result(task_id) is not None:
+                    break
+                await asyncio.sleep(0)
             result = service.get_sync_result(task_id)
             assert result is not None
             assert result.success is False

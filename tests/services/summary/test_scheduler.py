@@ -412,10 +412,18 @@ async def test_run_job_handles_timeout():
     async def hang():
         await asyncio.sleep(99)
 
+    def _timeout_and_close(coro, timeout=None):
+        coro.close()
+        raise asyncio.TimeoutError
+
     with (
         patch(
             "app.services.summary.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 1},
+        ),
+        patch(
+            "app.services.summary.scheduler.asyncio.wait_for",
+            side_effect=_timeout_and_close,
         ),
         patch(
             "app.services.summary.scheduler.summary_service.execute_job",

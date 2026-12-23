@@ -65,8 +65,27 @@ _cfg.set("bangumi-archive", "enabled", "false")
 if not _cfg.has_section("bangumi-replay"):
     _cfg.add_section("bangumi-replay")
 _cfg.set("bangumi-replay", "enabled", "false")
+# 隔离 bangumi-data：使用临时目录下的极小缓存，避免 BangumiData 模块级单例
+# 在导入/子进程中读取真实 8MB 缓存或超时后访问 unpkg 下载。
+if not _cfg.has_section("bangumi-data"):
+    _cfg.add_section("bangumi-data")
+_cfg.set("bangumi-data", "use_cache", "true")
+_cfg.set(
+    "bangumi-data",
+    "local_cache_path",
+    str(_TEST_CONFIG_DIR / "bangumi_data_cache.json"),
+)
 with open(_TEST_CONFIG_INI, "w", encoding="utf-8") as _f:
     _cfg.write(_f)
+(_TEST_CONFIG_DIR / "bangumi_data_cache.json").write_text(
+    '{"items": []}', encoding="utf-8"
+)
+
+# 以下文件是手动运行的 CLI/基准脚本，不是 pytest 用例；避免收集期导入其依赖。
+collect_ignore = [
+    "test_archive_real_benchmark.py",
+    "test_matching_comparison.py",
+]
 
 
 # ===== 事件循环兜底 =====
