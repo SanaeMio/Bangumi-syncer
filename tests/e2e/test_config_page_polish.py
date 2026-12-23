@@ -50,6 +50,31 @@ def _wait_reveal_idle(page, timeout: int = 3000) -> None:
     )
 
 
+def _wait_modal_shown(page, selector: str, timeout: int = 3000) -> None:
+    """等待 Bootstrap 模态框打开过渡完成。
+
+    打开动画期间 Bootstrap 的 Modal.hide() 会直接忽略（_isTransitioning 为真），
+    测试若在过渡中点击关闭按钮，模态框会保持 visible 导致偶发失败。
+    """
+    page.wait_for_function(
+        """(selector) => {
+            const el = document.querySelector(selector);
+            const dialog = el && el.querySelector('.modal-dialog');
+            if (!el || !dialog || !el.classList.contains('show')) return false;
+            const animations = el.getAnimations
+                ? el.getAnimations({ subtree: true })
+                : [];
+            if (animations.some((anim) => anim.playState === 'running')) return false;
+            const instance = window.bootstrap && window.bootstrap.Modal
+                ? window.bootstrap.Modal.getInstance(el)
+                : null;
+            return !instance || instance._isTransitioning === false;
+        }""",
+        arg=selector,
+        timeout=timeout,
+    )
+
+
 def _enable_advanced(page) -> None:
     """打开「显示高级设置」并等待展开过渡完成。"""
     toggle = page.locator("#config-show-advanced")
@@ -910,6 +935,7 @@ def test_config_toolbar_backup_and_restore_actions(authed_page, base_url: str):
 
     page.locator(".config-toolbar").get_by_role("button", name="恢复配置").click()
     expect(page.locator("#restoreConfigModal")).to_be_visible()
+    _wait_modal_shown(page, "#restoreConfigModal")
     page.locator("#restoreConfigModal .btn-close").click()
     expect(page.locator("#restoreConfigModal")).to_be_hidden()
 
