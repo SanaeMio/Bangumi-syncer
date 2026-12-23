@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros/ui.html" import card_header, filter_card, pagination, loading_state, empty_state %}
+{% from "_macros/ui.html" import card_header, pagination, loading_state, empty_state %}
 {% block title %}运行观测 - Bangumi Syncer{% endblock %}
 {% block page_css %}<link href="{{ '/static/css/agent-runs.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block page_title %}运行观测{% endblock %}
@@ -14,54 +14,101 @@
     </div>
 {% endblock %}
 {% block content %}
-    <!-- 筛选卡：与下方运行列表各自独立成块 -->
-    {% call filter_card("筛选条件", extra_class="ar-filter-card") %}
-        <div class="row g-3">
-            <div class="col-md-3">
-                <label for="filter-status" class="form-label">状态</label>
-                <select class="form-select" id="filter-status">
-                    <option value="">全部</option>
-                    <option value="pending">待处理</option>
-                    <option value="processing">运行中</option>
-                    <option value="succeeded">成功</option>
-                    <option value="failed">失败</option>
-                    <option value="cancelled">已取消</option>
-                </select>
+    {% set ar_filter_close %}
+        <button type="button"
+                class="btn-close ar-filter-close d-lg-none"
+                onclick="cancelAgentRunFilterSheet()"
+                aria-label="关闭筛选面板"></button>
+    {% endset %}
+    <!-- 筛选卡：桌面即改即生效；手机收进底部面板后点应用。与列表卡各自独立成块 -->
+    <div class="card mb-4 ar-filter-card"
+         id="agent-runs-filter-card"
+         role="region"
+         aria-label="筛选条件">
+        {{ card_header('funnel',
+                '筛选条件',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=ar_filter_close) }}
+        <div class="card-body">
+            <div class="ar-filter-bar">
+                <div class="ar-filter-row">
+                    <div class="ar-inline-filters">
+                        <div class="ar-inline-filter">
+                            <label for="filter-status" class="visually-hidden">状态</label>
+                            <i class="bi bi-tag ar-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select ar-inline-filter__select" id="filter-status">
+                                <option value="">全部状态</option>
+                                <option value="pending">待处理</option>
+                                <option value="processing">运行中</option>
+                                <option value="succeeded">成功</option>
+                                <option value="failed">失败</option>
+                                <option value="cancelled">已取消</option>
+                            </select>
+                        </div>
+                        <div class="ar-inline-filter">
+                            <label for="filter-task-type" class="visually-hidden">任务类型</label>
+                            <i class="bi bi-diagram-3 ar-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select ar-inline-filter__select" id="filter-task-type">
+                                <option value="">全部类型</option>
+                                <option value="match">匹配</option>
+                            </select>
+                        </div>
+                        <div class="ar-inline-filter">
+                            <label for="filter-days" class="visually-hidden">时间窗口</label>
+                            <i class="bi bi-calendar3 ar-inline-filter__icon" aria-hidden="true"></i>
+                            <select class="form-select ar-inline-filter__select" id="filter-days">
+                                <option value="1">最近 1 天</option>
+                                <option value="7">最近 7 天</option>
+                                <option value="30" selected>最近 30 天</option>
+                                <option value="90">最近 90 天</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="ar-filter-actions">
+                        <button type="button"
+                                class="btn btn-outline-secondary ar-filter-reset"
+                                id="agent-runs-filter-reset"
+                                onclick="clearAgentRunFilters()">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>重置</span>
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="col-md-3">
-                <label for="filter-task-type" class="form-label">任务类型</label>
-                <select class="form-select" id="filter-task-type">
-                    <option value="">全部</option>
-                    <option value="match">匹配</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label for="filter-days" class="form-label">时间窗口</label>
-                <select class="form-select" id="filter-days">
-                    <option value="1">最近 1 天</option>
-                    <option value="7">最近 7 天</option>
-                    <option value="30" selected>最近 30 天</option>
-                    <option value="90">最近 90 天</option>
-                </select>
-            </div>
-            <div class="col-md-4 d-flex align-items-end gap-2">
+            <div class="ar-filter-footer">
                 <button type="button"
-                        class="btn btn-outline-primary flex-fill"
-                        onclick="loadAgentRuns(1)">
+                        class="btn btn-primary"
+                        id="agent-runs-filter-apply"
+                        onclick="applyAgentRunFilters()">
                     <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
-                </button>
-                <button type="button"
-                        class="btn btn-outline-secondary flex-fill"
-                        onclick="clearAgentRunFilters()">
-                    <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>重置筛选
                 </button>
             </div>
         </div>
-    {% endcall %}
+    </div>
+    {% set ar_list_sheet_trigger %}
+        <button type="button"
+                class="btn btn-sm btn-outline-primary ar-sheet-trigger d-lg-none"
+                id="agent-runs-sheet-open"
+                aria-controls="agent-runs-filter-card"
+                aria-expanded="false">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>筛选</span>
+            <span class="ar-sheet-count badge rounded-pill bg-primary is-hidden"
+                  id="agent-runs-sheet-count">0</span>
+        </button>
+    {% endset %}
     <!-- 运行列表卡：与筛选卡保持独立层次，表格铺满卡片 -->
     <div class="card mb-4 ar-list-card" id="agent-runs-list-card">
-        {{ card_header('activity', '运行列表') }}
+        {{ card_header('activity',
+                '运行列表',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=ar_list_sheet_trigger) }}
         <div class="card-body">
+            <div class="ar-active-summary">
+                <div id="agent-runs-active-filters"
+                     class="ar-active-filters is-hidden"
+                     aria-label="已生效的筛选条件"></div>
+            </div>
             <div id="agent-runs-status"
                  class="ar-status"
                  role="status"
@@ -128,6 +175,9 @@
             </div>
         </div>
     </div>
+    <div class="ar-filter-backdrop"
+         id="agent-runs-filter-backdrop"
+         aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>

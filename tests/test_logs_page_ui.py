@@ -83,6 +83,8 @@ class TestLogsTemplateStructure:
             'aria-expanded="false"',
             'id="log-filter-body"',
             'id="log-search"',
+            'placeholder="搜索番名、用户名或错误信息"',
+            'aria-label="搜索日志"',
             'id="log-level"',
             'id="log-lines-limit"',
             'onclick="applyLogFilter()"',

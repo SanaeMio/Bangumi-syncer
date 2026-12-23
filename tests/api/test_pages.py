@@ -469,12 +469,16 @@ class TestSharedModals:
         queue_section = html[queue_at:]
         assert 'id="filter-status"' in filter_section
         assert 'onclick="loadQueue(1)"' not in filter_section
-        assert "应用筛选" not in filter_section
+        assert 'id="replay-filter-apply"' in filter_section
+        assert "应用筛选" in filter_section
         assert 'onclick="clearReplayFilters()"' in filter_section
+        assert 'id="replay-queue-table"' not in filter_section
         assert 'id="replay-result-count"' not in filter_section
         assert 'id="replay-result-count"' not in queue_section
         assert "rp-result-bar" not in queue_section
         assert 'id="replay-queue-table"' in queue_section
+        assert 'id="replay-active-filters"' in queue_section
+        assert 'id="replay-sheet-open"' in queue_section
         # 页头只保留批量补发与刷新；探测入口留在空状态里（由 JS 渲染）
         assert 'id="replay-batch-btn"' in html
         assert 'onclick="probeApi()"' not in html

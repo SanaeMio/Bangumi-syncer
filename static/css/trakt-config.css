@@ -1,6 +1,17 @@
 /* Trakt 配置页：连接状态首屏卡、凭证模式、开关对齐、同步控制行与回调地址 */
 .trakt-connect-card .card-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3) var(--app-space-5);
+    height: 100%;
     padding: var(--app-space-5) var(--app-space-6);
+}
+
+.trakt-connect-card__main {
+    flex: 1 1 14rem;
+    min-width: 0;
 }
 
 .trakt-connection {
@@ -97,6 +108,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--app-space-2);
+    flex: 0 0 auto;
     justify-content: flex-end;
 }
 
@@ -327,6 +339,20 @@
 
 .trakt-auth-wait-hint {
     min-height: 1.25rem;
+}
+
+@media (min-width: 992px) {
+    /* 两列并排时卡片变窄：操作按钮单独占底行，避免与状态挤在一行 */
+    .trakt-connection-actions,
+    .trakt-sync-card__actions {
+        width: 100%;
+        margin-top: auto;
+        justify-content: flex-end;
+    }
+
+    .trakt-sync-details {
+        flex-basis: 100%;
+    }
 }
 
 @media (max-width: 991.98px) {

@@ -1714,7 +1714,9 @@ class TestSidebarNavSlider:
         """移动端折叠菜单按 PC 侧栏的分组与顺序排列，并保留用户菜单。"""
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
         mobile = base.split('id="mobileNav"', 1)[1].split("</nav>", 1)[0]
-        assert mobile.count('class="nav-section-label"') == 2
+        assert mobile.count('class="nav-section-label" role="presentation"') == 2
+        sidebar = base.split('class="nav flex-column px-2 sidebar-nav"', 1)[1]
+        assert sidebar.count('class="nav-section-label" role="presentation"') == 2
         order = [
             mobile.index(label)
             for label in (
@@ -1737,18 +1739,31 @@ class TestSidebarNavSlider:
         assert 'id="userDropdown"' in mobile
         assert "logout()" in mobile
 
-    def test_section_labels_keep_theme_tint_and_collapsed_dot(self):
-        """侧栏分组标题用次级文字色 + 主题色短竖条，折叠态只留居中竖条。"""
+    def test_section_labels_are_quiet_eyebrows_not_pills(self):
+        """侧栏分组眉标：次级文字 + 主题色短竖条 + 渐隐线，不铺胶囊、不做成可点 pill。"""
         css = _css("theme-base.css")
         label = _block(css, ".nav-section-label")
         assert "color: var(--app-text-muted)" in label
-        assert "letter-spacing: 0.1em" in label
+        assert "letter-spacing: 0.12em" in label
         assert "font-size: var(--app-fs-xs)" in label
+        assert "background: none" in label
+        assert "pointer-events: none" in label
+        assert "linear-gradient" not in label
         before = _block(css, ".nav-section-label::before")
+        assert "width: 3px" in before
+        assert "height: 0.7em" in before
         assert "var(--app-primary-icon)" in before
-        collapsed = _block(css, '[data-sidebar="collapsed"] .nav-section-label')
+        after = _block(css, ".nav-section-label::after")
+        assert "height: 1px" in after
+        assert "linear-gradient" in after
+        collapsed = _block(
+            css, '[data-sidebar="collapsed"] .sidebar .nav-section-label'
+        )
         assert "justify-content: center" in collapsed
         assert "font-size: 0" in collapsed
+        assert "background: none" in collapsed
+        assert "border-radius: 999px" not in collapsed
+        assert '[data-sidebar="collapsed"] .nav-section-label {' not in css
         assert ".app-mobile-navbar .nav-section-label {" in css
 
     def test_sidebar_toggle_is_always_visible(self):
@@ -2580,6 +2595,38 @@ class TestDashboardThemePolish:
             in css
         )
         assert ".app-version-banner__header-chip-icon .anim-icon {" in css
+        latest = _block(css, ".app-version-banner__header-chip-icon--latest")
+        assert "background: transparent" in latest
+        assert "color: var(--app-primary-icon)" in latest
+        assert "var(--app-primary-solid)" not in latest
+        assert "var(--app-on-solid)" not in latest
+        assert "#198754" not in latest
+        assert "var(--bs-success)" not in latest
+        assert "var(--app-green)" not in latest
+        latest_icon = _block(
+            css, ".app-version-banner__header-chip-icon--latest .anim-icon"
+        )
+        assert "width: 1.15em" in latest_icon
+        hover_latest = _block(
+            css,
+            ".app-version-banner__header-chip-track:is(:hover, :focus-within) "
+            ".app-version-banner__header-chip-icon--latest",
+        )
+        assert "color: var(--app-primary-ink)" in hover_latest
+        assert (
+            ".app-version-banner__header-chip-track:is(:hover, :focus-within) "
+            ".anim-icon--check-circle .ico-check-circle-ring"
+        ) in css
+        assert (
+            ".app-version-banner__header-chip-track:is(:hover, :focus-within) "
+            ".anim-icon--check-circle .ico-check-circle-mark"
+        ) in css
+        assert "animation: ico-check-circle-ring" in css
+        assert "animation: ico-check-draw" in css
+        upgrade = _block(css, ".app-version-banner__header-chip-icon--upgrade")
+        assert "background: #ffc107" in upgrade
+        error = _block(css, ".app-version-banner__header-chip-icon--error")
+        assert "background: #dc3545" in error
 
     def test_version_error_bubble_does_not_inflate_header(self):
         """检查失败原因不再作为独立红字撑高页头，改为悬停 / 聚焦胶囊时的浮层气泡。"""

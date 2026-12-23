@@ -33,9 +33,21 @@
             </div>
         </div>
     </div>
-    <!-- 筛选卡：与结果卡各自独立成块，控件与操作按钮紧凑左对齐，风格对齐同步记录页筛选栏 -->
-    <div class="card mb-4 rp-filter-card" id="replay-filter-card">
-        {{ card_header('funnel', '筛选条件') }}
+    {% set rp_filter_close %}
+        <button type="button"
+                class="btn-close rp-filter-close d-lg-none"
+                onclick="cancelReplayFilterSheet()"
+                aria-label="关闭筛选面板"></button>
+    {% endset %}
+    <!-- 筛选卡：桌面即改即生效；手机收进底部面板后点应用。与结果卡各自独立成块 -->
+    <div class="card mb-4 rp-filter-card"
+         id="replay-filter-card"
+         role="region"
+         aria-label="筛选条件">
+        {{ card_header('funnel',
+                '筛选条件',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=rp_filter_close) }}
         <div class="card-body">
             <div class="rp-filter-bar">
                 <div class="rp-filter-row">
@@ -52,6 +64,7 @@
                     <div class="rp-filter-actions">
                         <button type="button"
                                 class="btn btn-outline-secondary rp-filter-reset"
+                                id="replay-filter-reset"
                                 onclick="clearReplayFilters()">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                             <span>重置</span>
@@ -59,12 +72,41 @@
                     </div>
                 </div>
             </div>
+            <div class="rp-filter-footer">
+                <button type="button"
+                        class="btn btn-primary"
+                        id="replay-filter-apply"
+                        onclick="applyReplayFilters()">
+                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>应用筛选
+                </button>
+            </div>
         </div>
     </div>
+    {% set rp_list_sheet_trigger %}
+        <button type="button"
+                class="btn btn-sm btn-outline-primary rp-sheet-trigger d-lg-none"
+                id="replay-sheet-open"
+                aria-controls="replay-filter-card"
+                aria-expanded="false">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>筛选</span>
+            <span class="rp-sheet-count badge rounded-pill bg-primary is-hidden"
+                  id="replay-sheet-count">0</span>
+        </button>
+    {% endset %}
     <!-- 结果卡：队列表格直接接在卡片头下方（对齐同步记录页），不再单列结果统计行 -->
     <div class="card mb-4" id="replay-queue-card">
-        {{ card_header('clock-history', '队列列表', title_class='rp-focus-anchor') }}
+        {{ card_header('clock-history',
+                '队列列表',
+                title_class='rp-focus-anchor',
+                head_wrapper_class='d-flex align-items-center justify-content-between gap-2',
+                head_extra=rp_list_sheet_trigger) }}
         <div class="card-body">
+            <div class="rp-active-summary">
+                <div id="replay-active-filters"
+                     class="rp-active-filters is-hidden"
+                     aria-label="已生效的筛选条件"></div>
+            </div>
             <!-- 操作结果 / 刷新失败的页内持久反馈 -->
             <div id="replay-feedback"
                  class="rp-feedback"
@@ -133,6 +175,9 @@
             </div>
         </div>
     </div>
+    <div class="rp-filter-backdrop"
+         id="replay-filter-backdrop"
+         aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
     <script defer src="{{ '/static/js/table-utils.js' | static_v }}"></script>

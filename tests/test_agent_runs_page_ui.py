@@ -65,7 +65,7 @@ const sandbox = {
     createElement: () => ({
       style: {}, setAttribute: () => {}, focus: () => {}, select: () => {},
     }),
-    body: { appendChild: () => {}, removeChild: () => {} },
+    body: { appendChild: () => {}, removeChild: () => {}, classList: makeClassList(), contains: () => false },
     execCommand: () => true,
   },
   escapeHtml: (value) => String(value == null ? '' : value).replace(
@@ -186,6 +186,11 @@ def test_template_keeps_compatible_ids_and_layered_columns():
         'id="filter-status"',
         'id="filter-task-type"',
         'id="filter-days"',
+        'id="agent-runs-filter-card"',
+        'id="agent-runs-active-filters"',
+        'id="agent-runs-sheet-open"',
+        'id="agent-runs-filter-apply"',
+        'id="agent-runs-filter-backdrop"',
     ):
         assert marker in html, marker
     # 空状态 / 分页 / loading 仍走公共宏，保持既有渲染 id
@@ -210,32 +215,35 @@ def test_template_keeps_compatible_ids_and_layered_columns():
 def test_filter_and_list_are_separate_cards():
     """筛选条件与运行列表拆成两张独立卡片：筛选控件只在筛选卡，表格/空态只在列表卡。"""
     html = _template()
-    filter_start = html.index("ar-filter-card")
+    filter_start = html.index('id="agent-runs-filter-card"')
     list_start = html.index('id="agent-runs-list-card"')
     assert filter_start < list_start
     filter_block = html[filter_start:list_start]
     assert 'id="filter-status"' in filter_block
     assert 'id="filter-task-type"' in filter_block
     assert 'id="filter-days"' in filter_block
+    assert 'id="agent-runs-filter-apply"' in filter_block
     assert 'id="agent-runs-table"' not in filter_block
     list_block = html[list_start:]
     assert 'id="agent-runs-table"' in list_block
     assert "empty_state('agent-runs-empty'" in list_block
     assert 'id="filter-status"' not in list_block
-    # 列表卡正文不留白，表格直接铺满卡片；筛选卡沿用公共 filter-card 外壳
+    assert 'id="agent-runs-active-filters"' in list_block
+    # 列表卡正文不留白，表格直接铺满卡片；筛选卡与列表卡各自独立
     css = _css_text()
-    assert "filter-card" in html
     body = css.split(".ar-list-card > .card-body {", 1)[1].split("}", 1)[0]
     assert "padding: 0;" in body
     assert ".ar-filter-card" in css and ".ar-list-card" in css
+    assert ".ar-filter-footer {\n    display: none;" in css
 
 
 def test_template_actions_and_detail_modal_contract():
     html = _template()
     for handler in (
-        'onclick="loadAgentRuns(1)"',
+        'onclick="applyAgentRunFilters()"',
         'onclick="clearAgentRunFilters()"',
         'onclick="refreshAgentRuns()"',
+        'onclick="cancelAgentRunFilterSheet()"',
     ):
         assert handler in html, handler
     assert "modal-dialog modal-xl modal-dialog-scrollable" in html
@@ -248,9 +256,14 @@ def test_template_actions_and_detail_modal_contract():
     ]
     assert "refreshAgentRuns()" in html.split('id="agent-run-detail-refresh"', 1)[1]
     assert modal_header  # 按钮位于弹窗标题行内
-    # 滤器表单控件继续使用统一 form-select / form-label
+    # 桌面用内联胶囊筛选；可见标签收进 visually-hidden，应用按钮仅给手机面板
     assert html.count("form-select") >= 3
-    assert html.count("form-label") >= 3
+    assert html.count("visually-hidden") >= 3
+    assert 'id="agent-runs-sheet-open"' in html
+    js = _js_text()
+    assert "el.addEventListener('change', onAgentRunFilterControlChange)" in js
+    assert "if (isAgentRunsMobile()) {\n        updateAgentRunSheetCounts(draft);" in js
+    assert "commitAgentRunDraft();" in js
 
 
 def test_row_order_matches_plan_and_mobile_meta_retains_details():
@@ -360,6 +373,12 @@ def test_css_responsive_and_motion_rules():
     assert "overflow: auto;" in css
     reduced = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
     assert "transition: none;" in reduced
+    sheet = css.split("@media (max-width: 991.98px)", 1)[1].split(
+        "@media (max-width: 1199.98px)", 1
+    )[0]
+    assert "body.ar-filters-open .ar-filter-card" in sheet
+    assert ".ar-filter-footer" in sheet
+    assert ".ar-sheet-trigger" in sheet
 
 
 # ---------------------------------------------------------------------------
@@ -763,7 +782,89 @@ def test_copy_feedback_success_failure_and_empty(tmp_path):
     assert r["alertAfterEmpty"] == ["没有可复制的内容", "warning", 2500]
 
 
+@requires_node
+def test_filters_apply_immediately_on_desktop_and_combine(tmp_path):
+    """桌面改下拉立刻按多条件重载；手机只改草稿，点应用才提交。"""
+    body = r"""
+    function makeSelect(value, options) {
+      return {
+        value,
+        options: options.map(([v, t]) => ({ value: v, textContent: t })),
+        addEventListener: () => {},
+      };
+    }
+    const loads = [];
+    sandbox.loadAgentRuns = (page) => { loads.push(page); };
+    let mobile = false;
+    sandbox.window.matchMedia = () => ({ matches: mobile, addEventListener: () => {} });
+    sandbox.__els['filter-status'] = makeSelect('', [
+      ['', '全部状态'], ['failed', '失败'], ['pending', '待处理'],
+    ]);
+    sandbox.__els['filter-task-type'] = makeSelect('', [
+      ['', '全部类型'], ['match', '匹配'],
+    ]);
+    sandbox.__els['filter-days'] = makeSelect('30', [
+      ['1', '最近 1 天'], ['7', '最近 7 天'], ['30', '最近 30 天'], ['90', '最近 90 天'],
+    ]);
+    sandbox.__els['agent-runs-sheet-count'] = { textContent: '0', classList: makeClassList() };
+    sandbox.__els['agent-runs-sheet-open'] = { setAttribute: () => {} };
+    sandbox.__els['agent-runs-active-filters'] = { innerHTML: '', classList: makeClassList() };
+
+    sandbox.__els['filter-status'].value = 'failed';
+    sandbox.onAgentRunFilterControlChange();
+    results.afterStatus = Object.assign({}, sandbox._agentRunsCommitted);
+    results.loadsAfterStatus = loads.slice();
+    sandbox.__els['filter-task-type'].value = 'match';
+    sandbox.onAgentRunFilterControlChange();
+    sandbox.__els['filter-days'].value = '7';
+    sandbox.onAgentRunFilterControlChange();
+    results.afterCombo = Object.assign({}, sandbox._agentRunsCommitted);
+    results.comboParams = sandbox._agentRunsFilterParams().toString();
+    results.loadsAfterCombo = loads.slice();
+    results.chips = sandbox.__els['agent-runs-active-filters'].innerHTML;
+
+    mobile = true;
+    loads.length = 0;
+    sandbox.__els['filter-status'].value = 'pending';
+    sandbox.onAgentRunFilterControlChange();
+    results.mobileLoads = loads.slice();
+    results.mobileCommitted = Object.assign({}, sandbox._agentRunsCommitted);
+    sandbox.applyAgentRunFilters();
+    results.afterApply = Object.assign({}, sandbox._agentRunsCommitted);
+    results.applyLoads = loads.slice();
+
+    mobile = false;
+    sandbox.clearAgentRunFilters();
+    results.afterReset = Object.assign({}, sandbox._agentRunsCommitted);
+    results.resetDays = sandbox.__els['filter-days'].value;
+    """
+    data = _run_node(tmp_path, body)
+    r = data["results"]
+    assert r["afterStatus"] == {"status": "failed", "task_type": "", "days": "30"}
+    assert r["loadsAfterStatus"] == [1]
+    assert r["afterCombo"] == {"status": "failed", "task_type": "match", "days": "7"}
+    assert "status=failed" in r["comboParams"]
+    assert "task_type=match" in r["comboParams"]
+    assert "days=7" in r["comboParams"]
+    assert r["loadsAfterCombo"] == [1, 1, 1]
+    assert "状态：失败" in r["chips"]
+    assert "任务类型：匹配" in r["chips"]
+    assert "时间窗口：最近 7 天" in r["chips"]
+    assert 'data-filter-key="all"' in r["chips"]
+    assert r["mobileLoads"] == []
+    assert r["mobileCommitted"] == {
+        "status": "failed",
+        "task_type": "match",
+        "days": "7",
+    }
+    assert r["afterApply"] == {"status": "pending", "task_type": "match", "days": "7"}
+    assert r["applyLoads"] == [1]
+    assert r["afterReset"] == {"status": "", "task_type": "", "days": "30"}
+    assert r["resetDays"] == "30"
+
+
 def test_refresh_reloads_open_detail_and_persists_state_before_reload():
+
     js = _js_text()
     block = js.split("async function refreshAgentRuns()", 1)[1].split(
         "function clearAgentRunFilters()", 1

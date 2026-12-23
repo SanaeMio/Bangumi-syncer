@@ -49,6 +49,43 @@ def test_sections_reordered_from_connection_to_controls_to_config():
     assert positions == sorted(positions)
 
 
+def test_status_and_sync_cards_share_desktop_row():
+    """状态卡与同步控制卡桌面左右并排，窄屏上下堆叠，内部 id 不变。"""
+    html = _template()
+    css = _css()
+    top = html.split("<!-- 连接状态卡片 -->", 1)[0]
+    assert 'class="row g-3 mb-4 trakt-top-cards"' in top
+    assert html.count("col-12 col-lg-6") >= 2
+    assert "trakt-connect-card" in html
+    assert "trakt-sync-card" in html
+    assert "h-100 trakt-connect-card" in html
+    assert "h-100 trakt-sync-card" in html
+
+    connect_card = html.split("<!-- 连接状态卡片 -->", 1)[1].split(
+        "<!-- 同步控制卡片 -->", 1
+    )[0]
+    assert 'id="connection-status"' in connect_card
+    assert 'id="connection-details"' in connect_card
+    assert 'id="auth-button"' in connect_card
+    assert 'id="disconnect-button"' in connect_card
+    assert "col-lg-8" not in connect_card
+    assert "col-lg-4" not in connect_card
+    assert "trakt-connect-card__main" in connect_card
+
+    credential_at = html.index("<!-- 凭证模式卡片 -->")
+    top_row_close = html.index("trakt-top-cards")
+    assert top_row_close < credential_at
+    assert html.index("trakt-connect-card") < credential_at
+    assert html.index("trakt-sync-card") < credential_at
+
+    assert ".trakt-connect-card__main" in css
+    assert "@media (min-width: 992px)" in css
+    desktop = css.split("@media (min-width: 992px)", 1)[1].split("@media", 1)[0]
+    assert ".trakt-connection-actions" in desktop
+    assert ".trakt-sync-card__actions" in desktop
+    assert "width: 100%;" in desktop
+
+
 def test_form_contract_ids_are_preserved():
     html = _template()
     for element_id in (

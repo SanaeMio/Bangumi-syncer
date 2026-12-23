@@ -92,10 +92,16 @@
     transition: transform 0.2s var(--app-ease-out, ease);
 }
 
-/* ---- 步骤连接线：序号圆点之间纵向串成流程 ---- */
+/* ---- 步骤轨：序号与连接线独占左侧 gutter，表单不与线重叠 ---- */
+.debug-page .debug-stepper {
+    --debug-step-num: 1.25rem;
+    --debug-step-rail: 1.75rem;
+}
+
 .debug-page .debug-stepper__item {
     position: relative;
     isolation: isolate;
+    padding-left: var(--debug-step-rail);
 }
 
 .debug-page .debug-stepper__item:not(:last-child)::before {
@@ -103,7 +109,7 @@
     position: absolute;
     top: 1.25rem;
     bottom: calc(-1 * var(--app-space-4));
-    left: calc(0.625rem - 1px);
+    left: calc(var(--debug-step-num) / 2 - 1px);
     width: 2px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--app-primary) 22%, var(--app-divider));
@@ -128,9 +134,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: var(--debug-step-num);
+    height: var(--debug-step-num);
     flex: 0 0 auto;
+    margin-left: calc(-1 * var(--debug-step-rail));
     border: 1px solid color-mix(in srgb, var(--app-primary) 25%, transparent);
     border-radius: 50%;
     background: var(--app-primary-soft);
@@ -138,6 +145,8 @@
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0;
+    position: relative;
+    z-index: 1;
 }
 
 .debug-page .debug-step:hover .debug-step__num {

@@ -1,8 +1,20 @@
 """待同步队列页 UI 回归：下拉只保留单个箭头、队列表格与卡片视觉统一。"""
 
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
+_NODE = shutil.which("node")
+requires_node = pytest.mark.skipif(
+    _NODE is None, reason="需要 node 运行 bangumi_replay.js 行为测试"
+)
 
 
 def _css(name: str) -> str:
@@ -98,6 +110,9 @@ class TestReplayQueueTablePolish:
         assert "display: grid;" in _block(mobile, "#replay-queue-table tbody tr")
         assert "#replay-queue-table tbody td.rp-col-reason" in mobile
         assert "#replay-queue-card > .card-body" in mobile
+        assert "body.rp-filters-open .rp-filter-card" in mobile
+        assert ".rp-filter-footer" in mobile
+        assert ".rp-sheet-trigger" in mobile
 
     def test_template_preserves_queue_hooks(self):
         html = _template("bangumi_replay.html")
@@ -107,12 +122,19 @@ class TestReplayQueueTablePolish:
             'id="replay-queue-table-wrap"',
             'id="replay-queue-table"',
             'onclick="clearReplayFilters()"',
+            'onclick="applyReplayFilters()"',
+            'onclick="cancelReplayFilterSheet()"',
+            'id="replay-filter-apply"',
+            'id="replay-sheet-open"',
+            'id="replay-active-filters"',
+            'id="replay-filter-backdrop"',
         ):
             assert needle in html, needle
         assert 'onclick="loadQueue(1)"' not in html
-        assert "应用筛选" not in html
         js = (_REPO_ROOT / "static/js/bangumi_replay.js").read_text(encoding="utf-8")
-        assert "statusFilter.addEventListener('change'" in js
+        assert "statusEl.addEventListener('change', onReplayFilterControlChange)" in js
+        assert "if (isReplayMobile()) {\n        updateReplaySheetCounts(draft);" in js
+        assert "commitReplayDraft();" in js
         assert html.count('scope="col"') == 6
 
     def test_result_bar_removed_from_queue_card(self):
@@ -136,3 +158,155 @@ class TestReplayQueueTablePolish:
         assert "flex: 0 1 11rem;" in control
         actions = _block(css, ".rp-filter-actions")
         assert "margin-left: auto;" not in actions
+        assert ".rp-filter-footer {\n    display: none;" in css
+        assert ".rp-sheet-trigger {\n    display: none;" in css
+        assert ".rp-active-chip" in css
+
+
+_NODE_HARNESS = r"""
+const fs = require('fs');
+const vm = require('vm');
+const results = {};
+
+function makeClassList() {
+  const set = new Set();
+  return {
+    add: (...names) => names.forEach((n) => set.add(n)),
+    remove: (...names) => names.forEach((n) => set.delete(n)),
+    toggle: (name, force) => {
+      if (force === undefined) {
+        if (set.has(name)) set.delete(name); else set.add(name);
+      } else if (force) {
+        set.add(name);
+      } else {
+        set.delete(name);
+      }
+    },
+    contains: (name) => set.has(name),
+  };
+}
+
+function makeSelect(value, options) {
+  return {
+    value,
+    options: options.map(([v, t]) => ({ value: v, textContent: t })),
+    addEventListener: () => {},
+  };
+}
+
+const sandbox = {
+  console, JSON, Math, Number, String, Array, Object, Date, Map, Promise, RegExp,
+  Error, isFinite, isNaN, encodeURIComponent, URLSearchParams,
+  APP_TABLE_PAGE_SIZE: 20,
+  setTimeout: (fn) => { fn(); return 1; },
+  clearTimeout: () => {},
+  document: {
+    addEventListener: () => {},
+    getElementById: (id) => sandbox.__els[id] || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    body: { classList: makeClassList(), contains: () => false },
+  },
+  escapeHtml: (value) => String(value == null ? '' : value),
+  clearFilters: (ids) => {
+    ids.forEach((id) => { if (sandbox.__els[id]) sandbox.__els[id].value = ''; });
+  },
+  showLoading: () => {},
+  bindAppTableMobileRowClick: () => {},
+  apiFetch: async () => ({ status: 'success', data: { records: [], total: 0 } }),
+  renderAppPagination: () => {},
+  replayAppTableAnimation: () => {},
+  applyAppTableRowEnter: () => {},
+  formatDate: (v) => String(v),
+  __els: {},
+};
+
+sandbox.window = sandbox;
+sandbox.__els['filter-status'] = makeSelect('', [
+  ['', '全部状态'], ['pending', '待补发'], ['synced', '已同步'], ['abandoned', '已放弃'],
+]);
+sandbox.__els['replay-sheet-count'] = { textContent: '0', classList: makeClassList() };
+sandbox.__els['replay-sheet-open'] = { setAttribute: () => {} };
+sandbox.__els['replay-active-filters'] = { innerHTML: '', classList: makeClassList() };
+
+const ctx = vm.createContext(sandbox);
+vm.runInContext(
+  fs.readFileSync(process.env.JS_DIR + '/bangumi_replay.js', 'utf8'),
+  ctx,
+  { filename: 'bangumi_replay.js' },
+);
+
+(async () => {
+__BODY__
+  console.log('__RESULT__' + JSON.stringify(results));
+})().catch((err) => {
+  console.error(err && err.stack ? err.stack : err);
+  process.exit(1);
+});
+"""
+
+
+def _run_replay_node(tmp_path: Path, body: str) -> dict:
+    assert _NODE is not None
+    script = tmp_path / "replay_filter_harness.js"
+    script.write_text(_NODE_HARNESS.replace("__BODY__", body), encoding="utf-8")
+    env = os.environ.copy()
+    env["JS_DIR"] = str(_REPO_ROOT / "static" / "js")
+    proc = subprocess.run(
+        [_NODE, str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        env=env,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    marker = "__RESULT__"
+    line = next(
+        (item for item in proc.stdout.splitlines() if item.startswith(marker)), None
+    )
+    assert line is not None, proc.stdout
+    return json.loads(line[len(marker) :])
+
+
+@requires_node
+def test_filters_apply_immediately_on_desktop_and_wait_on_mobile(tmp_path):
+    """桌面改下拉立刻带 status 重载；手机只改草稿，点应用才提交。"""
+    body = r"""
+    const loads = [];
+    sandbox.loadQueue = (page) => { loads.push(page == null ? 0 : page); };
+    let mobile = false;
+    sandbox.window.matchMedia = () => ({ matches: mobile, addEventListener: () => {} });
+
+    sandbox.__els['filter-status'].value = 'pending';
+    sandbox.onReplayFilterControlChange();
+    results.afterDesktop = Object.assign({}, sandbox._replayCommitted);
+    results.desktopLoads = loads.slice();
+    results.chips = sandbox.__els['replay-active-filters'].innerHTML;
+
+    mobile = true;
+    loads.length = 0;
+    sandbox.__els['filter-status'].value = 'synced';
+    sandbox.onReplayFilterControlChange();
+    results.mobileLoads = loads.slice();
+    results.mobileCommitted = Object.assign({}, sandbox._replayCommitted);
+    sandbox.applyReplayFilters();
+    results.afterApply = Object.assign({}, sandbox._replayCommitted);
+    results.applyLoads = loads.slice();
+
+    mobile = false;
+    sandbox.clearReplayFilters();
+    results.afterReset = Object.assign({}, sandbox._replayCommitted);
+    results.resetSelect = sandbox.__els['filter-status'].value;
+    """
+    data = _run_replay_node(tmp_path, body)
+    assert data["afterDesktop"] == {"status": "pending"}
+    assert data["desktopLoads"] == [1]
+    assert "状态：待补发" in data["chips"]
+    assert data["mobileLoads"] == []
+    assert data["mobileCommitted"] == {"status": "pending"}
+    assert data["afterApply"] == {"status": "synced"}
+    assert data["applyLoads"] == [1]
+    assert data["afterReset"] == {"status": ""}
+    assert data["resetSelect"] == ""

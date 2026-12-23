@@ -12,6 +12,14 @@
 
 var _agentRunsPage = 1;
 var _agentRunsPageSize = 20;
+var _agentRunsRequestSerial = 0;
+var _agentRunsCommitted = { status: '', task_type: '', days: '30' };
+var _agentRunSheetPrevFocus = null;
+
+var AGENT_RUNS_MOBILE_QUERY = '(max-width: 991.98px)';
+var AGENT_RUNS_DEFAULT_DAYS = '30';
+var AGENT_RUNS_FILTER_IDS = ['filter-status', 'filter-task-type', 'filter-days'];
+var AGENT_RUNS_DAYS_VALUES = { '1': true, '7': true, '30': true, '90': true };
 
 var _agentRunDetailRunId = '';
 var _agentRunDetailRequestSeq = 0;
@@ -58,16 +66,331 @@ function _agentRunErrorMessage(error) {
     return error.message ? String(error.message) : String(error);
 }
 
+function isAgentRunsMobile() {
+    return !!(window.matchMedia && window.matchMedia(AGENT_RUNS_MOBILE_QUERY).matches);
+}
+
+function _agentRunNormalizeDays(value) {
+    var days = String(value == null ? '' : value);
+    return AGENT_RUNS_DAYS_VALUES[days] ? days : AGENT_RUNS_DEFAULT_DAYS;
+}
+
+function getAgentRunDraftFromControls() {
+    var statusEl = document.getElementById('filter-status');
+    var typeEl = document.getElementById('filter-task-type');
+    var daysEl = document.getElementById('filter-days');
+    return {
+        status: statusEl ? String(statusEl.value || '') : '',
+        task_type: typeEl ? String(typeEl.value || '') : '',
+        days: _agentRunNormalizeDays(daysEl ? daysEl.value : AGENT_RUNS_DEFAULT_DAYS),
+    };
+}
+
+function writeAgentRunDraftToControls(state) {
+    var safe = state || { status: '', task_type: '', days: AGENT_RUNS_DEFAULT_DAYS };
+    var statusEl = document.getElementById('filter-status');
+    var typeEl = document.getElementById('filter-task-type');
+    var daysEl = document.getElementById('filter-days');
+    if (statusEl) statusEl.value = safe.status || '';
+    if (typeEl) typeEl.value = safe.task_type || '';
+    if (daysEl) daysEl.value = _agentRunNormalizeDays(safe.days);
+}
+
+function sameAgentRunFilterState(a, b) {
+    return (a.status || '') === (b.status || '') &&
+        (a.task_type || '') === (b.task_type || '') &&
+        _agentRunNormalizeDays(a.days) === _agentRunNormalizeDays(b.days);
+}
+
+function _agentRunOptionLabel(selectId, value) {
+    if (!value) return '';
+    var select = document.getElementById(selectId);
+    if (select && select.options) {
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === value) {
+                return String(select.options[i].textContent || '').trim();
+            }
+        }
+    }
+    return String(value);
+}
+
+function _agentRunActiveFilterCount(state) {
+    var safe = state || _agentRunsCommitted;
+    var count = 0;
+    if (safe.status) count += 1;
+    if (safe.task_type) count += 1;
+    if (_agentRunNormalizeDays(safe.days) !== AGENT_RUNS_DEFAULT_DAYS) count += 1;
+    return count;
+}
+
+function updateAgentRunSheetCounts(state) {
+    var count = _agentRunActiveFilterCount(state);
+    var sheetCount = document.getElementById('agent-runs-sheet-count');
+    if (sheetCount) {
+        sheetCount.textContent = String(count);
+        sheetCount.classList.toggle('is-hidden', count === 0);
+    }
+    var trigger = document.getElementById('agent-runs-sheet-open');
+    if (trigger) {
+        trigger.setAttribute(
+            'aria-label',
+            count ? ('打开筛选面板，当前 ' + count + ' 个条件已生效') : '打开筛选面板'
+        );
+    }
+}
+
+function updateAgentRunActiveFilterChips() {
+    var box = document.getElementById('agent-runs-active-filters');
+    if (!box) return;
+    var state = _agentRunsCommitted;
+    var chips = [];
+    if (state.status) {
+        chips.push({
+            key: 'status',
+            label: '状态：' + _agentRunOptionLabel('filter-status', state.status),
+        });
+    }
+    if (state.task_type) {
+        chips.push({
+            key: 'task_type',
+            label: '任务类型：' + _agentRunOptionLabel('filter-task-type', state.task_type),
+        });
+    }
+    if (_agentRunNormalizeDays(state.days) !== AGENT_RUNS_DEFAULT_DAYS) {
+        chips.push({
+            key: 'days',
+            label: '时间窗口：' + _agentRunOptionLabel('filter-days', state.days),
+        });
+    }
+    if (!chips.length) {
+        box.innerHTML = '';
+        box.classList.add('is-hidden');
+        return;
+    }
+    var html = chips.map(function (chip) {
+        var label = escapeHtml(chip.label);
+        return '<button type="button" class="ar-active-chip" data-filter-key="' + chip.key + '" ' +
+            'aria-label="移除已生效条件：' + label + '" title="移除该条件">' +
+            '<span class="ar-active-chip__label">' + label + '</span>' +
+            '<i class="bi bi-x-lg" aria-hidden="true"></i></button>';
+    }).join('');
+    if (chips.length > 1) {
+        html += '<button type="button" class="ar-active-clear" data-filter-key="all">清除全部</button>';
+    }
+    box.innerHTML = html;
+    box.classList.remove('is-hidden');
+}
+
+function updateAgentRunFilterUI() {
+    updateAgentRunSheetCounts(_agentRunsCommitted);
+    updateAgentRunActiveFilterChips();
+}
+
+function commitAgentRunDraft() {
+    var draft = getAgentRunDraftFromControls();
+    var changed = !sameAgentRunFilterState(draft, _agentRunsCommitted);
+    _agentRunsCommitted = draft;
+    updateAgentRunFilterUI();
+    if (!changed) return false;
+    loadAgentRuns(1);
+    return true;
+}
+
+function onAgentRunFilterControlChange() {
+    var draft = getAgentRunDraftFromControls();
+    writeAgentRunDraftToControls(draft);
+    if (isAgentRunsMobile()) {
+        updateAgentRunSheetCounts(draft);
+        return;
+    }
+    commitAgentRunDraft();
+}
+
+function applyAgentRunFilters() {
+    var wasMobile = isAgentRunsMobile();
+    var changed = commitAgentRunDraft();
+    if (wasMobile) closeAgentRunFilterSheet({ restoreFocus: true });
+    return changed;
+}
+
+function resetAgentRunFiltersAndReload() {
+    var empty = { status: '', task_type: '', days: AGENT_RUNS_DEFAULT_DAYS };
+    writeAgentRunDraftToControls(empty);
+    _agentRunsCommitted = empty;
+    updateAgentRunFilterUI();
+    if (isAgentRunsMobile() && document.body.classList.contains('ar-filters-open')) {
+        closeAgentRunFilterSheet({ restoreFocus: true });
+    }
+    loadAgentRuns(1);
+}
+
+function onAgentRunActiveFilterClick(event) {
+    var button = event.target && event.target.closest
+        ? event.target.closest('[data-filter-key]')
+        : null;
+    if (!button) return;
+    var key = button.dataset.filterKey;
+    if (key === 'all') {
+        resetAgentRunFiltersAndReload();
+        return;
+    }
+    var next = {
+        status: _agentRunsCommitted.status,
+        task_type: _agentRunsCommitted.task_type,
+        days: _agentRunsCommitted.days,
+    };
+    if (key === 'status') next.status = '';
+    else if (key === 'task_type') next.task_type = '';
+    else if (key === 'days') next.days = AGENT_RUNS_DEFAULT_DAYS;
+    else return;
+    writeAgentRunDraftToControls(next);
+    _agentRunsCommitted = next;
+    updateAgentRunFilterUI();
+    loadAgentRuns(1);
+}
+
+function getAgentRunSheetFocusable(card) {
+    var nodes = card.querySelectorAll(
+        'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i].offsetParent !== null) out.push(nodes[i]);
+    }
+    return out;
+}
+
+function onAgentRunSheetKeydown(event) {
+    if (!document.body.classList.contains('ar-filters-open')) return;
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelAgentRunFilterSheet();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+    var card = document.getElementById('agent-runs-filter-card');
+    if (!card) return;
+    var focusables = getAgentRunSheetFocusable(card);
+    if (!focusables.length) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (event.shiftKey) {
+        if (document.activeElement === first || !card.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+        }
+    } else if (document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+function openAgentRunFilterSheet() {
+    if (!isAgentRunsMobile()) return;
+    if (document.body.classList.contains('ar-filters-open')) return;
+    var card = document.getElementById('agent-runs-filter-card');
+    var trigger = document.getElementById('agent-runs-sheet-open');
+    if (!card) return;
+    _agentRunSheetPrevFocus = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : trigger;
+    writeAgentRunDraftToControls(_agentRunsCommitted);
+    updateAgentRunSheetCounts(_agentRunsCommitted);
+    document.body.classList.add('ar-filters-open', 'ar-sheet-lock');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', '筛选条件');
+    document.addEventListener('keydown', onAgentRunSheetKeydown, true);
+    var firstSelect = document.getElementById('filter-status');
+    setTimeout(function () {
+        if (document.body.classList.contains('ar-filters-open')) {
+            (firstSelect || card).focus({ preventScroll: true });
+        }
+    }, 80);
+}
+
+function closeAgentRunFilterSheet(options) {
+    var opts = options || {};
+    if (!document.body.classList.contains('ar-filters-open')) return;
+    document.body.classList.remove('ar-filters-open', 'ar-sheet-lock');
+    var card = document.getElementById('agent-runs-filter-card');
+    var trigger = document.getElementById('agent-runs-sheet-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (card) {
+        card.setAttribute('role', 'region');
+        card.removeAttribute('aria-modal');
+        card.setAttribute('aria-label', '筛选条件');
+    }
+    document.removeEventListener('keydown', onAgentRunSheetKeydown, true);
+    var prev = _agentRunSheetPrevFocus;
+    _agentRunSheetPrevFocus = null;
+    if (opts.restoreFocus === false) return;
+    var target = prev && document.contains(prev) ? prev : trigger;
+    if (target) {
+        setTimeout(function () {
+            if (!document.body.classList.contains('ar-filters-open')) {
+                target.focus({ preventScroll: true });
+            }
+        }, 0);
+    }
+}
+
+function cancelAgentRunFilterSheet() {
+    if (!document.body.classList.contains('ar-filters-open')) return;
+    writeAgentRunDraftToControls(_agentRunsCommitted);
+    updateAgentRunSheetCounts(_agentRunsCommitted);
+    closeAgentRunFilterSheet({ restoreFocus: true });
+}
+
+function onAgentRunsBreakpointChange(event) {
+    if (event.matches) return;
+    if (document.body.classList.contains('ar-filters-open')) {
+        writeAgentRunDraftToControls(_agentRunsCommitted);
+        updateAgentRunSheetCounts(_agentRunsCommitted);
+        closeAgentRunFilterSheet({ restoreFocus: false });
+    }
+}
+
+function bindAgentRunFilterEvents() {
+    AGENT_RUNS_FILTER_IDS.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', onAgentRunFilterControlChange);
+    });
+    var activeBox = document.getElementById('agent-runs-active-filters');
+    if (activeBox) activeBox.addEventListener('click', onAgentRunActiveFilterClick);
+    var sheetTrigger = document.getElementById('agent-runs-sheet-open');
+    if (sheetTrigger) {
+        sheetTrigger.addEventListener('click', function () { openAgentRunFilterSheet(); });
+    }
+    var sheetBackdrop = document.getElementById('agent-runs-filter-backdrop');
+    if (sheetBackdrop) {
+        sheetBackdrop.addEventListener('click', function () { cancelAgentRunFilterSheet(); });
+    }
+    var closeBtn = document.querySelector('.ar-filter-close');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function () { cancelAgentRunFilterSheet(); });
+    }
+    if (!window.matchMedia) return;
+    var mq = window.matchMedia(AGENT_RUNS_MOBILE_QUERY);
+    if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onAgentRunsBreakpointChange);
+    } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onAgentRunsBreakpointChange);
+    }
+}
+
 function _agentRunsFilterParams() {
+    var state = _agentRunsCommitted || {};
     var params = new URLSearchParams({
         page: _agentRunsPage,
         page_size: _agentRunsPageSize,
-        days: (document.getElementById('filter-days') || {}).value || '30',
+        days: _agentRunNormalizeDays(state.days),
     });
-    var status = (document.getElementById('filter-status') || {}).value || '';
-    var taskType = (document.getElementById('filter-task-type') || {}).value || '';
-    if (status) params.set('status', status);
-    if (taskType) params.set('task_type', taskType);
+    if (state.status) params.set('status', state.status);
+    if (state.task_type) params.set('task_type', state.task_type);
     return params;
 }
 
@@ -252,10 +575,12 @@ async function loadAgentRuns(page) {
     if (!tbody) return;
     var wrap = document.getElementById('agent-runs-table-wrap');
     var empty = document.getElementById('agent-runs-empty');
+    var serial = ++_agentRunsRequestSerial;
     _setAgentRunsStatus('', '');
     setAppTableLoading(true, 'agent-runs-table-wrap');
     try {
         var data = await apiFetch('/api/agent/runs?' + _agentRunsFilterParams().toString());
+        if (serial !== _agentRunsRequestSerial) return;
         var items = data && Array.isArray(data.items) ? data.items : [];
         _agentRunsPage = Number(data && data.page) || _agentRunsPage;
         if (!items.length) {
@@ -275,6 +600,7 @@ async function loadAgentRuns(page) {
             onPageChange: loadAgentRuns,
         });
     } catch (error) {
+        if (serial !== _agentRunsRequestSerial) return;
         console.error('加载运行列表失败:', error);
         tbody.innerHTML = '';
         if (wrap) wrap.classList.add('is-hidden');
@@ -287,7 +613,9 @@ async function loadAgentRuns(page) {
             onPageChange: loadAgentRuns,
         });
     } finally {
-        setAppTableLoading(false, 'agent-runs-table-wrap');
+        if (serial === _agentRunsRequestSerial) {
+            setAppTableLoading(false, 'agent-runs-table-wrap');
+        }
     }
 }
 
@@ -872,9 +1200,13 @@ async function refreshAgentRuns() {
 
 function clearAgentRunFilters() {
     clearFilters(
-        ['filter-status', 'filter-task-type', { id: 'filter-days', value: '30' }],
-        function () { loadAgentRuns(1); }
+        ['filter-status', 'filter-task-type', { id: 'filter-days', value: AGENT_RUNS_DEFAULT_DAYS }]
     );
+    var empty = { status: '', task_type: '', days: AGENT_RUNS_DEFAULT_DAYS };
+    writeAgentRunDraftToControls(empty);
+    updateAgentRunSheetCounts(empty);
+    if (isAgentRunsMobile()) return;
+    commitAgentRunDraft();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -884,12 +1216,17 @@ document.addEventListener('DOMContentLoaded', function () {
             _agentRunPersistScroll();
         });
     }
+    bindAgentRunFilterEvents();
+    _agentRunsCommitted = getAgentRunDraftFromControls();
+    updateAgentRunFilterUI();
     loadAgentRuns(1);
 });
 
 window.loadAgentRuns = loadAgentRuns;
 window.openAgentRunDetail = openAgentRunDetail;
 window.clearAgentRunFilters = clearAgentRunFilters;
+window.applyAgentRunFilters = applyAgentRunFilters;
+window.cancelAgentRunFilterSheet = cancelAgentRunFilterSheet;
 window.toggleAgentRunError = toggleAgentRunError;
 window.copyAgentRunError = copyAgentRunError;
 window.refreshAgentRuns = refreshAgentRuns;

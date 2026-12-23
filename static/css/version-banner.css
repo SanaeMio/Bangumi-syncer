@@ -109,10 +109,27 @@
     }
 }
 
-/* 已是最新 */
+/* 已是最新：与「最近同步」成功节点同语汇——空心底 + 淡主题色描边勾，不要实心主色圆底白勾 */
 .app-version-banner__header-chip-icon--latest {
-    background: #198754;
-    color: #fff;
+    background: transparent;
+    color: var(--app-primary-icon);
+}
+
+.app-version-banner__header-chip-icon--latest .anim-icon {
+    width: 1.15em;
+    height: 1.15em;
+}
+
+.app-version-banner__header-chip-track:is(:hover, :focus-within) .app-version-banner__header-chip-icon--latest {
+    color: var(--app-primary-ink);
+}
+
+.app-version-banner__header-chip-track:is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-ring {
+    animation: ico-check-circle-ring 0.64s var(--app-ease-smooth);
+}
+
+.app-version-banner__header-chip-track:is(:hover, :focus-within) .anim-icon--check-circle .ico-check-circle-mark {
+    animation: ico-check-draw 0.62s ease 80ms both;
 }
 
 /* 有新版本 */

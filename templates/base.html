@@ -104,7 +104,7 @@
                             <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
                                href="{{ '/config' | p }}">{{ anim_icon('gear', 'me-2') }}配置管理</a>
                         </li>
-                        <li class="nav-section-label">
+                        <li class="nav-section-label" role="presentation">
                             <span>同步管理</span>
                         </li>
                         <li class="nav-item">
@@ -135,7 +135,7 @@
                             <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
                                href="{{ '/trakt/config' | p }}">{{ anim_icon('trakt', 'me-2') }}Trakt 同步</a>
                         </li>
-                        <li class="nav-section-label">
+                        <li class="nav-section-label" role="presentation">
                             <span>调试管理</span>
                         </li>
                         <li class="nav-item">
@@ -210,7 +210,7 @@
                                     <span class="nav-link__text">配置管理</span>
                                 </a>
                             </li>
-                            <li class="nav-section-label">
+                            <li class="nav-section-label" role="presentation">
                                 <span>同步管理</span>
                             </li>
                             <li class="nav-item mb-1">
@@ -259,7 +259,7 @@
                                     <span class="nav-link__text">Trakt 同步</span>
                                 </a>
                             </li>
-                            <li class="nav-section-label">
+                            <li class="nav-section-label" role="presentation">
                                 <span>调试管理</span>
                             </li>
                             <li class="nav-item mb-1">

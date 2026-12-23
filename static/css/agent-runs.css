@@ -6,9 +6,28 @@
    ========================================================================== */
 
 /* ---- 筛选卡与列表卡：分卡独立成块，与同步记录页一致 ---- */
+.app-main > .ar-filter-card,
+.app-main > .ar-list-card,
+.app-main > .ar-filter-card:hover,
+.app-main > .ar-list-card:hover {
+    transform: none;
+}
+
 .ar-filter-card,
 .ar-list-card {
     border-radius: var(--app-radius-card);
+    box-shadow: var(--app-shadow-card);
+}
+
+.app-main > .ar-filter-card {
+    margin-bottom: var(--app-space-4);
+}
+
+.app-main > .ar-filter-card:hover {
+    box-shadow: var(--app-shadow-card-hover);
+}
+
+.app-main > .ar-list-card:hover {
     box-shadow: var(--app-shadow-card);
 }
 
@@ -20,6 +39,268 @@
 .ar-filter-card > .card-body {
     padding-top: var(--app-space-4);
     padding-bottom: var(--app-space-4);
+}
+
+.ar-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.ar-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.65rem;
+}
+
+.ar-inline-filters {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.ar-inline-filter {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.ar-inline-filter__icon {
+    position: absolute;
+    left: 0.66rem;
+    top: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.9rem;
+    height: 0.9rem;
+    transform: translateY(-50%);
+    color: var(--app-primary-icon);
+    font-size: 0.8rem;
+    line-height: 1;
+    opacity: 0.85;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.ar-inline-filter__select {
+    width: auto;
+    min-width: 8.3rem;
+    max-width: 11rem;
+    min-height: 2.3rem;
+    padding: 0.25rem 1.8rem 0.25rem 1.95rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background-color: var(--app-bg-card-header);
+    background-image: none;
+    color: var(--app-text-dim);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: border-color var(--app-duration-fast) var(--app-ease-out),
+        background-color var(--app-duration-fast) var(--app-ease-out),
+        box-shadow var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.ar-inline-filter .app-select-host {
+    display: inline-flex;
+    width: auto;
+    max-width: 11rem;
+}
+
+.ar-inline-filter .app-select {
+    width: auto;
+    min-width: 8.3rem;
+    max-width: 11rem;
+    height: auto;
+    min-height: 2.3rem;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem 0.25rem 1.85rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background: var(--app-bg-card-header);
+    color: var(--app-text-dim);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.3;
+    transition: border-color var(--app-duration-fast) var(--app-ease-out),
+        background-color var(--app-duration-fast) var(--app-ease-out),
+        box-shadow var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.ar-inline-filter .app-select:hover:not(:focus) {
+    border-color: color-mix(in srgb, var(--app-primary) 38%, var(--app-border));
+    background-color: var(--app-bg-card);
+    color: var(--app-text);
+}
+
+.ar-inline-filter .app-select:focus,
+.ar-inline-filter .app-select[aria-expanded="true"] {
+    border-color: var(--app-border-focus);
+    background-color: var(--app-bg-card);
+    color: var(--app-text);
+    box-shadow: 0 0 0 3px var(--app-state-focus);
+}
+
+.ar-inline-filter .app-select i {
+    font-size: 0.72rem;
+}
+
+.ar-inline-filter .app-select-host .dropdown-menu {
+    min-width: 9.5rem;
+}
+
+.ar-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.ar-filter-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 2.3rem;
+    padding: 0.28rem 0.8rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-pill);
+    background: var(--app-bg-card);
+    color: var(--app-text-dim);
+    font-size: var(--app-fs-sm);
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out),
+        color var(--app-duration-fast) var(--app-ease-out);
+}
+
+.ar-filter-actions .btn:hover {
+    border-color: color-mix(in srgb, var(--app-primary) 42%, var(--app-border));
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+}
+
+.ar-filter-actions .btn .bi {
+    font-size: 0.82em;
+}
+
+.ar-sheet-count {
+    font-size: 0.68rem;
+    padding: 0.22em 0.5em;
+}
+
+.ar-sheet-trigger {
+    display: none;
+}
+
+/* 应用按钮只在手机底部面板出现：桌面为即改即生效 */
+.ar-filter-footer {
+    display: none;
+}
+
+.ar-filter-close {
+    display: none;
+}
+
+.ar-filter-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1039;
+    background: rgba(15, 17, 21, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.16s var(--app-ease-out), visibility 0s linear 0.16s;
+}
+
+body.ar-filters-open .ar-filter-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.16s var(--app-ease-out);
+}
+
+.ar-active-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
+    margin-bottom: 0;
+    padding: var(--app-space-3) var(--app-space-5) var(--app-space-2);
+}
+
+.ar-active-summary:not(:has(> :not(.is-hidden))) {
+    display: none;
+}
+
+.ar-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.ar-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-height: 1.7rem;
+    padding: 0.14rem 0.48rem 0.14rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+    border-radius: var(--app-radius-pill);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out);
+    animation: ar-active-chip-in 0.24s var(--app-ease-smooth) backwards;
+}
+
+@keyframes ar-active-chip-in {
+    from {
+        opacity: 0;
+        transform: scale(0.82) translateY(2px);
+    }
+}
+
+.ar-active-chip i {
+    font-size: 0.58rem;
+    opacity: 0.75;
+}
+
+.ar-active-chip:hover {
+    border-color: color-mix(in srgb, var(--app-primary) 60%, transparent);
+    background: color-mix(in srgb, var(--app-primary) 18%, transparent);
+}
+
+.ar-active-clear {
+    min-height: 1.7rem;
+    padding: 0.12rem 0.4rem;
+    border: 0;
+    border-radius: var(--app-radius-xs);
+    background: transparent;
+    color: var(--app-text-muted);
+    font-size: 0.7rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.ar-active-clear:hover {
+    color: var(--app-text);
 }
 
 /* 列表卡正文不留白：表格、空态、分页直接铺满卡片宽度，避免卡片套卡片 */
@@ -1069,6 +1350,152 @@
     word-break: break-word;
 }
 
+/* ---- 手机：筛选卡收成底部面板，点「应用筛选」统一提交（对齐同步记录页） ---- */
+@media (max-width: 991.98px) {
+    .app-main > .ar-filter-card {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1040;
+        max-height: 86dvh;
+        margin: 0 !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: var(--app-radius-card) var(--app-radius-card) 0 0;
+        border-bottom: 0;
+        box-shadow: var(--app-shadow-lg);
+        transform: translateY(102%);
+        visibility: hidden;
+        transition: transform 0.22s var(--app-ease-in-out),
+            visibility 0s linear 0.22s;
+    }
+
+    body.ar-filters-open .ar-filter-card {
+        transform: translateY(0);
+        visibility: visible;
+        transition: transform 0.22s var(--app-ease-out);
+    }
+
+    body.ar-sheet-lock {
+        overflow: hidden;
+    }
+
+    .ar-filter-card .card-header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--app-bg-card-header);
+    }
+
+    .ar-filter-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 2.5rem;
+        height: 2.5rem;
+        margin: -0.45rem -0.35rem -0.45rem 0;
+        padding: 0;
+        border-radius: 50%;
+    }
+
+    .ar-filter-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+    }
+
+    .ar-inline-filters {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .ar-inline-filter,
+    .ar-inline-filter__select,
+    .ar-inline-filter .app-select-host {
+        width: 100%;
+        max-width: none;
+    }
+
+    .ar-inline-filter__select,
+    .ar-inline-filter .app-select {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        min-height: 2.75rem;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+        font-size: var(--app-fs-sm);
+    }
+
+    .ar-inline-filter .app-select {
+        padding-left: 1.75rem;
+        padding-right: 0.45rem;
+        gap: 0.25rem;
+    }
+
+    .ar-inline-filter__icon {
+        left: 0.58rem;
+    }
+
+    .ar-filter-actions {
+        width: 100%;
+        margin-left: 0;
+        gap: 0.5rem;
+    }
+
+    .ar-filter-actions .btn {
+        flex: 1 1 0;
+        min-height: 2.5rem;
+        padding: 0.35rem 0.75rem;
+    }
+
+    .ar-filter-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        display: flex;
+        margin: 0.75rem -0.25rem 0;
+        padding: 0.75rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--app-border);
+        background: var(--app-bg-card);
+    }
+
+    .ar-filter-footer #agent-runs-filter-apply {
+        display: inline-flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        min-height: 2.75rem;
+    }
+
+    .ar-sheet-trigger {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.25rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: var(--app-radius-pill);
+        font-size: var(--app-fs-sm);
+        white-space: nowrap;
+    }
+
+    .ar-active-summary {
+        padding: 0.65rem var(--app-space-4) var(--app-space-2);
+    }
+
+    .ar-active-chip,
+    .ar-active-clear {
+        min-height: 2rem;
+        padding-left: 0.7rem;
+        padding-right: 0.7rem;
+    }
+}
+
 /* ---- 响应式：窄屏隐藏次要列，保留对象/结果；详情仍给出全部信息 ---- */
 @media (max-width: 1199.98px) {
     #agent-runs-table .ar-col-start,
@@ -1167,7 +1594,12 @@
 
 @media (prefers-reduced-motion: reduce) {
     .ar-step-chevron,
-    .ar-toggle-icon {
+    .ar-toggle-icon,
+    .ar-filter-backdrop,
+    .ar-active-chip,
+    .app-main > .ar-filter-card,
+    body.ar-filters-open .ar-filter-card {
         transition: none;
+        animation: none;
     }
 }

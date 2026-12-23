@@ -270,6 +270,96 @@
     color: var(--app-primary-ink);
 }
 
+.rp-sheet-count {
+    font-size: 0.68rem;
+    padding: 0.22em 0.5em;
+}
+
+.rp-sheet-trigger {
+    display: none;
+}
+
+/* 应用按钮只在手机底部面板出现：桌面为即改即生效 */
+.rp-filter-footer {
+    display: none;
+}
+
+.rp-filter-close {
+    display: none;
+}
+
+.rp-filter-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1039;
+    background: rgba(15, 17, 21, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.16s var(--app-ease-out), visibility 0s linear 0.16s;
+}
+
+body.rp-filters-open .rp-filter-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.16s var(--app-ease-out);
+}
+
+.rp-active-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
+    margin: 0 0 var(--app-space-2);
+    padding: 0;
+}
+
+.rp-active-summary:not(:has(> :not(.is-hidden))) {
+    display: none;
+}
+
+.rp-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.rp-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-height: 1.7rem;
+    padding: 0.14rem 0.48rem 0.14rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--app-primary) 35%, var(--app-border));
+    border-radius: var(--app-radius-pill);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-ink);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color var(--app-duration-fast) var(--app-ease-out),
+        border-color var(--app-duration-fast) var(--app-ease-out);
+    animation: rp-active-chip-in 0.24s var(--app-ease-smooth) backwards;
+}
+
+@keyframes rp-active-chip-in {
+    from {
+        opacity: 0;
+        transform: scale(0.82) translateY(2px);
+    }
+}
+
+.rp-active-chip i {
+    font-size: 0.58rem;
+    opacity: 0.75;
+}
+
+.rp-active-chip:hover {
+    border-color: color-mix(in srgb, var(--app-primary) 60%, transparent);
+    background: color-mix(in srgb, var(--app-primary) 18%, transparent);
+}
+
 /* ---- 页内持久反馈（操作结果 / 刷新失败；不只靠 Toast） ---- */
 .rp-feedback {
     display: flex;
@@ -882,15 +972,133 @@
     padding: var(--app-space-6) var(--app-space-3);
 }
 
-/* ---- 手机（<992px）：与记录页一致的紧凑摘要行；隐藏次要列；失败原因与下一步保留 ---- */
+/* ---- 手机（<992px）：筛选卡收成底部面板，点「应用筛选」统一提交；列表保持紧凑摘要行 ---- */
 @media (max-width: 991.98px) {
-    #replay-queue-card > .card-body {
-        padding: 0.8rem 0.85rem 0.95rem;
+    .app-main > .rp-filter-card {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1040;
+        max-height: 86dvh;
+        margin: 0 !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: var(--app-radius-card) var(--app-radius-card) 0 0;
+        border-bottom: 0;
+        box-shadow: var(--app-shadow-lg);
+        transform: translateY(102%);
+        visibility: hidden;
+        transition: transform 0.22s var(--app-ease-in-out),
+            visibility 0s linear 0.22s;
+    }
+
+    body.rp-filters-open .rp-filter-card {
+        transform: translateY(0);
+        visibility: visible;
+        transition: transform 0.22s var(--app-ease-out);
+    }
+
+    body.rp-sheet-lock {
+        overflow: hidden;
+    }
+
+    .rp-filter-card .card-header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--app-bg-card-header);
+    }
+
+    .rp-filter-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 2.5rem;
+        height: 2.5rem;
+        margin: -0.45rem -0.35rem -0.45rem 0;
+        padding: 0;
+        border-radius: 50%;
+    }
+
+    .rp-filter-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+    }
+
+    .rp-filter-control,
+    .rp-filter-control__select,
+    .rp-filter-control .app-select-host {
+        width: 100%;
+        max-width: none;
+        flex: 1 1 auto;
     }
 
     .rp-filter-control__select,
     .rp-filter-control .app-select {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
         min-height: 2.75rem;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+        font-size: var(--app-fs-sm);
+    }
+
+    .rp-filter-actions {
+        width: 100%;
+        margin-left: 0;
+        gap: 0.5rem;
+    }
+
+    .rp-filter-actions .btn {
+        flex: 1 1 0;
+        min-height: 2.5rem;
+        padding: 0.35rem 0.75rem;
+    }
+
+    .rp-filter-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        display: flex;
+        margin: 0.75rem -0.25rem 0;
+        padding: 0.75rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--app-border);
+        background: var(--app-bg-card);
+    }
+
+    .rp-filter-footer #replay-filter-apply {
+        display: inline-flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        min-height: 2.75rem;
+    }
+
+    .rp-sheet-trigger {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.25rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: var(--app-radius-pill);
+        font-size: var(--app-fs-sm);
+        white-space: nowrap;
+    }
+
+    .rp-active-chip {
+        min-height: 2rem;
+        padding-left: 0.7rem;
+        padding-right: 0.7rem;
+    }
+
+    #replay-queue-card > .card-body {
+        padding: 0.8rem 0.85rem 0.95rem;
     }
 
     #replay-queue-table-wrap {
@@ -1054,5 +1262,15 @@
 
     .rp-detail-raw > pre {
         max-height: 12rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rp-filter-backdrop,
+    .rp-active-chip,
+    .app-main > .rp-filter-card,
+    body.rp-filters-open .rp-filter-card {
+        transition: none;
+        animation: none;
     }
 }
