@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -14,6 +15,28 @@ from .app_version import get_version
 from .public_url import get_public_base_path, join_public
 
 _templates: Jinja2Templates | None = None
+
+# 静态文件 mtime 查询缓存：同一页面会输出十几个 static 链接，逐个 stat 是重复的
+# 磁盘读取。按路径缓存 2 秒，开发态改文件后仍能较快换到新的查询版本号。
+_STATIC_MTIME_TTL_SECONDS = 2.0
+_static_mtime_cache: dict[str, tuple[float, str | None]] = {}
+
+
+def _static_file_mtime(rel: str) -> str | None:
+    """返回 static/xxx 对应文件的 mtime_ns（字符串），不存在/失败返回 None。"""
+    now = time.monotonic()
+    cached = _static_mtime_cache.get(rel)
+    if cached is not None and now - cached[0] < _STATIC_MTIME_TTL_SECONDS:
+        return cached[1]
+    version: str | None = None
+    try:
+        file_path = _static_root() / rel[len("static/") :]
+        if file_path.is_file():
+            version = str(file_path.stat().st_mtime_ns)
+    except OSError:
+        version = None
+    _static_mtime_cache[rel] = (now, version)
+    return version
 
 
 def _templates_dir() -> str:
@@ -38,12 +61,9 @@ def get_templates() -> Jinja2Templates:
             # 开发态静态文件改动时刷新查询版本，避免同版本号下命中 immutable 旧缓存
             rel = path.lstrip("/").split("?", 1)[0]
             if rel.startswith("static/"):
-                try:
-                    file_path = _static_root() / rel[len("static/") :]
-                    if file_path.is_file():
-                        version = f"{_ver}.{int(file_path.stat().st_mtime_ns)}"
-                except OSError:
-                    pass
+                mtime = _static_file_mtime(rel)
+                if mtime is not None:
+                    version = f"{_ver}.{mtime}"
             sep = "&" if "?" in base else "?"
             return f"{base}{sep}v={version}"
 

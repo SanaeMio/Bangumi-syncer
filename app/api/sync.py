@@ -884,6 +884,36 @@ async def get_heatmap_stats(
 # 首页实时推送：轮询间隔（秒）与最近记录条数（与仪表板时间线一致）
 DASHBOARD_STREAM_INTERVAL = 2.0
 DASHBOARD_RECENT_LIMIT = 6
+# 每个用户同时可持有的 SSE 连接上限：每个连接都会每 2 秒查一次统计/热力图/记录，
+# 不设上限时多开标签页会把数据库查询量按连接数放大。
+DASHBOARD_STREAM_MAX_PER_USER = 3
+
+# 用户当前活跃的首页 SSE 连接数（仅在事件循环线程内读写，无需加锁）
+_dashboard_stream_connections: dict[str, int] = {}
+
+
+def _dashboard_stream_user_key(current_user: dict[str, Any]) -> str:
+    return str(
+        current_user.get("username") or current_user.get("user_id") or "anonymous"
+    )
+
+
+def _acquire_dashboard_stream_slot(user_key: str) -> bool:
+    """占用一个首页 SSE 连接名额；超过单用户上限时返回 False。"""
+    current = _dashboard_stream_connections.get(user_key, 0)
+    if current >= DASHBOARD_STREAM_MAX_PER_USER:
+        return False
+    _dashboard_stream_connections[user_key] = current + 1
+    return True
+
+
+def _release_dashboard_stream_slot(user_key: str) -> None:
+    """释放一个首页 SSE 连接名额（连接断开或生成器退出时调用）。"""
+    remaining = _dashboard_stream_connections.get(user_key, 0) - 1
+    if remaining > 0:
+        _dashboard_stream_connections[user_key] = remaining
+    else:
+        _dashboard_stream_connections.pop(user_key, None)
 
 
 def _build_dashboard_snapshot() -> dict[str, Any]:
@@ -918,28 +948,42 @@ def _build_dashboard_snapshot() -> dict[str, Any]:
 async def stream_dashboard_stats(
     request: Request, current_user: dict = Depends(get_current_user_flexible)
 ):
-    """首页数据实时推送（SSE）：统计、热力图、最近记录变化时增量下发"""
+    """首页数据实时推送（SSE）：统计、热力图、最近记录变化时增量下发
+
+    限制单用户并发连接数，防止多开标签页成倍放大每 2 秒一次的统计查询。
+    """
+    user_key = _dashboard_stream_user_key(current_user)
+    if not _acquire_dashboard_stream_slot(user_key):
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"首页实时推送连接数已达上限（每个用户最多 {DASHBOARD_STREAM_MAX_PER_USER} 个）"
+            ),
+        )
 
     async def event_generator() -> AsyncGenerator[dict[str, Any], None]:
         last_signature: Any = None
-        while True:
-            if await request.is_disconnected():
-                break
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
 
-            try:
-                snapshot = await asyncio.to_thread(_build_dashboard_snapshot)
-            except Exception as e:
-                logger.error(f"采集首页实时数据失败: {e}")
-                snapshot = None
+                try:
+                    snapshot = await asyncio.to_thread(_build_dashboard_snapshot)
+                except Exception as e:
+                    logger.error(f"采集首页实时数据失败: {e}")
+                    snapshot = None
 
-            if snapshot is not None and snapshot["signature"] != last_signature:
-                last_signature = snapshot["signature"]
-                yield {
-                    "event": "dashboard",
-                    "data": json.dumps(snapshot["payload"], ensure_ascii=False),
-                }
+                if snapshot is not None and snapshot["signature"] != last_signature:
+                    last_signature = snapshot["signature"]
+                    yield {
+                        "event": "dashboard",
+                        "data": json.dumps(snapshot["payload"], ensure_ascii=False),
+                    }
 
-            await asyncio.sleep(DASHBOARD_STREAM_INTERVAL)
+                await asyncio.sleep(DASHBOARD_STREAM_INTERVAL)
+        finally:
+            _release_dashboard_stream_slot(user_key)
 
     return EventSourceResponse(event_generator())
 

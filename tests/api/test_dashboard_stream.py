@@ -132,3 +132,26 @@ class TestDashboardStreamRoute:
             response = client.get("/api/stats/stream")
 
         assert response.status_code == 401
+
+    def test_stream_connection_slots_are_limited_per_user(self):
+        """单用户并发连接达到上限后拒绝，释放名额后可再次占用。"""
+        sync_api._dashboard_stream_connections.clear()
+        try:
+            concurrency = sync_api.DASHBOARD_STREAM_MAX_PER_USER
+            assert concurrency >= 1
+            for _ in range(concurrency):
+                assert sync_api._acquire_dashboard_stream_slot("alice") is True
+            assert sync_api._acquire_dashboard_stream_slot("alice") is False
+            # 其他用户互不影响
+            assert sync_api._acquire_dashboard_stream_slot("bob") is True
+
+            sync_api._release_dashboard_stream_slot("alice")
+            assert sync_api._acquire_dashboard_stream_slot("alice") is True
+
+            for _ in range(concurrency):
+                sync_api._release_dashboard_stream_slot("alice")
+            sync_api._release_dashboard_stream_slot("bob")
+            assert "alice" not in sync_api._dashboard_stream_connections
+            assert "bob" not in sync_api._dashboard_stream_connections
+        finally:
+            sync_api._dashboard_stream_connections.clear()

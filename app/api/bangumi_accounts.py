@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -34,6 +35,11 @@ from ..utils.bgm_image_url import rewrite_bgm_image_url
 from .deps import get_current_user_flexible
 
 router = APIRouter(prefix="/api/bangumi/accounts", tags=["bangumi-accounts"])
+
+# 账号写操作串行化：新增账号的段名查重与落库、批量保存、删除+补首选等
+# 都是先读后写，多个请求并发时会选到同一个段名或互相覆盖，用进程内锁保护。
+# 路由均为同步函数（FastAPI 放线程池执行），不会阻塞事件循环。
+_account_write_lock = threading.Lock()
 
 
 # ── 响应模型 ──────────────────────────────────────────────────────
@@ -250,7 +256,7 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
 
 
 @router.get("", response_model=AccountsListResponse)
-async def get_accounts(
+def get_accounts(
     _current_user: dict = Depends(get_current_user_flexible),
 ) -> AccountsListResponse:
     """列出全部 Bangumi 账号（供配置页列表展示，不返回 token）。"""
@@ -284,7 +290,7 @@ async def get_account_profile(
 
 
 @router.post("", response_model=AccountActionResponse)
-async def upsert_account(
+def upsert_account(
     request: AccountUpsertRequest,
     _current_user: dict = Depends(get_current_user_flexible),
 ) -> AccountActionResponse:
@@ -299,11 +305,14 @@ async def upsert_account(
     if not username:
         raise HTTPException(status_code=400, detail="用户名不能为空")
 
-    section = (request.section_name or "").strip()
-    if section and not get_bangumi_account(section):
-        raise HTTPException(status_code=404, detail=f"账号 {section} 不存在，无法更新")
+    with _account_write_lock:
+        section = (request.section_name or "").strip()
+        if section and not get_bangumi_account(section):
+            raise HTTPException(
+                status_code=404, detail=f"账号 {section} 不存在，无法更新"
+            )
 
-    _section, is_new, _changed = _apply_account_upsert(request)
+        _section, is_new, _changed = _apply_account_upsert(request)
     return AccountActionResponse(
         status="success",
         message=f"账号 {'新增' if is_new else '更新'}成功",
@@ -311,7 +320,7 @@ async def upsert_account(
 
 
 @router.post("/bulk", response_model=AccountBulkResponse)
-async def bulk_upsert_accounts(
+def bulk_upsert_accounts(
     request: AccountBulkRequest,
     _current_user: dict = Depends(get_current_user_flexible),
 ) -> AccountBulkResponse:
@@ -321,30 +330,31 @@ async def bulk_upsert_accounts(
     """
     accounts = request.accounts or []
 
-    # 1. 先校验：用户名非空、更新目标段存在
-    for index, item in enumerate(accounts, start=1):
-        if not (item.username or "").strip():
-            raise HTTPException(
-                status_code=400, detail=f"第 {index} 个账号：用户名不能为空"
-            )
-        section = (item.section_name or "").strip()
-        if section and not get_bangumi_account(section):
-            raise HTTPException(
-                status_code=404, detail=f"账号 {section} 不存在，无法更新"
-            )
+    with _account_write_lock:
+        # 1. 先校验：用户名非空、更新目标段存在
+        for index, item in enumerate(accounts, start=1):
+            if not (item.username or "").strip():
+                raise HTTPException(
+                    status_code=400, detail=f"第 {index} 个账号：用户名不能为空"
+                )
+            section = (item.section_name or "").strip()
+            if section and not get_bangumi_account(section):
+                raise HTTPException(
+                    status_code=404, detail=f"账号 {section} 不存在，无法更新"
+                )
 
-    # 2. 逐个写入（新增段名按顺序生成，不会互相冲突）
-    results: list[AccountBulkItem] = []
-    for item in accounts:
-        section, is_new, changed = _apply_account_upsert(item)
-        results.append(
-            AccountBulkItem(
-                section_name=section,
-                username=(item.username or "").strip(),
-                created=is_new,
-                changed=changed,
+        # 2. 逐个写入（新增段名按顺序生成，不会互相冲突）
+        results: list[AccountBulkItem] = []
+        for item in accounts:
+            section, is_new, changed = _apply_account_upsert(item)
+            results.append(
+                AccountBulkItem(
+                    section_name=section,
+                    username=(item.username or "").strip(),
+                    created=is_new,
+                    changed=changed,
+                )
             )
-        )
 
     created = sum(1 for r in results if r.created)
     updated = sum(1 for r in results if not r.created and r.changed)
@@ -371,44 +381,46 @@ async def bulk_upsert_accounts(
 
 
 @router.delete("/{section_name}", response_model=AccountActionResponse)
-async def remove_account(
+def remove_account(
     section_name: str,
     _current_user: dict = Depends(get_current_user_flexible),
 ) -> AccountActionResponse:
     """删除指定账号。"""
-    if not get_bangumi_account(section_name):
-        raise HTTPException(status_code=404, detail="账号不存在")
+    with _account_write_lock:
+        if not get_bangumi_account(section_name):
+            raise HTTPException(status_code=404, detail="账号不存在")
 
-    if not delete_bangumi_account(section_name):
-        raise HTTPException(status_code=500, detail="删除账号失败")
+        if not delete_bangumi_account(section_name):
+            raise HTTPException(status_code=500, detail="删除账号失败")
 
-    # 删除的是首选账号时，自动首选剩余首个
-    remaining = list_bangumi_accounts()
-    if remaining and not get_primary_bangumi_account():
-        set_primary_bangumi_account(remaining[0]["section_name"])
+        # 删除的是首选账号时，自动首选剩余首个
+        remaining = list_bangumi_accounts()
+        if remaining and not get_primary_bangumi_account():
+            set_primary_bangumi_account(remaining[0]["section_name"])
 
     logger.info(f"删除 Bangumi 账号: {section_name}")
     return AccountActionResponse(status="success", message="账号已删除")
 
 
 @router.post("/{section_name}/primary", response_model=AccountActionResponse)
-async def set_primary_account(
+def set_primary_account(
     section_name: str,
     _current_user: dict = Depends(get_current_user_flexible),
 ) -> AccountActionResponse:
     """将指定账号设为首选账号。"""
-    if not get_bangumi_account(section_name):
-        raise HTTPException(status_code=404, detail="账号不存在")
+    with _account_write_lock:
+        if not get_bangumi_account(section_name):
+            raise HTTPException(status_code=404, detail="账号不存在")
 
-    if not set_primary_bangumi_account(section_name):
-        raise HTTPException(status_code=500, detail="切换首选账号失败")
+        if not set_primary_bangumi_account(section_name):
+            raise HTTPException(status_code=500, detail="切换首选账号失败")
 
     logger.info(f"切换首选 Bangumi 账号: {section_name}")
     return AccountActionResponse(status="success", message="已设为首选账号")
 
 
 @router.post("/{section_name}/enabled", response_model=AccountActionResponse)
-async def set_account_enabled(
+def set_account_enabled(
     section_name: str,
     request: AccountEnabledRequest,
     _current_user: dict = Depends(get_current_user_flexible),
@@ -418,11 +430,12 @@ async def set_account_enabled(
     用于多账号场景下的临时停用（如某用户未观看该番剧时临时跳过其同步），
     账号仍保留在列表中，重新启用后恢复同步。
     """
-    if not get_bangumi_account(section_name):
-        raise HTTPException(status_code=404, detail="账号不存在")
+    with _account_write_lock:
+        if not get_bangumi_account(section_name):
+            raise HTTPException(status_code=404, detail="账号不存在")
 
-    if not set_enabled_bangumi_account(section_name, request.enabled):
-        raise HTTPException(status_code=500, detail="设置账号启用状态失败")
+        if not set_enabled_bangumi_account(section_name, request.enabled):
+            raise HTTPException(status_code=500, detail="设置账号启用状态失败")
 
     action = "启用" if request.enabled else "停用"
     logger.info(f"{action} Bangumi 账号: {section_name}")

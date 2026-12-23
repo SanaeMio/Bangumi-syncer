@@ -2,6 +2,7 @@
 配置管理模块
 """
 
+import copy
 import os
 import platform
 import re
@@ -148,6 +149,7 @@ class ConfigManager:
         # 批量写入状态（见 batch()）：深度 > 0 时暂缓写盘与回调
         self._batch_depth = 0
         self._batch_dirty = False
+        self._batch_snapshot: ConfigParser | None = None
 
         # 初始化配置
         self._load_config()
@@ -337,22 +339,43 @@ class ConfigManager:
         保存配置页这类场景会逐键调用 set_config（一次保存几十个键），若每次都
         写整个 INI 并对全部监听者触发一次变更回调，会产生几十次文件写入与
         「缓存全量重建」风暴（表现为日志里同一请求刷出几十条刷新记录）。
+
+        退出时若发生异常，丢弃本次批量的内存修改并恢复进入前的配置快照，
+        不写盘也不触发回调，避免半份配置落盘或残留在内存里被下一次保存带出去。
         """
         # getattr 兜底：部分测试绕过 __init__ 构造实例（patch __init__）
         with self._lock:
-            self._batch_depth = getattr(self, "_batch_depth", 0) + 1
+            depth = getattr(self, "_batch_depth", 0) + 1
+            self._batch_depth = depth
+            if depth == 1:
+                parser = self._config_cache
+                self._batch_snapshot = (
+                    copy.deepcopy(parser) if parser is not None else None
+                )
         try:
             yield
-        finally:
+        except BaseException:
+            with self._lock:
+                self._batch_depth -= 1
+                if self._batch_depth == 0:
+                    self._batch_dirty = False
+                    snapshot = getattr(self, "_batch_snapshot", None)
+                    if snapshot is not None:
+                        self._config_cache = snapshot
+                    self._batch_snapshot = None
+            raise
+        else:
             flush = False
             with self._lock:
                 self._batch_depth -= 1
-                if self._batch_depth == 0 and getattr(self, "_batch_dirty", False):
-                    self._batch_dirty = False
-                    parser = self._config_cache
-                    if parser is not None:
-                        self._save_config(parser)
-                        flush = True
+                if self._batch_depth == 0:
+                    self._batch_snapshot = None
+                    if getattr(self, "_batch_dirty", False):
+                        self._batch_dirty = False
+                        parser = self._config_cache
+                        if parser is not None:
+                            self._save_config(parser)
+                            flush = True
             if flush:
                 self._fire_pending_changes()
 
