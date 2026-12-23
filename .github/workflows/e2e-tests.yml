@@ -3,9 +3,7 @@ name: E2E Tests
 on:
   push:
     branches:
-      - '**'    # 所有分支都触发测试
-    tags-ignore:
-      - 'v*'      # 忽略版本 Tag (交给 release.yml 处理)
+      - main
     paths:
       - 'app/**'
       - 'templates/**'
@@ -24,9 +22,14 @@ on:
       - 'pyproject.toml'
       - '.github/workflows/e2e-tests.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   e2e_test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +43,15 @@ jobs:
         run: uv python install 3.10
 
       - name: Install dependencies
-        run: uv sync --group dev
+        run: uv sync --frozen --group dev
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
 
       - name: Install Playwright browsers
         run: uv run playwright install chromium --with-deps
@@ -50,9 +61,10 @@ jobs:
         # 显式带上 --output 确保产物路径与上传步骤一致
         # 注意：trace 选项是 --tracing（不是 --trace，后者是 pytest 内置断点调试选项）
         # 用 = 语法绑定选项值，避免值被误解析为独立路径参数
+        # -n 0：E2E 使用单进程服务器，必须关闭 pyproject 里的默认 xdist 并行
         run: |
           mkdir -p test-results/e2e
-          uv run pytest tests/e2e/ -m e2e --browser chromium -v \
+          uv run pytest tests/e2e/ -n 0 -m e2e --browser chromium -v \
             --screenshot=only-on-failure \
             --video=retain-on-failure \
             --tracing=retain-on-failure \
