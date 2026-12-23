@@ -80,6 +80,15 @@ function showModal(modalId) {
 }
 
 function hideModal(modalId) {
+    const el = document.getElementById(modalId);
+    // 弹窗里的 app-select 是 Bootstrap Dropdown。先收起再 hide，
+    // 否则 Dropdown 与 Modal 抢 body/scrollbar，`.show` 可能一直不掉。
+    if (el && window.bootstrap && window.bootstrap.Dropdown) {
+        el.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (btn) {
+            const dropdown = bootstrap.Dropdown.getInstance(btn);
+            if (dropdown) dropdown.hide();
+        });
+    }
     const modal = getModal(modalId);
     if (modal) modal.hide();
     return modal;

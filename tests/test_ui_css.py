@@ -1897,6 +1897,17 @@ class TestSidebarNavSlider:
 class TestAppSelectAndFlatControls:
     """全站控件：胶囊圆角、扁平主按钮、自定义下拉。"""
 
+    def test_hide_modal_closes_nested_dropdowns(self):
+        """关弹窗前先收起内部 Bootstrap Dropdown，避免 .show 卡死。"""
+        util = (_REPO_ROOT / "static/js/ui-utils.js").read_text(encoding="utf-8")
+        hide = util.split("function hideModal(modalId) {", 1)[1].split(
+            "\nfunction ", 1
+        )[0]
+        assert '[data-bs-toggle="dropdown"]' in hide
+        assert "bootstrap.Dropdown.getInstance(btn)" in hide
+        assert "dropdown.hide()" in hide
+        assert "modal.hide()" in hide
+
     def test_button_radius_uses_pill(self):
         css = _css("theme-base.css")
         root = _block(css, ":root")
