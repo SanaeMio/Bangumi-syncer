@@ -64,15 +64,18 @@ async def login(request: Request, response: Response) -> dict[str, Any]:
             # 登录成功，清除失败记录
             security_manager.reset_login_attempts(client_ip)
 
+            auth_config = security_manager.get_auth_config()
+            session_timeout = max(300, int(auth_config["session_timeout"]))
+
             # 创建会话
             session_token = security_manager.create_session(username)
 
-            # 设置cookie
+            # 设置cookie（max_age 须与 auth.session_timeout 一致，否则浏览器会先丢弃 Cookie）
             response.set_cookie(
                 key="session_token",
                 value=session_token,
                 httponly=True,
-                max_age=3600,  # 1小时
+                max_age=session_timeout,
                 samesite="lax",
             )
 
