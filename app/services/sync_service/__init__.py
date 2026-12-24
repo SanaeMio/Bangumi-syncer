@@ -156,6 +156,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         )
         # 同步任务状态跟踪
         self._tasks_lock = threading.Lock()
+        self._replay_lock = threading.Lock()
         self._sync_tasks = {}
         self._task_counter = 0
         # 同步编排器，接管 sync_custom_item 完整流程
@@ -2351,6 +2352,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         }
 
     def replay_pending_batch(
+        self, limit: int = 20, user_name: str | None = None
+    ) -> dict[str, Any]:
+        """批量补发待同步任务（进程内串行化，避免手动与定时重复补发同一批）。"""
+        with self._replay_lock:
+            return self._replay_pending_batch_locked(limit, user_name)
+
+    def _replay_pending_batch_locked(
         self, limit: int = 20, user_name: str | None = None
     ) -> dict[str, Any]:
         """批量补发待同步任务，返回统计 {total, success, failed, still_unreachable}

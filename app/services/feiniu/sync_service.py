@@ -112,6 +112,26 @@ class FeiniuSyncService:
         user_filter: str | None = None,
         ignore_enabled: bool = False,
     ) -> FeiniuSyncResult:
+        """飞牛同步入口：同一时刻只允许一个同步在运行，避免手动/定时重复。"""
+        if getattr(self, "_sync_in_progress", False):
+            logger.info("飞牛同步任务正在运行，跳过本次触发")
+            return FeiniuSyncResult(
+                True, "已有飞牛同步任务正在运行，跳过本次触发", 0, 0, 0
+            )
+        self._sync_in_progress = True
+        try:
+            return await self._run_sync_inner(
+                user_filter=user_filter, ignore_enabled=ignore_enabled
+            )
+        finally:
+            self._sync_in_progress = False
+
+    async def _run_sync_inner(
+        self,
+        *,
+        user_filter: str | None = None,
+        ignore_enabled: bool = False,
+    ) -> FeiniuSyncResult:
         cfg = config_manager.get_feiniu_config()
         if not ignore_enabled and not cfg.get("enabled"):
             return FeiniuSyncResult(True, "飞牛同步未启用", 0, 0, 0)

@@ -50,6 +50,17 @@ class BangumiReplayScheduler(BaseScheduler):
         }
 
     async def _run_sync_job(self) -> None:
+        """单轮补发入口：cron 与立即任务共用互斥标记，避免并发重复补发。"""
+        if getattr(self, "_job_running", False):
+            logger.info("📚 补发任务正在执行，跳过本次触发")
+            return
+        self._job_running = True
+        try:
+            await self._run_sync_job_inner()
+        finally:
+            self._job_running = False
+
+    async def _run_sync_job_inner(self) -> None:
         """单轮补发：队列空直接跳过；非空则探测 → 批量补发"""
         if not self._is_enabled():
             return

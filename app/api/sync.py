@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sse_starlette.sse import EventSourceResponse
 
+from ..core.background_tasks import register_background_task
 from ..core.database import database_manager
 from ..core.logging import logger, new_retry_sync_run_id, sync_log_context
 from ..core.security import security_manager
@@ -765,11 +766,20 @@ async def retry_sync_record_stream(
 
     async def event_generator() -> AsyncGenerator[dict[str, Any], None]:
         loop = asyncio.get_event_loop()
-        log_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
+        log_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue(maxsize=1000)
+
+        def _enqueue_log(item: tuple[str, str]) -> None:
+            try:
+                log_queue.put_nowait(item)
+            except asyncio.QueueFull:
+                pass
 
         def log_listener(log_line: str, level: str) -> None:
-            # 线程安全地投递日志到事件循环的队列
-            loop.call_soon_threadsafe(log_queue.put_nowait, (log_line, level))
+            # 线程安全地投递日志到事件循环的队列（有界，慢客户端不堆积内存）
+            try:
+                loop.call_soon_threadsafe(_enqueue_log, (log_line, level))
+            except RuntimeError:
+                pass
 
         # 注册日志监听器
         logger.add_listener(log_listener)
@@ -799,7 +809,20 @@ async def retry_sync_record_stream(
                         retry_item, source=retry_source
                     )
 
-            task = asyncio.create_task(asyncio.to_thread(_run_retry))
+            retry_errors: list[BaseException] = []
+
+            async def _run_retry_and_finalize() -> Any:
+                # 结果回写放在后台任务内：即使 SSE 客户端提前断开，任务完成后
+                # 仍会回写原记录状态与清理待同步队列，避免状态悬空。
+                try:
+                    result = await asyncio.to_thread(_run_retry)
+                except BaseException as e:
+                    retry_errors.append(e)
+                    return None
+                _finalize_retry(record_id, original_status, result, retry_run_id)
+                return result
+
+            task = register_background_task(_run_retry_and_finalize())
 
             # 等待任务完成，同时实时推送日志
             while not task.done():
@@ -829,9 +852,8 @@ async def retry_sync_record_stream(
 
             # 获取同步结果
             result = await task
-
-            # 重试结果回写原记录；queued 重试有结果时清理 pending_sync_queue
-            _finalize_retry(record_id, original_status, result, retry_run_id)
+            if retry_errors:
+                raise retry_errors[0]
 
             # 推送完成事件
             yield {
