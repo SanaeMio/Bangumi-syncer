@@ -6,6 +6,7 @@ import asyncio
 
 from ...core.config import config_manager
 from ...core.logging import logger
+from ..base.models import sync_skipped_due_to_overlap
 from ..base.notifier_helpers import (
     notify_batch_sync_summary,
     notify_scheduler_failure,
@@ -45,7 +46,7 @@ class FongmiScheduler(BaseScheduler):
             result = await asyncio.wait_for(
                 fongmi_sync_service.run_sync(), timeout=timeout
             )
-            if "正在运行" in str(getattr(result, "message", "") or ""):
+            if sync_skipped_due_to_overlap(result):
                 logger.info("fongmi 上一轮同步仍在运行，跳过本轮汇总通知")
                 return
             await asyncio.to_thread(

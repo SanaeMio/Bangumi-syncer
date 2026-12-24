@@ -16,6 +16,7 @@ from ...core.database import database_manager
 from ...core.logging import logger
 from ...core.scheduler_registry import wait_scheduler_stopped
 from ...models.trakt import TraktConfig
+from ..base.models import sync_skipped_due_to_overlap
 from ..base.notifier_helpers import (
     notify_batch_sync_summary,
     notify_scheduler_failure,
@@ -335,7 +336,7 @@ class TraktScheduler:
 
             # 批量同步汇总通知
             elapsed = time.time() - start_time
-            if "正在运行" in str(getattr(result, "message", "") or ""):
+            if sync_skipped_due_to_overlap(result):
                 logger.info("Trakt 上一轮同步仍在运行，跳过本轮汇总通知")
                 return
             await asyncio.to_thread(

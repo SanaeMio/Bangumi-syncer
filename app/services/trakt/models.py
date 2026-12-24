@@ -88,4 +88,7 @@ class TraktSyncResult(BaseModel):
     synced_count: int = Field(0, description="同步数量")
     skipped_count: int = Field(0, description="跳过数量")
     error_count: int = Field(0, description="错误数量")
+    skipped_due_to_overlap: bool = Field(
+        False, description="因与进行中的同步重叠而跳过（不发送批量汇总）"
+    )
     details: dict | None = Field(None, description="详细结果")

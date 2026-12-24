@@ -108,7 +108,9 @@ class FongmiSyncService:
         if getattr(self, "_sync_in_progress", False):
             logger.info("fongmi 同步任务正在运行，跳过本次触发")
             return FongmiSyncResult(
-                True, "已有 fongmi 同步任务正在运行，跳过本次触发", 0, 0, 0, 0
+                True,
+                "已有 fongmi 同步任务正在运行，跳过本次触发",
+                skipped_due_to_overlap=True,
             )
         self._sync_in_progress = True
         try:

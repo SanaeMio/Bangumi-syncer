@@ -55,6 +55,7 @@ class TraktSyncService:
                 synced_count=0,
                 skipped_count=0,
                 error_count=0,
+                skipped_due_to_overlap=True,
                 details={},
             )
         self._running_users.add(user_id)

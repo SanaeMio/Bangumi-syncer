@@ -1109,7 +1109,7 @@ class TestStartUserSyncTask:
         finally:
             service._running_users.discard("u")
         assert result.success is True
-        assert "正在运行" in result.message
+        assert result.skipped_due_to_overlap is True
         assert result.error_count == 0
 
     @pytest.mark.asyncio

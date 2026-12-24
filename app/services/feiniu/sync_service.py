@@ -116,7 +116,9 @@ class FeiniuSyncService:
         if getattr(self, "_sync_in_progress", False):
             logger.info("飞牛同步任务正在运行，跳过本次触发")
             return FeiniuSyncResult(
-                True, "已有飞牛同步任务正在运行，跳过本次触发", 0, 0, 0
+                True,
+                "已有飞牛同步任务正在运行，跳过本次触发",
+                skipped_due_to_overlap=True,
             )
         self._sync_in_progress = True
         try:

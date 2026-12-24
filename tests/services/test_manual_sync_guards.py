@@ -14,7 +14,7 @@ async def test_feiniu_run_sync_skips_when_already_running():
     service._sync_in_progress = True
     result = await service.run_sync()
     assert result.success is True
-    assert "正在运行" in result.message
+    assert result.skipped_due_to_overlap is True
 
 
 @pytest.mark.asyncio
@@ -23,4 +23,4 @@ async def test_fongmi_run_sync_skips_when_already_running():
     service._sync_in_progress = True
     result = await service.run_sync()
     assert result.success is True
-    assert "正在运行" in result.message
+    assert result.skipped_due_to_overlap is True
