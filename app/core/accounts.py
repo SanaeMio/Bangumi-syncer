@@ -9,12 +9,17 @@ Bangumi 账号统一访问层（全列表化重构的核心）。
   / ``get_user_mappings`` 同语义的 DB 版本，便于上层逐点切换。
 """
 
+import threading
 from typing import Any
 
 from .config import config_manager, parse_media_server_username_value, to_bool
 from .database import database_manager
 
 _BANGUMI_SECTION = "bangumi"
+
+# 账号整行写入（配置页保存 / OAuth 持久化 / profile 缓存落库）共用串行锁，
+# 避免不同路径基于旧快照互相覆盖 token、绑定或资料字段。
+account_write_lock = threading.RLock()
 
 
 def _to_str(value) -> str:

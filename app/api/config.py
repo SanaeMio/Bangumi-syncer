@@ -433,10 +433,16 @@ async def restore_config_backup(
     try:
         await asyncio.to_thread(_restore_config_backup, filename)
 
-        from ..core.config_schema import scheduler_id_for_section
+        from ..core.config_schema import (
+            SECTIONS,
+            scheduler_id_for_section,
+        )
         from ..core.scheduler_registry import scheduler_registry
 
-        for section in config_manager.get_config_parser().sections():
+        sections = set(config_manager.get_config_parser().sections()) | set(
+            SECTIONS.keys()
+        )
+        for section in sections:
             if scheduler_id_for_section(section):
                 await scheduler_registry.apply_config_by_section(section)
 

@@ -133,6 +133,39 @@ def test_sync_user_path_refreshes_primary_account_section(monkeypatch):
     assert captured["access_token"] == "NEW"
 
 
+def test_sync_user_path_uses_latest_config_when_refresh_double_checked(monkeypatch):
+    """持锁 double-check 返回 False 时也应重读并使用其他线程刷新后的新配置"""
+    svc = _make_service(monkeypatch)
+    old_cfg = _oauth_cfg(access_token="OLD", expires_at=int(time.time()) + 60)
+    new_cfg = _oauth_cfg(access_token="NEW", expires_at=int(time.time()) + 604800)
+    user_cfg_calls: list[str] = []
+
+    def _get_user_cfg(name: str):
+        user_cfg_calls.append(name)
+        return old_cfg if len(user_cfg_calls) == 1 else new_cfg
+
+    refresh = MagicMock(return_value=False)
+    monkeypatch.setattr(
+        "app.services.bangumi.auth.bangumi_auth_service.refresh_primary_token_if_needed",
+        refresh,
+    )
+    monkeypatch.setattr(
+        "app.core.accounts.get_bangumi_sections_for_user",
+        lambda name: ["bangumi-alice"],
+    )
+    monkeypatch.setattr(
+        "app.core.accounts.get_bangumi_config_by_section", lambda section: old_cfg
+    )
+    monkeypatch.setattr("app.core.accounts.get_bangumi_config_for_user", _get_user_cfg)
+    captured = _fake_api_capture(monkeypatch)
+
+    api = svc._get_bangumi_api_for_user("PlexAlice")
+
+    assert api is captured["instance"]
+    refresh.assert_called_once_with("bangumi-alice")
+    assert captured["access_token"] == "NEW"
+
+
 def test_sync_path_keeps_old_token_when_refresh_fails(monkeypatch):
     svc = _make_service(monkeypatch)
     cfg = _oauth_cfg(access_token="OLD", expires_at=int(time.time()) + 60)

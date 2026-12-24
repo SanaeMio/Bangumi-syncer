@@ -874,7 +874,10 @@ async def test_restore_config_backup_refreshes_scheduler(
             response = await client.post("/api/config/restore/test_backup.ini")
 
     assert response.status_code == 200
-    mock_apply.assert_awaited_once_with("feiniu")
+    applied_sections = [call.args[0] for call in mock_apply.await_args_list]
+    assert "feiniu" in applied_sections
+    # 恢复的旧备份中不存在的调度器配置段也需联动（确保被停用/恢复默认）
+    assert mock_apply.await_count > 1
 
 
 # ========== 清理备份测试 ==========

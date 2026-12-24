@@ -151,6 +151,9 @@ class ConfigManager:
         self._batch_dirty = False
         self._batch_snapshot: ConfigParser | None = None
 
+        # 配置读取/恢复状态：解析失败且无可用备份时置为降级，阻止默认认证初始化覆盖原文件
+        self._config_load_degraded = False
+
         # 初始化配置
         self._load_config()
 
@@ -234,6 +237,7 @@ class ConfigManager:
 
     def _load_config(self) -> None:
         """加载配置文件（解析失败时自动回退最近可用备份，避免启动崩溃）"""
+        self._config_load_degraded = False
         # interpolation=None：配置值一律按字面量处理，不做 %(key)s 模板展开。
         # ConfigParser 默认启用 BasicInterpolation，会把配置值当模板：写入时
         # 只校验插值语法、读取时才解析引用，查不到即抛
@@ -246,28 +250,41 @@ class ConfigManager:
         # 读取配置文件
         try:
             config.read(self.active_config_path, encoding="utf-8-sig")
+            if self.active_config_path.exists() and not config.sections():
+                raise ConfigParserError("配置文件为空或缺少任何配置段")
         except (ConfigParserError, UnicodeError, OSError) as e:
             logger.error(
                 f"配置文件解析失败（{self.active_config_path}）: {e}，尝试回退最近配置备份"
             )
+            self._preserve_corrupt_config()
             recovered = self._recover_config_from_backup()
             config = ConfigParser(interpolation=None)
             if recovered is not None:
                 backup_text, backup_path = recovered
                 try:
-                    self._atomic_write_text(self.active_config_path, backup_text)
-                    config.read_string(backup_text)
-                    logger.warning(
-                        f"已从配置备份恢复: {backup_path} -> {self.active_config_path}"
-                    )
-                except Exception as restore_err:
-                    logger.error(
-                        f"从配置备份恢复失败（{backup_path}）: {restore_err}，使用空配置继续运行"
-                    )
-                    config = ConfigParser(interpolation=None)
-            else:
+                    backup_parser = ConfigParser(interpolation=None)
+                    backup_parser.read_string(backup_text)
+                except ConfigParserError as parse_err:
+                    logger.error(f"配置备份内容无法解析（{backup_path}）: {parse_err}")
+                    backup_parser = None
+                    backup_text = ""
+                if backup_parser is not None:
+                    try:
+                        self._atomic_write_text(self.active_config_path, backup_text)
+                        logger.warning(
+                            f"已从配置备份恢复: {backup_path} -> {self.active_config_path}"
+                        )
+                    except Exception as restore_err:
+                        logger.warning(
+                            f"从配置备份恢复写盘失败（{backup_path}）: {restore_err}，"
+                            "本次继续使用内存中的备份配置"
+                        )
+                    config = backup_parser
+            if not config.sections():
+                self._config_load_degraded = True
                 logger.error(
-                    "未找到可用的配置备份，使用空配置继续运行；请检查配置文件后重启或重新保存配置"
+                    "未找到可用的配置备份，使用空配置继续运行（原配置已保留为 .corrupt.bak）；"
+                    "请检查配置文件后重启"
                 )
 
         # 将旧版 sync.single_username 迁移到 bangumi.media_server_username
@@ -291,6 +308,25 @@ class ConfigManager:
         # getattr 兜底：部分测试绕过 __init__ 构造实例（patch __init__）
         self._config_version = getattr(self, "_config_version", 0) + 1
         self._change_dirty = True
+
+    def is_config_degraded(self) -> bool:
+        """当前配置是否处于损坏降级状态（无可用配置、阻止写入默认值覆盖原文件）。"""
+        return getattr(self, "_config_load_degraded", False) is True
+
+    def _preserve_corrupt_config(self) -> None:
+        """解析失败时保留原损坏配置副本，避免后续写入覆盖导致无法人工恢复。"""
+        try:
+            if not self.active_config_path.exists():
+                return
+            corrupt_copy = self.active_config_path.with_name(
+                self.active_config_path.name + ".corrupt.bak"
+            )
+            import shutil
+
+            shutil.copy2(self.active_config_path, corrupt_copy)
+            logger.warning(f"已保留损坏配置副本: {corrupt_copy}")
+        except OSError as e:
+            logger.warning(f"保留损坏配置副本失败: {e}")
 
     @staticmethod
     def _atomic_write_text(target: Path, text: str) -> None:
@@ -354,6 +390,8 @@ class ConfigManager:
             parser.read_string(text)
         except ConfigParserError as e:
             raise ValueError(f"备份配置格式无效: {e}") from e
+        if not parser.sections():
+            raise ValueError("备份配置格式无效: 配置为空或缺少任何配置段")
         with self._lock:
             self._atomic_write_text(self.active_config_path, text)
             self._load_config()

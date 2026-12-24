@@ -893,6 +893,46 @@ class TestConfigRecovery:
         cm._load_config()
 
         assert cm.get("sync", "mode", fallback="fallback") == "fallback"
+        assert cm.is_config_degraded() is True
+        assert (tmp_path / "config.ini.corrupt.bak").read_text(
+            encoding="utf-8"
+        ) == "broken"
+
+    def test_recovery_write_failure_still_uses_backup_in_memory(
+        self, tmp_path, monkeypatch
+    ):
+        """写入恢复后的配置失败时，本次仍使用备份配置继续运行"""
+        monkeypatch.chdir(tmp_path)
+        backup_dir = tmp_path / "config_backups"
+        backup_dir.mkdir()
+        backup = backup_dir / "config_backup_20260101_000000.ini"
+        backup.write_text("[sync]\nmode = backup\n", encoding="utf-8")
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini").write_text("broken", encoding="utf-8")
+
+        def _fail_write(*args, **kwargs):
+            raise OSError("read-only")
+
+        monkeypatch.setattr(cm, "_atomic_write_text", _fail_write)
+
+        cm._load_config()
+
+        assert cm.get("sync", "mode") == "backup"
+        assert cm.is_config_degraded() is False
+
+    def test_empty_existing_config_recovers_backup(self, tmp_path, monkeypatch):
+        """0 字节/无 section 配置文件视为损坏，应触发备份恢复"""
+        monkeypatch.chdir(tmp_path)
+        backup_dir = tmp_path / "config_backups"
+        backup_dir.mkdir()
+        backup = backup_dir / "config_backup_20260101_000000.ini"
+        backup.write_text("[sync]\nmode = backup\n", encoding="utf-8")
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini").write_text("", encoding="utf-8")
+
+        cm._load_config()
+
+        assert cm.get("sync", "mode") == "backup"
 
     def test_restore_config_from_file_validates_and_replaces_atomically(
         self, tmp_path, monkeypatch
@@ -924,4 +964,17 @@ class TestConfigRecovery:
             cm.restore_config_from_file(bad)
 
         assert cm.get("sync", "mode") == "old"
+        assert active.read_text(encoding="utf-8") == original
+
+    def test_restore_empty_backup_rejected(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = old\n")
+        active = tmp_path / "config.ini"
+        original = active.read_text(encoding="utf-8")
+        empty = tmp_path / "empty.ini"
+        empty.write_text("# only comments\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="缺少任何配置段"):
+            cm.restore_config_from_file(empty)
+
         assert active.read_text(encoding="utf-8") == original

@@ -12,13 +12,13 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..core.accounts import (
+    account_write_lock,
     count_bangumi_accounts,
     delete_bangumi_account,
     get_bangumi_account,
@@ -39,7 +39,7 @@ router = APIRouter(prefix="/api/bangumi/accounts", tags=["bangumi-accounts"])
 # 账号写操作串行化：新增账号的段名查重与落库、批量保存、删除+补首选等
 # 都是先读后写，多个请求并发时会选到同一个段名或互相覆盖，用进程内锁保护。
 # 路由均为同步函数（FastAPI 放线程池执行），不会阻塞事件循环。
-_account_write_lock = threading.Lock()
+_account_write_lock = account_write_lock
 
 
 # ── 响应模型 ──────────────────────────────────────────────────────

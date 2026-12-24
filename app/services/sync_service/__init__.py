@@ -156,7 +156,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         )
         # 同步任务状态跟踪
         self._tasks_lock = threading.Lock()
-        self._replay_lock = threading.Lock()
+        self._replay_lock = threading.RLock()
         self._sync_tasks = {}
         self._task_counter = 0
         # 同步编排器，接管 sync_custom_item 完整流程
@@ -171,7 +171,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         超时不阻塞无限等待：返回 False 并记录仍有任务未结束的告警。
         """
         executor = self._executor
-        executor.shutdown(wait=False)
+        executor.shutdown(wait=False, cancel_futures=True)
         threads = list(getattr(executor, "_threads", ()))
         if not threads:
             return True
@@ -2021,11 +2021,11 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             refreshed = bangumi_auth_service.refresh_primary_token_if_needed(section)
         except Exception as e:
             logger.warning(
-                f"自动刷新 Bangumi OAuth 令牌失败（{section}）: {e}，将使用现有令牌继续"
+                f"自动刷新 Bangumi OAuth 令牌失败（{section}）: {e}，将读取最新配置"
             )
-            return bangumi_config
-        if not refreshed:
-            return bangumi_config
+            refreshed = False
+        # 即使本线程持锁后 double-check 发现已被其他线程刷新（返回 False），也要
+        # 重读最新配置，避免把调用前读到的旧 access_token 继续用于本次同步。
         try:
             latest = reload_config()
         except Exception as e:
@@ -2039,6 +2039,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             and latest.get("access_token")
         ):
             return latest
+        if refreshed:
+            logger.debug(f"Bangumi OAuth 令牌已刷新（{section}），但重读配置不完整")
         return bangumi_config
 
     def _get_or_create_bangumi_api(
@@ -2205,6 +2207,11 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
     # ------------------------------------------------------------------
 
     def replay_pending_item(self, record: dict) -> dict[str, Any]:
+        """补发单条待同步任务（与批量补发共享可重入锁，避免并发重复标记）。"""
+        with self._replay_lock:
+            return self._replay_pending_item_locked(record)
+
+    def _replay_pending_item_locked(self, record: dict) -> dict[str, Any]:
         """补发单条待同步任务，返回 {success, message, should_mark_synced, sync_record_id}
 
         从 pending_sync_queue 表读取一条记录，反序列化 payload：

@@ -317,7 +317,8 @@ class Logger:
                     f"文件日志路径已丢失，尝试重新打开: {log_path}",
                     file=sys.stderr,
                 )
-                self._setup_log_file()
+                if not self._setup_log_file():
+                    self._log_file_lazy_initialized = False
                 return
             try:
                 size = log_path.stat().st_size

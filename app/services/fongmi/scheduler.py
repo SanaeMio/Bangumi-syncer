@@ -45,6 +45,9 @@ class FongmiScheduler(BaseScheduler):
             result = await asyncio.wait_for(
                 fongmi_sync_service.run_sync(), timeout=timeout
             )
+            if "正在运行" in str(getattr(result, "message", "") or ""):
+                logger.info("fongmi 上一轮同步仍在运行，跳过本轮汇总通知")
+                return
             await asyncio.to_thread(
                 notify_batch_sync_summary,
                 "fongmi",

@@ -154,6 +154,23 @@ class UpgradeService:
             else:
                 _put_latest()
 
+    @staticmethod
+    async def _run_sync_shielded(fn, *args):
+        """在线程中执行阻塞操作；协程被取消时先等待线程完成再继续传播取消。
+
+        避免升级任务在替换文件/装依赖中途被取消后，后台线程仍继续修改磁盘
+        或与回滚并发造成半替换状态。
+        """
+        task = asyncio.create_task(asyncio.to_thread(fn, *args))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            try:
+                await task
+            except Exception:
+                pass
+            raise
+
     async def start_upgrade(self, target_version: Optional[str] = None) -> str:
         """启动升级任务，返回 upgrade_id"""
         if self._in_progress:
@@ -208,7 +225,7 @@ class UpgradeService:
             self._update_progress(
                 upgrade_id, UpgradeStage.BACKING_UP, 60, "正在备份数据库和关键文件..."
             )
-            full_backup_dir = await asyncio.to_thread(
+            full_backup_dir = await self._run_sync_shielded(
                 self._backup_all, backup_dir, upgrade_id
             )
             await asyncio.sleep(0.5)
@@ -218,7 +235,7 @@ class UpgradeService:
             self._update_progress(
                 upgrade_id, UpgradeStage.APPLYING, 70, "正在替换应用文件..."
             )
-            app_backup_dir = await asyncio.to_thread(
+            app_backup_dir = await self._run_sync_shielded(
                 self._apply_update, zip_path, temp_dir, upgrade_id
             )
             logger.info(f"[升级] {upgrade_id} 文件替换完成")
@@ -233,15 +250,16 @@ class UpgradeService:
                 "正在安装依赖（可能需要几分钟）...",
             )
             # 在线程池中执行，避免 subprocess.run 阻塞事件循环导致 SSE 推送中断
-            loop = asyncio.get_running_loop()
-            await loop.run_in_executor(None, self._install_deps)
+            await self._run_sync_shielded(self._install_deps)
             logger.info(f"[升级] {upgrade_id} 依赖安装完成")
             self._update_progress(
                 upgrade_id, UpgradeStage.INSTALLING_DEPS, 95, "依赖安装完成"
             )
 
             # 5. 清理旧备份
-            await asyncio.to_thread(self._cleanup_old_backups, backup_dir, KEEP_BACKUPS)
+            await self._run_sync_shielded(
+                self._cleanup_old_backups, backup_dir, KEEP_BACKUPS
+            )
 
             # 6. 清理临时文件
             if temp_dir.exists():
@@ -253,7 +271,7 @@ class UpgradeService:
                 upgrade_id, UpgradeStage.DONE, 100, "升级完成，即将重启..."
             )
 
-        except Exception as e:
+        except BaseException as e:
             logger.error(f"[升级] {upgrade_id} 升级失败: {e}")
             self._update_progress(
                 upgrade_id, UpgradeStage.ERROR, 0, "升级失败", error=str(e)
@@ -261,7 +279,9 @@ class UpgradeService:
             # 回滚数据库（回滚自身异常不得掩盖原始升级错误）
             if full_backup_dir and full_backup_dir.exists():
                 try:
-                    await asyncio.to_thread(self._restore_database, full_backup_dir)
+                    await self._run_sync_shielded(
+                        self._restore_database, full_backup_dir
+                    )
                 except Exception as rollback_err:
                     logger.error(
                         f"[升级] {upgrade_id} 数据库回滚失败（不掩盖原始错误）: {rollback_err}"
@@ -270,7 +290,7 @@ class UpgradeService:
             if app_backup_dir and app_backup_dir.exists():
                 logger.warning(f"[升级] {upgrade_id} 正在回滚应用文件...")
                 try:
-                    await asyncio.to_thread(
+                    await self._run_sync_shielded(
                         self._rollback_files,
                         app_backup_dir,
                         replace_dirs,
@@ -283,6 +303,8 @@ class UpgradeService:
             # 尝试清理临时文件
             if temp_dir.exists():
                 shutil.rmtree(temp_dir, ignore_errors=True)
+            if isinstance(e, asyncio.CancelledError):
+                raise
         finally:
             self._in_progress = False
             self._cleanup_queue(upgrade_id)
@@ -480,6 +502,8 @@ class UpgradeService:
         try:
             tmp_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(db_backup, tmp_path)
+            os.replace(str(tmp_path), str(db_path))
+            # 仅替换成功后再清理旧 WAL/SHM，避免替换失败时丢失旧库未合并事务
             for suffix in ("-wal", "-shm"):
                 sidecar = Path(str(db_path) + suffix)
                 if sidecar.exists():
@@ -487,7 +511,6 @@ class UpgradeService:
                         sidecar.unlink()
                     except OSError as e:
                         logger.warning(f"数据库恢复清理 sidecar 失败 {sidecar}: {e}")
-            os.replace(str(tmp_path), str(db_path))
             logger.info(f"数据库已从备份恢复: {db_backup}")
         except Exception as e:
             try:
@@ -527,9 +550,6 @@ class UpgradeService:
         extract_dir.mkdir(parents=True, exist_ok=True)
         extract_root = extract_dir.resolve()
         with zipfile.ZipFile(zip_path, "r") as zf:
-            bad_member = zf.testzip()
-            if bad_member is not None:
-                raise zipfile.BadZipFile(f"CRC 校验失败: {bad_member}")
             infos = zf.infolist()
             if len(infos) > MAX_ZIP_MEMBERS:
                 raise RuntimeError(
@@ -563,6 +583,10 @@ class UpgradeService:
                 names.append(norm_name)
             if not any(n == "app" or n.startswith("app/") for n in names):
                 raise RuntimeError("升级包内容不完整：缺少 app/ 目录")
+            # 先完成成员数量/解压大小/路径校验，再执行 CRC 全量读取，避免压缩炸弹
+            bad_member = zf.testzip()
+            if bad_member is not None:
+                raise zipfile.BadZipFile(f"CRC 校验失败: {bad_member}")
             for info, target in members:
                 if info.is_dir():
                     target.mkdir(parents=True, exist_ok=True)
@@ -666,6 +690,9 @@ class UpgradeService:
                 if dst.exists():
                     shutil.rmtree(dst)
                 shutil.copytree(backup, dst)
+            elif dst.exists():
+                # 升级前不存在的目录，回滚时删除新版本创建的目录
+                shutil.rmtree(dst, ignore_errors=True)
         if replace_files:
             for f in replace_files:
                 backup = backup_dir / f

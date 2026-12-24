@@ -146,7 +146,11 @@ class ArchiveDownloader:
         task_dir = tmp_dir / task_id
         task_dir.mkdir(parents=True, exist_ok=True)
         # 仅取文件名部分，防止 latest.json 中的 name 含 ../ 写出任务目录
-        zip_filename = Path(str(latest.get("name") or "dump.zip")).name or "dump.zip"
+        zip_filename = Path(
+            str(latest.get("name") or "dump.zip").replace("\\", "/")
+        ).name
+        if zip_filename in ("", ".", ".."):
+            zip_filename = "dump.zip"
         zip_path = task_dir / zip_filename
 
         if self.http_proxy:
@@ -236,7 +240,10 @@ class ArchiveDownloader:
                 if resp.status_code != 200:
                     raise RuntimeError(f"下载失败: HTTP {resp.status_code}")
 
-                total = int(resp.headers.get("content-length", 0))
+                try:
+                    total = int(resp.headers.get("content-length", 0) or 0)
+                except (TypeError, ValueError):
+                    total = 0
                 if total > _MAX_DOWNLOAD_BYTES:
                     raise RuntimeError(
                         f"download 超过大小上限: {_fmt_size(total)} > "
