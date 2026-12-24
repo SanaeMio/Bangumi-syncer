@@ -348,13 +348,14 @@ def test_get_ech_context_doh_singleflight_after_timeout(monkeypatch):
 
 def test_get_ech_context_doh_background_fills_cache(monkeypatch):
     """超时返回后，后台查询完成会写入缓存，下次调用直接命中。"""
-    monkeypatch.setattr(ech_module, "BLOCK_TIMEOUT_SECONDS", 0.2)
-    monkeypatch.setattr(ech_module, "FIRST_QUERY_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(ech_module, "BLOCK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(ech_module, "FIRST_QUERY_TIMEOUT_SECONDS", 0.05)
     fetch_calls = {"n": 0}
+    release = threading.Event()
 
     def slow_fetch(doh_url: str, proxy: str | None) -> str:
         fetch_calls["n"] += 1
-        time.sleep(1.0)  # 比 BLOCK_TIMEOUT 长，主线程必然超时
+        assert release.wait(timeout=2), "后台查询未被测试放行"
         return (
             '{"Answer": [{"name": "cloudflare-ech.com.", "type": 65, '
             '"data": "1 . ech=' + VALID_ECH_B64 + '"}]}'
@@ -366,7 +367,12 @@ def test_get_ech_context_doh_background_fills_cache(monkeypatch):
         patch("app.utils.ech._fetch_doh_wire", side_effect=httpx.ConnectError("x")),
     ):
         assert get_ech_ssl_context() is None  # 超时降级
-        time.sleep(1.5)  # 等后台线程完成
+        with ech_module._bg_lock:
+            pending = list(ech_module._bg_pending.values())
+        assert pending, "应登记后台查询事件"
+        release.set()
+        for done in pending:
+            assert done.wait(timeout=2), "后台查询未完成"
         ctx = get_ech_ssl_context()
         assert ctx is not None  # 缓存已由后台填充
         assert fetch_calls["n"] == 1  # 未重复查询

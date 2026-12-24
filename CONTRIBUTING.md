@@ -40,7 +40,7 @@ uv run ruff format .
 # 若修改了 Jinja 模板
 uv run djlint templates/ --reformat
 
-# 单元测试与覆盖率
+# 单元测试与覆盖率（默认并行；调试单个测试可追加 -n 0 关闭并行）
 uv run pytest tests/ --cov=app --cov-report=term
 ```
 
@@ -50,9 +50,12 @@ uv run pytest tests/ --cov=app --cov-report=term
 - **测试**：`ci-tests` 工作流会跑 `pytest tests/` 并生成覆盖率 XML 上传 Codecov；本地至少应保证测试通过。
 - **Docker**：合并前 CI 还会构建镜像并跑集成脚本 `tests/integration/test_docker_perms.sh`；若你的改动涉及镜像权限或启动方式，可在本地用同仓库的 Dockerfile 构建后自行验证。
 
-### 本地 pre-commit 钩子（推荐）
+### 本地 git hooks（推荐）
 
-仓库内置了 `.githooks/pre-commit`，安装后每次 `git commit` 都会自动执行 `ruff check`、`ruff format --check` 和全量 `pytest`，失败则阻止提交，避免把破坏 CI 的代码推到远端。同时会在测试运行污染 `config.ini` 时自动恢复。
+仓库内置了 `.githooks/pre-commit` 与 `.githooks/pre-push`，安装后：
+
+- `git commit`（`pre-commit`）：自动执行 `ruff check`、`ruff format`、`djlint` 等快速静态检查，并在 `pyproject.toml` 变更时同步 `uv lock` / `requirements.txt`；失败则阻止提交。
+- `git push`（`pre-push`）：推送前执行一次全量并行单元测试（排除 `slow` / `e2e`）；失败则阻止推送到远端/触发 CI。多个 WIP 提交逐次 `git commit` 不会反复跑全量测试，合并为一次推送时只跑一次。
 
 安装方式（任选其一，仅需执行一次）：
 
@@ -65,20 +68,26 @@ bash .githooks/install.sh          # Linux / macOS / Git for Windows
 .githooks\install.bat              # Windows CMD / PowerShell
 ```
 
-安装后每次提交会看到类似输出：
+安装后提交与推送会看到类似输出：
 
 ```
-==> [pre-commit] ruff check（仅暂存的 .py 文件）
-==> [pre-commit] ruff format --check（仅暂存的 .py 文件）
-==> [pre-commit] 运行单元测试
-✅ pre-commit 检查全部通过
+==> [pre-commit] ruff check .
+==> [pre-commit] ruff format .
+==> [pre-commit] djlint templates/ --reformat
+✅ pre-commit 静态检查通过（单元测试将在 git push 前由 pre-push 执行）
+
+==> [pre-push] 单元测试
+    Running: uv run --group dev pytest tests/ -n 4 --dist=loadscope -m 'not slow and not e2e'
+✅ pre-push 单元测试通过
 ```
 
-紧急情况下可用 `git commit --no-verify` 跳过（请在 commit message 注明跳过原因）。需要加速测试时，可通过环境变量 `PRECOMMIT_TEST_ARGS` 传入额外参数，例如：
+紧急情况下可用 `git commit --no-verify` / `git push --no-verify` 跳过（请在 commit message 或 PR 中注明跳过原因）。需要定向加速测试时，可通过环境变量 `PREPUSH_TEST_ARGS` 传入额外参数（兼容旧的 `PRECOMMIT_TEST_ARGS`），例如：
 
 ```bash
-PRECOMMIT_TEST_ARGS="-x tests/services" git commit
+PREPUSH_TEST_ARGS="-x tests/services" git push
 ```
+
+`pyproject.toml` 默认启用 `-n auto --dist=loadscope` 并行；本地调试单个测试时可追加 `-n 0` 关闭并行，需要查看实时日志时可加 `--log-cli-level=INFO`。
 
 **仅当本次 PR 修改了 `pyproject.toml` 中的运行时依赖时**：在 `uv lock` 更新锁文件之后，再执行下面命令重新生成根目录的 `requirements.txt`，并与改动一并提交，以免与 README、快速开始文档中的 `pip install -r requirements.txt` 不同步。
 

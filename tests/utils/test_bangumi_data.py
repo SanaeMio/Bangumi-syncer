@@ -27,7 +27,7 @@ class TestBangumiData:
     """Bangumi 数据工具测试"""
 
     def test_bangumi_data_init(self):
-        data = BangumiData()
+        data = _make_data()
         assert data is not None
 
     @patch("app.utils.bangumi_data.httpx.Client")
@@ -39,7 +39,7 @@ class TestBangumiData:
         mock_response.headers = {}
         mock_response.text = ""
         mock_client.return_value.request.return_value = mock_response
-        data = BangumiData()
+        data = _make_data()
         assert data is not None
 
 
@@ -47,14 +47,14 @@ class TestBangumiDataSearch:
     """Bangumi 数据搜索测试"""
 
     def test_search_empty(self):
-        data = BangumiData()
+        data = _make_data()
         if hasattr(data, "search"):
             # search 为可选/动态属性，静态类型为 object；cast 后调用（运行期由 hasattr 守卫）
             result = cast(Any, data.search)("")
             assert result is not None
 
     def test_search_with_query(self):
-        data = BangumiData()
+        data = _make_data()
         if hasattr(data, "search"):
             result = cast(Any, data.search)("test")
             assert result is not None
@@ -1889,25 +1889,96 @@ class TestRequestWithRetry:
 
 
 class TestTmdbMappingMultiSeason:
-    """TMDB 映射多条目选择与季度感知查询"""
+    """TMDB 映射多条目选择与季度感知查询（合成条目，不依赖本地 8MB 缓存）"""
+
+    @staticmethod
+    def _make_mapping(items):
+        bd = _make_data()
+        with patch.object(bd, "_parse_data", return_value=items):
+            bd._build_tmdb_mapping()
+        return bd
+
+    @staticmethod
+    def _items():
+        return [
+            {
+                "title": "無職転生 ～異世界行ったら本気だす～",
+                "begin": "2021-01-10T15:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/94664"},
+                    {"site": "bangumi", "id": "40001"},
+                ],
+            },
+            {
+                "title": "無職転生Ⅱ ～異世界行ったら本気だす～",
+                "begin": "2023-07-02T15:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/94664/season/2"},
+                    {"site": "bangumi", "id": "40002"},
+                ],
+            },
+            {
+                "title": "無職転生Ⅱ ～異世界行ったら本気だす～(第2クール)",
+                "begin": "2024-04-07T15:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/94664/season/2"},
+                    {"site": "bangumi", "id": "40003"},
+                ],
+            },
+            {
+                "title": "無職転生Ⅲ ～異世界行ったら本気だす～",
+                "begin": "2026-07-05T15:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/94664/season/3"},
+                    {"site": "bangumi", "id": "40004"},
+                ],
+            },
+            {
+                "title": "ソードアート・オンライン",
+                "begin": "2012-07-08T15:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/44832"},
+                    {"site": "bangumi", "id": "40005"},
+                ],
+            },
+        ]
 
     def test_multi_entry_picks_no_season_indicator(self):
-        """同 TMDB 多条目时优先选择无季度标记的标题"""
-        bd = BangumiData()
-        # SeasonInfo 的规则：含"第X季"/"Season X"/"SX"/"(第Xクール)" 等标记
-        assert bd._cache_tmdb_mapping.get("tv/94664", "").startswith("無職転生")
+        """同 TMDB 多条无季标优先于带季标条目"""
+        bd = self._make_mapping(self._items())
+        title = bd._cache_tmdb_mapping.get("tv/94664/season/2", "")
+        assert title.startswith("無職転生Ⅱ")
+        assert "クール" not in title
 
     def test_no_season_entries_pick_earliest_begin(self):
-        """同 TMDB 但均含季度标记时选择最早年份的条目"""
-        bd = BangumiData()
-        # tv/94664/season/2 有两条：S2P1(2023-07)和 S2P2(2024-04)
-        s2 = bd._cache_tmdb_mapping.get("tv/94664/season/2", "")
-        assert s2.startswith("無職転生Ⅱ")
-        assert "クール" not in s2
+        """均含季度标记时按 begin 最早条目选择日期"""
+        items = [
+            {
+                "title": "作品 第二季",
+                "begin": "2024-01-01T00:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/99999/season/1"},
+                    {"site": "bangumi", "id": "50002"},
+                ],
+            },
+            {
+                "title": "作品 第一季",
+                "begin": "2023-01-01T00:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/99999/season/1"},
+                    {"site": "bangumi", "id": "50001"},
+                ],
+            },
+        ]
+        bd = self._make_mapping(items)
+        assert bd._cache_tmdb_begin.get("tv/99999/season/1") == (
+            "2023-01-01T00:00:00.000Z"
+        )
+        assert bd._cache_tmdb_mapping.get("tv/99999/season/1", "").startswith("作品")
 
     def test_get_title_by_tmdb_id_with_season(self):
-        """季度感知查询：有季度时优先返回对应季标题"""
-        bd = BangumiData()
+        """季度感知查询：提供 season 时优先返回对应季标题"""
+        bd = self._make_mapping(self._items())
         base = bd.get_title_by_tmdb_id("tv/94664")
         assert base is not None
         assert "クール" not in base
@@ -1922,17 +1993,17 @@ class TestTmdbMappingMultiSeason:
 
     def test_get_title_by_tmdb_id_season_fallback(self):
         """季度不存在时回退到基 key"""
-        bd = BangumiData()
+        bd = self._make_mapping(self._items())
         title_s99 = bd.get_title_by_tmdb_id("tv/94664", season=99)
         assert title_s99 is not None
         assert "クール" not in title_s99
+        assert title_s99.startswith("無職転生")
 
     def test_single_episode_tmdb_no_unnecessary_strip(self):
         """单条目的 TMDB 映射保持原标题不变"""
-        bd = BangumiData()
+        bd = self._make_mapping(self._items())
         sao = bd.get_title_by_tmdb_id("tv/44832")
-        if sao:
-            assert len(sao) > 3
+        assert sao == "ソードアート・オンライン"
 
 
 class TestReloadConfigRebuildTmdbMapping:
@@ -2244,9 +2315,8 @@ class TestBangumiDataComprehensiveMerged:
         self, mock_parse_data, mock_preload
     ):
         """日期择优机制：完全匹配的日期差距过大时，采用日期接近的部分匹配。"""
-        from app.utils.bangumi_data import BangumiData
 
-        data = BangumiData()
+        data = _make_data()
         mock_parse_data.return_value = [
             {
                 "title": "玉响",
@@ -2275,9 +2345,8 @@ class TestBangumiDataComprehensiveMerged:
         self, mock_parse_data, mock_preload
     ):
         """日期择优的安全校验：日期接近但名称完全不包含时，拒绝采用该匹配条目。"""
-        from app.utils.bangumi_data import BangumiData
 
-        data = BangumiData()
+        data = _make_data()
         mock_parse_data.return_value = [
             {
                 "title": "魔法少女まどか☆マギカ",
@@ -2306,9 +2375,8 @@ class TestBangumiDataComprehensiveMerged:
         self, mock_parse_data, mock_preload
     ):
         """条目无简中翻译时，仍可用 ori_title 与日文 title 精确匹配。"""
-        from app.utils.bangumi_data import BangumiData
 
-        data = BangumiData()
+        data = _make_data()
         mock_parse_data.return_value = [
             {
                 "title": "劇場版サンプル映画",
@@ -2338,9 +2406,8 @@ class TestBangumiDataComprehensiveMerged:
         契约：避免后续改动悄悄把第 4 元素改回 None 或错对象（会破坏 is_season_matched_id
         的变体证据基判定），同时确认前 3 元素语义未因扩展而漂移。
         """
-        from app.utils.bangumi_data import BangumiData
 
-        data = BangumiData()
+        data = _make_data()
         item = {
             "title": "劇場版サンプル映画",
             "begin": "2020-03-15",
@@ -2365,9 +2432,8 @@ class TestBangumiDataComprehensiveMerged:
 
     def test_calculate_match_score(self):
         """计算匹配分数返回数值。"""
-        from app.utils.bangumi_data import BangumiData
 
-        data = BangumiData()
+        data = _make_data()
         item = {"name": "Test", "name_cn": "测试"}
         result = data._calculate_match_score(item, "测试", "Test")
         assert isinstance(result, (int, float))
@@ -2441,7 +2507,7 @@ class TestPartialMatchScanTruncation:
     @patch("app.utils.bangumi_data.BangumiData._parse_data")
     def test_release_date_keeps_late_correct_season(self, mock_parse, mock_preload):
         """带 release_date 时，排在扫描末位的正确季应进入部分匹配池（11 个）。"""
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = _truncation_rezero_dataset()
 
         exact, partial, _ = data._scan_candidates(
@@ -2457,7 +2523,7 @@ class TestPartialMatchScanTruncation:
     @patch("app.utils.bangumi_data.BangumiData._parse_data")
     def test_no_release_date_still_caps_at_ten(self, mock_parse, mock_preload):
         """无 release_date 时仍按 10 截断，避免线性扫描性能回归。"""
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = _truncation_all_partial_dataset()
 
         # release_date 传 None 属刻意覆盖：验证无日期时仍截断，cast 绕过静态类型
@@ -2474,7 +2540,7 @@ class TestPartialMatchScanTruncation:
     @patch("app.utils.bangumi_data.BangumiData._parse_data")
     def test_rezero_s04_selects_season4_recapture(self, mock_parse, mock_preload):
         """Re:Zero S04 经日期择优应命中第四季 夺还篇（633836）而非第一季。"""
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = _truncation_rezero_dataset()
         with patch.object(data, "_title_index", {}):
             result = data._find_bangumi_id_optimized(
@@ -2579,7 +2645,7 @@ class TestBangumiDataDateOptimalTamayura:
     @patch("app.utils.bangumi_data.BangumiData._parse_data")
     def test_blank_ori_title_earns_no_containment_bonus(self, mock_parse, mock_preload):
         """空白原标题按缺失处理：名称含空格的无关条目不得因此获得包含判定加分。"""
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = self._dataset()
         distractor = mock_parse.return_value[2]
 
@@ -2598,7 +2664,7 @@ class TestBangumiDataDateOptimalTamayura:
     @patch("app.utils.bangumi_data.BangumiData._parse_data")
     def test_emby_blank_ori_title_hits_hitotose(self, mock_parse, mock_preload):
         """Emby 传入空白原标题时，仍应命中正片 ～hitotose～（18605）。"""
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = self._dataset()
         with patch.object(data, "_title_index", {}):
             result = data._find_bangumi_id_optimized(
@@ -2669,7 +2735,7 @@ class TestBangumiDataDateOptimalTamayura:
         Archive 仅在 BangumiDataStep 未命中时作为 API 搜索短路，本例
         BangumiDataStep 已命中，故开/关 Archive 走相同的日期择优逻辑。
         """
-        data = BangumiData()
+        data = _make_data()
         mock_parse.return_value = self._dataset()
         # _archive 由运行期注入（非类声明属性），用 cast(Any) 赋值避免静态类型误报
         archive_mock = MagicMock()
@@ -2695,7 +2761,7 @@ class TestBangumiDataDateOptimalTamayura:
         O(1) 命中并直接返回，不经过 _select_from_exact_matches，故本次改动
         对其无影响。
         """
-        data = BangumiData()
+        data = _make_data()
         prequel = {
             "title": "たまゆら",
             "titleTranslate": {"zh-Hans": ["玉响"]},
@@ -2760,18 +2826,14 @@ class TestBangumiDataCacheHelpersMerged:
     def test_is_cache_valid_false_when_missing(self):
         from unittest.mock import patch
 
-        from app.utils.bangumi_data import BangumiData
-
-        data = BangumiData()
+        data = _make_data()
         with patch("os.path.exists", return_value=False):
             assert data._is_cache_valid() is False
 
     def test_is_cache_valid_false_on_mtime_error(self):
         from unittest.mock import patch
 
-        from app.utils.bangumi_data import BangumiData
-
-        data = BangumiData()
+        data = _make_data()
         with patch("os.path.exists", return_value=True):
             with patch("os.path.getmtime", side_effect=OSError("no mtime")):
                 assert data._is_cache_valid() is False
@@ -2781,9 +2843,7 @@ class TestBangumiDataCacheHelpersMerged:
 
         import httpx
 
-        from app.utils.bangumi_data import BangumiData
-
-        data = BangumiData()
+        data = _make_data()
         with patch(
             "app.utils.bangumi_data._request_with_retry",
             side_effect=httpx.HTTPError("fail"),

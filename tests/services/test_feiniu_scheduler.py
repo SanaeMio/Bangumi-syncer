@@ -188,6 +188,10 @@ async def test_feiniu_run_sync_job_timeout(tmp_path):
     async def hang():
         await asyncio.sleep(99)
 
+    def _timeout_and_close(coro, timeout=None):
+        coro.close()
+        raise asyncio.TimeoutError
+
     db = tmp_path / "w.db"
     db.write_bytes(b"c")
     with (
@@ -202,6 +206,10 @@ async def test_feiniu_run_sync_job_timeout(tmp_path):
         patch(
             "app.services.feiniu.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 1},
+        ),
+        patch(
+            "app.services.feiniu.scheduler.asyncio.wait_for",
+            side_effect=_timeout_and_close,
         ),
         patch(
             "app.services.feiniu.scheduler.feiniu_sync_service.run_sync",

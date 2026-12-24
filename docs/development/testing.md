@@ -36,18 +36,18 @@ tests/
 ## 运行测试
 
 ```bash
-# 全量单元测试 + 覆盖率（默认排除 e2e）
+# 全量单元测试 + 覆盖率（默认排除 e2e，默认启用 xdist 并行）
 uv run pytest tests/ --cov=app --cov-report=term
 
 # 仅跑某个目录
 uv run pytest tests/services/
 
-# 并行加速
-uv run pytest tests/ -n auto
+# 临时指定并行 worker 数（pyproject.toml 已默认 -n auto --dist=loadscope）
+uv run pytest tests/ -n 4 --dist=loadscope
 
-# 跑 E2E（需先启动服务器 + 安装浏览器）
+# 跑 E2E（需先安装浏览器；必须加 -n 0 关闭默认并行，避免与单进程测试服务器冲突）
 uv run playwright install chromium
-uv run pytest tests/e2e/ -m e2e --browser chromium
+uv run pytest tests/e2e/ -n 0 -m e2e --browser chromium
 
 # 跑 Docker 集成测试
 docker build -t bangumi-syncer:test .
@@ -62,7 +62,7 @@ docker build -t bangumi-syncer:test .
 - **HTTP mock**：用 respx mock httpx，不要真实请求 Bangumi API。
 - **数据库 mock**：用 `tmp_path` fixture 创建临时 SQLite，或 patch `database_manager._conn`。
 - **异步测试**：`asyncio_mode = "auto"`，直接写 `async def test_xxx()` 即可。
-- **测试污染恢复**：`pre-commit` 钩子会在测试跑完后自动恢复被污染的 `config.ini`。
+- **配置保护**：测试默认使用临时目录中的隔离配置，不会修改仓库内的 `config.ini`；仅本地调试需要真实配置时再设 `BS_TEST_USE_LOCAL_CONFIG=1`。
 
 ---
 
@@ -210,27 +210,34 @@ BS_TEST_USE_LOCAL_CONFIG=1 uv run pytest tests/services/test_sync_service.py
 # 只跑某些用例
 uv run pytest tests/ -k "blacklist or gate"
 
-# 并行（注意 --dist=loadscope 让同一文件的测试落在同一 worker）
+# 并行（pyproject.toml 已默认 -n auto --dist=loadscope；需要时显式指定 worker 数）
 uv run pytest tests/ -n 4 --dist=loadscope
 
-# E2E：默认被 addopts 的 -m 'not e2e' 排除，需显式 -m e2e
+# E2E：默认被 addopts 的 -m 'not e2e' 排除，需显式 -m e2e 并用 -n 0 关闭默认并行
 uv run playwright install chromium
-uv run pytest tests/e2e/ -m e2e --browser chromium
+uv run pytest tests/e2e/ -n 0 -m e2e --browser chromium
 
 # 失败时留档（CI 用的参数）
-uv run pytest tests/e2e/ -m e2e --browser chromium \
+uv run pytest tests/e2e/ -n 0 -m e2e --browser chromium \
   --screenshot=only-on-failure --video=retain-on-failure \
   --tracing=retain-on-failure --output=test-results/e2e
 ```
 
 E2E 会自己拉起 `uvicorn app.main:app`（`tests/conftest.py` 的 `test_server` fixture，端口 8000），并用 `admin/admin` 登录。共 25 条，覆盖冒烟、登录、页面渲染、LLM 配置表单、摘要记忆表单、同步重试与通知规则 UI。
 
-### 七、跳过 pre-commit
+### 七、跳过本地钩子
 
-`pre-commit` 每次都会跑全量 `ruff check` + `ruff format` + `djlint` + `pytest`（`-n 4 --dist=loadscope -m 'not slow and not e2e'`），没有内置的"只跑部分测试"开关。赶时间时用 `--no-verify` 跳过：
+`pre-commit` 每次提交会跑依赖同步、`ruff check`、`ruff format`、`djlint --reformat` 等快速静态检查；全量单元测试由 `pre-push` 在推送前执行一次（`-n 4 --dist=loadscope -m 'not slow and not e2e'`）。支持通过 `PREPUSH_TEST_ARGS` 定向加速：
+
+```bash
+PREPUSH_TEST_ARGS="-x tests/services" git push
+```
+
+赶时间时可用 `--no-verify` 跳过：
 
 ```bash
 git commit --no-verify -m "..."
+git push --no-verify
 ```
 
 ::: warning 跳过钩子前请自行跑过检查
@@ -245,11 +252,12 @@ git commit --no-verify -m "..."
 
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| `lint.yml` | push / PR | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
-| `ci-tests.yml` | push（非 `v*` tag）/ PR | `pytest` + 覆盖率上传 Codecov + Docker 权限集成测试 |
-| `e2e-tests.yml` | push / PR（限 `app/` `templates/` `static/` `tests/e2e/` `tests/conftest.py` `pyproject.toml`） | Playwright E2E（chromium），失败上传截图 / 视频 / trace |
-| `docs.yml` | PR 合并到 `main` | 部署 VitePress 到 GitHub Pages |
-| Docker 发布 | 推 `v*` tag | 构建多架构镜像推到 Docker Hub |
+| `lint.yml` | push `main` / PR / 手动（忽略 `docs/**` 与 Markdown） | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
+| `ci-tests.yml` | push `main` / PR / 手动（忽略 `docs/**` 与 Markdown） | `pytest` + 覆盖率上传 Codecov + Docker 权限集成测试（Docker 集成测试仅镜像相关路径改动时运行） |
+| `e2e-tests.yml` | push `main` / PR / 手动（路径过滤：`templates/`、`static/`、`tests/e2e/`、`tests/conftest.py`、`app/main.py`、`app/api/`、`app/core/`、`app/models/`、`config.example.ini`、`pyproject.toml`、`uv.lock` 及工作流自身） | Playwright E2E（chromium，按文件分 2 个分片并行），失败上传截图 / 视频 / trace |
+| `docs.yml` | push `main` / PR（`docs/` 等文档路径）/ 手动 | 构建 VitePress；仅 `main` 上的 push / 手动触发部署 GitHub Pages |
+| `docker-build-test.yml` | push `main`（仅镜像相关路径） | 构建多架构测试镜像并推送 `:test` |
+| `docker-release.yml` / `release-zip.yml` | 推 `v*` tag | 构建多架构发布镜像；打包 zip 附加到 GitHub Release |
 
 ::: tip 手动脚本不在 CI 里
 `golden_check.py` / `gen_golden_cases.py` / `eval_arbiter.py` / `memory_selfcheck.py` 都**不接 CI**：它们要么依赖本地 archive 归档库，要么需要人工判断结果。CI 绿了不等于匹配质量没退化——改匹配逻辑时请自行跑一遍基线检查。
@@ -257,12 +265,15 @@ git commit --no-verify -m "..."
 
 ---
 
-## pre-commit 钩子
+## 本地 git hooks
 
-仓库内置 `.githooks/pre-commit`，安装后每次 `git commit` 自动跑依赖同步、`ruff check`、`ruff format`、`djlint --reformat` 和全量 `pytest`：
+仓库内置 `.githooks/pre-commit` 与 `.githooks/pre-push`，安装后：
+
+- `git commit`：依赖同步、`ruff check`、`ruff format`、`djlint --reformat` 等快速静态检查。
+- `git push`：推送前执行一次全量并行单元测试（排除 `slow` / `e2e`），失败则阻止推送。
 
 ```bash
 git config core.hooksPath .githooks      # 跨平台
 ```
 
-紧急情况下可用 `git commit --no-verify` 跳过（CI 仍会跑同样检查）。
+紧急情况下可用 `git commit --no-verify` / `git push --no-verify` 跳过（CI 仍会跑同样检查）。

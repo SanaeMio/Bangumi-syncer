@@ -40,7 +40,7 @@ uv run ruff format .
 # 仅当修改了 Jinja 模板时
 uv run djlint templates/ --reformat
 
-# 单元测试与覆盖率
+# 单元测试与覆盖率（默认并行；调试单个测试可追加 -n 0 关闭并行）
 uv run pytest tests/ --cov=app --cov-report=term
 ```
 

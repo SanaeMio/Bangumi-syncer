@@ -1,32 +1,52 @@
 name: E2E Tests
 
 on:
+  # E2E 只覆盖浏览器/页面层：前端资源、E2E 测试、页面与 API 契约、配置模板及依赖。
+  # app/services、app/utils、app/mcp 等纯后端逻辑由单元/API 测试覆盖，不触发 E2E。
   push:
     branches:
-      - '**'    # 所有分支都触发测试
-    tags-ignore:
-      - 'v*'      # 忽略版本 Tag (交给 release.yml 处理)
+      - main
     paths:
-      - 'app/**'
       - 'templates/**'
       - 'static/**'
       - 'tests/e2e/**'
       - 'tests/conftest.py'
+      - 'app/main.py'
+      - 'app/api/**'
+      - 'app/core/**'
+      - 'app/models/**'
+      - 'config.example.ini'
       - 'pyproject.toml'
+      - 'uv.lock'
       - '.github/workflows/e2e-tests.yml'
   pull_request:
     paths:
-      - 'app/**'
       - 'templates/**'
       - 'static/**'
       - 'tests/e2e/**'
       - 'tests/conftest.py'
+      - 'app/main.py'
+      - 'app/api/**'
+      - 'app/core/**'
+      - 'app/models/**'
+      - 'config.example.ini'
       - 'pyproject.toml'
+      - 'uv.lock'
       - '.github/workflows/e2e-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e_test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +60,15 @@ jobs:
         run: uv python install 3.10
 
       - name: Install dependencies
-        run: uv sync --group dev
+        run: uv sync --frozen --group dev
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
 
       - name: Install Playwright browsers
         run: uv run playwright install chromium --with-deps
@@ -50,9 +78,54 @@ jobs:
         # 显式带上 --output 确保产物路径与上传步骤一致
         # 注意：trace 选项是 --tracing（不是 --trace，后者是 pytest 内置断点调试选项）
         # 用 = 语法绑定选项值，避免值被误解析为独立路径参数
+        # -n 0：E2E 使用单进程服务器，必须关闭 pyproject 里的默认 xdist 并行
+        env:
+          E2E_SHARD: ${{ matrix.shard }}
         run: |
           mkdir -p test-results/e2e
-          uv run pytest tests/e2e/ -m e2e --browser chromium -v \
+
+          # 按当前耗时分布固定分流重型文件，使两个分片负载接近；
+          # 后续新增的 E2E 文件会按文件名排序轮流分配到两个分片，避免漏跑。
+          SHARD1_FIXED='
+          tests/e2e/test_dashboard_drag.py
+          tests/e2e/test_dashboard_stream.py
+          tests/e2e/test_smoke.py
+          tests/e2e/test_pages.py
+          tests/e2e/test_inbox_navigation.py
+          tests/e2e/test_pending_confirm.py
+          '
+          SHARD2_FIXED='
+          tests/e2e/test_config_page_polish.py
+          tests/e2e/test_config_summary_thinking_level.py
+          tests/e2e/test_config_llm.py
+          tests/e2e/test_config_match_assist.py
+          tests/e2e/test_config_save_resilience.py
+          tests/e2e/test_login.py
+          tests/e2e/test_summary_memory.py
+          tests/e2e/test_sync_retry.py
+          tests/e2e/test_trakt_auth_once.py
+          '
+
+          files=()
+          extra_idx=0
+          for f in $(find tests/e2e -type f -name 'test_*.py' | sort); do
+            if grep -qxF "$f" <<< "$SHARD1_FIXED"; then
+              assigned=1
+            elif grep -qxF "$f" <<< "$SHARD2_FIXED"; then
+              assigned=2
+            else
+              extra_idx=$((extra_idx + 1))
+              assigned=$(( (extra_idx % 2) + 1 ))
+            fi
+            if [ "$assigned" = "$E2E_SHARD" ]; then
+              files+=("$f")
+            fi
+          done
+
+          printf 'E2E shard %s files:\n' "$E2E_SHARD"
+          printf '  %s\n' "${files[@]}"
+
+          uv run pytest "${files[@]}" -n 0 -m e2e --browser chromium -v \
             --screenshot=only-on-failure \
             --video=retain-on-failure \
             --tracing=retain-on-failure \
@@ -62,6 +135,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-failure-artifacts
+          name: e2e-failure-artifacts-shard-${{ matrix.shard }}
           path: test-results/e2e/
           retention-days: 7

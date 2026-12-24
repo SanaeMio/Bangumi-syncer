@@ -586,8 +586,9 @@ class TestClientGetSeasonEpisodes:
         )
 
         client = TraktClient(access_token="test_token")
-        async with client:
-            result = await client.get_season_episodes("1657", 6)
+        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+            async with client:
+                result = await client.get_season_episodes("1657", 6)
 
         assert result == []
 

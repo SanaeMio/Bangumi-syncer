@@ -81,8 +81,9 @@ exclude = "templates/config/_.*\\.html"
 # 基础配置
 minversion = "6.0"
 pythonpath = "."    # ✅ 关键修复：将根目录加入搜索路径
-addopts = "-ra -q --durations=5 -m 'not e2e'"  # 默认排除 E2E（需服务器+浏览器，用 -m e2e 单独跑）
+addopts = "-ra -q --durations=10 -m 'not e2e' -n auto --dist=loadscope"  # 默认排除 E2E；调试单个测试时可用 -n 0 关闭并行
 testpaths = [
+    "tests",
 ]
 
 # 匹配规则
@@ -91,7 +92,7 @@ python_classes = ["Test*", "Check*"]
 python_functions = ["test_*", "check_*"]
 
 # 环境变量或日志配置（可选）
-log_cli = true
+log_cli = false
 log_cli_level = "INFO"
 
 asyncio_mode = "auto"
@@ -108,10 +109,11 @@ markers = [
     "asyncio: mark test as async",
     "performance: mark test as a performance test",
     "e2e: mark test as an end-to-end test (requires playwright + server, slow)",
+    "slow: mark test as slow (excluded by local pre-push hook)",
 ]
 
 # E2E 失败捕获参数（pytest-playwright CLI 选项）
-# 本地跑 E2E：uv run pytest tests/e2e/ -m e2e --browser chromium
+# 本地跑 E2E：uv run pytest tests/e2e/ -n 0 -m e2e --browser chromium
 # 这些参数不在 ini 中配置（pytest-playwright 不识别 ini 段），由 CI workflow 显式传入：
 #   --screenshot only-on-failure --video retain-on-failure --trace retain-on-failure --output test-results/e2e
 

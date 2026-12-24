@@ -425,8 +425,9 @@ class TestClientTranslations:
             side_effect=httpx.ConnectError("boom")
         )
         client = TraktClient(access_token="test_token")
-        async with client:
-            result = await client.get_translations("movies", 1268606)
+        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+            async with client:
+                result = await client.get_translations("movies", 1268606)
         assert result == {}
 
     @pytest.mark.asyncio

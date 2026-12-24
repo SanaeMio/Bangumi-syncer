@@ -15,7 +15,7 @@
 API 请求由 Playwright ``page.route`` 返回固定数据。本地 Playwright 运行需：
 
     NO_PROXY=localhost,127.0.0.1,::1 no_proxy=localhost,127.0.0.1,::1 \
-        uv run pytest tests/e2e/test_dashboard_stream.py -q
+        uv run pytest tests/e2e/test_dashboard_stream.py -n 0 -q
 """
 
 from __future__ import annotations

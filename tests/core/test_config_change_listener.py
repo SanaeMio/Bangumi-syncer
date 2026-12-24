@@ -132,12 +132,14 @@ class TestRegisteredCacheInvalidation:
         assert poster_mod._poster_url_cache == {}
         assert poster_mod._bgm_api_instances == {}
 
-    def test_bangumi_data_reload_config_updates_fields_and_clears_cache(self):
+    def test_bangumi_data_reload_config_updates_fields_and_clears_cache(
+        self, monkeypatch
+    ):
         from app.utils import bangumi_data as bangumi_data_module
 
         bd = bangumi_data_module.bangumi_data
         # 给定一个明显不同的缓存路径作为探测值，确认 reload 会重读配置
-        bd._data_cache = {"fake": "stale"}
+        monkeypatch.setattr(bd, "_data_cache", {"fake": "stale"})
         bd.reload_config()
         # 细粒度触发：bangumi-data 专属配置未变化时保留内存缓存
         # （无关配置变更不再清空缓存，避免每次保存配置触发全量重建）

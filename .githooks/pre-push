@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# pre-push hook：推送前执行全量单元测试，失败则阻止推送到远端/触发 CI
+#
+# 安装方式（任选其一）：
+#   1. git config core.hooksPath .githooks
+#   2. bash .githooks/install.sh
+#   3. .githooks\install.bat  (Windows)
+#
+# 跳过方式（仅紧急情况，请在 PR/提交中注明原因）：
+#   git push --no-verify
+# 定向/加速测试：
+#   PREPUSH_TEST_ARGS="-x tests/services" git push
+#   （兼容旧变量 PRECOMMIT_TEST_ARGS，未设置 PREPUSH_TEST_ARGS 时生效）
+
+set -euo pipefail
+
+# 切换到仓库根目录
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+# ===== 环境探测 =====
+# 优先使用 uv（与 CI 一致），找不到则回退到 .venv
+if command -v uv >/dev/null 2>&1; then
+    PY_RUN="uv run --group dev"
+    HAS_UV=true
+elif [ -f ".venv/Scripts/python.exe" ]; then
+    PY_RUN=".venv/Scripts/python.exe -m"
+    HAS_UV=false
+elif [ -f ".venv/bin/python" ]; then
+    PY_RUN=".venv/bin/python -m"
+    HAS_UV=false
+else
+    PY_RUN="python -m"
+    HAS_UV=false
+fi
+
+echo "==> [pre-push] 执行器: $PY_RUN"
+
+# 计算并行任务数：使用 CPU 核心数，但最多 4，避免过度并行化
+CPU_CORES=$(nproc --all 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+PARALLEL_JOBS=$((CPU_CORES > 4 ? 4 : CPU_CORES))
+
+EXTRA_ARGS="${PREPUSH_TEST_ARGS:-${PRECOMMIT_TEST_ARGS:-}}"
+
+echo "    检测到 $CPU_CORES 个 CPU 核心，将使用 -n $PARALLEL_JOBS 进行并行测试。"
+echo "    Running: $PY_RUN pytest tests/ -n $PARALLEL_JOBS --dist=loadscope -m 'not slow and not e2e' $EXTRA_ARGS"
+# shellcheck disable=SC2086  # EXTRA_ARGS 需要按空格拆分为多个参数
+if ! $PY_RUN pytest tests/ -n "$PARALLEL_JOBS" --dist=loadscope -m 'not slow and not e2e' $EXTRA_ARGS; then
+    echo "❌ 单元测试失败，推送已阻止（或使用 git push --no-verify 跳过）"
+    exit 1
+fi
+
+echo "✅ pre-push 单元测试通过"
+exit 0

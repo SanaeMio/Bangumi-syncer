@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 安装 pre-commit hook（设置 git core.hooksPath 指向 .githooks）
+# 安装 git hooks（设置 core.hooksPath 指向 .githooks：commit 静态检查 + push 前单测）
 # 适用于 Linux / macOS / Git for Windows（bash）
 
 set -euo pipefail
@@ -25,11 +25,13 @@ echo ""
 echo "钩子列表:"
 ls -1 "$HOOKS_DIR" | sed 's/^/  - /'
 echo ""
-echo "提交时将自动执行:"
-echo "  1. ruff check（仅暂存的 .py 文件）"
-echo "  2. ruff format --check"
-echo "  3. pytest tests/（全量单元测试）"
-echo "  4. config.ini 污染自动恢复"
+echo "钩子行为:"
+echo "  git commit（pre-commit，快速静态检查）:"
+echo "    ruff check / ruff format / djlint"
+echo "    pyproject.toml 修改时同步 uv lock + requirements.txt"
+echo "    config.ini 污染自动恢复"
+echo "  git push（pre-push，全量回归）:"
+echo "    pytest tests/（并行，排除 slow / e2e）"
 echo ""
-echo "如需跳过（紧急情况）: git commit --no-verify"
-echo "如需加速测试: PRECOMMIT_TEST_ARGS=\"-x tests/services\" git commit"
+echo "如需跳过（紧急情况）: git commit --no-verify / git push --no-verify"
+echo "如需定向/加速测试: PREPUSH_TEST_ARGS=\"-x tests/services\" git push"
