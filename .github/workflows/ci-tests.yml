@@ -109,8 +109,8 @@ jobs:
           context: .
           load: true       # 加载到本地 Docker
           tags: ${{ steps.docker_image.outputs.docker-image }}:test-local
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=ci-docker
+          cache-to: type=gha,mode=max,scope=ci-docker
 
       # =========================================================
       # 3. 运行集成测试脚本

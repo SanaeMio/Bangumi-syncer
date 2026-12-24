@@ -58,5 +58,7 @@ jobs:
             linux/amd64
           file: ./Dockerfile
           push: true
+          cache-from: type=gha,scope=ci-docker
+          cache-to: type=gha,mode=max,scope=ci-docker
           tags: ${{ env.DOCKERHUB_REPO }}:test
           labels: ${{ steps.meta.outputs.labels }}
