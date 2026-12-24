@@ -57,7 +57,8 @@ class FeiniuScheduler(BaseScheduler):
             result = await asyncio.wait_for(
                 feiniu_sync_service.run_sync(), timeout=timeout
             )
-            notify_batch_sync_summary(
+            await asyncio.to_thread(
+                notify_batch_sync_summary,
                 "feiniu",
                 total=result.synced_count + result.skipped_count + result.error_count,
                 succeeded=result.synced_count,
@@ -66,12 +67,15 @@ class FeiniuScheduler(BaseScheduler):
             )
         except asyncio.TimeoutError:
             logger.error(f"飞牛定时同步超时 ({timeout} 秒)")
-            notify_scheduler_failure(
-                "feiniu", f"定时同步超时 ({timeout} 秒)", timeout=True
+            await asyncio.to_thread(
+                notify_scheduler_failure,
+                "feiniu",
+                f"定时同步超时 ({timeout} 秒)",
+                timeout=True,
             )
         except Exception as e:
             logger.error(f"飞牛定时同步失败: {e}")
-            notify_scheduler_failure("feiniu", str(e))
+            await asyncio.to_thread(notify_scheduler_failure, "feiniu", str(e))
 
 
 feiniu_scheduler = FeiniuScheduler()

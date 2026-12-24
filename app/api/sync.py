@@ -79,7 +79,9 @@ async def _handle_custom_sync(
             }
         else:
             # 同步处理模式（保持向后兼容）
-            result = custom_sync_service.sync_item(item, source)
+            result = await asyncio.to_thread(
+                custom_sync_service.sync_item, item, source
+            )
 
             # 根据结果设置响应状态码
             if result.status == "error":
@@ -192,7 +194,9 @@ async def test_sync(
             }
         else:
             # 同步处理模式（配置页面使用，立即返回结果）
-            result = sync_service.sync_custom_item(test_item, source="test")
+            result = await asyncio.to_thread(
+                sync_service.sync_custom_item, test_item, source="test"
+            )
 
             # 计算耗时
             elapsed_time = round(time.time() - start_time, 2)
@@ -244,7 +248,7 @@ async def test_match(
             source="test-match",
         )
 
-        result = sync_service.test_match(test_item)
+        result = await asyncio.to_thread(sync_service.test_match, test_item)
         return {"status": "success", "data": result}
     except HTTPException:
         raise
@@ -617,7 +621,9 @@ async def retry_sync_record(
         # 执行同步
         retry_run_id = new_retry_sync_run_id(record_id)
         with sync_log_context(retry_run_id):
-            result = sync_service.sync_custom_item(retry_item, source=retry_source)
+            result = await asyncio.to_thread(
+                sync_service.sync_custom_item, retry_item, source=retry_source
+            )
 
         # 重试结果回写原记录；queued 重试有结果时清理 pending_sync_queue
         _finalize_retry(record_id, record.get("status", ""), result, retry_run_id)
@@ -1041,7 +1047,7 @@ async def _dispatch_media_server_webhook(
             logger.error(f"{source_name}同步服务调用失败: {sync_error}")
             # 如果异步提交失败，回退到同步模式
             try:
-                sync_fn(data)
+                await asyncio.to_thread(sync_fn, data)
                 return {
                     "status": "accepted",
                     "message": f"{source_name}同步请求已接收（同步模式）",

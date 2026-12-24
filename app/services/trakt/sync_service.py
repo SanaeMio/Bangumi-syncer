@@ -851,7 +851,8 @@ class TraktSyncService:
             history_items = await client.get_all_watched_history(start_date=start_date)
 
             if not history_items:
-                notify_source_event(
+                await asyncio.to_thread(
+                    notify_source_event,
                     "trakt",
                     "empty",
                     user_id=user_id,
@@ -888,7 +889,8 @@ class TraktSyncService:
                         syncable_items.append(item)
                     else:
                         logger.warning(f"跳过缺少标题与 TMDB 的电影记录: {item}")
-                        self._report_preconvert_failure(
+                        await asyncio.to_thread(
+                            self._report_preconvert_failure,
                             user_id,
                             item,
                             "电影记录缺少标题与 TMDB ID，无法转为同步条目",
@@ -994,8 +996,12 @@ class TraktSyncService:
             raise
         except Exception as e:
             logger.error(f"同步观看历史失败: {e}")
-            notify_source_event(
-                "trakt", "failed", user_id=user_id, error_message=str(e)
+            await asyncio.to_thread(
+                notify_source_event,
+                "trakt",
+                "failed",
+                user_id=user_id,
+                error_message=str(e),
             )
             return TraktSyncResult(
                 success=False,

@@ -81,14 +81,15 @@ class AiringTodayScheduler(BaseScheduler):
             )
         except asyncio.TimeoutError:
             logger.error(f"AiringToday 定时任务超时 ({timeout} 秒)")
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "AiringToday",
                 f"定时任务超时 ({timeout} 秒)",
                 timeout=True,
             )
         except Exception as e:
             logger.error(f"AiringToday 定时任务失败: {e}")
-            notify_scheduler_failure("AiringToday", str(e))
+            await asyncio.to_thread(notify_scheduler_failure, "AiringToday", str(e))
 
     async def _fetch_and_notify(self, only_watching: bool) -> None:
         """查询今日放送并发通知（可被 await 包装超时）"""
@@ -156,7 +157,8 @@ class AiringTodayScheduler(BaseScheduler):
             f"AiringToday: {today_str} 共 {len(rows)} 集放送"
             f"（only_watching={actual_only_watching}），触发通知"
         )
-        notify_airing_today(
+        await asyncio.to_thread(
+            notify_airing_today,
             airdate=today_str,
             total=len(rows),
             episodes=episodes_payload,

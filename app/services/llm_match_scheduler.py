@@ -361,7 +361,8 @@ class LlmMatchScheduler(BaseScheduler):
                 repo.mark_failed(
                     run_id, stop_reason="error", last_error="sync_record missing"
                 )
-                notify_agent_run_failed(
+                await asyncio.to_thread(
+                    notify_agent_run_failed,
                     run_id,
                     task_type=run.task_type,
                     stop_reason="error",
@@ -414,7 +415,8 @@ class LlmMatchScheduler(BaseScheduler):
                 repo.mark_failed(
                     run_id, stop_reason="error", last_error="sync_record missing"
                 )
-                notify_agent_run_failed(
+                await asyncio.to_thread(
+                    notify_agent_run_failed,
                     run_id,
                     task_type=run.task_type,
                     stop_reason="error",

@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 from collections.abc import Callable, Sequence
 
@@ -48,7 +49,7 @@ from app.services.llm.models import ChatResponse, Message, ToolResultBlock, Tool
 from app.services.notification_service import NotificationService
 
 
-def _emit_run_failed(
+async def _emit_run_failed(
     hooks: ScenarioHooks,
     *,
     run_id: str,
@@ -59,20 +60,22 @@ def _emit_run_failed(
     """把 run 终态失败交给场景（``hooks.on_run_failed``；未注册则忽略）。
 
     通知等副作用属场景职责（docs/development/agent-runtime.md）；通用层只在
-    失败判定点发射事件。回调异常不影响终态落库（兜底捕获记 warning）。
+    失败判定点发射事件。回调可能触发外部通知 IO，放入线程执行避免阻塞事件循环。
+    回调异常不影响终态落库（兜底捕获记 warning）。
     """
     callback = hooks.on_run_failed
     if callback is None:
         return
     try:
-        callback(
+        await asyncio.to_thread(
+            callback,
             RunFailure(
                 run_id=run_id,
                 task_type=hooks.task_type,
                 stop_reason=stop_reason,
                 last_error=last_error,
                 attempts=attempts,
-            )
+            ),
         )
     except Exception as e:
         logger.warning(f"run {run_id} 失败事件回调异常（已忽略）: {e}")
@@ -153,7 +156,7 @@ async def run(
                 last_error=str(e),
                 total_tokens=span_recorder.total_tokens,
             )
-            _emit_run_failed(
+            await _emit_run_failed(
                 hooks, run_id=run_id, stop_reason="llm_error", last_error=str(e)
             )
             return "failed"
@@ -162,7 +165,7 @@ async def run(
         logger.error(f"[{hooks.task_type}] run {run_id} 可重试 LLM 失败: {e}")
         attempts = dbm.agent_runs.increment_attempts(run_id, last_error=str(e))
         if attempts >= MAX_RUN_ATTEMPTS:
-            _emit_run_failed(
+            await _emit_run_failed(
                 hooks,
                 run_id=run_id,
                 stop_reason="llm_error",
@@ -495,14 +498,14 @@ async def continue_run(
         if not e.retryable:
             logger.error(f"🤖 恢复续跑 {run_id} 确定性 LLM 失败: {e}")
             repo.mark_failed(run_id, stop_reason="llm_error", last_error=str(e))
-            _emit_run_failed(
+            await _emit_run_failed(
                 hooks, run_id=run_id, stop_reason="llm_error", last_error=str(e)
             )
         else:
             logger.error(f"🤖 恢复续跑 {run_id} 可重试 LLM 失败: {e}")
             attempts = repo.increment_attempts(run_id, last_error=str(e))
             if attempts >= MAX_RUN_ATTEMPTS:
-                _emit_run_failed(
+                await _emit_run_failed(
                     hooks,
                     run_id=run_id,
                     stop_reason="llm_error",

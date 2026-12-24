@@ -54,14 +54,15 @@ class BangumiArchiveScheduler(BaseScheduler):
             await asyncio.wait_for(bangumi_archive.run_update(), timeout=timeout)
         except asyncio.TimeoutError:
             logger.error(f"BangumiArchive 定时更新超时 ({timeout} 秒)")
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "BangumiArchive",
                 f"定时更新超时 ({timeout} 秒)",
                 timeout=True,
             )
         except Exception as e:
             logger.error(f"BangumiArchive 定时更新失败: {e}")
-            notify_scheduler_failure("BangumiArchive", str(e))
+            await asyncio.to_thread(notify_scheduler_failure, "BangumiArchive", str(e))
 
 
 bangumi_archive_scheduler = BangumiArchiveScheduler()

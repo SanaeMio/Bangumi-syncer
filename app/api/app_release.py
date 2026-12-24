@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Optional
 
 from fastapi import APIRouter, Depends
@@ -272,7 +273,8 @@ async def release_info(
             try:
                 from ..services.notification_service import notification_service
 
-                notification_service.notify(
+                await asyncio.to_thread(
+                    notification_service.notify,
                     "app_upgrade_available",
                     source="app-release",
                     current_version=current,

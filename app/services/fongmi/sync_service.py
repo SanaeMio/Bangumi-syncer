@@ -110,8 +110,11 @@ class FongmiSyncService:
 
         devices = await self._resolve_devices(cfg)
         if not devices:
-            notify_source_event(
-                "fongmi", "failed", error_message="未发现任何 fongmi 设备"
+            await asyncio.to_thread(
+                notify_source_event,
+                "fongmi",
+                "failed",
+                error_message="未发现任何 fongmi 设备",
             )
             return FongmiSyncResult(False, "未发现任何 fongmi 设备", 0, 0, 0, 0)
 
@@ -120,7 +123,8 @@ class FongmiSyncService:
 
         # 拉取成功但记录为空 → 触发空结果通知
         if not records:
-            notify_source_event(
+            await asyncio.to_thread(
+                notify_source_event,
                 "fongmi",
                 "empty",
                 message="未拉取到任何已完成的观看记录",

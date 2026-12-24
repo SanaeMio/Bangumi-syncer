@@ -128,7 +128,9 @@ class TraktScheduler:
             await heartbeat_all_users()
         except Exception as e:
             logger.error(f"Trakt Bearer 心跳执行失败: {e}")
-            notify_scheduler_failure("trakt", f"Bearer 心跳执行失败: {e}")
+            await asyncio.to_thread(
+                notify_scheduler_failure, "trakt", f"Bearer 心跳执行失败: {e}"
+            )
 
     def _schedule_all_users(self) -> None:
         """为所有启用同步的用户创建定时任务"""
@@ -258,7 +260,8 @@ class TraktScheduler:
 
         except asyncio.TimeoutError:
             logger.error(f"用户 {user_id} 的同步任务超时 ({timeout}秒)")
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "trakt",
                 f"用户 {user_id} 的同步任务超时 ({timeout}秒)",
                 timeout=True,
@@ -266,7 +269,9 @@ class TraktScheduler:
             )
         except Exception as e:
             logger.error(f"用户 {user_id} 的同步任务执行失败: {e}")
-            notify_scheduler_failure("trakt", str(e), user_id=user_id)
+            await asyncio.to_thread(
+                notify_scheduler_failure, "trakt", str(e), user_id=user_id
+            )
 
     async def sync_user_data(self, user_id: str) -> None:
         """执行用户数据同步（定时任务回调）"""
@@ -326,7 +331,8 @@ class TraktScheduler:
 
             # 批量同步汇总通知
             elapsed = time.time() - start_time
-            notify_batch_sync_summary(
+            await asyncio.to_thread(
+                notify_batch_sync_summary,
                 "trakt",
                 total=result.synced_count + result.skipped_count + result.error_count,
                 succeeded=result.synced_count,

@@ -66,6 +66,7 @@ class UpgradeService:
     def __init__(self) -> None:
         self._progress: dict[str, UpgradeProgress] = {}
         self._queues: dict[str, asyncio.Queue] = {}
+        self._queue_loops: dict[str, asyncio.AbstractEventLoop] = {}
         self._lock = asyncio.Lock()
         self._in_progress = False
 
@@ -89,6 +90,7 @@ class UpgradeService:
 
     def _cleanup_queue(self, upgrade_id: str):
         self._queues.pop(upgrade_id, None)
+        self._queue_loops.pop(upgrade_id, None)
 
     def _get_proxy(self) -> Optional[str]:
         """获取代理配置"""
@@ -119,18 +121,29 @@ class UpgradeService:
 
         q = self._queues.get(upgrade_id)
         if q:
+            event = UpgradeProgress(
+                upgrade_id=upgrade_id,
+                stage=stage,
+                percent=percent,
+                message=message,
+                error=error,
+            )
+
+            def _put_latest() -> None:
+                try:
+                    q.put_nowait(event)
+                except asyncio.QueueFull:
+                    pass
+
+            loop = self._queue_loops.get(upgrade_id)
             try:
-                q.put_nowait(
-                    UpgradeProgress(
-                        upgrade_id=upgrade_id,
-                        stage=stage,
-                        percent=percent,
-                        message=message,
-                        error=error,
-                    )
-                )
-            except asyncio.QueueFull:
-                pass
+                running_loop = asyncio.get_running_loop()
+            except RuntimeError:
+                running_loop = None
+            if loop is not None and running_loop is not loop:
+                loop.call_soon_threadsafe(_put_latest)
+            else:
+                _put_latest()
 
     async def start_upgrade(self, target_version: Optional[str] = None) -> str:
         """启动升级任务，返回 upgrade_id"""
@@ -152,6 +165,7 @@ class UpgradeService:
         )
 
         self._queues[upgrade_id] = asyncio.Queue(maxsize=100)
+        self._queue_loops[upgrade_id] = asyncio.get_running_loop()
         register_background_task(self._run_upgrade(upgrade_id, target_version))
         return upgrade_id
 
@@ -184,7 +198,9 @@ class UpgradeService:
             self._update_progress(
                 upgrade_id, UpgradeStage.BACKING_UP, 60, "正在备份数据库和关键文件..."
             )
-            full_backup_dir = self._backup_all(backup_dir, upgrade_id)
+            full_backup_dir = await asyncio.to_thread(
+                self._backup_all, backup_dir, upgrade_id
+            )
             await asyncio.sleep(0.5)
 
             # 3. 替换文件
@@ -192,7 +208,9 @@ class UpgradeService:
             self._update_progress(
                 upgrade_id, UpgradeStage.APPLYING, 70, "正在替换应用文件..."
             )
-            app_backup_dir = self._apply_update(zip_path, temp_dir, upgrade_id)
+            app_backup_dir = await asyncio.to_thread(
+                self._apply_update, zip_path, temp_dir, upgrade_id
+            )
             logger.info(f"[升级] {upgrade_id} 文件替换完成")
             await asyncio.sleep(0.5)
 
@@ -213,7 +231,7 @@ class UpgradeService:
             )
 
             # 5. 清理旧备份
-            self._cleanup_old_backups(backup_dir, KEEP_BACKUPS)
+            await asyncio.to_thread(self._cleanup_old_backups, backup_dir, KEEP_BACKUPS)
 
             # 6. 清理临时文件
             if temp_dir.exists():
@@ -232,11 +250,13 @@ class UpgradeService:
             )
             # 回滚数据库
             if full_backup_dir and full_backup_dir.exists():
-                self._restore_database(full_backup_dir)
+                await asyncio.to_thread(self._restore_database, full_backup_dir)
             # 回滚已替换的文件
             if app_backup_dir and app_backup_dir.exists():
                 logger.warning(f"[升级] {upgrade_id} 正在回滚应用文件...")
-                self._rollback_files(app_backup_dir, replace_dirs)
+                await asyncio.to_thread(
+                    self._rollback_files, app_backup_dir, replace_dirs
+                )
             # 尝试清理临时文件
             if temp_dir.exists():
                 shutil.rmtree(temp_dir, ignore_errors=True)

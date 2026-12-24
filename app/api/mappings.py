@@ -122,14 +122,26 @@ async def get_subject_episodes(
     if subject_id < 1:
         raise HTTPException(status_code=400, detail="无效的条目 ID")
 
+    import asyncio
+
     from ..utils.bangumi_api.factory import build_bangumi_api_from_primary_config
 
-    api = build_bangumi_api_from_primary_config()
-    if api is None:
-        raise HTTPException(status_code=400, detail="未配置可用的 Bangumi 账号")
+    def _fetch_episodes():
+        api = build_bangumi_api_from_primary_config()
+        if api is None:
+            return None
+        try:
+            return api.get_episodes(subject_id, 0, fetch_all=True)
+        finally:
+            try:
+                api.close()
+            except Exception:  # noqa: BLE001 — 关闭失败不影响响应
+                pass
 
     try:
-        data = api.get_episodes(subject_id, 0, fetch_all=True)
+        data = await asyncio.to_thread(_fetch_episodes)
+        if data is None:
+            raise HTTPException(status_code=400, detail="未配置可用的 Bangumi 账号")
         rows = data.get("data") if isinstance(data, dict) else data
         eps: list[dict[str, Any]] = []
         for row in rows or []:
@@ -156,11 +168,6 @@ async def get_subject_episodes(
     except Exception as e:
         logger.error(f"获取条目 {subject_id} 章节列表失败: {e}")
         raise HTTPException(status_code=502, detail=f"获取章节列表失败: {str(e)}")
-    finally:
-        try:
-            api.close()
-        except Exception:  # noqa: BLE001 — 关闭失败不影响响应
-            pass
 
 
 @router.delete("/mappings/{title}")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -438,8 +439,13 @@ class SummaryService:
 
             # 4. 通知
             stage = _STAGE_NOTIFY
-            self._dispatch_notification(
-                job_config, response, records, date_from, date_to
+            await asyncio.to_thread(
+                self._dispatch_notification,
+                job_config,
+                response,
+                records,
+                date_from,
+                date_to,
             )
         except Exception as e:
             if stage == _STAGE_NOTIFY:
@@ -450,7 +456,9 @@ class SummaryService:
             logger.error(
                 f"Summary job '{job_config.name}' failed at stage={stage}: {e}"
             )
-            self._send_stage_failure_notification(job_config, stage, e)
+            await asyncio.to_thread(
+                self._send_stage_failure_notification, job_config, stage, e
+            )
 
     def _send_stage_failure_notification(
         self, job_config: SummaryJobConfig, stage: str, error: Exception

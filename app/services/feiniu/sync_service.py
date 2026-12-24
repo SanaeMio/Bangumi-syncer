@@ -131,13 +131,19 @@ class FeiniuSyncService:
         if isinstance(prepared, FeiniuSyncResult):
             # 准备阶段失败（如文件不存在）→ 触发拉取失败通知
             if not prepared.success:
-                notify_source_event("feiniu", "failed", error_message=prepared.message)
+                await asyncio.to_thread(
+                    notify_source_event,
+                    "feiniu",
+                    "failed",
+                    error_message=prepared.message,
+                )
             return prepared
         records, synced_set = prepared
 
         # 拉取成功但记录为空 → 触发空结果通知
         if not records:
-            notify_source_event(
+            await asyncio.to_thread(
+                notify_source_event,
                 "feiniu",
                 "empty",
                 message="飞牛数据库未拉取到任何观看记录",
