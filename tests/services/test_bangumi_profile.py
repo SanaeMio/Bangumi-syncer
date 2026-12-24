@@ -198,6 +198,39 @@ def test_profile_service_caches_success_and_dedupes_users(monkeypatch):
     assert calls == ["Alice"]
 
 
+def test_profile_service_raw_avatar_cache_follows_proxy_config(monkeypatch):
+    service = BangumiProfileService()
+    calls: list[str] = []
+    proxy = {"value": "https://img.example"}
+
+    def fake_fetch(username):
+        calls.append(username)
+        return {"nickname": "Alice", "avatar": {"large": "https://lain.bgm.tv/a.png"}}
+
+    monkeypatch.setattr(service, "_fetch_remote", fake_fetch)
+    monkeypatch.setattr(
+        profile_mod.config_manager,
+        "get",
+        lambda section, key, fallback="": (
+            proxy["value"] if (section, key) == ("dev", "bgm_image_proxy") else fallback
+        ),
+    )
+
+    first = service.get_profile_with_raw("alice")
+    assert first == {
+        "username": "alice",
+        "nickname": "Alice",
+        "avatar": "https://img.example/a.png",
+        "raw_avatar": "https://lain.bgm.tv/a.png",
+    }
+
+    proxy["value"] = ""
+    second = service.get_profile_with_raw("alice")
+    assert second["avatar"] == "https://lain.bgm.tv/a.png"
+    assert second["raw_avatar"] == "https://lain.bgm.tv/a.png"
+    assert calls == ["alice"]
+
+
 def test_profile_service_degrades_and_short_caches_failure(monkeypatch):
     clock = {"now": 100.0}
     calls: list[str] = []
