@@ -36,6 +36,17 @@ class TraktScheduler:
         self.scheduler_config = config_manager.get_scheduler_config()
         self._user_jobs: dict[str, str] = {}  # user_id -> job_id
 
+    def _get_scheduler_timezone(self) -> str:
+        """返回配置的调度器时区名（优先当前配置，失败回退初始化快照/默认值）。"""
+        try:
+            tz = config_manager.get_scheduler_timezone()
+        except Exception:
+            tz = None
+        if isinstance(tz, str) and tz.strip():
+            return tz.strip()
+        tz = self.scheduler_config.get("timezone", "Asia/Shanghai")
+        return tz.strip() if isinstance(tz, str) and tz.strip() else "Asia/Shanghai"
+
     async def start(self) -> bool:
         """启动调度器"""
         try:
@@ -57,7 +68,7 @@ class TraktScheduler:
                 jobstores=jobstores,
                 executors=executors,
                 job_defaults=job_defaults,
-                timezone=self.scheduler_config.get("timezone", "Asia/Shanghai"),
+                timezone=self._get_scheduler_timezone(),
             )
 
             # 启动调度器
@@ -102,7 +113,7 @@ class TraktScheduler:
                 return
             self.scheduler.add_job(
                 func=self._token_heartbeat_wrapper,
-                trigger=CronTrigger(hour="4"),
+                trigger=CronTrigger(hour="4", timezone=self._get_scheduler_timezone()),
                 id="trakt_token_heartbeat",
                 name="Trakt Bearer 每日续期心跳",
                 replace_existing=True,
@@ -166,11 +177,14 @@ class TraktScheduler:
                     day=parts[2],
                     month=parts[3],
                     day_of_week=parts[4],
+                    timezone=self._get_scheduler_timezone(),
                 )
             except Exception as e:
                 logger.error(f"解析 Cron 表达式失败: {cron_expression}, 错误: {e}")
                 # 使用默认间隔: 每6小时
-                trigger = CronTrigger(hour="*/6")
+                trigger = CronTrigger(
+                    hour="*/6", timezone=self._get_scheduler_timezone()
+                )
 
             # 确保调度器已初始化
             if not self.scheduler:

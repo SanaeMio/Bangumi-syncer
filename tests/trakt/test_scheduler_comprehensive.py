@@ -251,6 +251,36 @@ class TestAddUserJob:
         # 由于mock设置复杂，这里跳过详细断言
         pass
 
+    def test_add_user_job_uses_configured_timezone(self):
+        """用户任务与心跳 CronTrigger 都应使用配置时区"""
+        with (
+            patch(
+                "app.services.trakt.scheduler.config_manager.get_scheduler_config",
+                return_value={"timezone": "America/New_York"},
+            ),
+            patch(
+                "app.services.trakt.scheduler.config_manager.get_scheduler_timezone",
+                return_value="America/New_York",
+            ),
+            patch("app.services.trakt.scheduler.database_manager"),
+        ):
+            scheduler = TraktScheduler()
+            mock_sched = MagicMock()
+            mock_sched.running = True
+            mock_job = MagicMock()
+            mock_job.id = "job_123"
+            mock_job.next_run_time = datetime(2024, 1, 1, 12, 0, 0)
+            mock_sched.add_job.return_value = mock_job
+            scheduler.scheduler = mock_sched
+
+            assert scheduler.add_user_job("user1", "0 8 * * *") is True
+            trigger = mock_sched.add_job.call_args.kwargs["trigger"]
+            assert trigger.timezone.key == "America/New_York"
+
+            scheduler._schedule_token_heartbeat()
+            heartbeat_trigger = mock_sched.add_job.call_args.kwargs["trigger"]
+            assert heartbeat_trigger.timezone.key == "America/New_York"
+
     def test_add_user_job_remove_existing(self):
         """测试移除已存在的任务"""
         with (

@@ -63,6 +63,16 @@ class TestBaseSchedulerCronParsing:
         trigger = s._parse_cron("")
         assert trigger is not None
 
+    def test_parse_cron_and_default_use_configured_timezone(self, monkeypatch):
+        s = _FakeScheduler()
+        monkeypatch.setattr(
+            "app.services.base.scheduler.config_manager.get_scheduler_timezone",
+            lambda: "America/New_York",
+        )
+        trigger = s._parse_cron("0 8 * * *")
+        assert trigger.timezone.key == "America/New_York"
+        assert s._default_cron_trigger().timezone.key == "America/New_York"
+
 
 class TestBaseSchedulerDefaults:
     """类属性与默认值测试"""

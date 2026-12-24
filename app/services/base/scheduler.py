@@ -96,6 +96,17 @@ class BaseScheduler(abc.ABC):
             logger.error(f"停止 {name} 调度器失败: {e}")
             return False
 
+    def _get_timezone(self) -> str:
+        """返回调度器配置的时区名（优先当前配置，失败回退初始化快照/默认值）。"""
+        try:
+            tz = config_manager.get_scheduler_timezone()
+        except Exception:
+            tz = None
+        if isinstance(tz, str) and tz.strip():
+            return tz.strip()
+        tz = self._scheduler_config.get("timezone", "Asia/Shanghai")
+        return tz.strip() if isinstance(tz, str) and tz.strip() else "Asia/Shanghai"
+
     def _create_scheduler(self) -> AsyncIOScheduler:
         """创建 APScheduler 实例（子类可覆盖以自定义配置）"""
         return AsyncIOScheduler(
@@ -106,7 +117,7 @@ class BaseScheduler(abc.ABC):
                 "max_instances": 1,
                 "misfire_grace_time": 60,
             },
-            timezone=self._scheduler_config.get("timezone", "Asia/Shanghai"),
+            timezone=self._get_timezone(),
         )
 
     def _default_cron_trigger(self) -> CronTrigger:
@@ -127,6 +138,7 @@ class BaseScheduler(abc.ABC):
             day=parts[2],
             month=parts[3],
             day_of_week=parts[4],
+            timezone=self._get_timezone(),
         )
 
     def _schedule_or_refresh_job(self) -> None:
