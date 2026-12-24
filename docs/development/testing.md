@@ -252,12 +252,12 @@ git push --no-verify
 
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| `lint.yml` | push `main`/`master`/`develop` / PR / 手动（忽略 `docs/**` 与 Markdown） | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
+| `lint.yml` | push `main` / PR / 手动（忽略 `docs/**` 与 Markdown） | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
 | `ci-tests.yml` | push `main` / PR / 手动（忽略 `docs/**` 与 Markdown） | `pytest` + 覆盖率上传 Codecov + Docker 权限集成测试（Docker 集成测试仅镜像相关路径改动时运行） |
 | `e2e-tests.yml` | push `main` / PR / 手动（路径过滤：`templates/`、`static/`、`tests/e2e/`、`tests/conftest.py`、`app/main.py`、`app/api/`、`app/core/`、`app/models/`、`config.example.ini`、`pyproject.toml`、`uv.lock` 及工作流自身） | Playwright E2E（chromium，按文件分 2 个分片并行），失败上传截图 / 视频 / trace |
 | `docs.yml` | push `main` / PR（`docs/` 等文档路径）/ 手动 | 构建 VitePress；仅 `main` 上的 push / 手动触发部署 GitHub Pages |
 | `docker-build-test.yml` | push `main`（仅镜像相关路径） | 构建多架构测试镜像并推送 `:test` |
-| `docker-build.yml` / `release-zip.yml` | 推 `v*` tag | 构建多架构发布镜像；打包 zip 附加到 GitHub Release |
+| `docker-release.yml` / `release-zip.yml` | 推 `v*` tag | 构建多架构发布镜像；打包 zip 附加到 GitHub Release |
 
 ::: tip 手动脚本不在 CI 里
 `golden_check.py` / `gen_golden_cases.py` / `eval_arbiter.py` / `memory_selfcheck.py` 都**不接 CI**：它们要么依赖本地 archive 归档库，要么需要人工判断结果。CI 绿了不等于匹配质量没退化——改匹配逻辑时请自行跑一遍基线检查。

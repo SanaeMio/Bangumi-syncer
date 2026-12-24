@@ -108,7 +108,7 @@ jobs:
 
           files=()
           extra_idx=0
-          for f in $(find tests/e2e -maxdepth 1 -name 'test_*.py' | sort); do
+          for f in $(find tests/e2e -type f -name 'test_*.py' | sort); do
             if grep -qxF "$f" <<< "$SHARD1_FIXED"; then
               assigned=1
             elif grep -qxF "$f" <<< "$SHARD2_FIXED"; then

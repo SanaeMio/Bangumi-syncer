@@ -58,7 +58,10 @@ jobs:
             linux/amd64
           file: ./Dockerfile
           push: true
-          cache-from: type=gha,scope=ci-docker
-          cache-to: type=gha,mode=max,scope=ci-docker
+          # 只读复用 ci-tests 的缓存；本工作流写入独立 scope，避免 main 推送时并发写同一缓存索引
+          cache-from: |
+            type=gha,scope=ci-docker
+            type=gha,scope=docker-main-test
+          cache-to: type=gha,mode=max,scope=docker-main-test
           tags: ${{ env.DOCKERHUB_REPO }}:test
           labels: ${{ steps.meta.outputs.labels }}
