@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -22,6 +22,13 @@ class BaseSyncResult:
     synced_count: int = 0
     skipped_count: int = 0
     error_count: int = 0
+    # 与手动/定时任务重叠被跳过（调度器据此避免发送空的批量汇总通知）
+    skipped_due_to_overlap: bool = field(default=False, kw_only=True)
+
+
+def sync_skipped_due_to_overlap(result: object) -> bool:
+    """驱动同步结果是否因并发重叠而跳过（兼容 TraktSyncResult 等扩展类型）。"""
+    return bool(getattr(result, "skipped_due_to_overlap", False))
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,9 @@ from apscheduler.triggers.cron import CronTrigger
 from ...core.config import config_manager
 from ...core.database import database_manager
 from ...core.logging import logger
+from ...core.scheduler_registry import wait_scheduler_stopped
 from ...models.trakt import TraktConfig
+from ..base.models import sync_skipped_due_to_overlap
 from ..base.notifier_helpers import (
     notify_batch_sync_summary,
     notify_scheduler_failure,
@@ -35,6 +37,17 @@ class TraktScheduler:
         self.scheduler: AsyncIOScheduler | None = None
         self.scheduler_config = config_manager.get_scheduler_config()
         self._user_jobs: dict[str, str] = {}  # user_id -> job_id
+
+    def _get_scheduler_timezone(self) -> str:
+        """返回配置的调度器时区名（优先当前配置，失败回退初始化快照/默认值）。"""
+        try:
+            tz = config_manager.get_scheduler_timezone()
+        except Exception:
+            tz = None
+        if isinstance(tz, str) and tz.strip():
+            return tz.strip()
+        tz = self.scheduler_config.get("timezone", "Asia/Shanghai")
+        return tz.strip() if isinstance(tz, str) and tz.strip() else "Asia/Shanghai"
 
     async def start(self) -> bool:
         """启动调度器"""
@@ -57,7 +70,7 @@ class TraktScheduler:
                 jobstores=jobstores,
                 executors=executors,
                 job_defaults=job_defaults,
-                timezone=self.scheduler_config.get("timezone", "Asia/Shanghai"),
+                timezone=self._get_scheduler_timezone(),
             )
 
             # 启动调度器
@@ -79,9 +92,12 @@ class TraktScheduler:
     async def stop(self) -> bool:
         """停止调度器"""
         try:
-            if self.scheduler and self.scheduler.running:
-                self.scheduler.shutdown()
+            sched = self.scheduler
+            if sched and sched.running:
                 self.scheduler = None
+                sched.shutdown()
+                if not await wait_scheduler_stopped(sched):
+                    logger.warning("Trakt 调度器关闭未在预期内完成")
                 self._user_jobs.clear()
                 logger.info("Trakt 调度器已停止")
             return True
@@ -102,7 +118,7 @@ class TraktScheduler:
                 return
             self.scheduler.add_job(
                 func=self._token_heartbeat_wrapper,
-                trigger=CronTrigger(hour="4"),
+                trigger=CronTrigger(hour="4", timezone=self._get_scheduler_timezone()),
                 id="trakt_token_heartbeat",
                 name="Trakt Bearer 每日续期心跳",
                 replace_existing=True,
@@ -117,7 +133,9 @@ class TraktScheduler:
             await heartbeat_all_users()
         except Exception as e:
             logger.error(f"Trakt Bearer 心跳执行失败: {e}")
-            notify_scheduler_failure("trakt", f"Bearer 心跳执行失败: {e}")
+            await asyncio.to_thread(
+                notify_scheduler_failure, "trakt", f"Bearer 心跳执行失败: {e}"
+            )
 
     def _schedule_all_users(self) -> None:
         """为所有启用同步的用户创建定时任务"""
@@ -166,11 +184,14 @@ class TraktScheduler:
                     day=parts[2],
                     month=parts[3],
                     day_of_week=parts[4],
+                    timezone=self._get_scheduler_timezone(),
                 )
             except Exception as e:
                 logger.error(f"解析 Cron 表达式失败: {cron_expression}, 错误: {e}")
                 # 使用默认间隔: 每6小时
-                trigger = CronTrigger(hour="*/6")
+                trigger = CronTrigger(
+                    hour="*/6", timezone=self._get_scheduler_timezone()
+                )
 
             # 确保调度器已初始化
             if not self.scheduler:
@@ -244,7 +265,8 @@ class TraktScheduler:
 
         except asyncio.TimeoutError:
             logger.error(f"用户 {user_id} 的同步任务超时 ({timeout}秒)")
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "trakt",
                 f"用户 {user_id} 的同步任务超时 ({timeout}秒)",
                 timeout=True,
@@ -252,7 +274,9 @@ class TraktScheduler:
             )
         except Exception as e:
             logger.error(f"用户 {user_id} 的同步任务执行失败: {e}")
-            notify_scheduler_failure("trakt", str(e), user_id=user_id)
+            await asyncio.to_thread(
+                notify_scheduler_failure, "trakt", str(e), user_id=user_id
+            )
 
     async def sync_user_data(self, user_id: str) -> None:
         """执行用户数据同步（定时任务回调）"""
@@ -312,7 +336,11 @@ class TraktScheduler:
 
             # 批量同步汇总通知
             elapsed = time.time() - start_time
-            notify_batch_sync_summary(
+            if sync_skipped_due_to_overlap(result):
+                logger.info("Trakt 上一轮同步仍在运行，跳过本轮汇总通知")
+                return
+            await asyncio.to_thread(
+                notify_batch_sync_summary,
                 "trakt",
                 total=result.synced_count + result.skipped_count + result.error_count,
                 succeeded=result.synced_count,

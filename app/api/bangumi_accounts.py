@@ -12,13 +12,13 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..core.accounts import (
+    account_write_lock,
     count_bangumi_accounts,
     delete_bangumi_account,
     get_bangumi_account,
@@ -39,7 +39,7 @@ router = APIRouter(prefix="/api/bangumi/accounts", tags=["bangumi-accounts"])
 # 账号写操作串行化：新增账号的段名查重与落库、批量保存、删除+补首选等
 # 都是先读后写，多个请求并发时会选到同一个段名或互相覆盖，用进程内锁保护。
 # 路由均为同步函数（FastAPI 放线程池执行），不会阻塞事件循环。
-_account_write_lock = threading.Lock()
+_account_write_lock = account_write_lock
 
 
 # ── 响应模型 ──────────────────────────────────────────────────────
@@ -205,6 +205,7 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
 
     # 构建账号 dict（保留已有 OAuth 字段）
     existing = get_bangumi_account(section) or {}
+    username_changed = bool(existing) and username != existing.get("username", "")
     # 手动粘贴了新令牌：上一份 OAuth 凭据的刷新令牌与过期时间对新令牌无效，
     # 继续保留会让界面一直显示「令牌已过期」（并让同步层反复拿旧 refreshed_token
     # 去刷新）。按 disconnect() 的同一套语义落成手动模式。
@@ -223,8 +224,8 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
         "token_type": existing.get("token_type", "Bearer"),
         "expires_at": None if token_replaced else existing.get("expires_at"),
         "bangumi_user_id": existing.get("bangumi_user_id", ""),
-        "nickname": existing.get("nickname", ""),
-        "avatar": existing.get("avatar", ""),
+        "nickname": "" if username_changed else existing.get("nickname", ""),
+        "avatar": "" if username_changed else existing.get("avatar", ""),
         "private": request.private,
         "is_primary": existing.get("is_primary", False),
         "enabled": existing.get("enabled", True),
@@ -273,20 +274,64 @@ async def get_account_profile(
 ) -> AccountProfileResponse:
     """查询公开用户资料（昵称 / 头像），供配置页异步补齐账号卡片。
 
-    只返回公开资料，不读取或暴露任何访问令牌；远程查询失败时返回空昵称/头像，
-    前端继续使用用户名与首字母占位。
+    查询成功后把原始昵称/头像写回匹配的账号记录，后续进入配置页可直接从
+    ``/api/bangumi/accounts`` 读取缓存，不再重复请求本接口。只返回公开资料，
+    不读取或暴露任何访问令牌；远程查询失败时返回空昵称/头像，前端继续使用
+    用户名与首字母占位。
     """
     name = (username or "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="用户名不能为空")
-    profile = await asyncio.to_thread(bangumi_profile_service.get_profile, name)
+    profile = await asyncio.to_thread(
+        bangumi_profile_service.get_profile_with_raw, name
+    )
+    nickname = str(profile.get("nickname") or "")
+    raw_avatar = str(profile.get("raw_avatar") or "")
+    if nickname or raw_avatar:
+        await asyncio.to_thread(_cache_profile_to_accounts, name, nickname, raw_avatar)
     return AccountProfileResponse(
         data=AccountProfileInfo(
             username=str(profile.get("username") or name),
-            nickname=str(profile.get("nickname") or ""),
+            nickname=nickname,
             avatar=str(profile.get("avatar") or ""),
         )
     )
+
+
+def _cache_profile_to_accounts(username: str, nickname: str, raw_avatar: str) -> None:
+    """把公开资料写回用户名匹配的账号记录（忽略大小写），供后续直接缓存读取。"""
+    target = (username or "").strip().casefold()
+    if not target or (not nickname and not raw_avatar):
+        return
+    with _account_write_lock:
+        try:
+            accounts = list_bangumi_accounts()
+        except Exception as e:
+            logger.debug(f"读取 Bangumi 账号列表失败，跳过资料缓存: {e}")
+            return
+        for acc in accounts:
+            acc_username = str(acc.get("username") or "").strip().casefold()
+            if not acc_username or acc_username != target:
+                continue
+            updated = dict(acc)
+            changed = False
+            if nickname and str(updated.get("nickname") or "") != nickname:
+                updated["nickname"] = nickname
+                changed = True
+            if raw_avatar and str(updated.get("avatar") or "") != raw_avatar:
+                updated["avatar"] = raw_avatar
+                changed = True
+            if not changed:
+                continue
+            try:
+                if not save_bangumi_account(updated):
+                    logger.warning(
+                        f"缓存 Bangumi 账号资料失败（{updated.get('section_name')}）"
+                    )
+            except Exception as e:
+                logger.warning(
+                    f"缓存 Bangumi 账号资料异常（{updated.get('section_name')}）: {e}"
+                )
 
 
 @router.post("", response_model=AccountActionResponse)

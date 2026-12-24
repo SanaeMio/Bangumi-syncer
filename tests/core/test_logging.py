@@ -191,7 +191,7 @@ class TestLoggerFileOperations:
             assert not hasattr(logger, "log_file") or logger.log_file is None
 
     def test_setup_log_file_os_error(self):
-        """打开日志文件时 OSError"""
+        """打开日志文件时 OSError（后续日志调用可重试初始化）"""
         logger = _make_logger()
         with (
             patch(
@@ -204,7 +204,7 @@ class TestLoggerFileOperations:
             mock_path.parent.mkdir = MagicMock()
             mock_path.exists.return_value = False
             mock_resolve.return_value = mock_path
-            logger._setup_log_file()
+            assert logger._setup_log_file() is False
 
     def test_ensure_log_file_for_write_no_file(self):
         """无 log_file 时直接返回"""
@@ -325,6 +325,48 @@ class TestLoggerLogLevel:
 
 class TestLoggerRotation:
     """日志文件轮转"""
+
+    def test_runtime_rotation_keeps_recent_backups(self, tmp_path, monkeypatch):
+        """运行期超过大小阈值时自动轮转，且新日志写入新文件"""
+        monkeypatch.setattr("app.core.logging.MAX_LOG_FILE_SIZE", 10)
+        logger = _make_logger()
+        log_path = tmp_path / "runtime.log"
+        with (
+            patch(
+                "app.core.logging.effective_dev_log_file_raw",
+                return_value=str(log_path),
+            ),
+            patch(
+                "app.core.logging.resolve_dev_log_file_path",
+                return_value=log_path,
+            ),
+        ):
+            assert logger._setup_log_file() is True
+            logger._log_file_lazy_initialized = True
+            logger.info("first message")
+            logger.info("second message")
+        logger._close_log_file_handle()
+
+        backup_path = tmp_path / "runtime.log.1"
+        assert backup_path.exists()
+        assert "first message" in backup_path.read_text(encoding="utf-8")
+        assert "second message" in log_path.read_text(encoding="utf-8")
+        assert "first message" not in log_path.read_text(encoding="utf-8")
+
+    def test_log_write_error_does_not_propagate(self):
+        """磁盘写满等写入异常不得打断业务调用"""
+        logger = _make_logger()
+        mock_file = MagicMock()
+        mock_file.write.side_effect = OSError("disk full")
+        logger.log_file = mock_file
+        logger._log_file_path = MagicMock()
+        logger._log_file_path.exists.return_value = True
+        logger._log_file_path.stat.return_value.st_size = 0
+        logger._log_file_lazy_initialized = True
+
+        logger.info("message during disk full")
+
+        assert not hasattr(logger, "log_file")
 
     def test_rotate_log_file(self, tmp_path):
         logger = _make_logger()

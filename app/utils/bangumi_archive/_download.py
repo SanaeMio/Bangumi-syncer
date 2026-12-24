@@ -33,6 +33,8 @@ _CHUNK_SIZE = 8192
 
 # latest.json 拉取超时
 _LATEST_JSON_TIMEOUT = 30.0
+# 单个 dump zip 下载大小上限（与上传入口 1GB 限制对齐）
+_MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024
 
 ProgressCb = Callable[[str, ArchiveStage, int, str], None]
 
@@ -143,7 +145,12 @@ class ArchiveDownloader:
         # 在 tmp_dir 下为本次任务创建独立子目录，便于导入后统一清理
         task_dir = tmp_dir / task_id
         task_dir.mkdir(parents=True, exist_ok=True)
-        zip_filename = latest.get("name") or "dump.zip"
+        # 仅取文件名部分，防止 latest.json 中的 name 含 ../ 写出任务目录
+        zip_filename = Path(
+            str(latest.get("name") or "dump.zip").replace("\\", "/")
+        ).name
+        if zip_filename in ("", ".", ".."):
+            zip_filename = "dump.zip"
         zip_path = task_dir / zip_filename
 
         if self.http_proxy:
@@ -233,7 +240,15 @@ class ArchiveDownloader:
                 if resp.status_code != 200:
                     raise RuntimeError(f"下载失败: HTTP {resp.status_code}")
 
-                total = int(resp.headers.get("content-length", 0))
+                try:
+                    total = int(resp.headers.get("content-length", 0) or 0)
+                except (TypeError, ValueError):
+                    total = 0
+                if total > _MAX_DOWNLOAD_BYTES:
+                    raise RuntimeError(
+                        f"download 超过大小上限: {_fmt_size(total)} > "
+                        f"{_fmt_size(_MAX_DOWNLOAD_BYTES)}"
+                    )
                 downloaded = 0
                 last_reported = 0
                 # 按大小节流：每 100MB 推送一次进度，避免每 8KB chunk 推送
@@ -244,6 +259,11 @@ class ArchiveDownloader:
                     async for chunk in resp.aiter_bytes(chunk_size=_CHUNK_SIZE):
                         f.write(chunk)
                         downloaded += len(chunk)
+                        if downloaded > _MAX_DOWNLOAD_BYTES:
+                            raise RuntimeError(
+                                f"download 超过大小上限: {_fmt_size(downloaded)} > "
+                                f"{_fmt_size(_MAX_DOWNLOAD_BYTES)}"
+                            )
                         if total > 0:
                             if (
                                 downloaded - last_reported >= _PROGRESS_INTERVAL

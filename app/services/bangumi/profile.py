@@ -105,19 +105,19 @@ class BangumiProfileService:
             if not isinstance(raw, dict):
                 return None
             nickname = extract_profile_nickname(raw)
-            avatar = resolve_profile_avatar_url(extract_profile_avatar(raw))
+            raw_avatar = extract_profile_avatar(raw)
         except Exception as e:
             logger.warning(f"Bangumi 用户资料查询异常（{username}）: {e}")
             return None
-        if not nickname and not avatar:
+        if not nickname and not raw_avatar:
             return None
-        return {"username": username, "nickname": nickname, "avatar": avatar}
+        return {"username": username, "nickname": nickname, "raw_avatar": raw_avatar}
 
-    def get_profile(self, username: str) -> dict[str, str]:
-        """返回 ``{username, nickname, avatar}``；任何失败都降级为空字符串。"""
+    def _get_profile_entry(self, username: str) -> dict[str, str]:
+        """返回内部缓存条目（头像为原始 URL，响应时再按反代配置改写）。"""
         name = _clean_text(username)
         if not name:
-            return {"username": "", "nickname": "", "avatar": ""}
+            return {"username": "", "nickname": "", "raw_avatar": ""}
         key = name.casefold()
         now = time.monotonic()
         with self._guard:
@@ -138,13 +138,37 @@ class BangumiProfileService:
                 if profile is None
                 else PROFILE_SUCCESS_TTL_SECONDS
             )
-            result = profile or {"username": name, "nickname": "", "avatar": ""}
+            result = profile or {"username": name, "nickname": "", "raw_avatar": ""}
             with self._guard:
                 self._cache[key] = (dict(result), time.monotonic() + ttl)
                 while len(self._cache) > PROFILE_CACHE_MAX_ENTRIES:
                     oldest = next(iter(self._cache))
                     self._cache.pop(oldest, None)
             return dict(result)
+
+    def get_profile_with_raw(self, username: str) -> dict[str, str]:
+        """返回 ``{username, nickname, avatar, raw_avatar}``。
+
+        ``avatar`` 为按当前反代配置改写后的展示地址，``raw_avatar`` 为原始地址，
+        供账号记录持久化缓存使用。
+        """
+        entry = self._get_profile_entry(username)
+        raw_avatar = entry.get("raw_avatar", "")
+        return {
+            "username": entry["username"],
+            "nickname": entry["nickname"],
+            "avatar": resolve_profile_avatar_url(raw_avatar),
+            "raw_avatar": raw_avatar,
+        }
+
+    def get_profile(self, username: str) -> dict[str, str]:
+        """返回 ``{username, nickname, avatar}``；任何失败都降级为空字符串。"""
+        data = self.get_profile_with_raw(username)
+        return {
+            "username": data["username"],
+            "nickname": data["nickname"],
+            "avatar": data["avatar"],
+        }
 
 
 bangumi_profile_service = BangumiProfileService()

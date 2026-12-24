@@ -106,6 +106,17 @@ class BangumiAuthService:
             return False
         return expires_at_ts - int(time.time()) <= 3600
 
+    @classmethod
+    def needs_refresh(cls, acc: dict | None) -> bool:
+        """判断账号配置是否需要触发 OAuth 自动续期（纯内存判断，不发请求）。"""
+        if not acc:
+            return False
+        if (acc.get("auth_method") or "manual") != "oauth":
+            return False
+        if not str(acc.get("refresh_token") or "").strip():
+            return False
+        return cls._is_expiring_soon(acc)
+
     def _do_refresh(self, section: str, acc: dict) -> bool:
         """实际执行 token 刷新（不含锁，由调用方持锁后调用）。"""
         refresh_token = (acc.get("refresh_token") or "").strip()
@@ -273,70 +284,84 @@ class BangumiAuthService:
 
         # ── 补全用户信息（username/nickname/avatar）────────────
         # Bangumi OAuth 令牌响应不携带 username/nickname/avatar，
-        # 需用 access_token 调用 /v0/me 获取，避免 username 回退为数字 ID
+        # 需用 access_token 调用 /v0/me 获取，避免 username 回退为数字 ID。
+        # 网络请求在锁外执行，落库前再在共享账号写锁内重读最新记录，
+        # 避免并发资料缓存/用户编辑的旧快照覆盖新 token 或绑定字段。
         me_info = self._fetch_me_info(access_token) if access_token else None
-        if me_info:
-            # /v0/me 返回的 username 是字符串昵称，用于 API 路径
-            username = me_info.get("username") or existing.get("username", "")
-            nickname = me_info.get("nickname") or existing.get("nickname", "")
-            avatar_obj = me_info.get("avatar")
-            if isinstance(avatar_obj, dict):
-                avatar_url = (
-                    avatar_obj.get("large")
-                    or avatar_obj.get("medium")
-                    or avatar_obj.get("small")
-                    or ""
+        from app.core.accounts import account_write_lock
+
+        with account_write_lock:
+            if section:
+                latest_existing = get_bangumi_account(section)
+                if latest_existing:
+                    existing = latest_existing
+            if me_info:
+                # /v0/me 返回的 username 是字符串昵称，用于 API 路径
+                username = me_info.get("username") or existing.get("username", "")
+                nickname = me_info.get("nickname") or existing.get("nickname", "")
+                avatar_obj = me_info.get("avatar")
+                if isinstance(avatar_obj, dict):
+                    avatar_url = (
+                        avatar_obj.get("large")
+                        or avatar_obj.get("medium")
+                        or avatar_obj.get("small")
+                        or ""
+                    ) or existing.get("avatar", "")
+                else:
+                    avatar_url = existing.get("avatar", "")
+                # user_id 也以 /v0/me 为准（令牌响应的 user_id 可能不是字符串）
+                if me_info.get("id") is not None:
+                    user_id = me_info.get("id")
+            else:
+                # /v0/me 调用失败时保留已有用户资料，避免把 username 覆盖为数字 ID
+                username = (
+                    existing.get("username", "")
+                    or token.get("username")
+                    or (str(user_id) if user_id is not None else "")
                 )
-            else:
-                avatar_url = existing.get("avatar", "")
-            # user_id 也以 /v0/me 为准（令牌响应的 user_id 可能不是字符串）
-            if me_info.get("id") is not None:
-                user_id = me_info.get("id")
-        else:
-            # /v0/me 调用失败时回退到令牌响应或已有记录
-            username = (
-                token.get("username")
-                or (str(user_id) if user_id is not None else "")
-                or existing.get("username", "")
-            )
-            nickname = token.get("nickname") or existing.get("nickname") or ""
-            avatar_raw = token.get("avatar")
-            if isinstance(avatar_raw, dict):
-                avatar_url = avatar_raw.get("large") or avatar_raw.get("medium") or ""
-            elif isinstance(avatar_raw, str):
-                avatar_url = avatar_raw
-            else:
-                avatar_url = existing.get("avatar", "")
+                nickname = token.get("nickname") or existing.get("nickname") or ""
+                avatar_raw = token.get("avatar")
+                if isinstance(avatar_raw, dict):
+                    avatar_url = (
+                        avatar_raw.get("large")
+                        or avatar_raw.get("medium")
+                        or avatar_raw.get("small")
+                        or ""
+                    ) or existing.get("avatar", "")
+                elif isinstance(avatar_raw, str):
+                    avatar_url = avatar_raw or existing.get("avatar", "")
+                else:
+                    avatar_url = existing.get("avatar", "")
 
-        # 新建账号自动首选（用户主动授权说明想用此账号，对齐 Trakt 行为）；
-        # 更新已存在账号保留原首选状态与原启用状态
-        is_new_account = not existing
-        was_primary = bool(existing.get("is_primary") or False)
-        was_enabled = bool(existing.get("enabled", True))
+            # 新建账号自动首选（用户主动授权说明想用此账号，对齐 Trakt 行为）；
+            # 更新已存在账号保留原首选状态与原启用状态
+            is_new_account = not existing
+            was_primary = bool(existing.get("is_primary") or False)
+            was_enabled = bool(existing.get("enabled", True))
 
-        account = {
-            "section_name": section,
-            "username": username,
-            "media_server_usernames": existing.get("media_server_usernames") or [],
-            "auth_method": "oauth",
-            "access_token": access_token or "",
-            "refresh_token": refresh_token or "",
-            "token_type": token.get("token_type") or "Bearer",
-            "expires_at": expires_at or None,
-            "bangumi_user_id": (
-                str(user_id)
-                if user_id is not None
-                else existing.get("bangumi_user_id", "")
-            ),
-            "nickname": nickname,
-            "avatar": avatar_url,
-            "private": bool(existing.get("private") or False),
-            "is_primary": is_new_account or was_primary,
-            "enabled": was_enabled,
-        }
-        save_bangumi_account(account)
-        if is_new_account:
-            set_primary_bangumi_account(section)
+            account = {
+                "section_name": section,
+                "username": username,
+                "media_server_usernames": existing.get("media_server_usernames") or [],
+                "auth_method": "oauth",
+                "access_token": access_token or "",
+                "refresh_token": refresh_token or "",
+                "token_type": token.get("token_type") or "Bearer",
+                "expires_at": expires_at or None,
+                "bangumi_user_id": (
+                    str(user_id)
+                    if user_id is not None
+                    else existing.get("bangumi_user_id", "")
+                ),
+                "nickname": nickname,
+                "avatar": avatar_url,
+                "private": bool(existing.get("private") or False),
+                "is_primary": is_new_account or was_primary,
+                "enabled": was_enabled,
+            }
+            save_bangumi_account(account)
+            if is_new_account:
+                set_primary_bangumi_account(section)
 
     @staticmethod
     def _fetch_me_info(access_token: str) -> dict | None:

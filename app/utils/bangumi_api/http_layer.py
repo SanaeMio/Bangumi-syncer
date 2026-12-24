@@ -367,7 +367,7 @@ class HttpLayerMixin:
     def _check_auth_error(self, res: httpx.Response) -> httpx.Response:
         """统一检查认证错误"""
         if res.status_code == 401:
-            error_msg = "Bangumi API 认证失败: access_token可能已过期（有效期1年）或无效，请更新token"
+            error_msg = "Bangumi API 认证失败: access_token可能已过期或无效，请重新授权或更新token（OAuth 授权会在临近过期时自动刷新）"
             logger.error(error_msg)
 
             # 发送API认证失败通知（webhook和邮件）

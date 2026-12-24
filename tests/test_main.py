@@ -163,6 +163,35 @@ def test_main_startup_create_task_failure_logged():
             pass
 
 
+def test_main_shutdown_orders_scheduler_before_pool_and_db():
+    """关闭顺序：先等待调度器停止，再关闭同步线程池，最后关闭数据库。"""
+    from app.main import app
+
+    order: list[str] = []
+
+    async def stop_all():
+        order.append("schedulers")
+
+    def sync_shutdown(timeout=10.0):
+        order.append("sync_pool")
+        return True
+
+    def db_close():
+        order.append("database")
+
+    with _main_lifespan_mocks(
+        **{
+            "app.main.scheduler_registry.stop_all": {"new": stop_all},
+            "app.main.sync_service.shutdown": {"new": sync_shutdown},
+            "app.main.database_manager.close": {"new": db_close},
+        }
+    ):
+        with TestClient(app):
+            pass
+
+    assert order == ["schedulers", "sync_pool", "database"]
+
+
 def test_main_shutdown_stop_all_failure_logged():
     """stop_all 抛异常时仅记录日志，不影响应用关闭"""
     from app.main import app

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, cast
 
 import pytest
@@ -63,6 +64,16 @@ class TestBaseSchedulerCronParsing:
         trigger = s._parse_cron("")
         assert trigger is not None
 
+    def test_parse_cron_and_default_use_configured_timezone(self, monkeypatch):
+        s = _FakeScheduler()
+        monkeypatch.setattr(
+            "app.services.base.scheduler.config_manager.get_scheduler_timezone",
+            lambda: "America/New_York",
+        )
+        trigger = s._parse_cron("0 8 * * *")
+        assert trigger.timezone.key == "America/New_York"
+        assert s._default_cron_trigger().timezone.key == "America/New_York"
+
 
 class TestBaseSchedulerDefaults:
     """类属性与默认值测试"""
@@ -91,6 +102,29 @@ class TestBaseSchedulerStartStop:
         s.config["enabled"] = False
         result = await s.start()
         assert result is True
+        assert s.scheduler is None
+
+    @pytest.mark.asyncio
+    async def test_stop_waits_for_async_scheduler_shutdown(self):
+        """AsyncIOScheduler 的 shutdown 异步投递，stop 必须等其真正停止后再返回。"""
+        s = _FakeScheduler()
+        events: list[str] = []
+
+        class _AsyncShutdownScheduler:
+            running = True
+
+            def shutdown(self):
+                loop = asyncio.get_running_loop()
+
+                def _finish():
+                    self.running = False
+                    events.append("stopped")
+
+                loop.call_soon_threadsafe(_finish)
+
+        s.scheduler = _AsyncShutdownScheduler()  # type: ignore[assignment]
+        assert await s.stop() is True
+        assert events == ["stopped"]
         assert s.scheduler is None
 
     @pytest.mark.asyncio

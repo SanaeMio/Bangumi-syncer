@@ -176,17 +176,26 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"停止调度器失败: {e}")
 
+    sync_pool_closed = False
     try:
-        sync_service.shutdown()
-        logger.info("同步服务线程池已关闭")
+        sync_pool_closed = await asyncio.to_thread(sync_service.shutdown, 10.0)
+        if sync_pool_closed:
+            logger.info("同步服务线程池已关闭")
+        else:
+            logger.warning(
+                "同步服务线程池关闭超时，仍有任务未结束；跳过关闭数据库以避免并发写"
+            )
     except Exception as e:
         logger.error(f"关闭同步服务线程池失败: {e}")
 
-    try:
-        database_manager.close()
-        logger.info("数据库连接已关闭")
-    except Exception as e:
-        logger.error(f"关闭数据库连接失败: {e}")
+    if sync_pool_closed:
+        try:
+            database_manager.close()
+            logger.info("数据库连接已关闭")
+        except Exception as e:
+            logger.error(f"关闭数据库连接失败: {e}")
+    else:
+        logger.warning("同步线程仍可能访问数据库，本次关闭不主动断开数据库连接")
 
 
 # 合并 MCP lifespan（FastMCP 内部资源启停）到主应用 lifespan

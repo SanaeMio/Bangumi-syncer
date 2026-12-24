@@ -9,7 +9,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterator
-from configparser import ConfigParser
+from configparser import ConfigParser, Error as ConfigParserError
 from contextlib import contextmanager
 from datetime import date as _date
 from pathlib import Path
@@ -151,6 +151,9 @@ class ConfigManager:
         self._batch_dirty = False
         self._batch_snapshot: ConfigParser | None = None
 
+        # 配置读取/恢复状态：解析失败且无可用备份时置为降级，阻止默认认证初始化覆盖原文件
+        self._config_load_degraded = False
+
         # 初始化配置
         self._load_config()
 
@@ -233,7 +236,8 @@ class ConfigManager:
             print(f"[config] 自动复制 config.example.ini 失败: {e}")
 
     def _load_config(self) -> None:
-        """加载配置文件"""
+        """加载配置文件（解析失败时自动回退最近可用备份，避免启动崩溃）"""
+        self._config_load_degraded = False
         # interpolation=None：配置值一律按字面量处理，不做 %(key)s 模板展开。
         # ConfigParser 默认启用 BasicInterpolation，会把配置值当模板：写入时
         # 只校验插值语法、读取时才解析引用，查不到即抛
@@ -244,7 +248,44 @@ class ConfigManager:
         config = ConfigParser(interpolation=None)
 
         # 读取配置文件
-        config.read(self.active_config_path, encoding="utf-8-sig")
+        try:
+            config.read(self.active_config_path, encoding="utf-8-sig")
+            if self.active_config_path.exists() and not config.sections():
+                raise ConfigParserError("配置文件为空或缺少任何配置段")
+        except (ConfigParserError, UnicodeError, OSError) as e:
+            logger.error(
+                f"配置文件解析失败（{self.active_config_path}）: {e}，尝试回退最近配置备份"
+            )
+            self._preserve_corrupt_config()
+            recovered = self._recover_config_from_backup()
+            config = ConfigParser(interpolation=None)
+            if recovered is not None:
+                backup_text, backup_path = recovered
+                try:
+                    backup_parser = ConfigParser(interpolation=None)
+                    backup_parser.read_string(backup_text)
+                except ConfigParserError as parse_err:
+                    logger.error(f"配置备份内容无法解析（{backup_path}）: {parse_err}")
+                    backup_parser = None
+                    backup_text = ""
+                if backup_parser is not None:
+                    try:
+                        self._atomic_write_text(self.active_config_path, backup_text)
+                        logger.warning(
+                            f"已从配置备份恢复: {backup_path} -> {self.active_config_path}"
+                        )
+                    except Exception as restore_err:
+                        logger.warning(
+                            f"从配置备份恢复写盘失败（{backup_path}）: {restore_err}，"
+                            "本次继续使用内存中的备份配置"
+                        )
+                    config = backup_parser
+            if not config.sections():
+                self._config_load_degraded = True
+                logger.error(
+                    "未找到可用的配置备份，使用空配置继续运行（原配置已保留为 .corrupt.bak）；"
+                    "请检查配置文件后重启"
+                )
 
         # 将旧版 sync.single_username 迁移到 bangumi.media_server_username
         self._migrate_sync_single_username_to_bangumi(config)
@@ -267,6 +308,94 @@ class ConfigManager:
         # getattr 兜底：部分测试绕过 __init__ 构造实例（patch __init__）
         self._config_version = getattr(self, "_config_version", 0) + 1
         self._change_dirty = True
+
+    def is_config_degraded(self) -> bool:
+        """当前配置是否处于损坏降级状态（无可用配置、阻止写入默认值覆盖原文件）。"""
+        return getattr(self, "_config_load_degraded", False) is True
+
+    def _preserve_corrupt_config(self) -> None:
+        """解析失败时保留原损坏配置副本，避免后续写入覆盖导致无法人工恢复。"""
+        try:
+            if not self.active_config_path.exists():
+                return
+            corrupt_copy = self.active_config_path.with_name(
+                self.active_config_path.name + ".corrupt.bak"
+            )
+            import shutil
+
+            shutil.copy2(self.active_config_path, corrupt_copy)
+            logger.warning(f"已保留损坏配置副本: {corrupt_copy}")
+        except OSError as e:
+            logger.warning(f"保留损坏配置副本失败: {e}")
+
+    @staticmethod
+    def _atomic_write_text(target: Path, text: str) -> None:
+        """原子写入配置文本（临时文件 + fsync + os.replace）。"""
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = target.with_name(f"{target.name}.tmp")
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(text)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(str(tmp_path), str(target))
+        except OSError:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
+
+    def _recover_config_from_backup(self) -> tuple[str, Path] | None:
+        """查找并返回最近可用的配置备份文本及路径；无可用备份返回 None。"""
+        candidates: list[Path] = []
+        seen_dirs: set[str] = set()
+        backup_dirs = [Path("config_backups"), self.cwd / "config_backups"]
+        for backup_dir in backup_dirs:
+            try:
+                resolved = backup_dir.resolve()
+            except OSError:
+                continue
+            key = str(resolved)
+            if key in seen_dirs or not resolved.is_dir():
+                continue
+            seen_dirs.add(key)
+            for file_path in resolved.glob("*.ini"):
+                candidates.append(file_path)
+        if not candidates:
+            return None
+        try:
+            candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            pass
+        for backup_path in candidates:
+            try:
+                text = backup_path.read_text(encoding="utf-8-sig")
+                parser = ConfigParser(interpolation=None)
+                parser.read_string(text)
+            except (ConfigParserError, UnicodeError, OSError) as e:
+                logger.warning(f"跳过无法使用的配置备份 {backup_path}: {e}")
+                continue
+            return text, backup_path
+        return None
+
+    def restore_config_from_file(self, source_path: Path) -> None:
+        """校验后用指定文件原子替换当前配置，并在锁内重新加载。"""
+        try:
+            text = source_path.read_text(encoding="utf-8-sig")
+        except (UnicodeError, OSError) as e:
+            raise ValueError(f"读取配置备份失败: {e}") from e
+        parser = ConfigParser(interpolation=None)
+        try:
+            parser.read_string(text)
+        except ConfigParserError as e:
+            raise ValueError(f"备份配置格式无效: {e}") from e
+        if not parser.sections():
+            raise ValueError("备份配置格式无效: 配置为空或缺少任何配置段")
+        with self._lock:
+            self._atomic_write_text(self.active_config_path, text)
+            self._load_config()
+        self._fire_pending_changes()
 
     def _apply_env_overrides(self, config: ConfigParser) -> None:
         """应用环境变量覆盖（映射来源：SectionMeta.env_overrides）"""
@@ -512,18 +641,11 @@ class ConfigManager:
 
     def _save_config(self, config: ConfigParser) -> None:
         """保存配置文件（原子写入，需在锁内调用）"""
-        tmp_path = self.active_config_path.with_suffix(".tmp")
-        try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                config.write(f)
-            os.replace(str(tmp_path), str(self.active_config_path))
-        except OSError:
-            # 写入失败时清理临时文件
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise
+        from io import StringIO
+
+        buf = StringIO()
+        config.write(buf)
+        self._atomic_write_text(self.active_config_path, buf.getvalue())
 
         # 更新缓存
         self._config_cache = config

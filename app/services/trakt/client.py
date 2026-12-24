@@ -31,6 +31,20 @@ class TraktAuthError(Exception):
     """
 
 
+class TraktApiError(Exception):
+    """Trakt 普通 API 请求失败（非 401）。
+
+    例如分页请求重试耗尽、超时或响应格式异常。必须向上传播，避免
+    增量同步把失败当成“没有新记录”并错误推进 last_sync_time。
+    """
+
+
+# 观看历史自动分页安全上限（每页 1000 条，防止服务端异常导致无限循环）
+DEFAULT_MAX_HISTORY_PAGES = 1000
+# 速率限制/Retry-After 最长等待秒数，避免异常响应头导致任务长时间挂起
+MAX_RETRY_AFTER_SECONDS = 300
+
+
 # ===== Trakt 客户端 =====
 class TraktClient:
     """Trakt.tv API 异步客户端
@@ -137,15 +151,21 @@ class TraktClient:
                     logger.error("Trakt 认证失败，令牌可能已过期")
                     raise TraktAuthError("Trakt 认证失败（401），令牌可能已过期")
                 elif response.status_code == 429:
-                    # 速率限制，等待后重试
+                    # 速率限制，等待后重试；最后一次尝试不再无意义等待
                     retry_after_str = response.headers.get("Retry-After", "60")
                     try:
                         retry_after = int(retry_after_str)
                     except (ValueError, TypeError):
                         retry_after = 60  # 默认值
-                    logger.warning(f"达到速率限制，等待 {retry_after} 秒后重试")
-                    await asyncio.sleep(retry_after)
-                    continue
+                    retry_after = max(0, min(retry_after, MAX_RETRY_AFTER_SECONDS))
+                    if attempt < self.max_retries - 1:
+                        logger.warning(f"达到速率限制，等待 {retry_after} 秒后重试")
+                        await asyncio.sleep(retry_after)
+                        continue
+                    logger.warning(
+                        f"达到速率限制且重试次数已耗尽，放弃本次请求（Retry-After={retry_after}s）"
+                    )
+                    return None
                 else:
                     logger.error(
                         f"Trakt API 请求失败: {response.status_code} - {response.text}"
@@ -198,7 +218,9 @@ class TraktClient:
             # 剩余配额不足，等待重置
             now = time.time()
             if self.rate_limit_reset > now:
-                wait_time = self.rate_limit_reset - now + 1
+                wait_time = min(
+                    self.rate_limit_reset - now + 1, MAX_RETRY_AFTER_SECONDS
+                )
                 logger.warning(f"速率限制配额不足，等待 {wait_time:.1f} 秒")
                 await asyncio.sleep(wait_time)
 
@@ -214,75 +236,82 @@ class TraktClient:
             limit: 每页数量 (默认1000，最大1000)
             page: 页码 (默认1)
         """
-        try:
-            endpoint = "/sync/history"
-            params: dict[str, str | int] = {"limit": limit, "page": page}
+        endpoint = "/sync/history"
+        params: dict[str, str | int] = {"limit": limit, "page": page}
 
-            if start_date:
-                # Trakt 使用 YYYY-MM-DD 格式
-                params["start_at"] = start_date.strftime("%Y-%m-%d")
+        if start_date:
+            # Trakt 使用 YYYY-MM-DD 格式
+            params["start_at"] = start_date.strftime("%Y-%m-%d")
 
-            data = await self._make_request("GET", endpoint, params)
+        data = await self._make_request("GET", endpoint, params)
 
-            if not data or not isinstance(data, list):
-                return []
-
-            history_items = []
-            for item in data:
-                try:
-                    history_item = TraktHistoryItem(**item)
-                    history_items.append(history_item)
-                except Exception as e:
-                    logger.warning(f"解析观看历史项失败: {e}, 数据: {item}")
-
-            return history_items
-
-        except TraktAuthError:
-            raise
-        except Exception as e:
-            logger.error(f"获取观看历史失败: {e}")
+        # 请求失败（重试耗尽/超时/5xx）时 _make_request 返回 None；
+        # 必须抛出异常，不能当成“没有观看历史”，否则增量同步会错误推进游标。
+        if data is None:
+            raise TraktApiError(f"获取观看历史失败: Trakt API 请求失败(page={page})")
+        if data == {}:
+            # 204 No Content：视为空列表
             return []
+        if not isinstance(data, list):
+            raise TraktApiError(
+                f"获取观看历史响应格式异常(page={page}): {type(data).__name__}"
+            )
+
+        history_items = []
+        for item in data:
+            try:
+                history_item = TraktHistoryItem(**item)
+                history_items.append(history_item)
+            except Exception as e:
+                logger.warning(f"解析观看历史项失败: {e}, 数据: {item}")
+
+        return history_items
 
     async def get_all_watched_history(
-        self, start_date: datetime | None = None, max_pages: int = 10
+        self,
+        start_date: datetime | None = None,
+        max_pages: int = DEFAULT_MAX_HISTORY_PAGES,
     ) -> list[TraktHistoryItem]:
         """获取所有分页的观看历史（自动分页）
 
         Args:
             start_date: 开始日期，用于增量同步
-            max_pages: 最大页数限制，防止无限循环
+            max_pages: 安全上限，防止服务端异常导致无限分页
         """
         all_items: list[TraktHistoryItem] = []
         page = 1
 
         while page <= max_pages:
-            try:
-                items: list[TraktHistoryItem] = await self.get_watched_history(
-                    start_date=start_date,
-                    limit=1000,  # 每页最大数量
-                    page=page,
-                )
+            # 任一页请求失败都向上抛出：让同步失败且不推进 last_sync_time
+            items: list[TraktHistoryItem] = await self.get_watched_history(
+                start_date=start_date,
+                limit=1000,  # 每页最大数量
+                page=page,
+            )
 
-                if not items:
-                    # 没有更多数据
-                    break
-
-                all_items.extend(items)
-
-                # 如果返回的数量少于限制，可能是最后一页
-                if len(items) < 1000:
-                    break
-
-                page += 1
-
-                # 避免请求过快，小延迟
-                await asyncio.sleep(0.1)
-
-            except TraktAuthError:
-                raise
-            except Exception as e:
-                logger.error(f"获取第 {page} 页观看历史失败: {e}")
+            if not items:
+                # 没有更多数据
                 break
+
+            all_items.extend(items)
+
+            # 如果返回的数量少于限制，可能是最后一页
+            if len(items) < 1000:
+                break
+
+            page += 1
+
+            # 避免请求过快，小延迟
+            await asyncio.sleep(0.1)
+
+        if page > max_pages:
+            logger.warning(
+                f"观看历史达到分页安全上限 {max_pages} 页（已拉取 {len(all_items)} 条），"
+                "中止拉取以避免漏数据"
+            )
+            raise TraktApiError(
+                f"观看历史超过分页安全上限 {max_pages} 页，已中止同步以避免漏数据"
+            )
 
         # 去重：基于 trakt_item_id 和 watched_at
         seen: set[str] = set()

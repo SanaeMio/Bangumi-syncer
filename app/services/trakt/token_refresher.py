@@ -231,7 +231,8 @@ async def refresh_user_bearer(user_id: str, force: bool = False) -> str:
             logger.warning(
                 f"用户 {user_id} 的 Trakt Bearer 凭证已失效（invalid_grant），需重新填写"
             )
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "trakt",
                 f"用户 {user_id} 的 Trakt Bearer 凭证已失效，请重新填写",
                 user_id=user_id,

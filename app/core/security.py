@@ -29,6 +29,14 @@ class SecurityManager:
     def _init_auth_config(self) -> None:
         """初始化认证配置"""
         try:
+            # 配置文件损坏且无可用备份时禁止写入默认认证配置（避免生成默认
+            # admin 账号并覆盖原损坏文件）；保留原文件供用户修复后重启。
+            if config_manager.is_config_degraded() is True:
+                logger.error(
+                    "配置文件处于损坏降级状态，跳过默认认证配置初始化；"
+                    "请修复配置文件（损坏副本见 config.ini.corrupt.bak）后重启"
+                )
+                return
             config = config_manager.get_config_parser()
             config_updated = False
 

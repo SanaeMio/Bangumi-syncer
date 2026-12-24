@@ -16,6 +16,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from ...core.config import config_manager
 from ...core.logging import logger
+from ...core.scheduler_registry import wait_scheduler_stopped
 from ..base.notifier_helpers import notify_scheduler_failure
 from .models import SummaryJobConfig
 from .service import summary_service
@@ -61,9 +62,12 @@ class SummaryScheduler:
     async def stop(self) -> bool:
         """关闭调度器。"""
         try:
-            if self.scheduler and self.scheduler.running:
-                self.scheduler.shutdown()
+            sched = self.scheduler
+            if sched and sched.running:
                 self.scheduler = None
+                sched.shutdown()
+                if not await wait_scheduler_stopped(sched):
+                    logger.warning("Summary 调度器关闭未在预期内完成")
                 logger.info("Summary 调度器已停止")
             return True
         except Exception as e:
@@ -144,7 +148,8 @@ class SummaryScheduler:
             )
         except asyncio.TimeoutError:
             logger.error(f"Summary job '{job_config.name}' timed out ({timeout}s)")
-            notify_scheduler_failure(
+            await asyncio.to_thread(
+                notify_scheduler_failure,
                 "summary",
                 f"任务 '{job_config.name}' 超时 ({timeout}s)",
                 timeout=True,
@@ -152,7 +157,9 @@ class SummaryScheduler:
             )
         except Exception as e:
             logger.error(f"Summary job '{job_config.name}' failed: {e}")
-            notify_scheduler_failure("summary", str(e), job_name=job_config.name)
+            await asyncio.to_thread(
+                notify_scheduler_failure, "summary", str(e), job_name=job_config.name
+            )
         else:
             # execute_job 返回 False = 同任务已在执行（手动 trigger 与本次 cron
             # 重叠），非失败——跳过即可，不得发失败通知。

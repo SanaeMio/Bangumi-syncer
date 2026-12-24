@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from ..core.background_tasks import register_background_task
+from ..core.config import config_manager
 from ..utils.bangumi_archive import bangumi_archive
 from .deps import get_current_user_flexible
 
@@ -340,7 +341,7 @@ def _compute_next_run(cron_expr: str) -> Optional[str]:
             day=parts[2],
             month=parts[3],
             day_of_week=parts[4],
-            timezone="Asia/Shanghai",
+            timezone=config_manager.get_scheduler_timezone(),
         )
         next_fire = trigger.get_next_fire_time(None, datetime.now(timezone.utc))
         if next_fire is None:

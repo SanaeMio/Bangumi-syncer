@@ -437,6 +437,20 @@ class TestRunSyncJob:
     """_run_sync_job 流程：启用检查 → 队列计数 → 探测 → 补发"""
 
     @pytest.mark.asyncio
+    async def test_skips_when_previous_job_is_running(self):
+        """cron 与立即任务重叠时后到者跳过，避免并发重复补发"""
+        s = BangumiReplayScheduler()
+        s._run_sync_job_inner = AsyncMock()
+        s._job_running = True
+        await s._run_sync_job()
+        s._run_sync_job_inner.assert_not_awaited()
+
+        s._job_running = False
+        await s._run_sync_job()
+        s._run_sync_job_inner.assert_awaited_once()
+        assert s._job_running is False
+
+    @pytest.mark.asyncio
     async def test_disabled_returns_without_probe(self):
         s = BangumiReplayScheduler()
         with (

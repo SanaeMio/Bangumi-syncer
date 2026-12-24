@@ -1056,6 +1056,91 @@ class TestStartUserSyncTask:
                 await asyncio.sleep(0)
 
     @pytest.mark.asyncio
+    async def test_start_reuses_running_task_for_same_user(self):
+        """同一用户已有手动同步任务运行中时复用任务 ID，不重复执行"""
+        service = _make_service()
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = 0
+        real_sleep = asyncio.sleep
+
+        async def fake_sync(user_id, full_sync=False):
+            nonlocal calls
+            calls += 1
+            started.set()
+            await release.wait()
+            return TraktSyncResult(
+                success=True,
+                message="ok",
+                synced_count=0,
+                skipped_count=0,
+                error_count=0,
+                details={},
+            )
+
+        with (
+            patch.object(service, "sync_user_trakt_data", side_effect=fake_sync),
+            patch(
+                "app.services.trakt.sync_service.asyncio.sleep", new_callable=AsyncMock
+            ),
+        ):
+            first_id = await service.start_user_sync_task("u")
+            await asyncio.wait_for(started.wait(), timeout=2)
+            second_id = await service.start_user_sync_task("u")
+            assert second_id == first_id
+            assert calls == 1
+            assert service._active_user_tasks.get("u") == first_id
+            release.set()
+            for _ in range(100):
+                if service.get_sync_result(first_id) is not None:
+                    break
+                await real_sleep(0)
+            assert service.get_sync_result(first_id) is not None
+            assert service._active_user_tasks.get("u") is None
+            assert first_id not in service._active_syncs
+
+    @pytest.mark.asyncio
+    async def test_sync_user_trakt_data_skips_when_user_sync_running(self):
+        """定时任务与手动同步重叠时后到者直接跳过"""
+        service = _make_service()
+        service._running_users.add("u")
+        try:
+            result = await service.sync_user_trakt_data("u")
+        finally:
+            service._running_users.discard("u")
+        assert result.success is True
+        assert result.skipped_due_to_overlap is True
+        assert result.error_count == 0
+
+    @pytest.mark.asyncio
+    async def test_history_fetch_failure_does_not_advance_last_sync_time(self):
+        """拉取历史失败时不得推进 last_sync_time 游标"""
+        service = _make_service()
+        with (
+            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
+            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
+            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+        ):
+            cfg = MagicMock()
+            cfg.auth_type = "oauth"
+            cfg.access_token = "tok"
+            cfg.is_token_expired.return_value = False
+            cfg.last_sync_time = 1234567890
+            mock_auth.get_user_trakt_config.return_value = cfg
+            mock_client = AsyncMock()
+            mock_client.get_all_watched_history = AsyncMock(
+                side_effect=RuntimeError("network down")
+            )
+            mock_client.close = AsyncMock()
+            mock_factory.create_client = AsyncMock(return_value=mock_client)
+
+            result = await service.sync_user_trakt_data("u1")
+
+        assert result.success is False
+        assert result.error_count == 1
+        mock_db.update_trakt_config_fields.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_task_exception_recorded(self):
         """覆盖 lines 484-486: 内部任务异常"""
         service = _make_service()

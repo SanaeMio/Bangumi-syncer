@@ -156,6 +156,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         )
         # 同步任务状态跟踪
         self._tasks_lock = threading.Lock()
+        self._replay_lock = threading.RLock()
         self._sync_tasks = {}
         self._task_counter = 0
         # 同步编排器，接管 sync_custom_item 完整流程
@@ -164,9 +165,32 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
 
         self._orchestrator = SyncOrchestrator(self)
 
-    def shutdown(self) -> None:
-        """关闭线程池，等待正在执行的任务完成"""
-        self._executor.shutdown(wait=True)
+    def shutdown(self, timeout: float = 10.0) -> bool:
+        """关闭线程池并等待正在执行的任务完成。
+
+        超时不阻塞无限等待：返回 False 并记录仍有任务未结束的告警。
+        """
+        executor = self._executor
+        executor.shutdown(wait=False, cancel_futures=True)
+        threads = list(getattr(executor, "_threads", ()))
+        if not threads:
+            return True
+        deadline = time.monotonic() + timeout if timeout and timeout > 0 else None
+        for thread in threads:
+            if deadline is None:
+                thread.join()
+            else:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                thread.join(timeout=remaining)
+        alive = [t.name for t in threads if t.is_alive()]
+        if alive:
+            logger.warning(
+                f"同步线程池关闭超时（{timeout}s），仍有任务未结束: {', '.join(alive)}"
+            )
+            return False
+        return True
 
     # ------------------------------------------------------------------
     # 同步记录查询（API 层通过本服务访问数据库，避免跨层直访）
@@ -1954,6 +1978,71 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
 
         return _accounts.get_bangumi_config_for_user(user_name)
 
+    def _resolve_bangumi_section_for_user(self, user_name: str) -> str | None:
+        """解析媒体服务器用户名当前对应的首选有效 Bangumi 账号段名。"""
+        from app.core import accounts as _accounts
+
+        try:
+            sections = _accounts.get_bangumi_sections_for_user(user_name)
+        except Exception as e:
+            logger.debug(f"解析用户 {user_name} 的 Bangumi 账号段失败: {e}")
+            return None
+        for section in sections:
+            try:
+                if _accounts.get_bangumi_config_by_section(section) is not None:
+                    return section
+            except Exception as e:
+                logger.debug(f"读取 Bangumi 账号段 {section} 配置失败: {e}")
+        return None
+
+    def _maybe_refresh_bangumi_config(
+        self,
+        bangumi_config: dict[str, Any],
+        resolve_section,
+        reload_config,
+    ) -> dict[str, Any]:
+        """OAuth 令牌临近过期时按 section 刷新并返回最新账号配置。
+
+        正常同步只会执行一次纯内存判断，不查库也不发请求；仅当本地配置显示
+        OAuth 令牌临近过期时才解析 section 并触发刷新，并发去重由
+        ``BangumiAuthService`` 的 per-section 锁负责。
+        """
+        try:
+            from ..bangumi.auth import bangumi_auth_service
+        except Exception as e:
+            logger.debug(f"加载 Bangumi 认证服务失败，跳过令牌续期检查: {e}")
+            return bangumi_config
+        if not bangumi_auth_service.needs_refresh(bangumi_config):
+            return bangumi_config
+        section = resolve_section()
+        if not section:
+            return bangumi_config
+        try:
+            refreshed = bangumi_auth_service.refresh_primary_token_if_needed(section)
+        except Exception as e:
+            logger.warning(
+                f"自动刷新 Bangumi OAuth 令牌失败（{section}）: {e}，将读取最新配置"
+            )
+            refreshed = False
+        # 即使本线程持锁后 double-check 发现已被其他线程刷新（返回 False），也要
+        # 重读最新配置，避免把调用前读到的旧 access_token 继续用于本次同步。
+        try:
+            latest = reload_config()
+        except Exception as e:
+            logger.warning(
+                f"刷新 Bangumi OAuth 令牌后重读账号配置失败（{section}）: {e}"
+            )
+            return bangumi_config
+        if (
+            isinstance(latest, dict)
+            and latest.get("username")
+            and latest.get("access_token")
+        ):
+            return latest
+        if refreshed:
+            logger.debug(f"Bangumi OAuth 令牌已刷新（{section}），但重读配置不完整")
+        return bangumi_config
+
     def _get_or_create_bangumi_api(
         self, cache_key: str, bangumi_config: dict[str, Any]
     ) -> BangumiApi:
@@ -2013,6 +2102,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         if not bangumi_config:
             return None
 
+        bangumi_config = self._maybe_refresh_bangumi_config(
+            bangumi_config,
+            lambda: section_name,
+            lambda: _accounts.get_bangumi_config_by_section(section_name),
+        )
+
         if not bangumi_config["username"] or not bangumi_config["access_token"]:
             logger.error(f"配置段 {section_name} 的bangumi配置不完整")
             return None
@@ -2031,6 +2126,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         bangumi_config = self._get_bangumi_config_for_user(user_name)
         if not bangumi_config:
             return None
+
+        bangumi_config = self._maybe_refresh_bangumi_config(
+            bangumi_config,
+            lambda: self._resolve_bangumi_section_for_user(user_name),
+            lambda: self._get_bangumi_config_for_user(user_name),
+        )
 
         if not bangumi_config["username"] or not bangumi_config["access_token"]:
             logger.error(f"用户 {user_name} 的bangumi配置不完整")
@@ -2106,6 +2207,11 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
     # ------------------------------------------------------------------
 
     def replay_pending_item(self, record: dict) -> dict[str, Any]:
+        """补发单条待同步任务（与批量补发共享可重入锁，避免并发重复标记）。"""
+        with self._replay_lock:
+            return self._replay_pending_item_locked(record)
+
+    def _replay_pending_item_locked(self, record: dict) -> dict[str, Any]:
         """补发单条待同步任务，返回 {success, message, should_mark_synced, sync_record_id}
 
         从 pending_sync_queue 表读取一条记录，反序列化 payload：
@@ -2253,6 +2359,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         }
 
     def replay_pending_batch(
+        self, limit: int = 20, user_name: str | None = None
+    ) -> dict[str, Any]:
+        """批量补发待同步任务（进程内串行化，避免手动与定时重复补发同一批）。"""
+        with self._replay_lock:
+            return self._replay_pending_batch_locked(limit, user_name)
+
+    def _replay_pending_batch_locked(
         self, limit: int = 20, user_name: str | None = None
     ) -> dict[str, Any]:
         """批量补发待同步任务，返回统计 {total, success, failed, still_unreachable}

@@ -137,10 +137,11 @@ class DatabaseConnection:
         existing = {row[1] for row in cursor.fetchall()}
         added: list[str] = []
         for name, decl in missing:
-            self._migrated_columns.add((table, name))
             if name not in existing:
                 cursor.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
                 added.append(name)
+            # 仅在 ALTER 成功（或列已存在）后标记，失败时下次仍会重试
+            self._migrated_columns.add((table, name))
         if added and message:
             logger.info(message)
         return bool(added)

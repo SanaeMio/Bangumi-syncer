@@ -6,7 +6,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.services.trakt.client import TraktAuthError, TraktClient, TraktClientFactory
+from app.services.trakt.client import (
+    DEFAULT_MAX_HISTORY_PAGES,
+    MAX_RETRY_AFTER_SECONDS,
+    TraktApiError,
+    TraktAuthError,
+    TraktClient,
+    TraktClientFactory,
+)
 
 
 @pytest.fixture
@@ -155,16 +162,21 @@ async def test_get_watched_history_skips_bad_items(client):
 
 @pytest.mark.asyncio
 async def test_get_watched_history_empty_data(client):
-    """_make_request返回None或空列表"""
+    """请求失败或响应格式异常时抛出 TraktApiError，不再静默返回空列表"""
     with patch.object(
         client, "_make_request", new_callable=AsyncMock, return_value=None
     ):
+        with pytest.raises(TraktApiError):
+            await client.get_watched_history()
+
+    with patch.object(client, "_make_request", new_callable=AsyncMock, return_value={}):
         assert await client.get_watched_history() == []
 
     with patch.object(
         client, "_make_request", new_callable=AsyncMock, return_value="not a list"
     ):
-        assert await client.get_watched_history() == []
+        with pytest.raises(TraktApiError):
+            await client.get_watched_history()
 
 
 @pytest.mark.asyncio
@@ -184,11 +196,12 @@ async def test_get_watched_history_with_start_date(client):
 
 @pytest.mark.asyncio
 async def test_get_watched_history_exception(client):
-    """获取历史记录时抛出异常"""
+    """获取历史记录时的异常向上传播"""
     with patch.object(
         client, "_make_request", new_callable=AsyncMock, side_effect=RuntimeError("err")
     ):
-        assert await client.get_watched_history() == []
+        with pytest.raises(RuntimeError):
+            await client.get_watched_history()
 
 
 # ===== get_all_watched_history extra tests =====
@@ -269,17 +282,98 @@ async def test_get_all_watched_history_dedup(client):
 
 @pytest.mark.asyncio
 async def test_get_all_watched_history_exception_in_page(client):
-    """某页获取失败时停止分页"""
+    """某页获取失败时向上抛出异常，不再返回部分结果"""
+    calls = []
 
     async def mock_history(start_date=None, limit=1000, page=1):
+        calls.append(page)
         if page == 1:
             raise RuntimeError("page error")
         return []
 
     with patch.object(client, "get_watched_history", side_effect=mock_history):
-        result = await client.get_all_watched_history(max_pages=3)
+        with pytest.raises(RuntimeError):
+            await client.get_all_watched_history(max_pages=3)
 
-    assert result == []
+    assert calls == [1]
+
+
+@pytest.mark.asyncio
+async def test_get_all_watched_history_not_truncated_at_ten_pages(client):
+    """默认分页上限已放宽，不会在第 10 页截断历史记录"""
+    from app.services.trakt.models import TraktHistoryItem
+
+    assert DEFAULT_MAX_HISTORY_PAGES > 10
+    item = TraktHistoryItem(
+        id=1,
+        watched_at="2024-01-01T00:00:00.000Z",
+        action="watch",
+        type="episode",
+        episode={"season": 1, "number": 1, "ids": {"trakt": 100}},
+        show={"title": "Show", "ids": {"trakt": 200}},
+    )
+    full_page = [item] * 1000
+    calls: list[int] = []
+
+    async def mock_history(start_date=None, limit=1000, page=1):
+        calls.append(page)
+        if page <= 12:
+            return full_page
+        return []
+
+    with (
+        patch.object(client, "get_watched_history", side_effect=mock_history),
+        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock),
+    ):
+        result = await client.get_all_watched_history()
+
+    assert calls == list(range(1, 14))
+    assert len(result) == 1
+
+
+@pytest.mark.asyncio
+async def test_get_all_watched_history_raises_when_page_cap_reached(client):
+    """达到安全分页上限时抛错，避免静默截断后推进同步游标"""
+    from app.services.trakt.models import TraktHistoryItem
+
+    item = TraktHistoryItem(
+        id=1,
+        watched_at="2024-01-01T00:00:00.000Z",
+        action="watch",
+        type="episode",
+        episode={"season": 1, "number": 1, "ids": {"trakt": 100}},
+        show={"title": "Show", "ids": {"trakt": 200}},
+    )
+    full_page = [item] * 1000
+
+    async def mock_history(start_date=None, limit=1000, page=1):
+        return full_page
+
+    with (
+        patch.object(client, "get_watched_history", side_effect=mock_history),
+        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock),
+    ):
+        with pytest.raises(TraktApiError, match="安全上限"):
+            await client.get_all_watched_history(max_pages=2)
+
+
+@pytest.mark.asyncio
+async def test_make_request_429_retry_after_capped_and_last_attempt_no_sleep(client):
+    """Retry-After 超过上限时钳制，且最后一次尝试不再等待"""
+    r429 = MagicMock(status_code=429)
+    r429.headers = httpx.Headers({"Retry-After": "99999"})
+    client._http = MagicMock()
+    client._http.request = AsyncMock(return_value=r429)
+    client.max_retries = 2
+    with (
+        patch.object(client, "_check_rate_limit", new_callable=AsyncMock),
+        patch.object(client, "_update_rate_limit"),
+        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock) as sl,
+    ):
+        assert await client._make_request("GET", "/429") is None
+
+    # 第 1 次失败等待被钳制，最后一次失败不再 sleep
+    sl.assert_awaited_once_with(MAX_RETRY_AFTER_SECONDS)
 
 
 # ===== get_ratings extra tests =====

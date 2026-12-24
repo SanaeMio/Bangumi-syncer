@@ -74,6 +74,12 @@ class TestStatusAndCron:
         assert api._compute_next_run("61 * * * *") is None
         assert api._compute_next_run("a b c d e") is None
 
+    def test_compute_next_run_uses_configured_timezone(self, monkeypatch):
+        monkeypatch.setattr(api.config_manager, "get_scheduler_timezone", lambda: "UTC")
+        result = api._compute_next_run("0 8 * * *")
+        assert result is not None
+        assert result.endswith("+00:00")
+
     @pytest.mark.asyncio
     async def test_status_returns_fields_and_next_run(self, app_archive, archive_mock):
         archive_mock.get_status.return_value = _status_dict(

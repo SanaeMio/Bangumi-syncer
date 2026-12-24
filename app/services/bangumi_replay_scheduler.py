@@ -50,6 +50,17 @@ class BangumiReplayScheduler(BaseScheduler):
         }
 
     async def _run_sync_job(self) -> None:
+        """单轮补发入口：cron 与立即任务共用互斥标记，避免并发重复补发。"""
+        if getattr(self, "_job_running", False):
+            logger.info("📚 补发任务正在执行，跳过本次触发")
+            return
+        self._job_running = True
+        try:
+            await self._run_sync_job_inner()
+        finally:
+            self._job_running = False
+
+    async def _run_sync_job_inner(self) -> None:
         """单轮补发：队列空直接跳过；非空则探测 → 批量补发"""
         if not self._is_enabled():
             return
@@ -75,7 +86,9 @@ class BangumiReplayScheduler(BaseScheduler):
             logger.warning(
                 f"📚 待同步队列堆积 {pending_count} 条，已超过阈值 {queue_threshold}"
             )
-            notify_queue_size_warning(pending_count, queue_threshold)
+            await asyncio.to_thread(
+                notify_queue_size_warning, pending_count, queue_threshold
+            )
 
         # 探测 API 可达性
         if not await self._probe_api():
@@ -100,7 +113,8 @@ class BangumiReplayScheduler(BaseScheduler):
                     f"成功 {stats['success']}，失败 {stats['failed']}，"
                     f"仍不可达 {stats['still_unreachable']}"
                 )
-                notify_batch_sync_summary(
+                await asyncio.to_thread(
+                    notify_batch_sync_summary,
                     "bangumi-replay",
                     total=stats["total"],
                     succeeded=stats["success"],
@@ -109,12 +123,15 @@ class BangumiReplayScheduler(BaseScheduler):
                 )
         except asyncio.TimeoutError:
             logger.error("📚 待同步队列补发超时")
-            notify_scheduler_failure(
-                "bangumi-replay", "待同步队列补发超时", timeout=True
+            await asyncio.to_thread(
+                notify_scheduler_failure,
+                "bangumi-replay",
+                "待同步队列补发超时",
+                timeout=True,
             )
         except Exception as e:
             logger.error(f"📚 待同步队列补发异常: {e}")
-            notify_scheduler_failure("bangumi-replay", str(e))
+            await asyncio.to_thread(notify_scheduler_failure, "bangumi-replay", str(e))
 
     def trigger_immediate_run(self) -> None:
         """队列有新条目入队时立即触发一次补发（异步、防抖）
@@ -182,8 +199,8 @@ class BangumiReplayScheduler(BaseScheduler):
             probe_api.mark_api_reachable()
 
             try:
-                # GET /v0/subjects/1：系统条目，几乎必然存在
-                res = probe_api.get("subjects/1")
+                # GET /v0/subjects/1：系统条目，几乎必然存在（同步 HTTP 放入线程）
+                res = await asyncio.to_thread(probe_api.get, "subjects/1")
                 # 2xx 视为可达；404 也算可达（说明 API 通了，只是 1 不存在）
                 reachable = 200 <= res.status_code < 500
                 if reachable:

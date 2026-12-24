@@ -112,6 +112,28 @@ class FeiniuSyncService:
         user_filter: str | None = None,
         ignore_enabled: bool = False,
     ) -> FeiniuSyncResult:
+        """飞牛同步入口：同一时刻只允许一个同步在运行，避免手动/定时重复。"""
+        if getattr(self, "_sync_in_progress", False):
+            logger.info("飞牛同步任务正在运行，跳过本次触发")
+            return FeiniuSyncResult(
+                True,
+                "已有飞牛同步任务正在运行，跳过本次触发",
+                skipped_due_to_overlap=True,
+            )
+        self._sync_in_progress = True
+        try:
+            return await self._run_sync_inner(
+                user_filter=user_filter, ignore_enabled=ignore_enabled
+            )
+        finally:
+            self._sync_in_progress = False
+
+    async def _run_sync_inner(
+        self,
+        *,
+        user_filter: str | None = None,
+        ignore_enabled: bool = False,
+    ) -> FeiniuSyncResult:
         cfg = config_manager.get_feiniu_config()
         if not ignore_enabled and not cfg.get("enabled"):
             return FeiniuSyncResult(True, "飞牛同步未启用", 0, 0, 0)
@@ -131,13 +153,19 @@ class FeiniuSyncService:
         if isinstance(prepared, FeiniuSyncResult):
             # 准备阶段失败（如文件不存在）→ 触发拉取失败通知
             if not prepared.success:
-                notify_source_event("feiniu", "failed", error_message=prepared.message)
+                await asyncio.to_thread(
+                    notify_source_event,
+                    "feiniu",
+                    "failed",
+                    error_message=prepared.message,
+                )
             return prepared
         records, synced_set = prepared
 
         # 拉取成功但记录为空 → 触发空结果通知
         if not records:
-            notify_source_event(
+            await asyncio.to_thread(
+                notify_source_event,
                 "feiniu",
                 "empty",
                 message="飞牛数据库未拉取到任何观看记录",

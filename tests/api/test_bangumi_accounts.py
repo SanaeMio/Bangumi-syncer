@@ -794,7 +794,7 @@ async def test_get_account_profile_returns_public_fields(app_with_auth):
         "avatar": "https://img.example/a.png",
     }
     with patch(
-        "app.api.bangumi_accounts.bangumi_profile_service.get_profile",
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile_with_raw",
         return_value=profile,
     ) as mock_get:
         async with AsyncClient(
@@ -816,7 +816,7 @@ async def test_get_account_profile_returns_public_fields(app_with_auth):
 async def test_get_account_profile_rejects_empty_username(app_with_auth):
     """缺少或仅空白用户名时返回 400，不触发远程查询。"""
     with patch(
-        "app.api.bangumi_accounts.bangumi_profile_service.get_profile"
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile_with_raw"
     ) as mock_get:
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth),
@@ -836,7 +836,7 @@ async def test_get_account_profile_rejects_empty_username(app_with_auth):
 async def test_get_account_profile_degrades_on_lookup_failure(app_with_auth):
     """远程资料查询失败时返回空昵称/头像，前端可继续使用首字母占位。"""
     with patch(
-        "app.api.bangumi_accounts.bangumi_profile_service.get_profile",
+        "app.api.bangumi_accounts.bangumi_profile_service.get_profile_with_raw",
         return_value={"username": "ghost", "nickname": "", "avatar": ""},
     ):
         async with AsyncClient(
@@ -853,6 +853,152 @@ async def test_get_account_profile_degrades_on_lookup_failure(app_with_auth):
         "nickname": "",
         "avatar": "",
     }
+
+
+@pytest.mark.asyncio
+async def test_get_account_profile_persists_profile_to_matching_accounts(app_with_auth):
+    """资料查询成功后写回用户名匹配的账号记录（忽略大小写），供后续缓存读取。"""
+    profile = {
+        "username": "alice",
+        "nickname": "Alice",
+        "avatar": "https://img.example/pic/a.png",
+        "raw_avatar": "https://lain.bgm.tv/pic/a.png",
+    }
+    accounts = [
+        {
+            "section_name": "bangumi-alice",
+            "username": "Alice",
+            "nickname": "",
+            "avatar": "",
+            "access_token": "AT1",
+        },
+        {
+            "section_name": "bangumi-bob",
+            "username": "bob",
+            "nickname": "Bob",
+            "avatar": "https://lain.bgm.tv/pic/b.png",
+            "access_token": "AT2",
+        },
+    ]
+    saved: list[dict] = []
+    with (
+        patch(
+            "app.api.bangumi_accounts.bangumi_profile_service.get_profile_with_raw",
+            return_value=profile,
+        ),
+        patch("app.api.bangumi_accounts.list_bangumi_accounts", return_value=accounts),
+        patch(
+            "app.api.bangumi_accounts.save_bangumi_account",
+            side_effect=lambda acc: saved.append(acc) or True,
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.get(
+                "/api/bangumi/accounts/profile", params={"username": "alice"}
+            )
+
+    assert resp.status_code == 200
+    assert resp.json()["data"]["nickname"] == "Alice"
+    assert len(saved) == 1
+    assert saved[0]["section_name"] == "bangumi-alice"
+    assert saved[0]["nickname"] == "Alice"
+    # 落库保存的是原始头像 URL，而不是反代后的展示地址
+    assert saved[0]["avatar"] == "https://lain.bgm.tv/pic/a.png"
+
+
+@pytest.mark.asyncio
+async def test_get_account_profile_does_not_overwrite_on_empty_profile(app_with_auth):
+    """资料查询失败（空资料）时不修改账号记录。"""
+    saved: list[dict] = []
+    with (
+        patch(
+            "app.api.bangumi_accounts.bangumi_profile_service.get_profile_with_raw",
+            return_value={
+                "username": "ghost",
+                "nickname": "",
+                "avatar": "",
+                "raw_avatar": "",
+            },
+        ),
+        patch("app.api.bangumi_accounts.list_bangumi_accounts") as mock_list,
+        patch(
+            "app.api.bangumi_accounts.save_bangumi_account",
+            side_effect=lambda acc: saved.append(acc) or True,
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.get(
+                "/api/bangumi/accounts/profile", params={"username": "ghost"}
+            )
+
+    assert resp.status_code == 200
+    mock_list.assert_not_called()
+    assert saved == []
+
+
+@pytest.mark.asyncio
+async def test_bulk_upsert_username_change_clears_cached_profile(app_with_auth):
+    """修改 Bangumi 用户名后清空旧昵称/头像缓存，避免继续显示旧用户资料。"""
+    existing = {
+        "section_name": "bangumi-alice",
+        "username": "alice",
+        "media_server_usernames": [],
+        "auth_method": "manual",
+        "access_token": "AT",
+        "refresh_token": "",
+        "token_type": "Bearer",
+        "expires_at": None,
+        "bangumi_user_id": "",
+        "nickname": "Alice",
+        "avatar": "https://lain.bgm.tv/pic/a.png",
+        "private": False,
+        "is_primary": True,
+        "enabled": True,
+    }
+    saved: list[dict] = []
+    with (
+        patch(
+            "app.api.bangumi_accounts.get_bangumi_account",
+            side_effect=lambda section: (
+                existing if section == "bangumi-alice" else None
+            ),
+        ),
+        patch(
+            "app.api.bangumi_accounts.save_bangumi_account",
+            side_effect=lambda acc: saved.append(acc) or True,
+        ),
+        patch("app.api.bangumi_accounts.count_bangumi_accounts", return_value=2),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.post(
+                "/api/bangumi/accounts/bulk",
+                json={
+                    "accounts": [
+                        {
+                            "section_name": "bangumi-alice",
+                            "username": "alice_new",
+                            "access_token": "",
+                            "media_server_usernames": [],
+                            "private": False,
+                        }
+                    ]
+                },
+            )
+
+    assert resp.status_code == 200
+    assert len(saved) == 1
+    assert saved[0]["username"] == "alice_new"
+    assert saved[0]["nickname"] == ""
+    assert saved[0]["avatar"] == ""
 
 
 @pytest.mark.asyncio

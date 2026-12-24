@@ -407,6 +407,23 @@ class TestDatabaseManager:
         ]
         assert cols == ["id", "note"]
 
+    def test_ensure_columns_does_not_mark_migrated_when_alter_fails(
+        self, temp_dir, reset_singletons
+    ):
+        """ALTER TABLE 失败时不得提前标记已迁移，后续仍应重试"""
+        db_path = temp_dir / "helper_alter_fail.db"
+        sqlite3.connect(str(db_path)).close()
+        with patch("app.core.database.logger"):
+            from app.core.database import DatabaseConnection
+
+            db = DatabaseConnection(str(db_path))
+            cursor = db._get_connection().cursor()
+            with pytest.raises(sqlite3.OperationalError):
+                db._ensure_columns(
+                    cursor, "missing_table", [("note", "TEXT DEFAULT ''")]
+                )
+            assert ("missing_table", "note") not in db._migrated_columns
+
     def test_get_sync_records_basic(self, temp_dir, reset_singletons):
         """测试基本获取同步记录。"""
         db_path = temp_dir / "test.db"

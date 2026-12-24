@@ -9,6 +9,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from ...core.config import config_manager
 from ...core.logging import logger
+from ..base.models import sync_skipped_due_to_overlap
 from ..base.notifier_helpers import (
     notify_batch_sync_summary,
     notify_scheduler_failure,
@@ -57,7 +58,11 @@ class FeiniuScheduler(BaseScheduler):
             result = await asyncio.wait_for(
                 feiniu_sync_service.run_sync(), timeout=timeout
             )
-            notify_batch_sync_summary(
+            if sync_skipped_due_to_overlap(result):
+                logger.info("飞牛上一轮同步仍在运行，跳过本轮汇总通知")
+                return
+            await asyncio.to_thread(
+                notify_batch_sync_summary,
                 "feiniu",
                 total=result.synced_count + result.skipped_count + result.error_count,
                 succeeded=result.synced_count,
@@ -66,12 +71,15 @@ class FeiniuScheduler(BaseScheduler):
             )
         except asyncio.TimeoutError:
             logger.error(f"飞牛定时同步超时 ({timeout} 秒)")
-            notify_scheduler_failure(
-                "feiniu", f"定时同步超时 ({timeout} 秒)", timeout=True
+            await asyncio.to_thread(
+                notify_scheduler_failure,
+                "feiniu",
+                f"定时同步超时 ({timeout} 秒)",
+                timeout=True,
             )
         except Exception as e:
             logger.error(f"飞牛定时同步失败: {e}")
-            notify_scheduler_failure("feiniu", str(e))
+            await asyncio.to_thread(notify_scheduler_failure, "feiniu", str(e))
 
 
 feiniu_scheduler = FeiniuScheduler()

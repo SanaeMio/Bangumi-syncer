@@ -773,15 +773,16 @@ async def test_restore_config_backup(app_with_auth, mock_config_manager, backup_
     """测试恢复配置备份"""
     backup_file = backup_dir / "test_backup.ini"
     backup_file.write_text("[auth]\nusername=test")
+    mock_config_manager.get_config_parser.return_value.sections.return_value = []
 
     with patch("app.api.config.Path") as mock_path:
         mock_path.return_value = backup_dir
-        with patch("shutil.copy2"):
-            async with AsyncClient(
-                transport=ASGITransport(app=app_with_auth), base_url="http://test"
-            ) as client:
-                response = await client.post("/api/config/restore/test_backup.ini")
-                assert response.status_code == 200
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/config/restore/test_backup.ini")
+            assert response.status_code == 200
+    mock_config_manager.restore_config_from_file.assert_called_once_with(backup_file)
 
 
 @pytest.mark.asyncio
@@ -813,20 +814,70 @@ async def test_restore_config_backup_not_found(
 async def test_restore_config_backup_exception(
     app_with_auth, mock_config_manager, backup_dir
 ):
-    """测试恢复备份时抛出异常"""
+    """恢复备份写入异常时返回 500"""
     backup_file = backup_dir / "test.ini"
     backup_file.write_text("[auth]")
+    mock_config_manager.restore_config_from_file.side_effect = OSError("copy error")
 
-    with (
-        patch("app.api.config.Path") as mock_path,
-        patch("shutil.copy2", side_effect=OSError("copy error")),
-    ):
+    with patch("app.api.config.Path") as mock_path:
         mock_path.return_value = backup_dir
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth), base_url="http://test"
         ) as client:
             response = await client.post("/api/config/restore/test.ini")
             assert response.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_restore_config_backup_invalid_format_returns_400(
+    app_with_auth, mock_config_manager, backup_dir
+):
+    """备份配置格式无效时返回 400，不覆盖当前配置"""
+    backup_file = backup_dir / "broken.ini"
+    backup_file.write_text("not a valid ini without section header")
+    mock_config_manager.restore_config_from_file.side_effect = ValueError(
+        "备份配置格式无效: MissingSectionHeaderError"
+    )
+
+    with patch("app.api.config.Path") as mock_path:
+        mock_path.return_value = backup_dir
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/config/restore/broken.ini")
+    assert response.status_code == 400
+    assert "格式无效" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_restore_config_backup_refreshes_scheduler(
+    app_with_auth, mock_config_manager, backup_dir
+):
+    """恢复配置后应对受配置驱动的调度器执行联动刷新"""
+    backup_file = backup_dir / "test_backup.ini"
+    backup_file.write_text("[feiniu]\nenabled = true")
+    mock_config_manager.get_config_parser.return_value.sections.return_value = [
+        "feiniu"
+    ]
+
+    with (
+        patch("app.api.config.Path") as mock_path,
+        patch(
+            "app.core.scheduler_registry.scheduler_registry.apply_config_by_section",
+            new_callable=AsyncMock,
+        ) as mock_apply,
+    ):
+        mock_path.return_value = backup_dir
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as client:
+            response = await client.post("/api/config/restore/test_backup.ini")
+
+    assert response.status_code == 200
+    applied_sections = [call.args[0] for call in mock_apply.await_args_list]
+    assert "feiniu" in applied_sections
+    # 恢复的旧备份中不存在的调度器配置段也需联动（确保被停用/恢复默认）
+    assert mock_apply.await_count > 1
 
 
 # ========== 清理备份测试 ==========

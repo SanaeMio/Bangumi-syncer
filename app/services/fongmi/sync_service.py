@@ -104,14 +104,34 @@ class FongmiSyncService:
         return devices
 
     async def run_sync(self, *, ignore_enabled: bool = False) -> FongmiSyncResult:
+        """fongmi 同步入口：同一时刻只允许一个同步在运行，避免手动/定时重复。"""
+        if getattr(self, "_sync_in_progress", False):
+            logger.info("fongmi 同步任务正在运行，跳过本次触发")
+            return FongmiSyncResult(
+                True,
+                "已有 fongmi 同步任务正在运行，跳过本次触发",
+                skipped_due_to_overlap=True,
+            )
+        self._sync_in_progress = True
+        try:
+            return await self._run_sync_inner(ignore_enabled=ignore_enabled)
+        finally:
+            self._sync_in_progress = False
+
+    async def _run_sync_inner(
+        self, *, ignore_enabled: bool = False
+    ) -> FongmiSyncResult:
         cfg = config_manager.get_fongmi_config()
         if not ignore_enabled and not cfg.get("enabled"):
             return FongmiSyncResult(True, "fongmi 同步未启用", 0, 0, 0)
 
         devices = await self._resolve_devices(cfg)
         if not devices:
-            notify_source_event(
-                "fongmi", "failed", error_message="未发现任何 fongmi 设备"
+            await asyncio.to_thread(
+                notify_source_event,
+                "fongmi",
+                "failed",
+                error_message="未发现任何 fongmi 设备",
             )
             return FongmiSyncResult(False, "未发现任何 fongmi 设备", 0, 0, 0, 0)
 
@@ -120,7 +140,8 @@ class FongmiSyncService:
 
         # 拉取成功但记录为空 → 触发空结果通知
         if not records:
-            notify_source_event(
+            await asyncio.to_thread(
+                notify_source_event,
                 "fongmi",
                 "empty",
                 message="未拉取到任何已完成的观看记录",

@@ -389,12 +389,26 @@ class TestSecurityManager:
                 return_value=False,
             ),
         ):
+            mock_cm.is_config_degraded.return_value = False
             mock_cm.get_config_parser.return_value = mock_config
             manager = SecurityManager.__new__(SecurityManager)
             manager.active_sessions = {}
             manager.login_attempts = {}
             manager._init_auth_config()
             mock_config.add_section.assert_called_with("auth")
+
+    def test_init_auth_config_skipped_when_config_degraded(self):
+        """配置损坏降级时不写入默认 auth 段，避免覆盖原配置文件"""
+        mock_config = MagicMock()
+        with patch("app.core.security.config_manager") as mock_cm:
+            mock_cm.is_config_degraded.return_value = True
+            mock_cm.get_config_parser.return_value = mock_config
+            manager = SecurityManager.__new__(SecurityManager)
+            manager.active_sessions = {}
+            manager.login_attempts = {}
+            manager._init_auth_config()
+            mock_cm.get_config_parser.assert_not_called()
+            mock_config.add_section.assert_not_called()
 
     def test_init_auth_config_all_present(self):
         """测试初始化时所有配置已存在"""
@@ -414,6 +428,7 @@ class TestSecurityManager:
                 return_value=False,
             ),
         ):
+            mock_cm.is_config_degraded.return_value = False
             mock_cm.get_config_parser.return_value = mock_config
             manager = SecurityManager.__new__(SecurityManager)
             manager.active_sessions = {}

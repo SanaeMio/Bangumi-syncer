@@ -244,6 +244,38 @@ class TestUpgradeServiceApplyUpdate:
         with pytest.raises(RuntimeError, match="损坏"):
             upgrade_service._apply_update(bad_zip, temp_dir)
 
+    def test_apply_update_rejects_zip_slip(
+        self, upgrade_service, project_dir, tmp_path, monkeypatch
+    ):
+        """升级包成员包含 ../ 越界路径时应拒绝解压"""
+        monkeypatch.chdir(project_dir)
+        evil_zip = tmp_path / "evil.zip"
+        with zipfile.ZipFile(evil_zip, "w") as zf:
+            zf.writestr("app/main.py", "# evil")
+            zf.writestr("../evil.txt", "pwn")
+        temp_dir = project_dir / "data" / "upgrade_temp"
+        temp_dir.mkdir(exist_ok=True)
+
+        with pytest.raises(RuntimeError, match="非法路径"):
+            upgrade_service._apply_update(evil_zip, temp_dir)
+
+        assert not (project_dir.parent / "evil.txt").exists()
+
+    def test_apply_update_rejects_extracted_size_limit(
+        self, upgrade_service, project_dir, tmp_path, monkeypatch
+    ):
+        """解压总量超过上限时应拒绝升级包"""
+        monkeypatch.chdir(project_dir)
+        monkeypatch.setattr("app.services.upgrade_service.MAX_EXTRACTED_SIZE_BYTES", 4)
+        big_zip = tmp_path / "big.zip"
+        with zipfile.ZipFile(big_zip, "w") as zf:
+            zf.writestr("app/main.py", "# too large content")
+        temp_dir = project_dir / "data" / "upgrade_temp"
+        temp_dir.mkdir(exist_ok=True)
+
+        with pytest.raises(RuntimeError, match="解压总量"):
+            upgrade_service._apply_update(big_zip, temp_dir)
+
 
 class TestUpgradeServiceCleanup:
     """备份清理测试"""
@@ -425,7 +457,15 @@ class TestRunUpgrade:
         assert upgrade_service._in_progress is False
         mock_restore_db.assert_called_once_with(full_backup_dir)
         mock_rollback.assert_called_once_with(
-            app_backup_dir, ["app", "templates", "static"]
+            app_backup_dir,
+            ["app", "templates", "static"],
+            [
+                "release_manifest.json",
+                "requirements.txt",
+                "pyproject.toml",
+                "uv.lock",
+                "start.bat",
+            ],
         )
 
 
@@ -492,6 +532,67 @@ class TestDownloadZip:
             upgrade_id = "dl_err"
             upgrade_service._progress[upgrade_id] = MagicMock()
             with pytest.raises(RuntimeError, match="下载失败"):
+                await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+    @pytest.mark.asyncio
+    async def test_download_zip_404_falls_back_to_next_source(
+        self, upgrade_service, tmp_path
+    ):
+        """某个镜像返回 404 时立即切换下一源并成功下载"""
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mock_response = AsyncMock()
+        mock_response.status_code = 200
+        mock_response.headers = {"content-length": "4"}
+
+        async def mock_aiter_bytes(chunk_size=8192):
+            yield b"PKOK"
+
+        mock_response.aiter_bytes = mock_aiter_bytes
+        call_count = 0
+
+        def make_client(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            client = MagicMock()
+            if call_count < 3:
+                bad_resp = AsyncMock()
+                bad_resp.status_code = 404
+                client.stream.return_value = _AsyncContextManager(bad_resp)
+            else:
+                client.stream.return_value = _AsyncContextManager(mock_response)
+            client.aclose = AsyncMock()
+            return client
+
+        with patch(
+            "app.services.upgrade_service.httpx.AsyncClient", side_effect=make_client
+        ):
+            upgrade_id = "dl_fallback"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            zip_path = await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert zip_path.exists()
+        assert call_count == 3
+
+    @pytest.mark.asyncio
+    async def test_download_zip_rejects_oversized_response(
+        self, upgrade_service, tmp_path, monkeypatch
+    ):
+        """Content-Length 超过上限时拒绝下载"""
+        monkeypatch.setattr("app.services.upgrade_service.MAX_DOWNLOAD_SIZE_BYTES", 10)
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mock_response = AsyncMock()
+        mock_response.status_code = 200
+        mock_response.headers = {"content-length": "100"}
+        mock_client = MagicMock()
+        mock_client.stream.return_value = _AsyncContextManager(mock_response)
+        mock_client.aclose = AsyncMock()
+
+        with patch(
+            "app.services.upgrade_service.httpx.AsyncClient", return_value=mock_client
+        ):
+            upgrade_id = "dl_too_big"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            with pytest.raises(RuntimeError, match="升级包过大"):
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
 
     @pytest.mark.asyncio
@@ -645,6 +746,31 @@ class TestRestoreDatabase:
         # 不应抛出异常
         upgrade_service._restore_database(backup_dir)
 
+    def test_restore_database_removes_wal_shm_and_uses_atomic_replace(
+        self, upgrade_service, project_dir, monkeypatch
+    ):
+        """恢复数据库时应清理旧 WAL/SHM 并原子替换目标文件"""
+        monkeypatch.chdir(project_dir)
+        backup_dir = project_dir / "backup"
+        backup_dir.mkdir()
+        src_db = backup_dir / "sync_records.db"
+        src_db.write_bytes(b"backup-db-content")
+        target = project_dir / "data" / "sync_records.db"
+        target.write_bytes(b"current-db-content")
+        wal = project_dir / "data" / "sync_records.db-wal"
+        shm = project_dir / "data" / "sync_records.db-shm"
+        wal.write_text("old-wal")
+        shm.write_text("old-shm")
+
+        with patch("app.services.upgrade_service.database_manager") as mock_db:
+            mock_db.db_path = target
+            upgrade_service._restore_database(backup_dir)
+
+        assert target.read_bytes() == b"backup-db-content"
+        assert not wal.exists()
+        assert not shm.exists()
+        assert not (project_dir / "data" / "sync_records.db.restore.tmp").exists()
+
 
 class TestRollbackFiles:
     """_rollback_files 测试"""
@@ -666,6 +792,25 @@ class TestRollbackFiles:
         upgrade_service._rollback_files(backup_dir, ["app"])
 
         assert (project_dir / "app" / "main.py").read_text() == "# original"
+
+    def test_rollback_files_restores_root_files_and_removes_new(
+        self, upgrade_service, project_dir, monkeypatch
+    ):
+        """回滚应恢复根目录被替换文件，并删除升级新增的文件"""
+        monkeypatch.chdir(project_dir)
+        backup_dir = project_dir / "backup"
+        backup_dir.mkdir()
+        (project_dir / "requirements.txt").write_text("new-requirements")
+        (backup_dir / "requirements.txt").write_text("old-requirements")
+        (project_dir / "start.bat").write_text("new-bat")
+        # backup 中无 start.bat（升级前不存在）
+
+        upgrade_service._rollback_files(
+            backup_dir, [], ["requirements.txt", "start.bat"]
+        )
+
+        assert (project_dir / "requirements.txt").read_text() == "old-requirements"
+        assert not (project_dir / "start.bat").exists()
 
 
 class TestInstallDeps:
