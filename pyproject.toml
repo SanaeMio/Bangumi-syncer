@@ -109,7 +109,7 @@ markers = [
     "asyncio: mark test as async",
     "performance: mark test as a performance test",
     "e2e: mark test as an end-to-end test (requires playwright + server, slow)",
-    "slow: mark test as slow (excluded by local pre-push/pre-commit hooks)",
+    "slow: mark test as slow (excluded by local pre-push hook)",
 ]
 
 # E2E 失败捕获参数（pytest-playwright CLI 选项）

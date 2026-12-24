@@ -5,12 +5,42 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  detect_changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run_docker: ${{ steps.detect.outputs.run_docker }}
+    steps:
+      - name: 判断是否需要运行 Docker 集成测试
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          run_docker=true
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)
+            if [ -n "$changed" ]; then
+              # 纯文档改动（docs/ 或根目录 Markdown）跳过 Docker 集成测试
+              non_doc=$(printf '%s\n' "$changed" | grep -vE '^(docs/|[^/]+\.md$)' || true)
+              if [ -z "$non_doc" ]; then
+                run_docker=false
+              fi
+            fi
+          fi
+          echo "run_docker=$run_docker" >> "$GITHUB_OUTPUT"
+
   python_test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -19,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
@@ -30,7 +60,7 @@ jobs:
         run: uv sync --frozen --group dev
 
       - name: Run tests with coverage
-        run: uv run pytest tests/ -n auto --dist=loadscope --cov=app --cov-report=xml --cov-report=term
+        run: uv run pytest tests/ --cov=app --cov-report=xml --cov-report=term
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -40,6 +70,8 @@ jobs:
           name: codecov-umbrella
 
   build_docker_and_integration_test:
+    needs: detect_changes
+    if: needs.detect_changes.outputs.run_docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
