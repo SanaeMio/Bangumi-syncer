@@ -6,6 +6,7 @@ import contextvars
 import datetime
 import os
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -170,6 +171,7 @@ class Logger:
         # config，而 config 初始化链又 import logger，会触发 partially initialized 循环依赖。
         self._log_file_lazy_initialized = False
         self._log_file_import_warned = False
+        self._file_lock = threading.RLock()
         # 日志监听器列表（用于实时捕获日志，如重试 SSE 推送）
         self._listeners: list[Callable[[str, str], None]] = []
         # 是否已注册配置变更监听（幂等，避免重复注册）
@@ -222,14 +224,23 @@ class Logger:
         """首次写日志前再绑定文件与 config（避免与 config 模块循环导入）。"""
         if self._log_file_lazy_initialized:
             return
-        if self._setup_log_file():
-            self._log_file_lazy_initialized = True
+        with self._file_lock:
+            if self._log_file_lazy_initialized:
+                return
+            try:
+                if self._setup_log_file():
+                    self._log_file_lazy_initialized = True
+            except Exception as e:
+                try:
+                    print(f"文件日志初始化异常: {e!r}", file=sys.stderr)
+                except Exception:
+                    pass
 
     def _setup_log_file(self) -> bool:
         """设置日志文件（成功/跳过/失败均向 stderr 输出一行，便于排查）。
 
         返回 True 表示已尝试绑定 config（含显式禁用文件日志）；False 表示
-        config 尚未可导入，调用方应稍后重试。
+        config 尚未可导入或日志文件初始化失败，调用方应稍后重试。
         """
         self._close_log_file_handle()
 
@@ -255,22 +266,25 @@ class Logger:
         log_path = resolve_dev_log_file_path(raw)
         try:
             log_path.parent.mkdir(parents=True, exist_ok=True)
-            mode = "a"
             if log_path.exists() and log_path.stat().st_size >= MAX_LOG_FILE_SIZE:
                 self._rotate_log_file(log_path)
-                mode = "w"
-            self.log_file = open(log_path, mode, encoding="utf-8", buffering=1)
+            # 始终用追加模式打开：轮转失败时不会截断原日志；轮转成功时自动创建新文件
+            self.log_file = open(log_path, "a", encoding="utf-8", buffering=1)
             self._log_file_path = log_path.resolve()
             print(
                 f"文件日志已启用: {self._log_file_path}",
                 file=sys.stderr,
             )
+            return True
         except OSError as e:
-            print(
-                f"文件日志打开失败: {e!r} 路径={log_path}",
-                file=sys.stderr,
-            )
-        return True
+            try:
+                print(
+                    f"文件日志打开失败: {e!r} 路径={log_path}",
+                    file=sys.stderr,
+                )
+            except Exception:
+                pass
+            return False
 
     def _rotate_log_file(self, log_path: Path) -> None:
         """日志文件超出大小上限时轮转，保留最近的 MAX_LOG_BACKUPS 份备份。"""
@@ -289,19 +303,46 @@ class Logger:
                     continue
 
     def _ensure_log_file_for_write(self) -> None:
-        """若磁盘上日志路径已不存在，则关闭句柄并重新打开。"""
-        if not hasattr(self, "log_file") or self._log_file_path is None:
-            return
-        try:
-            exists = self._log_file_path.exists()
-        except OSError:
-            exists = False
-        if not exists:
-            print(
-                f"文件日志路径已丢失，尝试重新打开: {self._log_file_path}",
-                file=sys.stderr,
-            )
-            self._setup_log_file()
+        """写前检查：路径丢失时重新打开；运行期达到大小阈值时轮转并重开。"""
+        with self._file_lock:
+            if not hasattr(self, "log_file") or self._log_file_path is None:
+                return
+            log_path = self._log_file_path
+            try:
+                exists = log_path.exists()
+            except OSError:
+                exists = False
+            if not exists:
+                print(
+                    f"文件日志路径已丢失，尝试重新打开: {log_path}",
+                    file=sys.stderr,
+                )
+                self._setup_log_file()
+                return
+            try:
+                size = log_path.stat().st_size
+            except (OSError, TypeError, ValueError):
+                size = 0
+            if not isinstance(size, (int, float)) or size < MAX_LOG_FILE_SIZE:
+                return
+            # 先关闭句柄再轮转，避免 Windows 上文件占用导致 rename 失败
+            self._close_log_file_handle()
+            try:
+                self._rotate_log_file(log_path)
+            except OSError:
+                pass
+            try:
+                self.log_file = open(log_path, "a", encoding="utf-8", buffering=1)
+                self._log_file_path = log_path.resolve()
+            except OSError as e:
+                self._log_file_lazy_initialized = False
+                try:
+                    print(
+                        f"日志轮转后重新打开失败: {e!r} 路径={log_path}",
+                        file=sys.stderr,
+                    )
+                except Exception:
+                    pass
 
     def _ensure_config_change_listener(self) -> None:
         """注册配置变更监听：配置变更后失效日志级别/调试开关缓存（幂等）。
@@ -454,14 +495,21 @@ class Logger:
         if end is None:
             end = "\n"
 
-        # 输出到控制台
-        print(log_line, end=end)
+        # 输出到控制台（终端异常不得影响业务/文件日志）
+        try:
+            print(log_line, end=end)
+        except Exception:
+            pass
 
-        # 输出到日志文件
-        if hasattr(self, "log_file"):
+        # 输出到日志文件（写前轮转/重开；磁盘写满等异常不得向上传播）
+        with self._file_lock:
             self._ensure_log_file_for_write()
-        if hasattr(self, "log_file"):
-            self.log_file.write(log_line + end)
+            if hasattr(self, "log_file"):
+                try:
+                    self.log_file.write(log_line + end)
+                except Exception:
+                    self._close_log_file_handle()
+                    self._log_file_lazy_initialized = False
 
         # 通知监听器
         self._notify_listeners(log_line, level)
