@@ -98,10 +98,12 @@ def _create_config_backup() -> str:
 
 
 def _restore_config_backup(filename: str) -> None:
-    """从指定备份恢复配置，不存在则抛 HTTPException"""
+    """从指定备份恢复配置：校验格式 + 锁内原子替换 + 重新加载"""
     backup_path = _safe_backup_path(filename)
-    shutil.copy2(backup_path, config_manager.active_config_path)
-    config_manager.reload_config()
+    try:
+        config_manager.restore_config_from_file(backup_path)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 def _cleanup_config_backups(strategy: str, data: dict) -> int:
@@ -427,9 +429,17 @@ async def create_config_backup(
 async def restore_config_backup(
     filename: str, _=Depends(get_current_user_flexible)
 ) -> dict[str, Any]:
-    """恢复配置备份"""
+    """恢复配置备份，并联动刷新受配置驱动的调度器"""
     try:
         await asyncio.to_thread(_restore_config_backup, filename)
+
+        from ..core.config_schema import scheduler_id_for_section
+        from ..core.scheduler_registry import scheduler_registry
+
+        for section in config_manager.get_config_parser().sections():
+            if scheduler_id_for_section(section):
+                await scheduler_registry.apply_config_by_section(section)
+
         return {"status": "success", "message": "配置恢复成功"}
     except HTTPException:
         raise

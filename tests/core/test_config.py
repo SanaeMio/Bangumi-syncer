@@ -858,3 +858,70 @@ class TestToBool:
 
         assert to_bool(None) is False
         assert to_bool(None, True) is True
+
+
+class TestConfigRecovery:
+    """配置损坏回退与备份恢复原子化"""
+
+    def test_corrupted_config_recovers_latest_valid_backup(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        backup_dir = tmp_path / "config_backups"
+        backup_dir.mkdir()
+        valid_old = backup_dir / "config_backup_20260101_000000.ini"
+        valid_old.write_text("[sync]\nmode = backup\n", encoding="utf-8")
+        invalid_latest = backup_dir / "config_backup_20260102_000000.ini"
+        invalid_latest.write_text("broken ini without section", encoding="utf-8")
+        os.utime(valid_old, (1000, 1000))
+        os.utime(invalid_latest, (2000, 2000))
+
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        active = tmp_path / "config.ini"
+        active.write_text("broken ini without section", encoding="utf-8")
+
+        cm._load_config()
+
+        assert cm.get("sync", "mode") == "backup"
+        assert active.read_text(encoding="utf-8") == "[sync]\nmode = backup\n"
+
+    def test_corrupted_config_without_backup_does_not_crash(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini").write_text("broken", encoding="utf-8")
+
+        cm._load_config()
+
+        assert cm.get("sync", "mode", fallback="fallback") == "fallback"
+
+    def test_restore_config_from_file_validates_and_replaces_atomically(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = old\n")
+        backup = tmp_path / "backup.ini"
+        backup.write_text("[sync]\nmode = new\n", encoding="utf-8")
+
+        cm.restore_config_from_file(backup)
+
+        assert cm.get("sync", "mode") == "new"
+        assert (tmp_path / "config.ini").read_text(encoding="utf-8") == (
+            backup.read_text(encoding="utf-8")
+        )
+        assert not (tmp_path / "config.ini.tmp").exists()
+
+    def test_restore_invalid_backup_raises_and_keeps_current_config(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = old\n")
+        active = tmp_path / "config.ini"
+        original = active.read_text(encoding="utf-8")
+        bad = tmp_path / "bad.ini"
+        bad.write_text("broken ini without section", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="格式无效"):
+            cm.restore_config_from_file(bad)
+
+        assert cm.get("sync", "mode") == "old"
+        assert active.read_text(encoding="utf-8") == original
