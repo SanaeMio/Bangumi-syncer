@@ -252,11 +252,11 @@ git push --no-verify
 
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| `lint.yml` | push `main`/`master`/`develop` / PR / 手动 | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
-| `ci-tests.yml` | push `main` / PR / 手动 | `pytest` + 覆盖率上传 Codecov + Docker 权限集成测试（PR 纯文档改动跳过 Docker 集成测试） |
-| `e2e-tests.yml` | push `main` / PR / 手动（路径过滤：`app/`、`templates/`、`static/`、`tests/e2e/`、`tests/conftest.py`、`pyproject.toml`、`uv.lock` 及工作流自身） | Playwright E2E（chromium），失败上传截图 / 视频 / trace |
+| `lint.yml` | push `main`/`master`/`develop` / PR / 手动（忽略 `docs/**` 与 Markdown） | `ruff check` + `ruff format --check` + `djlint templates/ --check` |
+| `ci-tests.yml` | push `main` / PR / 手动（忽略 `docs/**` 与 Markdown） | `pytest` + 覆盖率上传 Codecov + Docker 权限集成测试（Docker 集成测试仅镜像相关路径改动时运行） |
+| `e2e-tests.yml` | push `main` / PR / 手动（路径过滤：`app/`、`templates/`、`static/`、`tests/e2e/`、`tests/conftest.py`、`pyproject.toml`、`uv.lock` 及工作流自身） | Playwright E2E（chromium，按文件分 2 个分片并行），失败上传截图 / 视频 / trace |
 | `docs.yml` | push `main` / PR（`docs/` 等文档路径）/ 手动 | 构建 VitePress；仅 `main` 上的 push / 手动触发部署 GitHub Pages |
-| `docker-build-test.yml` | push `main` | 构建多架构测试镜像并推送 `:test` |
+| `docker-build-test.yml` | push `main`（仅镜像相关路径） | 构建多架构测试镜像并推送 `:test` |
 | `docker-build.yml` / `release-zip.yml` | 推 `v*` tag | 构建多架构发布镜像；打包 zip 附加到 GitHub Release |
 
 ::: tip 手动脚本不在 CI 里

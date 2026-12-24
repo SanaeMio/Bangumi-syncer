@@ -4,6 +4,19 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'app/**'
+      - 'templates/**'
+      - 'static/**'
+      - 'Dockerfile'
+      - 'entrypoint.sh'
+      - 'config.example.ini'
+      - 'bangumi_mapping.json'
+      - 'requirements.txt'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.dockerignore'
+      - '.github/workflows/docker-build-test.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

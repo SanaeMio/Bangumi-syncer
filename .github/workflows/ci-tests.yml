@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 concurrency:
@@ -32,9 +38,11 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)
             if [ -n "$changed" ]; then
-              # 纯文档改动（docs/ 或根目录 Markdown）跳过 Docker 集成测试
-              non_doc=$(printf '%s\n' "$changed" | grep -vE '^(docs/|[^/]+\.md$)' || true)
-              if [ -z "$non_doc" ]; then
+              # 仅当改动命中镜像构建或权限测试相关路径时才运行 Docker 集成测试
+              image_paths='^(app/|templates/|static/|tests/integration/|Dockerfile$|entrypoint\.sh$|config\.example\.ini$|bangumi_mapping\.json$|requirements\.txt$|pyproject\.toml$|uv\.lock$|\.dockerignore$|\.github/workflows/ci-tests\.yml$)'
+              if printf '%s\n' "$changed" | grep -E "$image_paths" >/dev/null; then
+                run_docker=true
+              else
                 run_docker=false
               fi
             fi
