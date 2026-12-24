@@ -35,6 +35,12 @@ from ..bangumi_constants import ARCHIVE_ALLOWED_SUBJECT_TYPES
 # 配合显式 BEGIN 事务，整表导入单次 commit；50000 行/批减少 executemany 调用次数
 _BATCH_SIZE = 50000
 
+# 导入安全上限：防止损坏/恶意压缩包耗尽磁盘，或损坏行过多替换掉可用旧库
+MAX_ARCHIVE_ZIP_BYTES = 1024 * 1024 * 1024  # 1GB
+MAX_ARCHIVE_EXTRACTED_BYTES = 4 * 1024 * 1024 * 1024  # 4GB
+MAX_ARCHIVE_ZIP_MEMBERS = 1000
+MAX_BAD_ROW_RATIO = 0.01
+
 # 进度回调签名: (task_id, percent, message) -> None
 ProgressCb = Callable[[str, int, str], None]
 
@@ -261,9 +267,20 @@ class ArchiveImporter:
                         f"开始导入 {table_name} ({idx + 1}/{total_tables})",
                     )
 
-                count = await asyncio.to_thread(
+                count, bad_lines, total_lines = await asyncio.to_thread(
                     self._import_table, target_db, table_name, jsonl_path
                 )
+                if bad_lines:
+                    ratio = bad_lines / max(total_lines, 1)
+                    logger.warning(
+                        f"bangumi_archive: 表 {table_name} 存在损坏行 {bad_lines}/{total_lines} "
+                        f"({ratio:.2%})"
+                    )
+                    if ratio > MAX_BAD_ROW_RATIO:
+                        raise RuntimeError(
+                            f"导入校验失败: {table_name} 表损坏行过多 "
+                            f"({bad_lines}/{total_lines})"
+                        )
                 row_counts[table_name] = count
                 logger.info(f"bangumi_archive: 表 {table_name} 导入完成，{count} 行")
 
@@ -311,9 +328,30 @@ class ArchiveImporter:
         若成员名含 ``../`` 或绝对路径，extractall 会写到 extract_dir 之外
         （如覆盖 config.ini），因此逐成员校验后再解压，危险成员直接跳过。
         """
+        try:
+            zip_size = zip_path.stat().st_size
+        except OSError:
+            zip_size = 0
+        if zip_size > MAX_ARCHIVE_ZIP_BYTES:
+            raise RuntimeError(
+                f"压缩包过大（{zip_size // (1024 * 1024)}MB），"
+                f"超过限制 {MAX_ARCHIVE_ZIP_BYTES // (1024 * 1024)}MB"
+            )
         extract_root = extract_dir.resolve()
         with zipfile.ZipFile(zip_path, "r") as zf:
-            for member in zf.infolist():
+            members = zf.infolist()
+            if len(members) > MAX_ARCHIVE_ZIP_MEMBERS:
+                raise RuntimeError(
+                    f"压缩包文件数量异常（{len(members)}），"
+                    f"超过限制 {MAX_ARCHIVE_ZIP_MEMBERS}"
+                )
+            total_uncompressed = sum(max(m.file_size, 0) for m in members)
+            if total_uncompressed > MAX_ARCHIVE_EXTRACTED_BYTES:
+                raise RuntimeError(
+                    f"压缩包解压总量过大（{total_uncompressed // (1024 * 1024)}MB），"
+                    f"超过限制 {MAX_ARCHIVE_EXTRACTED_BYTES // (1024 * 1024)}MB"
+                )
+            for member in members:
                 # 1) 拒绝路径穿越：兼容 POSIX/Windows 分隔符的 .. 与绝对路径
                 norm_name = member.filename.replace("\\", "/")
                 first_part = norm_name.split("/", 1)[0]
@@ -355,7 +393,9 @@ class ArchiveImporter:
                 return item
         return None
 
-    def _import_table(self, db_path: Path, table_name: str, jsonl_path: Path) -> int:
+    def _import_table(
+        self, db_path: Path, table_name: str, jsonl_path: Path
+    ) -> tuple[int, int, int]:
         """导入单个表
 
         Args:
@@ -364,7 +404,7 @@ class ArchiveImporter:
             jsonl_path: JSON Lines 文件路径
 
         Returns:
-            导入行数
+            ``(导入行数, 损坏行数, 非空总行数)``
         """
         schema = _SCHEMA.get(table_name)
         if schema is None:
@@ -391,6 +431,8 @@ class ArchiveImporter:
 
             # 批量读取并插入
             count = 0
+            bad_lines = 0
+            total_lines = 0
             batch: list[tuple] = []
 
             # 显式开启事务，整表导入单次 commit
@@ -402,14 +444,17 @@ class ArchiveImporter:
                         line = line.strip()
                         if not line:
                             continue
+                        total_lines += 1
                         try:
                             row = json.loads(line)
                         except json.JSONDecodeError as e:
+                            bad_lines += 1
                             logger.warning(
                                 f"bangumi_archive: {table_name} 行解析失败，跳过: {e}"
                             )
                             continue
                         if not isinstance(row, dict):
+                            bad_lines += 1
                             continue
 
                         # type 过滤：subject 表仅保留动画(2)与三次元(6)
@@ -445,7 +490,7 @@ class ArchiveImporter:
             logger.debug(
                 f"bangumi_archive: {table_name} 导入 {count} 行 (from {jsonl_path.name})"
             )
-            return count
+            return count, bad_lines, total_lines
         finally:
             conn.close()
 

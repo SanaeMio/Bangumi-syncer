@@ -36,6 +36,15 @@ DOWNLOAD_URL = "https://github.com/SanaeMio/Bangumi-syncer/releases/latest/downl
 DOWNLOAD_TIMEOUT = 300.0
 DOWNLOAD_MAX_RETRIES = 3
 KEEP_BACKUPS = 3
+# 下载与解压安全上限，防止异常镜像/损坏包占满磁盘
+MAX_DOWNLOAD_SIZE_BYTES = 512 * 1024 * 1024
+MAX_EXTRACTED_SIZE_BYTES = 1024 * 1024 * 1024
+MAX_ZIP_MEMBERS = 2000
+
+
+class _DownloadHttpStatusError(RuntimeError):
+    """单个下载源返回非 200：跳过当前源剩余重试，直接切换下一源。"""
+
 
 # 公共 GitHub 反代（下载失败备选源）：单源定义于 github_release.GH_PROXY_MIRRORS
 from ..utils.github_release import (  # noqa: E402
@@ -173,7 +182,8 @@ class UpgradeService:
         temp_dir = Path("data/upgrade_temp")
         backup_dir = Path("backups")
         app_backup_dir: Optional[Path] = None
-        replace_dirs = ["app", "templates", "static"]
+        replace_dirs = list(self._REPLACE_DIRS)
+        replace_files = list(self._REPLACE_FILES)
 
         logger.info(f"[升级] {upgrade_id} 开始执行升级流程")
         full_backup_dir: Optional[Path] = None
@@ -248,15 +258,28 @@ class UpgradeService:
             self._update_progress(
                 upgrade_id, UpgradeStage.ERROR, 0, "升级失败", error=str(e)
             )
-            # 回滚数据库
+            # 回滚数据库（回滚自身异常不得掩盖原始升级错误）
             if full_backup_dir and full_backup_dir.exists():
-                await asyncio.to_thread(self._restore_database, full_backup_dir)
+                try:
+                    await asyncio.to_thread(self._restore_database, full_backup_dir)
+                except Exception as rollback_err:
+                    logger.error(
+                        f"[升级] {upgrade_id} 数据库回滚失败（不掩盖原始错误）: {rollback_err}"
+                    )
             # 回滚已替换的文件
             if app_backup_dir and app_backup_dir.exists():
                 logger.warning(f"[升级] {upgrade_id} 正在回滚应用文件...")
-                await asyncio.to_thread(
-                    self._rollback_files, app_backup_dir, replace_dirs
-                )
+                try:
+                    await asyncio.to_thread(
+                        self._rollback_files,
+                        app_backup_dir,
+                        replace_dirs,
+                        replace_files,
+                    )
+                except Exception as rollback_err:
+                    logger.error(
+                        f"[升级] {upgrade_id} 应用文件回滚失败（不掩盖原始错误）: {rollback_err}"
+                    )
             # 尝试清理临时文件
             if temp_dir.exists():
                 shutil.rmtree(temp_dir, ignore_errors=True)
@@ -313,9 +336,19 @@ class UpgradeService:
                     ).prefix("⬆️") as client:
                         async with client.stream("GET", url) as resp:
                             if resp.status_code != 200:
-                                raise RuntimeError(f"下载失败: HTTP {resp.status_code}")
+                                raise _DownloadHttpStatusError(
+                                    f"下载失败: HTTP {resp.status_code}"
+                                )
 
-                            total = int(resp.headers.get("content-length", 0))
+                            try:
+                                total = int(resp.headers.get("content-length", 0) or 0)
+                            except (TypeError, ValueError):
+                                total = 0
+                            if total > MAX_DOWNLOAD_SIZE_BYTES:
+                                raise RuntimeError(
+                                    f"升级包过大（{self._fmt_size(total)}），"
+                                    f"超过上限 {self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
+                                )
                             downloaded = 0
                             last_reported = 0
 
@@ -323,6 +356,11 @@ class UpgradeService:
                                 async for chunk in resp.aiter_bytes(chunk_size=8192):
                                     f.write(chunk)
                                     downloaded += len(chunk)
+                                    if downloaded > MAX_DOWNLOAD_SIZE_BYTES:
+                                        raise RuntimeError(
+                                            f"升级包下载超过大小上限 "
+                                            f"{self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
+                                        )
                                     # 每下载 512KB 或有总量时按百分比更新
                                     if total > 0:
                                         pct = 5 + int(downloaded / total * 50)
@@ -346,6 +384,12 @@ class UpgradeService:
                     )
                     return zip_path
 
+                except _DownloadHttpStatusError as e:
+                    logger.warning(
+                        f"[升级] {source_label}返回非 200 响应: {e}，切换下一镜像源"
+                    )
+                    # 非 200 通常不是瞬时网络抖动，跳过当前源剩余重试
+                    break
                 except httpx.TimeoutException:
                     logger.warning(f"[升级] {source_label}下载超时")
                 except httpx.RequestError as e:
@@ -369,13 +413,13 @@ class UpgradeService:
         # 备份数据库
         db_path = database_manager.db_path
         if db_path.exists():
+            src_conn = None
+            dst_conn = None
             try:
                 db_backup_path = dest / "sync_records.db"
                 src_conn = sqlite3.connect(str(db_path))
                 dst_conn = sqlite3.connect(str(db_backup_path))
                 src_conn.backup(dst_conn)
-                dst_conn.close()
-                src_conn.close()
                 backed_up.append("sync_records.db")
                 logger.info(f"数据库已备份到: {db_backup_path}")
                 if upgrade_id:
@@ -384,6 +428,13 @@ class UpgradeService:
                     )
             except Exception as e:
                 raise RuntimeError(f"数据库备份失败: {e}")
+            finally:
+                for conn in (dst_conn, src_conn):
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
 
         # 备份单个文件
         for name in self._BACKUP_FILES:
@@ -413,12 +464,13 @@ class UpgradeService:
         return dest
 
     def _restore_database(self, backup_dir: Path):
-        """从备份目录恢复数据库"""
+        """从备份目录原子恢复数据库，并清理旧 WAL/SHM sidecar。"""
         db_backup = backup_dir / "sync_records.db"
         if not db_backup.exists():
             return
 
-        db_path = database_manager.db_path
+        db_path = Path(database_manager.db_path)
+        tmp_path = db_path.with_name(db_path.name + ".restore.tmp")
         try:
             # 关闭现有连接
             database_manager.close()
@@ -426,10 +478,24 @@ class UpgradeService:
             logger.debug("database_manager.close 失败: %s", e)
 
         try:
-            shutil.copy2(db_backup, db_path)
+            tmp_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(db_backup, tmp_path)
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(str(db_path) + suffix)
+                if sidecar.exists():
+                    try:
+                        sidecar.unlink()
+                    except OSError as e:
+                        logger.warning(f"数据库恢复清理 sidecar 失败 {sidecar}: {e}")
+            os.replace(str(tmp_path), str(db_path))
             logger.info(f"数据库已从备份恢复: {db_backup}")
         except Exception as e:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
             logger.error(f"数据库恢复失败: {e}")
+            raise
 
     # 需要持久化备份的关键文件（升级后可能被覆盖）
     _BACKUP_FILES = [
@@ -446,10 +512,69 @@ class UpgradeService:
     # 需要持久化备份的目录
     _BACKUP_DIRS = ["app", "templates", "static"]
 
+    # 升级时实际替换的目录与文件（与 _BACKUP_DIRS/_BACKUP_FILES 区分：config 不替换）
+    _REPLACE_DIRS = ["app", "templates", "static"]
+    _REPLACE_FILES = [
+        "release_manifest.json",
+        "requirements.txt",
+        "pyproject.toml",
+        "uv.lock",
+        "start.bat",
+    ]
+
+    def _safe_extract_zip(self, zip_path: Path, extract_dir: Path) -> None:
+        """校验升级包完整性/大小并逐成员安全解压（防 Zip-Slip 与解压炸弹）。"""
+        extract_dir.mkdir(parents=True, exist_ok=True)
+        extract_root = extract_dir.resolve()
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            bad_member = zf.testzip()
+            if bad_member is not None:
+                raise zipfile.BadZipFile(f"CRC 校验失败: {bad_member}")
+            infos = zf.infolist()
+            if len(infos) > MAX_ZIP_MEMBERS:
+                raise RuntimeError(
+                    f"升级包文件数量异常（{len(infos)}），超过上限 {MAX_ZIP_MEMBERS}"
+                )
+            total_size = 0
+            members: list[tuple[zipfile.ZipInfo, Path]] = []
+            names: list[str] = []
+            for info in infos:
+                norm_name = info.filename.replace("\\", "/")
+                first_part = norm_name.split("/", 1)[0]
+                if (
+                    norm_name.startswith("/")
+                    or ".." in norm_name.split("/")
+                    or ":" in first_part
+                ):
+                    raise RuntimeError(f"升级包包含非法路径: {info.filename!r}")
+                target = (extract_dir / Path(*norm_name.split("/"))).resolve()
+                if not target.is_relative_to(extract_root):
+                    raise RuntimeError(f"升级包包含越界路径: {info.filename!r}")
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise RuntimeError(f"升级包包含符号链接: {info.filename!r}")
+                total_size += info.file_size
+                if total_size > MAX_EXTRACTED_SIZE_BYTES:
+                    raise RuntimeError(
+                        f"升级包解压总量超过上限 "
+                        f"{self._fmt_size(MAX_EXTRACTED_SIZE_BYTES)}"
+                    )
+                members.append((info, target))
+                names.append(norm_name)
+            if not any(n == "app" or n.startswith("app/") for n in names):
+                raise RuntimeError("升级包内容不完整：缺少 app/ 目录")
+            for info, target in members:
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info, "r") as src, open(target, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+
     def _apply_update(
         self, zip_path: Path, temp_dir: Path, upgrade_id: str = ""
     ) -> Path:
-        """解压 zip 并替换应用文件，返回备份目录路径（用于回滚）"""
+        """校验并解压 zip、替换应用文件，返回备份目录路径（用于回滚）"""
         extract_dir = temp_dir / "extracted"
         if extract_dir.exists():
             shutil.rmtree(extract_dir)
@@ -460,21 +585,14 @@ class UpgradeService:
                 upgrade_id, UpgradeStage.APPLYING, 70, f"正在解压 {zip_path.name}..."
             )
         try:
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(extract_dir)
+            self._safe_extract_zip(zip_path, extract_dir)
         except zipfile.BadZipFile:
             logger.error("[升级] 下载的 zip 文件损坏")
             raise RuntimeError("下载的文件损坏，请重试")
 
-        # 替换目录列表
-        replace_dirs = ["app", "templates", "static"]
-        replace_files = [
-            "release_manifest.json",
-            "requirements.txt",
-            "pyproject.toml",
-            "uv.lock",
-            "start.bat",
-        ]
+        # 替换目录/文件列表
+        replace_dirs = list(self._REPLACE_DIRS)
+        replace_files = list(self._REPLACE_FILES)
 
         project_root = Path(".")
 
@@ -489,6 +607,10 @@ class UpgradeService:
                 shutil.copytree(
                     src, app_backup_dir / d, dirs_exist_ok=True, ignore=_ignore
                 )
+        for f in replace_files:
+            src = project_root / f
+            if src.exists():
+                shutil.copy2(src, app_backup_dir / f)
 
         try:
             # 替换目录
@@ -524,13 +646,18 @@ class UpgradeService:
         except Exception as e:
             # 回滚
             logger.error(f"[升级] 文件替换失败，正在回滚: {e}")
-            self._rollback_files(app_backup_dir, replace_dirs)
+            self._rollback_files(app_backup_dir, replace_dirs, replace_files)
             raise RuntimeError(f"文件替换失败: {e}")
 
         return app_backup_dir
 
-    def _rollback_files(self, backup_dir: Path, replace_dirs: list[str]) -> None:
-        """从备份目录回滚应用文件"""
+    def _rollback_files(
+        self,
+        backup_dir: Path,
+        replace_dirs: list[str],
+        replace_files: list[str] | None = None,
+    ) -> None:
+        """从备份目录回滚应用目录与文件"""
         project_root = Path(".")
         for d in replace_dirs:
             backup = backup_dir / d
@@ -539,6 +666,19 @@ class UpgradeService:
                 if dst.exists():
                     shutil.rmtree(dst)
                 shutil.copytree(backup, dst)
+        if replace_files:
+            for f in replace_files:
+                backup = backup_dir / f
+                dst = project_root / f
+                if backup.exists():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(backup, dst)
+                elif dst.exists():
+                    # 升级前不存在的文件，回滚时删除新版本写入的文件
+                    try:
+                        dst.unlink()
+                    except OSError:
+                        pass
         logger.info("已从备份回滚应用文件")
 
     def _install_deps(self):

@@ -277,6 +277,7 @@ class TestDoImport:
         archive = _make_archive(tmp_path, monkeypatch)
         importer = self._FakeImporter()
         fake_index = MagicMock()
+        fake_store = MagicMock()
         zip_path = tmp_path / "dump.zip"
         zip_path.write_bytes(b"z")
         with (
@@ -287,6 +288,7 @@ class TestDoImport:
             patch(
                 "app.utils.bangumi_archive._title_index.archive_title_index", fake_index
             ),
+            patch("app.utils.bangumi_archive._store.archive_store", fake_store),
         ):
             await archive._do_import(
                 "task-4",
@@ -308,6 +310,7 @@ class TestDoImport:
             json.loads(archive.meta_file.read_text(encoding="utf-8"))["active"] == "b"
         )
         assert importer.cleared == [archive.db_a_path]
+        fake_store.close.assert_called_once()
         fake_index.invalidate.assert_called_once()
         fake_index.build_in_background.assert_called_once()
         stages = [e["stage"] for e in archive.get_progress_log("task-4")]

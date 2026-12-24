@@ -167,6 +167,33 @@ class TestArchiveImporter:
         assert row_counts["subject_relation"] == 1
 
     @pytest.mark.asyncio
+    async def test_import_rejects_excessive_bad_rows(self, tmp_path: Path):
+        """表内损坏行比例过高时拒绝导入，避免损坏 dump 替换旧库"""
+        zip_path = tmp_path / "bad_rows.zip"
+        valid_subjects = [
+            json.dumps({"id": i, "type": 2, "name": f"Subject {i}"})
+            for i in range(1, 11)
+        ]
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr(
+                "subject.jsonlines",
+                "\n".join(valid_subjects + ["not-json", "{also bad"]),
+            )
+            zf.writestr(
+                "episode.jsonlines",
+                json.dumps({"id": 1, "subject_id": 1, "sort": 1, "type": 0}),
+            )
+
+        importer = ArchiveImporter()
+        with pytest.raises(RuntimeError, match="损坏行过多"):
+            await importer.import_all(
+                zip_path=zip_path,
+                target_db=tmp_path / "out.db",
+                task_id="bad",
+                progress_cb=None,
+            )
+
+    @pytest.mark.asyncio
     async def test_import_creates_indexes(
         self, sample_zip_with_jsonl: Path, temp_db_path: Path
     ):
@@ -403,6 +430,19 @@ class TestExtractZipSecurity:
 
         assert (extract_dir / "subject.jsonlines").read_text() == "data"
         assert (extract_dir / "nested" / "episode.jsonlines").read_text() == "e"
+
+    def test_rejects_extracted_size_over_limit(self, tmp_path: Path, monkeypatch):
+        """解压总量超过上限时应拒绝压缩包"""
+        from app.utils.bangumi_archive import _import as import_mod
+
+        monkeypatch.setattr(import_mod, "MAX_ARCHIVE_EXTRACTED_BYTES", 5)
+        zip_path = self._make_zip(
+            tmp_path / "bomb.zip", [("subject.jsonlines", "0123456789")]
+        )
+        extract_dir = tmp_path / "out"
+        extract_dir.mkdir()
+        with pytest.raises(RuntimeError, match="解压总量"):
+            ArchiveImporter()._extract_zip(zip_path, extract_dir)
 
 
 # ===== ArchiveStore 按日期查询测试 =====
@@ -669,6 +709,14 @@ class TestBangumiArchive:
         """episode 表 0 行时报错"""
         with pytest.raises(RuntimeError, match="episode 表行数为 0"):
             isolated_archive._validate_row_counts({"subject": 100, "episode": 0})
+
+    def test_validate_row_counts_rejects_massive_drop(
+        self, isolated_archive: BangumiArchive
+    ):
+        """相对上次导入行数骤降一半以上时拒绝，防止损坏 dump 覆盖旧库"""
+        isolated_archive._meta.row_counts = {"subject": 10000, "episode": 20000}
+        with pytest.raises(RuntimeError, match="异常下降"):
+            isolated_archive._validate_row_counts({"subject": 100, "episode": 20000})
 
     def test_import_in_progress_flag(self, isolated_archive: BangumiArchive):
         """import_in_progress 标志默认 False"""

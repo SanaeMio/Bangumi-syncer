@@ -782,8 +782,22 @@ class BangumiArchive:
             progress_cb=self._make_import_progress_cb(task_id),
         )
 
-        # 校验：行数非零
+        # 校验：必要表行数非零且相对上次未异常骤降
         self._validate_row_counts(row_counts)
+
+        # 切换前先关闭旧 active 库的查询连接，避免 Windows 占用旧库文件
+        try:
+            from ._store import archive_store
+
+            archive_store.close()
+        except Exception as e:
+            logger.warning(f"bangumi_archive 旧库查询连接关闭失败: {e}")
+        try:
+            from ._title_index import archive_title_index
+
+            archive_title_index.invalidate()
+        except Exception as e:
+            logger.warning(f"bangumi_archive FTS5 查询层 invalidate 失败: {e}")
 
         # 切换 active 指针
         new_active = "b" if self._meta.active == "a" else "a"
@@ -803,21 +817,12 @@ class BangumiArchive:
             self._write_active_file(new_active)
             self._save_meta(self._meta)
 
-        # 先 invalidate FTS5 查询层，断开与旧 active 库的连接
-        # 否则 Windows 上 clear_database 删除旧库会因文件被占用失败 (WinError 32)
-        try:
-            from ._title_index import archive_title_index
-
-            archive_title_index.invalidate()
-        except Exception as e:
-            logger.warning(f"bangumi_archive FTS5 查询层 invalidate 失败: {e}")
-
-        # 清空旧库（FTS5 连接已断开，可安全删除）
+        # 清空旧库（旧查询连接已断开，可安全删除）
         old_db = self.get_inactive_db_path()
         self._push_progress(
             task_id, ArchiveStage.CLEANING, 98, f"清空旧库 {old_db.name}"
         )
-        importer.clear_database(old_db)
+        await asyncio.to_thread(importer.clear_database, old_db)
 
         logger.info(
             f"bangumi_archive 导入完成: active={new_active}, "
@@ -902,6 +907,17 @@ class BangumiArchive:
         episode_count = row_counts.get("episode", 0)
         if episode_count == 0:
             raise RuntimeError("导入校验失败: episode 表行数为 0")
+        previous = getattr(self._meta, "row_counts", {}) or {}
+        for table_name, current_count in (
+            ("subject", subject_count),
+            ("episode", episode_count),
+        ):
+            previous_count = int(previous.get(table_name, 0) or 0)
+            if previous_count > 0 and current_count < previous_count * 0.5:
+                raise RuntimeError(
+                    f"导入校验失败: {table_name} 表行数异常下降"
+                    f"（{previous_count} -> {current_count}），可能是损坏的 dump"
+                )
         logger.info(
             f"bangumi_archive 行数校验通过: subject={subject_count}, episode={episode_count}"
         )
