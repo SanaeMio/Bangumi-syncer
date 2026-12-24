@@ -32,8 +32,40 @@ class TraktSyncService:
     def __init__(self):
         self._active_syncs: dict[str, asyncio.Task] = {}
         self._sync_results: dict[str, TraktSyncResult] = {}
+        # 同一用户的同步互斥：手动任务去重复用、定时/手动共享运行标记
+        self._active_user_tasks: dict[str, str] = {}
+        self._running_users: set[str] = set()
 
     async def sync_user_trakt_data(
+        self,
+        user_id: str,
+        full_sync: bool = False,
+        sync_types: list[str] | None = None,
+    ) -> TraktSyncResult:
+        """同步用户的 Trakt 数据（同一用户同时只允许一个同步在运行）。
+
+        手动同步与定时同步可能在同一时刻触发同一用户；后到的调用直接跳过，
+        避免重复拉取历史、重复调用 Bangumi 与重复写同步记录。
+        """
+        if user_id in self._running_users:
+            logger.info(f"用户 {user_id} 已有 Trakt 同步任务正在运行，跳过本次触发")
+            return TraktSyncResult(
+                success=True,
+                message="已有 Trakt 同步任务正在运行，跳过本次触发",
+                synced_count=0,
+                skipped_count=0,
+                error_count=0,
+                details={},
+            )
+        self._running_users.add(user_id)
+        try:
+            return await self._sync_user_trakt_data_inner(
+                user_id, full_sync, sync_types
+            )
+        finally:
+            self._running_users.discard(user_id)
+
+    async def _sync_user_trakt_data_inner(
         self,
         user_id: str,
         full_sync: bool = False,
@@ -1296,10 +1328,26 @@ class TraktSyncService:
     async def start_user_sync_task(self, user_id: str, full_sync: bool = False) -> str:
         """启动用户同步任务（异步执行）
 
+        同一用户已有手动同步任务在运行时复用现有任务 ID，不重复创建任务。
         Returns:
             任务ID
         """
-        task_id = f"trakt_sync_{user_id}_{int(time.time())}"
+        existing_task_id = self._active_user_tasks.get(user_id)
+        if existing_task_id:
+            existing_task = self._active_syncs.get(existing_task_id)
+            if existing_task is not None and not existing_task.done():
+                logger.info(
+                    f"用户 {user_id} 已有 Trakt 同步任务 {existing_task_id} 进行中，复用现有任务"
+                )
+                return existing_task_id
+            self._active_user_tasks.pop(user_id, None)
+
+        base_task_id = f"trakt_sync_{user_id}_{int(time.time())}"
+        task_id = base_task_id
+        seq = 1
+        while task_id in self._active_syncs or task_id in self._sync_results:
+            task_id = f"{base_task_id}_{seq}"
+            seq += 1
 
         async def sync_task() -> None:
             try:
@@ -1317,14 +1365,17 @@ class TraktSyncService:
                     details={},
                 )
             finally:
-                # 清理任务记录
-                await asyncio.sleep(300)  # 5分钟后清理
-                if task_id in self._active_syncs:
-                    del self._active_syncs[task_id]
+                # 任务完成后立即释放活跃标记，避免 5 分钟清理等待期间阻止新同步
+                if self._active_user_tasks.get(user_id) == task_id:
+                    self._active_user_tasks.pop(user_id, None)
+                self._active_syncs.pop(task_id, None)
+                # 清理任务记录（结果暂保留一段时间供查询）
+                await asyncio.sleep(300)
 
         # 创建并运行任务
         task = register_background_task(sync_task())
         self._active_syncs[task_id] = task
+        self._active_user_tasks[user_id] = task_id
 
         logger.info(f"Trakt 同步任务 {task_id} 已启动")
         return task_id
