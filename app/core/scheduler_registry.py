@@ -17,11 +17,29 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 from .config_schema import scheduler_id_for_section
 from .logging import logger
+
+
+async def wait_scheduler_stopped(scheduler: Any, max_yields: int = 10) -> bool:
+    """等待 AsyncIOScheduler 真正完成异步关闭。
+
+    APScheduler 3.x 的 ``AsyncIOScheduler.shutdown()`` 通过
+    ``call_soon_threadsafe`` 把实际关闭投递回事件循环；调用后立即返回。
+    stop 流程需要多次让出事件循环，确保 state 变为 stopped（以及被取消的
+    job task 取消回调）真正执行，再继续关闭线程池/数据库。
+    """
+    for _ in range(max_yields):
+        if not getattr(scheduler, "running", False):
+            # 再让出一次，给被取消的 job task 执行 finally 清理的机会
+            await asyncio.sleep(0)
+            return True
+        await asyncio.sleep(0)
+    return not getattr(scheduler, "running", False)
 
 
 @runtime_checkable

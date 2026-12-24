@@ -24,6 +24,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from ...core.config import config_manager
 from ...core.logging import logger
+from ...core.scheduler_registry import wait_scheduler_stopped
 
 
 class BaseScheduler(abc.ABC):
@@ -87,9 +88,12 @@ class BaseScheduler(abc.ABC):
     async def stop(self) -> bool:
         name = self.DRIVER_NAME
         try:
-            if self.scheduler and self.scheduler.running:
-                self.scheduler.shutdown()
+            sched = self.scheduler
+            if sched and sched.running:
                 self.scheduler = None
+                sched.shutdown()
+                if not await wait_scheduler_stopped(sched):
+                    logger.warning(f"{name} 调度器关闭未在预期内完成")
                 logger.info(f"{name} 调度器已停止")
             return True
         except Exception as e:

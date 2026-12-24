@@ -164,9 +164,32 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
 
         self._orchestrator = SyncOrchestrator(self)
 
-    def shutdown(self) -> None:
-        """关闭线程池，等待正在执行的任务完成"""
-        self._executor.shutdown(wait=True)
+    def shutdown(self, timeout: float = 10.0) -> bool:
+        """关闭线程池并等待正在执行的任务完成。
+
+        超时不阻塞无限等待：返回 False 并记录仍有任务未结束的告警。
+        """
+        executor = self._executor
+        executor.shutdown(wait=False)
+        threads = list(getattr(executor, "_threads", ()))
+        if not threads:
+            return True
+        deadline = time.monotonic() + timeout if timeout and timeout > 0 else None
+        for thread in threads:
+            if deadline is None:
+                thread.join()
+            else:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                thread.join(timeout=remaining)
+        alive = [t.name for t in threads if t.is_alive()]
+        if alive:
+            logger.warning(
+                f"同步线程池关闭超时（{timeout}s），仍有任务未结束: {', '.join(alive)}"
+            )
+            return False
+        return True
 
     # ------------------------------------------------------------------
     # 同步记录查询（API 层通过本服务访问数据库，避免跨层直访）

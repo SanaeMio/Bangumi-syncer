@@ -14,6 +14,7 @@ from apscheduler.triggers.cron import CronTrigger
 from ...core.config import config_manager
 from ...core.database import database_manager
 from ...core.logging import logger
+from ...core.scheduler_registry import wait_scheduler_stopped
 from ...models.trakt import TraktConfig
 from ..base.notifier_helpers import (
     notify_batch_sync_summary,
@@ -90,9 +91,12 @@ class TraktScheduler:
     async def stop(self) -> bool:
         """停止调度器"""
         try:
-            if self.scheduler and self.scheduler.running:
-                self.scheduler.shutdown()
+            sched = self.scheduler
+            if sched and sched.running:
                 self.scheduler = None
+                sched.shutdown()
+                if not await wait_scheduler_stopped(sched):
+                    logger.warning("Trakt 调度器关闭未在预期内完成")
                 self._user_jobs.clear()
                 logger.info("Trakt 调度器已停止")
             return True

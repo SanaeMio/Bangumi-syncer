@@ -177,8 +177,11 @@ async def lifespan(app: FastAPI):
         logger.error(f"停止调度器失败: {e}")
 
     try:
-        sync_service.shutdown()
-        logger.info("同步服务线程池已关闭")
+        stopped = await asyncio.to_thread(sync_service.shutdown, 10.0)
+        if stopped:
+            logger.info("同步服务线程池已关闭")
+        else:
+            logger.warning("同步服务线程池关闭超时，仍有任务未结束")
     except Exception as e:
         logger.error(f"关闭同步服务线程池失败: {e}")
 
