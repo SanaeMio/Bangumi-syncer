@@ -1954,6 +1954,69 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
 
         return _accounts.get_bangumi_config_for_user(user_name)
 
+    def _resolve_bangumi_section_for_user(self, user_name: str) -> str | None:
+        """解析媒体服务器用户名当前对应的首选有效 Bangumi 账号段名。"""
+        from app.core import accounts as _accounts
+
+        try:
+            sections = _accounts.get_bangumi_sections_for_user(user_name)
+        except Exception as e:
+            logger.debug(f"解析用户 {user_name} 的 Bangumi 账号段失败: {e}")
+            return None
+        for section in sections:
+            try:
+                if _accounts.get_bangumi_config_by_section(section) is not None:
+                    return section
+            except Exception as e:
+                logger.debug(f"读取 Bangumi 账号段 {section} 配置失败: {e}")
+        return None
+
+    def _maybe_refresh_bangumi_config(
+        self,
+        bangumi_config: dict[str, Any],
+        resolve_section,
+        reload_config,
+    ) -> dict[str, Any]:
+        """OAuth 令牌临近过期时按 section 刷新并返回最新账号配置。
+
+        正常同步只会执行一次纯内存判断，不查库也不发请求；仅当本地配置显示
+        OAuth 令牌临近过期时才解析 section 并触发刷新，并发去重由
+        ``BangumiAuthService`` 的 per-section 锁负责。
+        """
+        try:
+            from ..bangumi.auth import bangumi_auth_service
+        except Exception as e:
+            logger.debug(f"加载 Bangumi 认证服务失败，跳过令牌续期检查: {e}")
+            return bangumi_config
+        if not bangumi_auth_service.needs_refresh(bangumi_config):
+            return bangumi_config
+        section = resolve_section()
+        if not section:
+            return bangumi_config
+        try:
+            refreshed = bangumi_auth_service.refresh_primary_token_if_needed(section)
+        except Exception as e:
+            logger.warning(
+                f"自动刷新 Bangumi OAuth 令牌失败（{section}）: {e}，将使用现有令牌继续"
+            )
+            return bangumi_config
+        if not refreshed:
+            return bangumi_config
+        try:
+            latest = reload_config()
+        except Exception as e:
+            logger.warning(
+                f"刷新 Bangumi OAuth 令牌后重读账号配置失败（{section}）: {e}"
+            )
+            return bangumi_config
+        if (
+            isinstance(latest, dict)
+            and latest.get("username")
+            and latest.get("access_token")
+        ):
+            return latest
+        return bangumi_config
+
     def _get_or_create_bangumi_api(
         self, cache_key: str, bangumi_config: dict[str, Any]
     ) -> BangumiApi:
@@ -2013,6 +2076,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         if not bangumi_config:
             return None
 
+        bangumi_config = self._maybe_refresh_bangumi_config(
+            bangumi_config,
+            lambda: section_name,
+            lambda: _accounts.get_bangumi_config_by_section(section_name),
+        )
+
         if not bangumi_config["username"] or not bangumi_config["access_token"]:
             logger.error(f"配置段 {section_name} 的bangumi配置不完整")
             return None
@@ -2031,6 +2100,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         bangumi_config = self._get_bangumi_config_for_user(user_name)
         if not bangumi_config:
             return None
+
+        bangumi_config = self._maybe_refresh_bangumi_config(
+            bangumi_config,
+            lambda: self._resolve_bangumi_section_for_user(user_name),
+            lambda: self._get_bangumi_config_for_user(user_name),
+        )
 
         if not bangumi_config["username"] or not bangumi_config["access_token"]:
             logger.error(f"用户 {user_name} 的bangumi配置不完整")

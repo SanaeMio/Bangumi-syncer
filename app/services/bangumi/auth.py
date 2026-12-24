@@ -106,6 +106,17 @@ class BangumiAuthService:
             return False
         return expires_at_ts - int(time.time()) <= 3600
 
+    @classmethod
+    def needs_refresh(cls, acc: dict | None) -> bool:
+        """判断账号配置是否需要触发 OAuth 自动续期（纯内存判断，不发请求）。"""
+        if not acc:
+            return False
+        if (acc.get("auth_method") or "manual") != "oauth":
+            return False
+        if not str(acc.get("refresh_token") or "").strip():
+            return False
+        return cls._is_expiring_soon(acc)
+
     def _do_refresh(self, section: str, acc: dict) -> bool:
         """实际执行 token 刷新（不含锁，由调用方持锁后调用）。"""
         refresh_token = (acc.get("refresh_token") or "").strip()
@@ -286,25 +297,30 @@ class BangumiAuthService:
                     or avatar_obj.get("medium")
                     or avatar_obj.get("small")
                     or ""
-                )
+                ) or existing.get("avatar", "")
             else:
                 avatar_url = existing.get("avatar", "")
             # user_id 也以 /v0/me 为准（令牌响应的 user_id 可能不是字符串）
             if me_info.get("id") is not None:
                 user_id = me_info.get("id")
         else:
-            # /v0/me 调用失败时回退到令牌响应或已有记录
+            # /v0/me 调用失败时保留已有用户资料，避免把 username 覆盖为数字 ID
             username = (
-                token.get("username")
+                existing.get("username", "")
+                or token.get("username")
                 or (str(user_id) if user_id is not None else "")
-                or existing.get("username", "")
             )
             nickname = token.get("nickname") or existing.get("nickname") or ""
             avatar_raw = token.get("avatar")
             if isinstance(avatar_raw, dict):
-                avatar_url = avatar_raw.get("large") or avatar_raw.get("medium") or ""
+                avatar_url = (
+                    avatar_raw.get("large")
+                    or avatar_raw.get("medium")
+                    or avatar_raw.get("small")
+                    or ""
+                ) or existing.get("avatar", "")
             elif isinstance(avatar_raw, str):
-                avatar_url = avatar_raw
+                avatar_url = avatar_raw or existing.get("avatar", "")
             else:
                 avatar_url = existing.get("avatar", "")
 

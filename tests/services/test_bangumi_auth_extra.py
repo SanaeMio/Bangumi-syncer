@@ -61,6 +61,46 @@ class TestServiceBranches:
             assert BangumiAuthService._is_expiring_soon({"expires_at": 2000}) is True
             assert BangumiAuthService._is_expiring_soon({"expires_at": 10000}) is False
 
+    def test_needs_refresh_requires_oauth_and_refresh_token(self):
+        with patch.object(auth_mod.time, "time", return_value=1000.0):
+            assert BangumiAuthService.needs_refresh(None) is False
+            assert (
+                BangumiAuthService.needs_refresh(
+                    {
+                        "auth_method": "manual",
+                        "refresh_token": "rt",
+                        "expires_at": 2000,
+                    }
+                )
+                is False
+            )
+            assert (
+                BangumiAuthService.needs_refresh(
+                    {"auth_method": "oauth", "refresh_token": "", "expires_at": 2000}
+                )
+                is False
+            )
+            assert (
+                BangumiAuthService.needs_refresh(
+                    {
+                        "auth_method": "oauth",
+                        "refresh_token": "rt",
+                        "expires_at": 2000,
+                    }
+                )
+                is True
+            )
+            assert (
+                BangumiAuthService.needs_refresh(
+                    {
+                        "auth_method": "oauth",
+                        "refresh_token": "rt",
+                        "expires_at": 10000,
+                    }
+                )
+                is False
+            )
+
     def test_do_refresh_missing_token_exception_and_success(self):
         svc = BangumiAuthService()
         svc.oauth = MagicMock()
@@ -182,6 +222,42 @@ class TestServiceBranches:
         assert saved[0]["section_name"] == "bangumi-primary"
         assert saved[0]["username"] == "old"
         assert saved[0]["media_server_usernames"] == ["x"]
+
+    def test_persist_token_me_info_failure_preserves_existing_profile(self):
+        svc = BangumiAuthService()
+        saved = []
+        existing = {
+            "section_name": "bangumi-1",
+            "username": "alice",
+            "nickname": "Alice",
+            "avatar": "http://old.png",
+            "media_server_usernames": ["PlexAlice"],
+            "private": False,
+            "is_primary": True,
+            "enabled": True,
+            "auth_method": "oauth",
+        }
+        with (
+            patch.object(svc, "_fetch_me_info", return_value=None),
+            patch.object(auth_mod, "get_bangumi_account", return_value=existing),
+            patch.object(auth_mod, "save_bangumi_account", side_effect=saved.append),
+        ):
+            svc._persist_token(
+                {
+                    "access_token": "AT",
+                    "refresh_token": "RT",
+                    "expires_in": 3600,
+                    "user_id": 4242,
+                },
+                section="bangumi-1",
+            )
+        assert len(saved) == 1
+        acc = saved[0]
+        assert acc["username"] == "alice"
+        assert acc["nickname"] == "Alice"
+        assert acc["avatar"] == "http://old.png"
+        assert acc["bangumi_user_id"] == "4242"
+        assert acc["media_server_usernames"] == ["PlexAlice"]
 
     def test_get_auth_url_requires_client_id(self):
         svc = BangumiAuthService()
