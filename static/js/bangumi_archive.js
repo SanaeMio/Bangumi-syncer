@@ -25,7 +25,6 @@ const STAGE_LABELS = {
     skipped: '跳过（dump 未更新）',
     downloading: '下载中',
     download_retry: '下载重试',
-    download_switch: '切换镜像源',
     uploading: '上传文件',
     verifying: 'SHA256 校验',
     extracting: '解压中',

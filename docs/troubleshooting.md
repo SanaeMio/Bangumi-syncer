@@ -156,7 +156,7 @@ Bangumi 是以 ACG（动画、漫画、游戏）为主的站点，非 ACG 内容
 3. **常见原因**：
    - **磁盘空间不足**：可用空间低于 `磁盘阈值 (MB)`（默认 3000MB）会跳过导入。
    - **网络代理配置错误**：Archive 的 HTTP 代理留空但 `[dev] script_proxy` 也未配置。
-   - **GitHub 下载失败**：直连与镜像源 fallback 链均不通，建议配置代理或手动下载 zip 后通过 `/api/bangumi_archive/import_local` 上传。
+   - **GitHub 下载失败**：无法连接 GitHub，建议配置代理或手动下载 zip 后通过 `/api/bangumi_archive/import_local` 上传。
 
 ### 6.2 导入失败后重试
 

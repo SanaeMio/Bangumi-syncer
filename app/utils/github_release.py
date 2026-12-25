@@ -20,11 +20,6 @@ from .semver_util import (
     version_sort_key,
 )
 
-GH_PROXY_MIRRORS: tuple[str, ...] = (
-    "https://ghfast.top/",
-    "https://gh-proxy.com/",
-)
-
 GITHUB_LATEST_URL = (
     "https://api.github.com/repos/SanaeMio/Bangumi-syncer/releases/latest"
 )

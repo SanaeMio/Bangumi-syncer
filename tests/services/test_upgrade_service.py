@@ -516,7 +516,7 @@ class TestDownloadZip:
 
     @pytest.mark.asyncio
     async def test_download_zip_http_error(self, upgrade_service, tmp_path):
-        """HTTP 错误应抛出异常（重试耗尽后）"""
+        """HTTP 404 等永久错误应直接抛出异常"""
         tmp_path.mkdir(parents=True, exist_ok=True)
 
         mock_response = AsyncMock()
@@ -535,19 +535,45 @@ class TestDownloadZip:
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
 
     @pytest.mark.asyncio
-    async def test_download_zip_404_falls_back_to_next_source(
+    async def test_download_zip_404_fails_immediately(self, upgrade_service, tmp_path):
+        """GitHub 返回 404 时不做无意义重试，直接报错"""
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        call_count = 0
+
+        def make_client(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            client = MagicMock()
+            bad_resp = AsyncMock()
+            bad_resp.status_code = 404
+            client.stream.return_value = _AsyncContextManager(bad_resp)
+            client.aclose = AsyncMock()
+            return client
+
+        with patch(
+            "app.services.upgrade_service.httpx.AsyncClient", side_effect=make_client
+        ):
+            upgrade_id = "dl_404"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            with pytest.raises(RuntimeError, match="HTTP 404"):
+                await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_download_zip_retries_transient_5xx_then_succeeds(
         self, upgrade_service, tmp_path
     ):
-        """某个镜像返回 404 时立即切换下一源并成功下载"""
+        """HTTP 503 等瞬态错误应重试，后续成功"""
         tmp_path.mkdir(parents=True, exist_ok=True)
-        mock_response = AsyncMock()
-        mock_response.status_code = 200
-        mock_response.headers = {"content-length": "4"}
+        ok_resp = AsyncMock()
+        ok_resp.status_code = 200
+        ok_resp.headers = {"content-length": "4"}
 
         async def mock_aiter_bytes(chunk_size=8192):
             yield b"PKOK"
 
-        mock_response.aiter_bytes = mock_aiter_bytes
+        ok_resp.aiter_bytes = mock_aiter_bytes
         call_count = 0
 
         def make_client(*args, **kwargs):
@@ -556,17 +582,21 @@ class TestDownloadZip:
             client = MagicMock()
             if call_count < 3:
                 bad_resp = AsyncMock()
-                bad_resp.status_code = 404
+                bad_resp.status_code = 503
                 client.stream.return_value = _AsyncContextManager(bad_resp)
             else:
-                client.stream.return_value = _AsyncContextManager(mock_response)
+                client.stream.return_value = _AsyncContextManager(ok_resp)
             client.aclose = AsyncMock()
             return client
 
-        with patch(
-            "app.services.upgrade_service.httpx.AsyncClient", side_effect=make_client
+        with (
+            patch(
+                "app.services.upgrade_service.httpx.AsyncClient",
+                side_effect=make_client,
+            ),
+            patch("app.services.upgrade_service.asyncio.sleep", new_callable=AsyncMock),
         ):
-            upgrade_id = "dl_fallback"
+            upgrade_id = "dl_503"
             upgrade_service._progress[upgrade_id] = MagicMock()
             zip_path = await upgrade_service._download_zip(upgrade_id, tmp_path)
 
@@ -658,7 +688,7 @@ class TestDownloadZip:
             mock_config.get.return_value = ""
             upgrade_id = "dl_fail"
             upgrade_service._progress[upgrade_id] = MagicMock()
-            with pytest.raises(RuntimeError, match="已尝试 3 个源"):
+            with pytest.raises(RuntimeError, match="已重试 3 次"):
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
 
     @pytest.mark.asyncio
@@ -683,7 +713,7 @@ class TestDownloadZip:
             mock_config.get.return_value = "http://proxy:8080"
             upgrade_id = "dl_nohint"
             upgrade_service._progress[upgrade_id] = MagicMock()
-            with pytest.raises(RuntimeError, match="已尝试 3 个源") as exc_info:
+            with pytest.raises(RuntimeError, match="已重试 3 次") as exc_info:
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
             assert "代理" not in str(exc_info.value)
 

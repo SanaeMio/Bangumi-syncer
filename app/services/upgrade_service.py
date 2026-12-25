@@ -36,20 +36,14 @@ DOWNLOAD_URL = "https://github.com/SanaeMio/Bangumi-syncer/releases/latest/downl
 DOWNLOAD_TIMEOUT = 300.0
 DOWNLOAD_MAX_RETRIES = 3
 KEEP_BACKUPS = 3
-# 下载与解压安全上限，防止异常镜像/损坏包占满磁盘
+# 下载与解压安全上限，防止异常响应/损坏包占满磁盘
 MAX_DOWNLOAD_SIZE_BYTES = 512 * 1024 * 1024
 MAX_EXTRACTED_SIZE_BYTES = 1024 * 1024 * 1024
 MAX_ZIP_MEMBERS = 2000
 
 
-class _DownloadHttpStatusError(RuntimeError):
-    """单个下载源返回非 200：跳过当前源剩余重试，直接切换下一源。"""
-
-
-# 公共 GitHub 反代（下载失败备选源）：单源定义于 github_release.GH_PROXY_MIRRORS
-from ..utils.github_release import (  # noqa: E402
-    GH_PROXY_MIRRORS as _GH_PROXY_MIRRORS,
-)
+class _RetryableDownloadError(RuntimeError):
+    """GitHub 下载返回瞬态 HTTP 状态，允许进入下一次重试。"""
 
 
 class UpgradeStage(str, Enum):
@@ -209,7 +203,7 @@ class UpgradeService:
             # 1. 下载
             logger.info(f"{upgrade_id} 阶段 1/4: 下载新版本")
             self._update_progress(
-                upgrade_id, UpgradeStage.DOWNLOADING, 5, "正在连接下载源..."
+                upgrade_id, UpgradeStage.DOWNLOADING, 5, "正在连接 GitHub..."
             )
             zip_path = await self._download_zip(upgrade_id, temp_dir)
             size_str = (
@@ -310,7 +304,7 @@ class UpgradeService:
             self._cleanup_queue(upgrade_id)
 
     async def _download_zip(self, upgrade_id: str, temp_dir: Path) -> Path:
-        """下载 release zip，带重试和镜像回退机制"""
+        """从 GitHub 官方地址下载 release zip，带重试。"""
         temp_dir.mkdir(parents=True, exist_ok=True)
         zip_path = temp_dir / "Bangumi-syncer.zip"
 
@@ -318,110 +312,92 @@ class UpgradeService:
         if proxy:
             logger.info(f"使用代理: {proxy}")
 
-        # 构建下载源列表：镜像源优先，GitHub 兜底
-        urls = [m + DOWNLOAD_URL for m in _GH_PROXY_MIRRORS] + [DOWNLOAD_URL]
+        for attempt in range(DOWNLOAD_MAX_RETRIES):
+            if attempt > 0:
+                wait = min(2**attempt, 10)
+                logger.warning(
+                    f"GitHub 下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
+                )
+                self._update_progress(
+                    upgrade_id,
+                    UpgradeStage.DOWNLOADING,
+                    10,
+                    f"下载失败，{wait} 秒后重试（第 {attempt + 1}/{DOWNLOAD_MAX_RETRIES} 次）...",
+                )
+                await asyncio.sleep(wait)
 
-        for url_idx, url in enumerate(urls):
-            source_label = (
-                "GitHub" if url_idx == len(urls) - 1 else f"镜像{url_idx + 1}"
-            )
-
-            for attempt in range(DOWNLOAD_MAX_RETRIES):
-                if attempt > 0:
-                    wait = min(2**attempt, 10)
-                    logger.warning(
-                        f"{source_label}下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
-                    )
-                    self._update_progress(
-                        upgrade_id,
-                        UpgradeStage.DOWNLOADING,
-                        10,
-                        f"{source_label}下载失败，{wait} 秒后重试（第 {attempt + 1}/{DOWNLOAD_MAX_RETRIES} 次）...",
-                    )
-                    await asyncio.sleep(wait)
-                elif url_idx > 0:
-                    logger.info(f"主源下载失败，切换到{source_label}: {url}")
-                    self._update_progress(
-                        upgrade_id,
-                        UpgradeStage.DOWNLOADING,
-                        10,
-                        f"正在尝试从{source_label}下载...",
-                    )
-
-                try:
-                    async with AsyncHttpClient(
-                        label="Upgrade",
-                        timeout=DOWNLOAD_TIMEOUT,
-                        proxy=proxy,
-                        follow_redirects=True,
-                        max_retries=0,
-                    ).prefix("⬆️") as client:
-                        async with client.stream("GET", url) as resp:
-                            if resp.status_code != 200:
-                                raise _DownloadHttpStatusError(
+            try:
+                async with AsyncHttpClient(
+                    label="Upgrade",
+                    timeout=DOWNLOAD_TIMEOUT,
+                    proxy=proxy,
+                    follow_redirects=True,
+                    max_retries=0,
+                ).prefix("⬆️") as client:
+                    async with client.stream("GET", DOWNLOAD_URL) as resp:
+                        if resp.status_code != 200:
+                            if resp.status_code in (408, 429, 500, 502, 503, 504):
+                                raise _RetryableDownloadError(
                                     f"下载失败: HTTP {resp.status_code}"
                                 )
+                            raise RuntimeError(f"下载失败: HTTP {resp.status_code}")
 
-                            try:
-                                total = int(resp.headers.get("content-length", 0) or 0)
-                            except (TypeError, ValueError):
-                                total = 0
-                            if total > MAX_DOWNLOAD_SIZE_BYTES:
-                                raise RuntimeError(
-                                    f"升级包过大（{self._fmt_size(total)}），"
-                                    f"超过上限 {self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
-                                )
-                            downloaded = 0
-                            last_reported = 0
+                        try:
+                            total = int(resp.headers.get("content-length", 0) or 0)
+                        except (TypeError, ValueError):
+                            total = 0
+                        if total > MAX_DOWNLOAD_SIZE_BYTES:
+                            raise RuntimeError(
+                                f"升级包过大（{self._fmt_size(total)}），"
+                                f"超过上限 {self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
+                            )
+                        downloaded = 0
+                        last_reported = 0
 
-                            with open(zip_path, "wb") as f:
-                                async for chunk in resp.aiter_bytes(chunk_size=8192):
-                                    f.write(chunk)
-                                    downloaded += len(chunk)
-                                    if downloaded > MAX_DOWNLOAD_SIZE_BYTES:
-                                        raise RuntimeError(
-                                            f"升级包下载超过大小上限 "
-                                            f"{self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
-                                        )
-                                    # 每下载 512KB 或有总量时按百分比更新
-                                    if total > 0:
-                                        pct = 5 + int(downloaded / total * 50)
-                                        self._update_progress(
-                                            upgrade_id,
-                                            UpgradeStage.DOWNLOADING,
-                                            pct,
-                                            f"正在下载... {self._fmt_size(downloaded)} / {self._fmt_size(total)}",
-                                        )
-                                    elif downloaded - last_reported >= 512 * 1024:
-                                        last_reported = downloaded
-                                        self._update_progress(
-                                            upgrade_id,
-                                            UpgradeStage.DOWNLOADING,
-                                            30,
-                                            f"正在下载... {self._fmt_size(downloaded)}",
-                                        )
+                        with open(zip_path, "wb") as f:
+                            async for chunk in resp.aiter_bytes(chunk_size=8192):
+                                f.write(chunk)
+                                downloaded += len(chunk)
+                                if downloaded > MAX_DOWNLOAD_SIZE_BYTES:
+                                    raise RuntimeError(
+                                        f"升级包下载超过大小上限 "
+                                        f"{self._fmt_size(MAX_DOWNLOAD_SIZE_BYTES)}"
+                                    )
+                                # 每下载 512KB 或有总量时按百分比更新
+                                if total > 0:
+                                    pct = 5 + int(downloaded / total * 50)
+                                    self._update_progress(
+                                        upgrade_id,
+                                        UpgradeStage.DOWNLOADING,
+                                        pct,
+                                        f"正在下载... {self._fmt_size(downloaded)} / {self._fmt_size(total)}",
+                                    )
+                                elif downloaded - last_reported >= 512 * 1024:
+                                    last_reported = downloaded
+                                    self._update_progress(
+                                        upgrade_id,
+                                        UpgradeStage.DOWNLOADING,
+                                        30,
+                                        f"正在下载... {self._fmt_size(downloaded)}",
+                                    )
 
-                    logger.info(
-                        f"从{source_label}下载成功，文件大小: {zip_path.stat().st_size // 1024}KB"
-                    )
-                    return zip_path
+                logger.info(
+                    f"从 GitHub 下载成功，文件大小: {zip_path.stat().st_size // 1024}KB"
+                )
+                return zip_path
 
-                except _DownloadHttpStatusError as e:
-                    logger.warning(
-                        f"{source_label}返回非 200 响应: {e}，切换下一镜像源"
-                    )
-                    # 非 200 通常不是瞬时网络抖动，跳过当前源剩余重试
-                    break
-                except httpx.TimeoutException:
-                    logger.warning(f"{source_label}下载超时")
-                except httpx.RequestError as e:
-                    logger.warning(f"{source_label}下载连接失败: {e}")
+            except httpx.TimeoutException:
+                logger.warning("GitHub 下载超时")
+            except _RetryableDownloadError as e:
+                logger.warning(f"GitHub 下载失败: {e}")
+            except httpx.RequestError as e:
+                logger.warning(f"GitHub 下载连接失败: {e}")
 
         proxy_hint = ""
         if not proxy:
             proxy_hint = "。若网络受限，请在配置文件 [dev] script_proxy 中设置代理地址"
 
-        msg = f"下载失败（已尝试 {len(urls)} 个源，每个重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
+        msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
         logger.error(f"{msg}")
         raise RuntimeError(msg)
 

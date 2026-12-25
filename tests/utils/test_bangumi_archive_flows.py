@@ -26,7 +26,6 @@ def _make_archive(tmp_path: Path, monkeypatch) -> BangumiArchive:
         "update_cron": "0 8 * * 3",
         "http_proxy": "",
         "ssl_verify": "true",
-        "download_source": "mirror",
         "retry_interval": "3600",
     }
 
