@@ -451,6 +451,16 @@ class TestLogsStyles:
         assert "::-webkit-details-marker" in css
         assert "overflow-x: auto" in _rule(css, ".log-stack__body")
 
+    def test_module_tag_parsed_and_context_tags_hidden_in_group_body(self, js, css):
+        assert "TAG_RE = /^\\[(run|req|batch|mod):" in js
+        assert "hideContextTags" in js
+        assert "tag.type !== 'mod'" in js
+        assert "log-tag log-tag--module" in js
+        assert "hideContextTags: true" in js
+        module_rule = _rule(css, ".log-tag--module")
+        assert "border: 1px solid var(--app-border)" in module_rule
+        assert "background: transparent" in module_rule
+
     def test_mobile_filter_collapse_and_compact_columns(self, css):
         assert "@media (max-width: 991.98px)" in css
         assert ".log-filters.is-open .log-filters__body" in css

@@ -14,7 +14,7 @@
 
     const TIMESTAMP_RE = /^\[(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\s?/;
     const LEVEL_RE = /^\[(DEBUG|INFO|WARN(?:ING)?|ERROR)\]\s?/;
-    const TAG_RE = /^\[(run|req|batch):([^\]]+)\]\s?/;
+    const TAG_RE = /^\[(run|req|batch|mod):([^\]]+)\]\s?/;
     const STACK_HINT_RE = new RegExp(
         'Traceback \\(most recent call last\\):' +
         '|^\\s+File ".*", line \\d+' +
@@ -824,13 +824,14 @@
         const opts = options || {};
         const groupKey = opts.groupKey || 'plain';
         const terms = opts.terms || [];
+        const rowOptions = { hideContextTags: !!opts.hideContextTags };
         const fragment = document.createDocumentFragment();
         const entries = buildEntries(lines || []);
         const occurrence = new Map();
 
         entries.forEach(function (entry) {
             if (entry.fragment) {
-                fragment.appendChild(buildLogRow(entry, terms, null));
+                fragment.appendChild(buildLogRow(entry, terms, null, rowOptions));
                 entry.continuations.forEach(function (cont) {
                     fragment.appendChild(buildFragmentRow(cont, terms));
                 });
@@ -839,7 +840,7 @@
             const occ = occurrence.get(entry.raw) || 0;
             occurrence.set(entry.raw, occ + 1);
             const stackKey = groupKey + '|' + entry.raw + '#' + occ;
-            fragment.appendChild(buildLogRow(entry, terms, stackKey));
+            fragment.appendChild(buildLogRow(entry, terms, stackKey, rowOptions));
             if (entry.continuations.length && !entry.hasStack) {
                 entry.continuations.forEach(function (cont) {
                     fragment.appendChild(buildFragmentRow(cont, terms));
@@ -849,7 +850,8 @@
         return fragment;
     }
 
-    function buildLogRow(entry, terms, stackKey) {
+    function buildLogRow(entry, terms, stackKey, options) {
+        const hideContextTags = !!(options && options.hideContextTags);
         const row = document.createElement('div');
         row.className = 'log-line';
         const levelClass = entry.level ? entry.level.toLowerCase() : '';
@@ -885,16 +887,27 @@
 
         const messageEl = document.createElement('span');
         messageEl.className = 'log-line__message';
+        let renderedTagCount = 0;
         entry.tags.forEach(function (tag) {
+            if (hideContextTags && tag.type !== 'mod') {
+                return;
+            }
             const tagEl = document.createElement('span');
-            tagEl.className = 'log-tag';
-            appendHighlighted(tagEl, tag.type + ':' + tag.value, terms);
+            if (tag.type === 'mod') {
+                tagEl.className = 'log-tag log-tag--module';
+                tagEl.title = '日志模块';
+                appendHighlighted(tagEl, tag.value, terms);
+            } else {
+                tagEl.className = 'log-tag';
+                appendHighlighted(tagEl, tag.type + ':' + tag.value, terms);
+            }
             messageEl.appendChild(tagEl);
             messageEl.appendChild(document.createTextNode(' '));
+            renderedTagCount += 1;
         });
         if (entry.message) {
             appendHighlighted(messageEl, entry.message, terms);
-        } else if (!entry.tags.length || entry.fragment) {
+        } else if (renderedTagCount === 0 || entry.fragment) {
             messageEl.appendChild(document.createTextNode(' '));
         }
         if (stackKey && entry.hasStack) {
@@ -974,9 +987,10 @@
             return [];
         }
         const terms = [term];
-        const tagMatch = term.match(/^\[(run|req|batch):([^\]]+)\]$/);
+        const tagMatch = term.match(/^\[(run|req|batch|mod):([^\]]+)\]$/);
         if (tagMatch) {
-            const inner = tagMatch[1] + ':' + tagMatch[2].trim();
+            const value = tagMatch[2].trim();
+            const inner = tagMatch[1] === 'mod' ? value : tagMatch[1] + ':' + value;
             if (inner && inner !== term) {
                 terms.push(inner);
             }
@@ -1287,7 +1301,11 @@
         const prevTop = body.scrollTop;
         const stick = isNearBottom(body);
         body.innerHTML = '';
-        body.appendChild(renderLogLines(lines || [], { groupKey: key, terms: terms }));
+        body.appendChild(renderLogLines(lines || [], {
+            groupKey: key,
+            terms: terms,
+            hideContextTags: true,
+        }));
         body.scrollTop = stick ? body.scrollHeight : prevTop;
     }
 

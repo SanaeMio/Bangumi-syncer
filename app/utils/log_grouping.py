@@ -18,6 +18,14 @@ BATCH_ID_RE = re.compile(r"\[batch:([^\]]+)\]")
 # 判定一致（此前 mcp/tools 另有更强的一份，两处口径不同）。
 TIMESTAMP_RE = re.compile(r"^\[(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\]")
 LEVEL_RE = re.compile(r"\[(DEBUG|INFO ?|WARN(?:ING)? ?|ERROR)\]")
+# 完整日志头：时间 + 级别 + 可选模块标签 [mod:中文短标签]（顺序与 Logger 输出一致）。
+# 旧日志/外部日志缺少 mod 字段仍可解析。
+LOG_HEADER_RE = re.compile(
+    r"^\[(?P<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\]"
+    r"(?: \[(?P<level>DEBUG|INFO ?|WARN(?:ING)? ?|ERROR)\])?"
+    r"(?: \[mod:(?P<component>[^\]]+)\])?"
+)
+LEVEL_WEIGHT = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}
 
 SYNC_START_RE = re.compile(
     r"接收到同步请求|同步开始:|同步任务 .+ 已提交到异步队列|"
@@ -40,17 +48,38 @@ _SOURCE_QUOTED_RE = re.compile(r"source='([^']+)'")
 _SOURCE_PAREN_RE = re.compile(r"\(([^)]+)\)\s*$")
 
 
+def parse_log_header(line: str) -> dict[str, str | None]:
+    """严格解析日志头：返回 timestamp / level（规范化）/ component，未命中字段为 None。"""
+    m = LOG_HEADER_RE.match(line)
+    if not m:
+        return {"timestamp": None, "level": None, "component": None}
+    level = m.group("level")
+    if level:
+        level = level.strip().upper()
+        if level in ("WARN", "WARNING"):
+            level = "WARNING"
+    return {
+        "timestamp": m.group("timestamp"),
+        "level": level or None,
+        "component": (m.group("component") or "").strip() or None,
+    }
+
+
 def _extract_timestamp(line: str) -> str | None:
     m = TIMESTAMP_RE.match(line)
     return m.group(1) if m else None
 
 
 def _extract_level(line: str) -> str | None:
-    m = LEVEL_RE.search(line)
+    header = parse_log_header(line)
+    if header["level"]:
+        return header["level"]
+    # 兼容没有时间戳、但行首就是级别标签的旧样例行；仍要求锚定行首，避免正文误命中。
+    m = re.match(r"^\[(DEBUG|INFO ?|WARN(?:ING)? ?|ERROR)\]", line)
     if not m:
         return None
-    raw = m.group(1).strip()
-    if raw == "WARN":
+    raw = m.group(1).strip().upper()
+    if raw in ("WARN", "WARNING"):
         return "WARNING"
     return raw
 

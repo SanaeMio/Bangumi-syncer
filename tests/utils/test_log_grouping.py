@@ -170,3 +170,39 @@ class TestGroupTagExtraction:
         by_run = {g["run_id"]: g for g in result["groups"]}
         assert by_run["sync_a"]["req_id"] == "req"
         assert by_run["sync_b"]["batch_id"] == "batch"
+
+
+class TestParseLogHeader:
+    def test_parses_optional_chinese_module_tag(self):
+        from app.utils.log_grouping import parse_log_header
+
+        header = parse_log_header(
+            "[2026/07/16 09:00:01.123] [INFO] [mod:同步编排] "
+            "[run:sync_a] [req:r1] [batch:b1] 同步开始"
+        )
+        assert header == {
+            "timestamp": "2026/07/16 09:00:01.123",
+            "level": "INFO",
+            "component": "同步编排",
+        }
+
+    def test_legacy_line_without_module_tag_still_parses(self):
+        from app.utils.log_grouping import parse_log_header
+
+        header = parse_log_header(
+            "[2026/07/16 09:00:01.000] [WARN] [run:sync_a] 旧日志消息"
+        )
+        assert header == {
+            "timestamp": "2026/07/16 09:00:01.000",
+            "level": "WARNING",
+            "component": None,
+        }
+
+    def test_level_must_come_from_header_not_message(self):
+        from app.utils.log_grouping import parse_log_header
+
+        header = parse_log_header(
+            "[2026/07/16 09:00:01.000] [INFO] [mod:匹配] 正文提到 ERROR 不算错误级别"
+        )
+        assert header["level"] == "INFO"
+        assert parse_log_header("没有时间戳但正文 ERROR")["level"] is None
