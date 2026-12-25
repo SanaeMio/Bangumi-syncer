@@ -7,6 +7,7 @@ import datetime
 import os
 import shutil
 from collections import deque
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -55,6 +56,42 @@ def _empty_stats() -> dict[str, Any]:
         "errors": 0,
         "matched_lines": 0,
     }
+
+
+def _iter_log_entries(lines: Iterable[str]) -> Iterator[tuple[str | None, list[str]]]:
+    """把日志行流式拆分为条目：(级别, 条目内全部行)。
+
+    带时间戳/级别头的行开启新条目；紧随其后的无头行视为该条目的续行
+    （例如 traceback）。纯无头文本文件每行独立成条。
+    """
+    current_level: str | None = None
+    current_lines: list[str] = []
+    current_has_header = False
+    for raw_line in lines:
+        header = parse_log_header(raw_line)
+        is_header = header["timestamp"] is not None or header["level"] is not None
+        if is_header or not (current_lines and current_has_header):
+            if current_lines:
+                yield current_level, current_lines
+            current_level = header["level"]
+            current_lines = [raw_line]
+            current_has_header = is_header
+        else:
+            current_lines.append(raw_line)
+    if current_lines:
+        yield current_level, current_lines
+
+
+def _truncate_log_entries(content: str, limit: int) -> str:
+    """按日志条目截取最新 ``limit`` 条，堆栈续行随所属主条目保留。"""
+    if limit <= 0 or not content:
+        return ""
+    entries = list(_iter_log_entries(content.splitlines(keepends=True)))
+    if not entries:
+        return ""
+    return "".join(
+        line for _entry_level, entry_lines in entries[-limit:] for line in entry_lines
+    )
 
 
 def _read_log_file(
@@ -131,23 +168,9 @@ def _read_log_file(
             return
         selected.append((entry_level, entry_lines))
 
-    current_level: str | None = None
-    current_lines: list[str] = []
-    current_has_header = False
     with open(log_file_path, encoding="utf-8", errors="ignore") as f:
-        for raw_line in f:
-            header = parse_log_header(raw_line)
-            is_header = header["timestamp"] is not None or header["level"] is not None
-            if is_header or not (current_lines and current_has_header):
-                if current_lines:
-                    _consume_entry(current_level, current_lines)
-                current_level = header["level"]
-                current_lines = [raw_line]
-                current_has_header = is_header
-            else:
-                current_lines.append(raw_line)
-    if current_lines:
-        _consume_entry(current_level, current_lines)
+        for entry_level, entry_lines in _iter_log_entries(f):
+            _consume_entry(entry_level, entry_lines)
 
     selected_entries = list(selected)
     returned_content = "".join(

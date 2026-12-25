@@ -1293,7 +1293,7 @@ class TestGetLogsFilterOrder:
 
     @pytest.mark.asyncio
     async def test_get_logs_过滤后仍受limit截断(self):
-        """全量读取后应按 limit 截断，避免返回整个文件。"""
+        """全量读取后按日志条目截断：limit=2 保留最后 2 条，堆栈续行随主条保留。"""
         from app.mcp import tools
 
         mock_dispatch = AsyncMock(
@@ -1317,7 +1317,45 @@ class TestGetLogsFilterOrder:
                             until="2026-09-03T17:00:00",
                         )
 
-        assert result["data"]["content"].count("\n") <= 2
+        content = result["data"]["content"]
+        assert "行7" in content
+        assert "行8" in content
+        assert 'File "sync.py"' in content
+        assert "行1" not in content
+        assert content.count("[2026/") == 2
+
+    @pytest.mark.asyncio
+    async def test_get_logs_时间窗limit按条目截断并保留堆栈续行(self):
+        """limit=1 且有 since/until 时只取最后一条，但该条的堆栈续行完整保留。"""
+        from app.mcp import tools
+
+        mock_dispatch = AsyncMock(
+            return_value={
+                "content": SAMPLE_LOG_SPAN,
+                "stats": {"size": 1, "lines": 10, "modified": None, "errors": 0},
+            }
+        )
+        with patch(
+            "app.mcp.tools.get_access_token", return_value=self._make_read_token()
+        ):
+            with patch(
+                "app.mcp.tools.resolved_dev_log_file_path",
+                return_value=Path("/fake/app.log"),
+            ):
+                with patch("app.mcp.tools.os.path.exists", return_value=True):
+                    with patch("app.mcp.tools._dispatch_read_log", new=mock_dispatch):
+                        result = await tools.get_logs(
+                            limit=1,
+                            since="2026-09-03T10:00:00",
+                            until="2026-09-03T17:00:00",
+                        )
+
+        content = result["data"]["content"]
+        assert "行8" in content
+        assert 'File "sync.py"' in content
+        assert "RuntimeError('boom')" in content
+        assert "行7" not in content
+        assert content.count("[2026/") == 1
 
 
 class TestGetLogsContinuationLines:

@@ -14,7 +14,7 @@ from typing import Any
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_access_token
 
-from app.api.logs import _read_log_file
+from app.api.logs import _read_log_file, _truncate_log_entries
 from app.core.config import config_manager
 from app.core.config_schema import (
     SECTIONS,
@@ -316,7 +316,8 @@ async def get_logs(
     Args:
         level: 日志级别过滤（DEBUG/INFO/WARNING/ERROR），可选。
         search: 关键词搜索（大小写不敏感），可选。
-        limit: 返回行数上限（1~10000），默认 50。
+        limit: 返回日志条目数上限（1~10000），默认 50；堆栈续行随所属条目保留，
+            不单独计入条目数。
         since: ISO 格式起始时间，可选。
         until: ISO 格式结束时间，可选。
 
@@ -409,11 +410,10 @@ async def get_logs(
             result["content"] = _filter_by_time_range(
                 result["content"], since_dt, until_dt
             )
-            # 全量读取后按 limit 截断尾部，避免返回整个文件
+            # 全量读取后按日志条目截断尾部（与无时间窗路径口径一致），
+            # 避免返回整个文件，同时保留命中条目的堆栈续行。
             if has_time_range:
-                kept = result["content"].splitlines(keepends=True)
-                if len(kept) > limit:
-                    result["content"] = "".join(kept[-limit:])
+                result["content"] = _truncate_log_entries(result["content"], limit)
             result["stats"]["matched_lines"] = len(result["content"].splitlines())
 
         return {"status": "success", "data": result}
