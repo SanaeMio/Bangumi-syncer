@@ -27,6 +27,7 @@
     let autoRefreshInterval = null;
     let clearLogsModal = null;
     let lastModified = null;
+    let lastSize = null;
     let lastGrouped = null;
     let lastDataSignature = null;
     /** @type {Record<string, boolean>} run_id -> true 表示折叠 */
@@ -416,6 +417,10 @@
             if (filter.search) params.set('search', filter.search);
             if (filter.limit) params.set('limit', filter.limit);
             if (grouped) params.set('grouped', 'true');
+            if (opts.reason === 'poll' && lastModified !== null && lastSize !== null) {
+                params.set('modified', String(lastModified));
+                params.set('size', String(lastSize));
+            }
             const response = await apiFetch('/api/logs?' + params.toString());
             if (requestId !== requestSeq) {
                 return;
@@ -436,6 +441,10 @@
         }
 
         if (requestId !== requestSeq) {
+            return;
+        }
+        if (data && data.not_modified) {
+            updateFollowButton();
             return;
         }
         handleLoadedData(data, filter, grouped, opts);
@@ -463,6 +472,7 @@
         const changed = lastDataSignature !== null && lastDataSignature !== dataSig;
         const terms = buildHighlightTerms(filter.search);
         lastModified = stats.modified;
+        lastSize = stats.size != null ? stats.size : null;
         lastGrouped = grouped;
         lastDataSignature = dataSig;
 

@@ -63,6 +63,8 @@ def _read_log_file(
     search: str | None,
     limit: str,
     grouped: bool = False,
+    client_modified: str | None = None,
+    client_size: str | None = None,
 ) -> dict:
     """同步读取日志文件并应用筛选（阻塞 I/O，需在线程中执行）。
 
@@ -73,6 +75,8 @@ def _read_log_file(
     - 先筛选、再按 ``limit`` 取最新 N 条（N 按日志条目数计，续行不单独计数）。
     - ``stats.lines`` / ``stats.errors`` 为整文件总行数 / 整文件 ERROR 条目数；
       ``stats.matched_lines`` 为本次筛选并截断后返回的物理行数。
+    - 传入与当前文件一致的 ``client_modified``/``client_size`` 时直接返回
+      ``{"not_modified": True}``，供日志页轮询避免无变化时的全量读取。
     """
     if not os.path.exists(log_file_path):
         result: dict[str, Any] = {"stats": _empty_stats()}
@@ -87,6 +91,16 @@ def _read_log_file(
     file_stats = os.stat(log_file_path)
     file_size = file_stats.st_size
     file_modified = file_stats.st_mtime
+    current_modified = file_modified * 1000
+    if client_modified is not None and client_size is not None:
+        try:
+            if (
+                int(client_size) == file_size
+                and abs(float(client_modified) - current_modified) < 0.001
+            ):
+                return {"not_modified": True}
+        except (TypeError, ValueError):
+            pass
 
     target_level = _normalize_filter_level(level)
     if target_level is not None and target_level not in _VALID_FILTER_LEVELS:
@@ -142,7 +156,7 @@ def _read_log_file(
     stats = {
         "size": file_size,
         "lines": total_lines,
-        "modified": file_modified * 1000,
+        "modified": current_modified,
         "errors": total_errors,
         "matched_lines": len(returned_content.splitlines()),
     }
@@ -207,9 +221,11 @@ async def get_logs(
     search: str | None = None,
     limit: str = Query("100"),
     grouped: bool = Query(False),
+    modified: str | None = None,
+    size: str | None = None,
     current_user: dict = Depends(get_current_user_flexible),
 ) -> dict[str, Any]:
-    """获取日志内容"""
+    """获取日志内容（可带上次 modified/size 做条件刷新）。"""
     try:
         log_path = resolved_dev_log_file_path(config_manager)
         if log_path is None:
@@ -225,7 +241,14 @@ async def get_logs(
         log_file_path = os.fspath(log_path)
 
         result = await asyncio.to_thread(
-            _read_log_file, log_file_path, level, search, limit, grouped
+            _read_log_file,
+            log_file_path,
+            level,
+            search,
+            limit,
+            grouped,
+            modified,
+            size,
         )
 
         return {"status": "success", "data": result}

@@ -551,3 +551,39 @@ async def test_stats_whole_file_and_search_keeps_stack_continuation(
     assert limited_data["stats"]["lines"] == 5
     assert limited_data["stats"]["errors"] == 1
     assert limited_data["stats"]["matched_lines"] == 1
+
+
+@pytest.mark.asyncio
+async def test_get_logs_conditional_polling_returns_not_modified(
+    app_with_auth, tmp_path
+):
+    """轮询携带未变化的 modified/size 时直接返回 not_modified，跳过读取分组。"""
+    log_f = tmp_path / "poll.log"
+    log_f.write_text(
+        "[2026/12/25 10:00:00.000] [INFO] [mod:同步服务] 第一条\n", encoding="utf-8"
+    )
+
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            first = await ac.get("/api/logs")
+            stats = first.json()["data"]["stats"]
+            same = await ac.get(
+                f"/api/logs?modified={stats['modified']}&size={stats['size']}"
+            )
+            log_f.write_text(
+                "[2026/12/25 10:00:00.000] [INFO] [mod:同步服务] 第一条\n"
+                "[2026/12/25 10:00:01.000] [ERROR] [mod:同步服务] 第二条\n",
+                encoding="utf-8",
+            )
+            changed = await ac.get(
+                f"/api/logs?modified={stats['modified']}&size={stats['size']}"
+            )
+
+    assert same.status_code == 200
+    assert same.json()["data"] == {"not_modified": True}
+    changed_data = changed.json()["data"]
+    assert "第二条" in changed_data["content"]
+    assert changed_data["stats"]["lines"] == 2
+    assert changed_data["stats"]["errors"] == 1

@@ -210,6 +210,11 @@ class TestLogsScriptContracts:
         assert "/api/logs/clear" in js
         assert "backup" in js
 
+    def test_polling_sends_conditional_modified_size_and_handles_not_modified(self, js):
+        assert "params.set('modified'" in js
+        assert "params.set('size'" in js
+        assert "data.not_modified" in js
+
     def test_empty_and_error_states_are_rendered_separately(self, js):
         empty = js[
             js.index("function renderEmptyState") : js.index(
