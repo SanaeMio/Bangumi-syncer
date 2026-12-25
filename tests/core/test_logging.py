@@ -2,6 +2,8 @@
 Logger tests - Simplified version
 """
 
+import logging
+import re
 from pathlib import Path
 from types import ModuleType
 from typing import cast
@@ -728,3 +730,175 @@ class TestPercentFormatting:
         captured = capsys.readouterr()
         assert "调用失败" in captured.out
         assert "RuntimeError: oops" in captured.out
+
+
+class TestStdlibLoggingBridge:
+    """标准库 logging 接入自研 Logger。"""
+
+    def test_component_labels_are_chinese_and_cover_app_modules(self):
+        from app.core.logging import component_label_for_module
+
+        assert (
+            component_label_for_module("app.services.sync_service.orchestrator")
+            == "同步编排"
+        )
+        assert (
+            component_label_for_module("app.services.llm.providers.anthropic")
+            == "LLM 调用"
+        )
+        assert component_label_for_module("app.mcp.keys") == "MCP 服务"
+        assert component_label_for_module("uvicorn.error") == "Uvicorn 服务"
+
+        app_dir = Path(__file__).resolve().parents[2] / "app"
+        call_re = re.compile(r"\blogger\.(?:debug|info|warning|error|exception)\(")
+        missing = []
+        for path in app_dir.rglob("*.py"):
+            if not call_re.search(path.read_text(encoding="utf-8", errors="ignore")):
+                continue
+            rel = path.relative_to(app_dir).with_suffix("")
+            parts = list(rel.parts)
+            if parts[-1] == "__init__":
+                parts.pop()
+            module_name = "app." + ".".join(parts)
+            label = component_label_for_module(module_name)
+            if not re.search(r"[\u4e00-\u9fff]", label):
+                missing.append((module_name, label))
+        assert not missing, f"日志模块缺少中文标签映射: {missing}"
+
+    def test_bridge_writes_file_and_notifies_listener(self, tmp_path):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        log_file = tmp_path / "bridge.log"
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "INFO"
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+
+        probe = logging.getLogger("app.services.llm.bridge_probe")
+        try:
+            with (
+                patch(
+                    "app.core.logging.effective_dev_log_file_raw",
+                    return_value=str(log_file),
+                ),
+                patch(
+                    "app.core.logging.resolve_dev_log_file_path",
+                    return_value=log_file,
+                ),
+            ):
+                install_stdlib_logging_bridge(target)
+                try:
+                    probe.info("桥接测试 %s", "信息")
+                    probe.debug("桥接调试不可见")
+                    probe.warning("桥接告警")
+                finally:
+                    uninstall_stdlib_logging_bridge()
+        finally:
+            logging.Logger.manager.loggerDict.pop("app.services.llm.bridge_probe", None)
+
+        content = log_file.read_text(encoding="utf-8")
+        assert "[INFO] [mod:LLM 调用]" in content
+        assert "桥接测试 信息" in content
+        assert "桥接告警" in content
+        assert "桥接调试不可见" not in content
+        # 监听器仍接收低于输出阈值的 DEBUG 行
+        assert any(
+            level == "DEBUG" and "桥接调试不可见" in line for line, level in seen
+        )
+        target._close_log_file_handle()
+
+    def test_bridge_keeps_caplog_working(self, caplog):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "WARNING"
+        caplog.set_level(logging.WARNING)
+        try:
+            install_stdlib_logging_bridge(target)
+            logging.getLogger("app.mcp.keys").warning("桥接 caplog 告警 %s", "ok")
+            assert any(
+                "桥接 caplog 告警 ok" in record.message for record in caplog.records
+            )
+        finally:
+            uninstall_stdlib_logging_bridge()
+
+    def test_bridge_forwards_exception_stack(self):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = True
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+        try:
+            install_stdlib_logging_bridge(target)
+            try:
+                raise RuntimeError("桥接异常")
+            except RuntimeError:
+                logging.getLogger("app.services.summary.service").exception(
+                    "总结任务失败"
+                )
+        finally:
+            uninstall_stdlib_logging_bridge()
+
+        assert seen
+        line, level = seen[-1]
+        assert level == "ERROR"
+        assert "[mod:追番总结]" in line
+        assert "总结任务失败" in line
+        assert "Traceback (most recent call last):" in line
+        assert "RuntimeError: 桥接异常" in line
+
+    def test_bridge_takes_over_uvicorn_and_disables_access_log(self):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "INFO"
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+
+        uvicorn_logger = logging.getLogger("uvicorn")
+        uvicorn_error = logging.getLogger("uvicorn.error")
+        uvicorn_access = logging.getLogger("uvicorn.access")
+        uvicorn_logger.addHandler(logging.NullHandler())
+        uvicorn_logger.propagate = False
+        uvicorn_error.addHandler(logging.NullHandler())
+        uvicorn_error.propagate = False
+        uvicorn_access.disabled = False
+
+        try:
+            install_stdlib_logging_bridge(target)
+            assert uvicorn_logger.handlers == []
+            assert uvicorn_logger.propagate is True
+            assert uvicorn_error.propagate is True
+            assert uvicorn_access.disabled is True
+            uvicorn_error.warning("Uvicorn 桥接告警")
+        finally:
+            uninstall_stdlib_logging_bridge()
+            assert uvicorn_logger.propagate is False
+            assert uvicorn_error.propagate is False
+            assert uvicorn_access.disabled is False
+            # 清理测试注入的旧 handler，避免污染后续用例
+            for lg in (uvicorn_logger, uvicorn_error):
+                for h in list(lg.handlers):
+                    if isinstance(h, logging.NullHandler):
+                        lg.removeHandler(h)
+
+        assert any(
+            "[mod:Uvicorn 服务]" in line and "Uvicorn 桥接告警" in line
+            for line, _level in seen
+        )

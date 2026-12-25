@@ -4,6 +4,7 @@
 
 import contextvars
 import datetime
+import logging as _stdlib_logging
 import os
 import sys
 import threading
@@ -41,6 +42,98 @@ def normalize_log_level(raw) -> str:
 
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+# 模块路径 -> 中文短模块标签（按前缀匹配，具体规则在前；供日志头 [mod:...] 使用）
+_COMPONENT_RULES: tuple[tuple[str, str], ...] = (
+    ("app.core.logging", "日志"),
+    ("app.core.config_secret_crypto", "配置"),
+    ("app.core.config", "配置"),
+    ("app.core.accounts", "账号"),
+    ("app.core.database", "数据库"),
+    ("app.core.security", "认证"),
+    ("app.core.scheduler_registry", "调度"),
+    ("app.core.startup_info", "启动"),
+    ("app.core", "核心"),
+    ("app.api", "Web 接口"),
+    ("app.main", "主程序"),
+    ("app.mcp", "MCP 服务"),
+    ("app.services.agent.budget", "LLM 匹配"),
+    ("app.services.agent", "Agent 执行"),
+    ("app.services.airing_today_scheduler", "今日放送"),
+    ("app.services.bangumi_archive_scheduler", "Bangumi 归档"),
+    ("app.services.bangumi_replay_scheduler", "Bangumi 补发"),
+    ("app.services.bangumi", "Bangumi 账号"),
+    ("app.services.base.notifier_helpers", "通知"),
+    ("app.services.base", "调度"),
+    ("app.services.config_runtime", "配置"),
+    ("app.services.custom", "自定义同步"),
+    ("app.services.emby", "Emby 同步"),
+    ("app.services.feiniu", "飞牛同步"),
+    ("app.services.fongmi", "fongmi 同步"),
+    ("app.services.jellyfin", "Jellyfin 同步"),
+    ("app.services.llm_match_scheduler", "LLM 匹配"),
+    ("app.services.llm", "LLM 调用"),
+    ("app.services.mapping_service", "映射"),
+    ("app.services.matching.llm_assist", "LLM 匹配"),
+    ("app.services.matching", "匹配"),
+    ("app.services.memory", "记忆"),
+    ("app.services.notification_service", "通知"),
+    ("app.services.plex", "Plex 同步"),
+    ("app.services.restore_point_service", "还原点"),
+    ("app.services.scheduler_bootstrap", "调度"),
+    ("app.services.summary", "追番总结"),
+    ("app.services.sync_service.orchestrator", "同步编排"),
+    ("app.services.sync_service", "同步服务"),
+    ("app.services.trakt", "Trakt 同步"),
+    ("app.services.upgrade_service", "升级"),
+    ("app.services", "服务"),
+    ("app.utils.announcements_fetcher", "公告"),
+    ("app.utils.bangumi_api", "Bangumi 接口"),
+    ("app.utils.bangumi_archive", "Bangumi 归档"),
+    ("app.utils.bangumi_data", "Bangumi 数据"),
+    ("app.utils.bgm_poster_service", "封面"),
+    ("app.utils.docker_helper", "Docker 环境"),
+    ("app.utils.ech", "ECH 加密"),
+    ("app.utils.github_release", "GitHub 发布"),
+    ("app.utils.http_base", "HTTP 请求"),
+    ("app.utils.notifier", "通知"),
+    ("app.utils.retry", "重试"),
+    ("app.utils.truncate", "文本截断"),
+    ("app.utils", "工具"),
+    ("uvicorn.access", "访问日志"),
+    ("uvicorn", "Uvicorn 服务"),
+    ("fastmcp", "MCP 服务"),
+    ("httpx", "HTTP 请求"),
+    ("httpcore", "HTTP 请求"),
+    ("apscheduler", "调度服务"),
+)
+
+
+def component_label_for_module(module_name: str | None) -> str:
+    """将（标准库）日志器名或调用模块路径映射为中文短标签。"""
+    name = str(module_name or "").strip()
+    if not name or name == "__main__":
+        return "主程序"
+    for prefix, label in _COMPONENT_RULES:
+        if name == prefix or name.startswith(prefix + "."):
+            return label
+    tail = name.rsplit(".", 1)[-1].strip()
+    return tail or "系统"
+
+
+def _infer_caller_component() -> str:
+    """根据调用栈推断第一条非 logging.py 帧的模块中文标签。"""
+    try:
+        frame = sys._getframe(1)
+    except (AttributeError, ValueError):
+        return "系统"
+    while frame is not None:
+        module_name = frame.f_globals.get("__name__", "")
+        if module_name != __name__:
+            return component_label_for_module(module_name)
+        frame = frame.f_back
+    return "系统"
+
 
 # 同步日志关联 ID（线程内通过 ContextVar 传播）
 sync_run_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
@@ -489,7 +582,13 @@ class Logger:
             return ""
         return f"[{level}]"
 
-    def _format_log_line(self, *args, level: str | None, exc_info=None) -> str:
+    def _format_log_line(
+        self,
+        *args,
+        level: str | None,
+        exc_info=None,
+        component: str | None = None,
+    ) -> str:
         """格式化日志行（不输出）"""
         timestamp = f"[{datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S.%f')[:-3]}]"
         message = self._format_message(*args)
@@ -497,9 +596,13 @@ class Logger:
         if exception_text:
             message = f"{message}\n{exception_text}" if message else exception_text
         message = self._sanitize_message(message)
+        if component is None:
+            component = _infer_caller_component()
         head = timestamp
         if level:
             head += " " + self._format_level_field(level)
+        if component:
+            head += f" [mod:{component}]"
         run_id = get_sync_run_id()
         if run_id:
             head += f" [run:{run_id}]"
@@ -518,6 +621,7 @@ class Logger:
         silence: bool = False,
         level: str | None = None,
         exc_info=None,
+        component: str | None = None,
     ) -> None:
         """统一的日志输出方法"""
         if silence:
@@ -527,14 +631,24 @@ class Logger:
         if not self.log_level_enabled(level):
             if self._listeners:
                 self._notify_listeners(
-                    self._format_log_line(*args, level=level, exc_info=exc_info),
+                    self._format_log_line(
+                        *args,
+                        level=level,
+                        exc_info=exc_info,
+                        component=component,
+                    ),
                     level,
                 )
             return
 
         self._lazy_init_log_file_once()
 
-        log_line = self._format_log_line(*args, level=level, exc_info=exc_info)
+        log_line = self._format_log_line(
+            *args,
+            level=level,
+            exc_info=exc_info,
+            component=component,
+        )
 
         # 确保有换行符
         if end is None:
@@ -618,3 +732,112 @@ class Logger:
 
 # 全局日志实例
 logger = Logger()
+
+
+def _custom_level_for_record(record: _stdlib_logging.LogRecord) -> str:
+    """标准库 LogRecord 级别 -> 自研 Logger 级别。"""
+    if record.levelno >= _stdlib_logging.ERROR:
+        return "ERROR"
+    if record.levelno >= _stdlib_logging.WARNING:
+        return "WARNING"
+    if record.levelno >= _stdlib_logging.INFO:
+        return "INFO"
+    return "DEBUG"
+
+
+class StdlibLoggingBridgeHandler(_stdlib_logging.Handler):
+    """把标准库 logging 记录转发到自研 Logger（统一文件/控制台/监听器/阈值）。"""
+
+    def __init__(self, target: Logger) -> None:
+        super().__init__(level=_stdlib_logging.DEBUG)
+        self._target = target
+
+    def emit(self, record: _stdlib_logging.LogRecord) -> None:
+        try:
+            message = record.getMessage()
+            if record.stack_info:
+                message = f"{message}\n{record.stack_info}"
+            self._target.log(
+                message,
+                level=_custom_level_for_record(record),
+                exc_info=record.exc_info,
+                component=component_label_for_module(record.name),
+            )
+        except Exception:
+            self.handleError(record)
+
+
+_bridge_lock = threading.RLock()
+_bridge_handler: StdlibLoggingBridgeHandler | None = None
+_bridge_saved_loggers: list[
+    tuple[_stdlib_logging.Logger, list[_stdlib_logging.Handler], int, bool, bool]
+] = []
+
+
+def install_stdlib_logging_bridge(
+    target: Logger | None = None,
+) -> StdlibLoggingBridgeHandler:
+    """安装标准库 logging 桥接器（幂等）。
+
+    - root logger 追加桥接 handler，保留 pytest caplog 等已有 handler；
+    - `app` logger 调低到 DEBUG，由自研 Logger 统一按配置阈值过滤；
+    - 接管 Uvicorn 日志器，移除其自带 handler 并关闭访问日志，避免重复输出。
+    """
+    global _bridge_handler, _bridge_saved_loggers
+    with _bridge_lock:
+        if _bridge_handler is not None:
+            return _bridge_handler
+
+        handler = StdlibLoggingBridgeHandler(target or logger)
+        saved: list[
+            tuple[
+                _stdlib_logging.Logger, list[_stdlib_logging.Handler], int, bool, bool
+            ]
+        ] = []
+        root = _stdlib_logging.getLogger()
+        root.addHandler(handler)
+
+        for name, level, propagate, disable in (
+            ("app", _stdlib_logging.DEBUG, None, False),
+            ("uvicorn", _stdlib_logging.DEBUG, True, False),
+            ("uvicorn.error", _stdlib_logging.DEBUG, True, False),
+            ("uvicorn.access", None, None, True),
+        ):
+            std_logger = _stdlib_logging.getLogger(name)
+            saved.append(
+                (
+                    std_logger,
+                    list(std_logger.handlers),
+                    std_logger.level,
+                    std_logger.propagate,
+                    std_logger.disabled,
+                )
+            )
+            if propagate is not None:
+                for existing in list(std_logger.handlers):
+                    std_logger.removeHandler(existing)
+                std_logger.propagate = propagate
+            if level is not None and std_logger.level != level:
+                std_logger.setLevel(level)
+            if disable:
+                std_logger.disabled = True
+
+        _bridge_handler = handler
+        _bridge_saved_loggers = saved
+        return handler
+
+
+def uninstall_stdlib_logging_bridge() -> None:
+    """卸载桥接器并恢复被接管的 logger 状态（测试/热重载清理用）。"""
+    global _bridge_handler, _bridge_saved_loggers
+    with _bridge_lock:
+        if _bridge_handler is None:
+            return
+        _stdlib_logging.getLogger().removeHandler(_bridge_handler)
+        for std_logger, handlers, level, propagate, disabled in _bridge_saved_loggers:
+            std_logger.handlers[:] = handlers
+            std_logger.setLevel(level)
+            std_logger.propagate = propagate
+            std_logger.disabled = disabled
+        _bridge_handler = None
+        _bridge_saved_loggers = []

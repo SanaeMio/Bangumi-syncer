@@ -108,6 +108,18 @@ def _ensure_main_thread_loop():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _isolate_stdlib_logging_bridge():
+    """测试结束恢复被接管的 stdlib/uvicorn logger，避免跨用例污染 caplog。"""
+    yield
+    try:
+        from app.core.logging import uninstall_stdlib_logging_bridge
+
+        uninstall_stdlib_logging_bridge()
+    except Exception:
+        pass
+
+
 # ===== 隔离数据库：所有测试写入临时 data 目录，避免污染真实 data/sync_records.db =====
 # 部分测试（如匹配失败路径）直接使用全局 database_manager 记录同步结果，
 # 若未 mock 会写入项目根 data/sync_records.db。此处将全局单例整体重定向到
