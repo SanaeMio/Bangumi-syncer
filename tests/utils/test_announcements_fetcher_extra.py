@@ -69,8 +69,9 @@ class TestParsingAndConfig:
 
         with patch.object(af.config_manager, "get", return_value=""):
             urls = af._build_fetch_urls()
-        assert urls[-1] == af.ANNOUNCEMENTS_RAW_URL
-        assert any("ghfast" in u for u in urls)
+        assert urls[0] == af.ANNOUNCEMENTS_RAW_URL
+        assert any("jsdelivr.net" in u for u in urls)
+        assert all("ghfast" not in u and "gh-proxy" not in u for u in urls)
 
         with patch.object(
             af.config_manager, "get", return_value="https://custom/ann.json"
@@ -153,6 +154,18 @@ class TestFetchBranches:
             result = await af.fetch_announcements()
         assert result.ok is False
         assert "bad json" in result.error
+
+    @pytest.mark.asyncio
+    async def test_empty_connect_error_message_falls_back_to_exception_type(self):
+        err = httpx.ConnectError("")
+        with (
+            patch.object(af, "_build_fetch_urls", return_value=["u1"]),
+            patch.object(af, "_fetch_url", new=AsyncMock(side_effect=err)),
+            patch.object(af, "_get_script_proxy", return_value=None),
+        ):
+            result = await af.fetch_announcements()
+        assert result.ok is False
+        assert "ConnectError" in (result.error or "")
 
     @pytest.mark.asyncio
     async def test_local_file_short_circuits_before_http(self):
