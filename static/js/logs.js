@@ -402,7 +402,11 @@
 
     async function loadLogs(options) {
         const opts = Object.assign({ showLoading: false, reason: 'poll' }, options || {});
-        const filter = getFilterState();
+        const currentFilter = getFilterState();
+        // 自动轮询沿用「已应用」筛选，避免未点「应用」的输入框改动被后台轮询悄悄生效
+        const filter = opts.reason === 'poll'
+            ? Object.assign({}, appliedFilter)
+            : currentFilter;
         const grouped = filter.grouped;
         const requestId = ++requestSeq;
 
@@ -417,16 +421,7 @@
             if (filter.search) params.set('search', filter.search);
             if (filter.limit) params.set('limit', filter.limit);
             if (grouped) params.set('grouped', 'true');
-            const controlsMatchApplied = filter.level === appliedFilter.level
-                && filter.search === appliedFilter.search
-                && filter.limit === appliedFilter.limit
-                && grouped === appliedFilter.grouped;
-            if (
-                opts.reason === 'poll'
-                && controlsMatchApplied
-                && lastModified !== null
-                && lastSize !== null
-            ) {
+            if (opts.reason === 'poll' && lastModified !== null && lastSize !== null) {
                 params.set('modified', String(lastModified));
                 params.set('size', String(lastSize));
             }

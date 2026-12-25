@@ -215,7 +215,7 @@ class TestLogsScriptContracts:
         assert "params.set('size'" in js
         assert "data.not_modified" in js
         assert "stats.size === lastSize" in js
-        assert "controlsMatchApplied" in js
+        assert "Object.assign({}, appliedFilter)" in js
 
     def test_empty_and_error_states_are_rendered_separately(self, js):
         empty = js[
