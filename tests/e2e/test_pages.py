@@ -64,7 +64,7 @@ def test_config_page_renders(authed_page, base_url: str):
 
 
 def test_config_page_toolbar_controls(authed_page, base_url: str):
-    """顶行工具栏提供唯一高级设置开关与横向备份 / 恢复操作。"""
+    """顶行工具栏提供唯一高级设置开关与横向还原点导出 / 导入操作。"""
     page = authed_page
     page.goto(f"{base_url}/config")
     page.wait_for_load_state("networkidle")
@@ -76,8 +76,8 @@ def test_config_page_toolbar_controls(authed_page, base_url: str):
     assert page.locator('label[for="config-show-advanced"]').inner_text().strip() == (
         "显示高级设置"
     )
-    assert toolbar.get_by_role("button", name="备份配置").is_visible()
-    assert toolbar.get_by_role("button", name="恢复配置").is_visible()
+    assert toolbar.get_by_role("button", name="导出还原点").is_visible()
+    assert toolbar.get_by_role("button", name="导入还原点").is_visible()
 
 
 def test_config_page_save_button(authed_page, base_url: str):

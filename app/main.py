@@ -35,6 +35,7 @@ from .api.mappings import router as mappings_router
 from .api.notification import router as notification_router
 from .api.pages import router as pages_router
 from .api.proxy import router as proxy_router
+from .api.restore_point import router as restore_point_router
 from .api.summary_jobs import router as summary_jobs_router
 from .api.sync import root_router, router as sync_router
 from .api.trakt import router as trakt_router
@@ -148,6 +149,13 @@ async def lifespan(app: FastAPI):
 
     try:
         register_schedulers()
+        # 绑定配置热重载运行时：之后的外部配置修改自动调度到主事件循环
+        try:
+            from .services.config_runtime import config_runtime
+
+            config_runtime.bind_event_loop(asyncio.get_running_loop())
+        except Exception as e:
+            logger.warning(f"配置热重载运行时初始化失败: {e}")
         scheduler_config = config_manager.get_scheduler_config()
         startup_delay = scheduler_config.get("startup_delay", 30)
         logger.info(f"调度器将在 {startup_delay} 秒后启动...")
@@ -258,6 +266,7 @@ app.include_router(health_router)
 app.include_router(app_release_router)
 app.include_router(proxy_router)
 app.include_router(notification_router)
+app.include_router(restore_point_router)
 app.include_router(llm_router)
 app.include_router(summary_jobs_router)
 app.include_router(inbox_router)

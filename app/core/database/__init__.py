@@ -99,6 +99,19 @@ class DatabaseManager:
         """关闭数据库连接"""
         self._connection.close()
 
+    def replace_database_file(self, source_path) -> None:
+        """用给定 SQLite 快照替换当前数据库并重新初始化连接。"""
+        self._connection.replace_database_file(source_path)
+        # blocked_rules / llm_usage 的表在 repository 构造时创建，不经过
+        # connection._init_database；替换旧版本快照后需要重新确保表存在。
+        for repo in (self._blocked_rules, self.llm_usage):
+            ensure = getattr(repo, "_ensure_table", None)
+            if callable(ensure):
+                try:
+                    ensure()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"替换数据库后确保表结构失败（可忽略）: {e}")
+
     def _get_connection(self) -> sqlite3.Connection:
         """获取持久化数据库连接（线程安全），自动重连"""
         return self._connection._get_connection()

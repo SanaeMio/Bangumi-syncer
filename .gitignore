@@ -173,6 +173,8 @@ cython_debug/
 /config.dev.ini
 # config.ini 为本地配置（含敏感信息），首次运行时从 config.example.ini 自动复制
 /config.ini
+*.ini.last_good.ini
+*.ini.corrupt.bak
 /release_manifest.json
 /test-docker.bat
 /docker-compose.yml

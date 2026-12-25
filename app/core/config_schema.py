@@ -88,6 +88,10 @@ class SectionMeta:
     # 例如自动生成的密钥、只读展示项、仅供排障的内网参数。
     manual_keys: dict[str, str] = field(default_factory=dict)
 
+    # 修改后需要重启进程才能完全生效的字段（option 名）。
+    # 用于配置页标注与还原点导入结果提示；未登记字段默认支持热重载。
+    restart_required_fields: tuple[str, ...] = ()
+
     # 字段级元数据：仅登记需要默认值或特殊布尔语义的字段
     fields: tuple[FieldMeta, ...] = ()
 
@@ -211,6 +215,7 @@ SECTIONS: dict[str, SectionMeta] = {
         display_name="Web / 反向代理",
         order=40,
         env_overrides={"base_path": "APPLICATION_ROOT"},
+        restart_required_fields=("base_path",),
     ),
     "dev": SectionMeta(
         name="dev",
@@ -486,6 +491,7 @@ SECTIONS: dict[str, SectionMeta] = {
         # 注意：timezone 不登记 env_overrides —— TZ 只是 config.ini 缺失时的
         # 兜底（优先级 config.ini > TZ > 默认值），而 env_overrides 的语义是
         # 「环境变量覆盖配置文件」，登记会把优先级颠倒
+        restart_required_fields=("startup_delay", "max_concurrent_syncs"),
         fields=(
             FieldMeta(name="timezone", default="Asia/Shanghai"),
             FieldMeta(name="startup_delay", default=30),
@@ -675,6 +681,15 @@ def config_defaults() -> dict[str, dict[str, Any]]:
     return result
 
 
+def restart_required_fields() -> list[str]:
+    """所有需要重启生效的字段路径列表（section 用下划线形式，如 web.base_path）。"""
+    result: list[str] = []
+    for s in SECTIONS.values():
+        for option in s.restart_required_fields:
+            result.append(f"{_normalize_section_name(s.name)}.{option}")
+    return result
+
+
 def serialize_schema() -> dict[str, Any]:
     """将 SectionMeta 注册表序列化为前端可消费的 JSON 结构
 
@@ -734,4 +749,5 @@ def serialize_schema() -> dict[str, Any]:
         "config_defaults": config_defaults(),
         "default_true_fields": default_true_fields(),
         "loose_true_fields": loose_true_fields(),
+        "restart_required_fields": restart_required_fields(),
     }

@@ -253,6 +253,54 @@ class SchedulerRegistry:
 
     # ===== 配置联动 =====
 
+    def refresh_scheduler_configs(self) -> None:
+        """刷新所有调度器缓存的全局配置（不启动/停止调度器）。"""
+        for _sid, spec in self._specs.items():
+            refresh = getattr(spec.runner, "refresh_scheduler_config", None)
+            if callable(refresh):
+                refresh()
+        for _sid, inst in self._instances.items():
+            refresh = getattr(inst, "refresh_scheduler_config", None)
+            if callable(refresh):
+                refresh()
+
+    async def apply_global_scheduler_config(
+        self, *, timezone_changed: bool = False
+    ) -> None:
+        """应用 [scheduler] 全局配置变更（超时/时区）。
+
+        - 时区变化：停止并按新时区重建各调度器（APScheduler 实例时区创建时固化）。
+        - 仅超时等参数变化：刷新缓存并重注册任务，不重启调度器。
+        """
+        for _sid, spec in self._specs.items():
+            runner = spec.runner
+            refresh = getattr(runner, "refresh_scheduler_config", None)
+            if callable(refresh):
+                refresh()
+            try:
+                if timezone_changed:
+                    await runner.stop()
+                    await runner.start()
+                else:
+                    await runner.apply_config_after_save()
+            except Exception as e:
+                logger.error("%s 调度器全局配置更新失败: %s", _sid, e)
+
+        for sid, inst in self._instances.items():
+            refresh = getattr(inst, "refresh_scheduler_config", None)
+            if callable(refresh):
+                refresh()
+            try:
+                if timezone_changed:
+                    await inst.stop()
+                    await inst.start()
+                else:
+                    apply = getattr(inst, "apply_config_after_save", None)
+                    if callable(apply):
+                        await apply()
+            except Exception as e:
+                logger.error("%s 调度器全局配置更新失败: %s", sid, e)
+
     async def apply_config_by_section(self, section: str) -> None:
         """配置保存后按 section 反查并联动对应调度器
 

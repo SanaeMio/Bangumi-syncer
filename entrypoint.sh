@@ -44,7 +44,7 @@ if [ "$(id -u)" = "0" ]; then
     # 确保挂载目录的所有权正确（以root身份运行，可以修改目录所有权）
     # 注意：指定 PGID 时，容器启动时会尝试将数据目录的所有权修改为该 GID。
     echo "设置目录所有权..."
-    chown -R ${PUID}:${PGID} /app/config /app/logs /app/data /app/config_backups 2>/dev/null || true
+    chown -R ${PUID}:${PGID} /app/config /app/logs /app/data 2>/dev/null || true
 
     # 切换到非root用户执行后续操作
     echo "切换到用户 appuser (UID=${PUID}, GID=${PGID}) 执行应用..."
@@ -58,7 +58,7 @@ fi
 # ============================================================================
 
 # 注意：因为 Dockerfile 里已经预创建了目录，这里的 mkdir -p 只是防御性编程，不会报错
-mkdir -p /app/config /app/logs /app/data /app/config_backups
+mkdir -p /app/config /app/logs /app/data
 
 # 检查配置文件是否存在，不存在则从模板复制
 if [ ! -f "/app/config/config.ini" ]; then

@@ -1,7 +1,5 @@
-"""日常常用功能：健康检查、Webhook 密钥、代理诊断、日志页、备份按日期清理。"""
+"""日常常用功能：健康检查、Webhook 密钥、代理诊断、日志页。"""
 
-import os
-import time
 from unittest.mock import patch
 
 import pytest
@@ -127,34 +125,3 @@ async def test_logs_api_when_log_file_missing_returns_empty(app_auth, tmp_path):
     payload = r.json()
     assert payload["data"]["content"] == ""
     assert payload["data"]["stats"]["lines"] == 0
-
-
-@pytest.mark.asyncio
-async def test_cleanup_config_backups_by_date_removes_old_only(
-    app_auth, tmp_path, monkeypatch
-):
-    """按日期策略：只删早于 keep_days 的备份（配置页常用）。"""
-    monkeypatch.chdir(tmp_path)
-    rel = tmp_path / "config_backups"
-    rel.mkdir()
-    old_f = rel / "old.ini"
-    new_f = rel / "new.ini"
-    old_f.write_text("a", encoding="utf-8")
-    new_f.write_text("b", encoding="utf-8")
-    old_ts = time.time() - 40 * 24 * 3600
-    new_ts = time.time() - 1 * 24 * 3600
-    os.utime(old_f, (old_ts, old_ts))
-    os.utime(new_f, (new_ts, new_ts))
-
-    app_auth.include_router(config.router)
-    transport = ASGITransport(app=app_auth)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        r = await ac.post(
-            "/api/config/backups/cleanup",
-            json={"strategy": "date", "keep_days": 30},
-        )
-
-    assert r.status_code == 200
-    assert "清理" in r.json().get("message", "")
-    assert not old_f.exists()
-    assert new_f.exists()

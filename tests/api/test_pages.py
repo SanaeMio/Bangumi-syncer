@@ -608,10 +608,11 @@ class TestConfigConsoleErrors:
         toolbar = html[html.index('class="config-toolbar"') : form_start]
         assert 'class="config-toolbar__inner"' in toolbar
         assert 'class="config-toolbar__actions"' in toolbar
-        assert "backupConfig()" in toolbar
-        assert "showRestoreModal()" in toolbar
+        assert "showExportRestorePointModal()" in toolbar
+        assert "showImportRestorePointModal()" in toolbar
         assert "d-grid" not in toolbar
-        assert toolbar.count('class="btn btn-outline-primary"') == 2
+        assert toolbar.count("btn-outline-primary") == 2
+        assert 'id="config-show-advanced"' in toolbar
         assert '<div class="col-12 config-main-col">' in html
         assert 'id="config-section-actions"' not in html
         # 工具栏已并入页头 page_actions，不再位于 .config-page 内容区

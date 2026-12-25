@@ -51,7 +51,7 @@ RUN groupadd -g ${PGID} appuser && useradd -u ${PUID} -g appuser --create-home a
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates gosu && rm -rf /var/lib/apt/lists/*
 
 # 4. 预创建目录
-RUN mkdir -p /app/config /app/logs /app/data /app/config_backups && \
+RUN mkdir -p /app/config /app/logs /app/data && \
     chown -R appuser:appuser /app
 
 # 4. 【关键步骤】从 Builder 拷贝系统 Python 的包

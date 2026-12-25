@@ -1,0 +1,330 @@
+<!-- 还原点导出/导入模态框 -->
+<div class="modal fade restore-point-modal"
+     id="restorePointModal"
+     tabindex="-1"
+     aria-labelledby="restorePointModalTitle"
+     aria-modal="true"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content rp-modal">
+            <div class="rp-modal__aurora" aria-hidden="true">
+                <span class="rp-modal__orb rp-modal__orb--one"></span>
+                <span class="rp-modal__orb rp-modal__orb--two"></span>
+                <span class="rp-modal__orb rp-modal__orb--three"></span>
+                <span class="rp-modal__grid"></span>
+            </div>
+            <button type="button"
+                    class="btn-close rp-modal__close"
+                    id="rp-modal-close"
+                    type="button"
+                    data-bs-dismiss="modal"
+                    aria-label="关闭"></button>
+            <div class="modal-body rp-modal__body">
+                <div class="rp-sr-only"
+                     id="restore-point-live"
+                     role="status"
+                     aria-live="polite"></div>
+                <!-- 导出视图 -->
+                <section class="rp-view" id="rp-export-view" data-rp-view="export">
+                    <header class="rp-hero">
+                        <div class="rp-hero__seal" aria-hidden="true">
+                            <span class="rp-hero__seal-ring"></span>
+                            <span class="rp-hero__seal-ring rp-hero__seal-ring--delayed"></span>
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                        </div>
+                        <div class="rp-hero__copy">
+                            <span class="rp-eyebrow">RESTORE POINT</span>
+                            <h2 class="rp-hero__title" id="restorePointModalTitle">导出还原点</h2>
+                            <p class="rp-hero__subtitle">将当前全部配置、账号、映射、数据与浏览器偏好封装为一个完整还原点，可在任意机器整体还原。</p>
+                        </div>
+                    </header>
+                    <div class="rp-export-stage">
+                        <div class="rp-panel rp-export-panel">
+                            <div class="rp-panel__head">
+                                <span class="rp-panel__kicker">将包含以下内容</span>
+                                <span class="rp-panel__badge" id="rp-export-state-badge">准备中</span>
+                            </div>
+                            <div class="rp-metric-grid" id="rp-export-metrics" aria-busy="true">
+                                <div class="rp-metric" data-metric="config_sections">
+                                    <span class="rp-metric__icon"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>—</span>
+                                    <span class="rp-metric__label">配置段</span>
+                                </div>
+                                <div class="rp-metric" data-metric="accounts">
+                                    <span class="rp-metric__icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>—</span>
+                                    <span class="rp-metric__label">Bangumi 账号</span>
+                                </div>
+                                <div class="rp-metric" data-metric="blocked_keywords">
+                                    <span class="rp-metric__icon"><i class="bi bi-shield-x" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>—</span>
+                                    <span class="rp-metric__label">屏蔽关键词</span>
+                                </div>
+                                <div class="rp-metric" data-metric="mappings">
+                                    <span class="rp-metric__icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>—</span>
+                                    <span class="rp-metric__label">自定义映射</span>
+                                </div>
+                                <div class="rp-metric" data-metric="sync_records">
+                                    <span class="rp-metric__icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>—</span>
+                                    <span class="rp-metric__label">同步记录</span>
+                                </div>
+                                <div class="rp-metric" data-metric="db_size_bytes">
+                                    <span class="rp-metric__icon"><i class="bi bi-database" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number data-rp-format="bytes">—</span>
+                                    <span class="rp-metric__label">数据库大小</span>
+                                </div>
+                            </div>
+                            <div class="rp-panel__foot">
+                                <span class="rp-chip rp-chip--soft"><i class="bi bi-key me-1" aria-hidden="true"></i>MCP 密钥存在时自动包含</span>
+                                <span class="rp-chip rp-chip--soft"><i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>映射文件与完整数据库</span>
+                            </div>
+                        </div>
+                        <aside class="rp-side-stack">
+                            <div class="rp-panel rp-prefs-panel">
+                                <div class="rp-panel__head">
+                                    <span class="rp-panel__kicker">浏览器偏好</span>
+                                    <span class="rp-panel__hint">来自当前浏览器</span>
+                                </div>
+                                <div class="rp-pref-chips" id="rp-export-prefs"></div>
+                            </div>
+                            <div class="rp-panel rp-warning-panel">
+                                <span class="rp-warning-panel__icon"><i class="bi bi-shield-exclamation" aria-hidden="true"></i></span>
+                                <div>
+                                    <strong>还原点包含完整凭据与业务数据</strong>
+                                    <p>文件内含登录密码哈希、secret_key、账号令牌与同步数据。启用 Web 认证时导出接口仅登录后可访问，下载后请妥善保管。</p>
+                                    <p class="rp-warning-panel__env d-none" id="rp-env-warning"></p>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                    <div class="rp-error rp-error--inline d-none"
+                         id="rp-export-error"
+                         role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <span data-rp-error-text></span>
+                        <button type="button" class="btn btn-link btn-sm" id="rp-export-retry">重试</button>
+                    </div>
+                    <footer class="rp-footer">
+                        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">取消</button>
+                        <button type="button"
+                                class="btn btn-rp-primary"
+                                id="rp-export-confirm"
+                                disabled>
+                            <span class="rp-btn-label"><i class="bi bi-download me-2" aria-hidden="true"></i>确认并导出</span>
+                            <span class="rp-btn-progress"><span class="rp-btn-spinner"></span>正在封装还原点</span>
+                        </button>
+                    </footer>
+                    <div class="rp-export-success d-none"
+                         id="rp-export-success"
+                         aria-live="polite">
+                        <div class="rp-success-ring" aria-hidden="true">
+                            <svg viewBox="0 0 96 96" class="rp-success-ring__svg">
+                                <circle class="rp-success-ring__track" cx="48" cy="48" r="40"></circle>
+                                <circle class="rp-success-ring__progress" cx="48" cy="48" r="40"></circle>
+                                <path class="rp-success-ring__check" d="M29 49.5 L43 63 L68 35"></path>
+                            </svg>
+                        </div>
+                        <div class="rp-export-success__copy">
+                            <strong>还原点已生成并下载</strong>
+                            <span id="rp-export-success-file">bangumi-syncer-restore-point.zip</span>
+                        </div>
+                        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">完成</button>
+                    </div>
+                </section>
+                <!-- 导入上传视图 -->
+                <section class="rp-view" id="rp-import-view" data-rp-view="import">
+                    <header class="rp-hero">
+                        <div class="rp-hero__seal rp-hero__seal--import" aria-hidden="true">
+                            <span class="rp-hero__seal-ring"></span>
+                            <span class="rp-hero__seal-ring rp-hero__seal-ring--delayed"></span>
+                            <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                        </div>
+                        <div class="rp-hero__copy">
+                            <span class="rp-eyebrow">IMPORT</span>
+                            <h2 class="rp-hero__title">导入还原点</h2>
+                            <p class="rp-hero__subtitle">上传此前导出的还原点文件。系统会先校验完整性并展示内容，再由你确认是否整体还原。</p>
+                        </div>
+                    </header>
+                    <div class="rp-dropzone"
+                         id="rp-dropzone"
+                         role="button"
+                         tabindex="0"
+                         aria-label="选择或拖入还原点 zip 文件">
+                        <input type="file" id="rp-file-input" accept=".zip,application/zip" hidden>
+                        <div class="rp-dropzone__scan" aria-hidden="true"></div>
+                        <div class="rp-dropzone__icon" aria-hidden="true">
+                            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                            <span class="rp-dropzone__pulse"></span>
+                        </div>
+                        <div class="rp-dropzone__title">拖拽还原点到此处，或点击选择文件</div>
+                        <div class="rp-dropzone__hint">仅支持由 Bangumi-Syncer 导出的 .zip 还原点</div>
+                        <div class="rp-dropzone__file d-none" id="rp-selected-file">
+                            <i class="bi bi-file-earmark-zip" aria-hidden="true"></i>
+                            <span id="rp-selected-file-name"></span>
+                            <span class="rp-dropzone__file-size" id="rp-selected-file-size"></span>
+                        </div>
+                    </div>
+                    <div class="rp-upload-progress d-none" id="rp-upload-progress">
+                        <div class="rp-upload-progress__head">
+                            <span id="rp-upload-stage">正在上传还原点</span>
+                            <span id="rp-upload-percent">0%</span>
+                        </div>
+                        <div class="rp-progress-track">
+                            <div class="rp-progress-bar" id="rp-upload-bar"></div>
+                        </div>
+                        <div class="rp-upload-progress__sub" id="rp-upload-sub">上传完成后将自动校验文件完整性与数据可行性</div>
+                    </div>
+                    <div class="rp-error d-none" id="rp-import-error" role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <div>
+                            <strong>无法解析还原点</strong>
+                            <span data-rp-error-text></span>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="rp-import-retry">重新选择</button>
+                    </div>
+                    <footer class="rp-footer">
+                        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">取消</button>
+                    </footer>
+                </section>
+                <!-- 导入预览视图 -->
+                <section class="rp-view" id="rp-preview-view" data-rp-view="preview">
+                    <header class="rp-hero rp-hero--compact">
+                        <div class="rp-hero__seal rp-hero__seal--preview" aria-hidden="true">
+                            <span class="rp-hero__seal-ring"></span>
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </div>
+                        <div class="rp-hero__copy">
+                            <span class="rp-eyebrow">READY TO RESTORE</span>
+                            <h2 class="rp-hero__title">还原点校验通过</h2>
+                            <p class="rp-hero__subtitle" id="rp-preview-meta">来源版本 · 导出时间</p>
+                        </div>
+                    </header>
+                    <div class="rp-preview-stage">
+                        <div class="rp-panel rp-preview-panel">
+                            <div class="rp-panel__head">
+                                <span class="rp-panel__kicker">还原点内容概览</span>
+                                <span class="rp-panel__badge rp-panel__badge--ok"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>完整性校验通过</span>
+                            </div>
+                            <div class="rp-metric-grid" id="rp-preview-metrics">
+                                <div class="rp-metric" data-metric="config_sections">
+                                    <span class="rp-metric__icon"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>0</span>
+                                    <span class="rp-metric__label">配置段</span>
+                                </div>
+                                <div class="rp-metric" data-metric="accounts">
+                                    <span class="rp-metric__icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>0</span>
+                                    <span class="rp-metric__label">Bangumi 账号</span>
+                                </div>
+                                <div class="rp-metric" data-metric="blocked_keywords">
+                                    <span class="rp-metric__icon"><i class="bi bi-shield-x" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>0</span>
+                                    <span class="rp-metric__label">屏蔽关键词</span>
+                                </div>
+                                <div class="rp-metric" data-metric="mappings">
+                                    <span class="rp-metric__icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>0</span>
+                                    <span class="rp-metric__label">自定义映射</span>
+                                </div>
+                                <div class="rp-metric" data-metric="sync_records">
+                                    <span class="rp-metric__icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number>0</span>
+                                    <span class="rp-metric__label">同步记录</span>
+                                </div>
+                                <div class="rp-metric" data-metric="db_size_bytes">
+                                    <span class="rp-metric__icon"><i class="bi bi-database" aria-hidden="true"></i></span>
+                                    <span class="rp-metric__value" data-rp-number data-rp-format="bytes">0 B</span>
+                                    <span class="rp-metric__label">数据库大小</span>
+                                </div>
+                            </div>
+                        </div>
+                        <aside class="rp-side-stack">
+                            <div class="rp-panel rp-prefs-panel">
+                                <div class="rp-panel__head">
+                                    <span class="rp-panel__kicker">浏览器偏好</span>
+                                    <span class="rp-panel__hint">导入后自动应用</span>
+                                </div>
+                                <div class="rp-pref-chips" id="rp-preview-prefs"></div>
+                            </div>
+                            <div class="rp-panel rp-warning-panel rp-warning-panel--danger">
+                                <span class="rp-warning-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+                                <div>
+                                    <strong>将覆盖当前全部配置、数据与登录凭据</strong>
+                                    <p>包括账号、屏蔽关键词、映射、同步记录和浏览器偏好。导入前系统会自动保存回滚快照，失败时自动恢复。</p>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                    <div class="rp-warning-list d-none" id="rp-preview-warnings" role="status"></div>
+                    <div class="rp-error d-none" id="rp-preview-error" role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <div>
+                            <strong>还原失败</strong>
+                            <span data-rp-error-text></span>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm" id="rp-preview-retry">重新上传</button>
+                    </div>
+                    <footer class="rp-footer" id="rp-preview-footer">
+                        <button type="button" class="btn btn-ghost" id="rp-preview-cancel">重新选择</button>
+                        <button type="button"
+                                class="btn btn-danger rp-btn-danger"
+                                id="rp-import-confirm">
+                            <span class="rp-btn-label"><i class="bi bi-arrow-repeat me-2" aria-hidden="true"></i>覆盖并还原</span>
+                            <span class="rp-btn-progress"><span class="rp-btn-spinner"></span>正在还原</span>
+                        </button>
+                    </footer>
+                </section>
+                <!-- 导入执行视图 -->
+                <section class="rp-view" id="rp-progress-view" data-rp-view="progress">
+                    <div class="rp-restoring">
+                        <div class="rp-restoring__visual" aria-hidden="true">
+                            <span class="rp-restoring__orbit rp-restoring__orbit--one"></span>
+                            <span class="rp-restoring__orbit rp-restoring__orbit--two"></span>
+                            <span class="rp-restoring__core"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+                        </div>
+                        <h2 class="rp-restoring__title">正在整体还原</h2>
+                        <p class="rp-restoring__subtitle">正在将还原点中的配置与数据原子应用到当前实例，请勿关闭页面。</p>
+                        <ol class="rp-steps" id="rp-restore-steps">
+                            <li class="rp-step" data-step="0">
+                                <span class="rp-step__dot"></span><span>停止定时调度</span>
+                            </li>
+                            <li class="rp-step" data-step="1">
+                                <span class="rp-step__dot"></span><span>替换配置与数据</span>
+                            </li>
+                            <li class="rp-step" data-step="2">
+                                <span class="rp-step__dot"></span><span>应用浏览器偏好</span>
+                            </li>
+                            <li class="rp-step" data-step="3">
+                                <span class="rp-step__dot"></span><span>重新启动服务状态</span>
+                            </li>
+                        </ol>
+                    </div>
+                </section>
+                <!-- 导入成功视图 -->
+                <section class="rp-view" id="rp-success-view" data-rp-view="success">
+                    <div class="rp-success">
+                        <div class="rp-success-ring rp-success-ring--large" aria-hidden="true">
+                            <svg viewBox="0 0 96 96" class="rp-success-ring__svg">
+                                <circle class="rp-success-ring__track" cx="48" cy="48" r="40"></circle>
+                                <circle class="rp-success-ring__progress" cx="48" cy="48" r="40"></circle>
+                                <path class="rp-success-ring__check" d="M29 49.5 L43 63 L68 35"></path>
+                            </svg>
+                        </div>
+                        <h2 class="rp-success__title">还原完成</h2>
+                        <p class="rp-success__subtitle" id="rp-success-text">配置与数据已整体还原，浏览器偏好将在页面刷新后生效。</p>
+                        <div class="rp-warning-list d-none" id="rp-success-warnings"></div>
+                        <div class="rp-restart-list d-none" id="rp-success-restart"></div>
+                        <footer class="rp-footer rp-footer--center">
+                            <button type="button" class="btn btn-rp-primary" id="rp-success-continue">
+                                <span class="rp-btn-label">重新加载配置页</span>
+                                <span class="rp-btn-progress"><span class="rp-btn-spinner"></span>正在跳转</span>
+                            </button>
+                        </footer>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>

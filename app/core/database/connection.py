@@ -64,6 +64,56 @@ class DatabaseConnection:
                     pass
                 self._conn = None
 
+    def replace_database_file(self, source_path: Path) -> None:
+        """用 ``source_path`` 替换当前数据库文件，关闭旧连接并重新初始化。
+
+        调用方需保证已停止调度器并避免新的写入；本方法在连接锁内完成关闭、
+        侧车文件清理、原子替换、迁移状态重置与重新打开，期间其它线程的数据库
+        操作会阻塞等待。
+        """
+        source = Path(source_path)
+        if not source.is_file():
+            raise FileNotFoundError(f"数据库快照不存在: {source}")
+        with self._lock:
+            if self._conn is not None:
+                try:
+                    self._conn.close()
+                except OSError:
+                    pass
+                self._conn = None
+
+            # 清理旧 WAL/SHM，避免新库挂载后读到旧日志
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(str(self.db_path) + suffix)
+                try:
+                    sidecar.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+            tmp_path = self.db_path.with_name(self.db_path.name + ".restore.tmp")
+            try:
+                shutil.copy2(source, tmp_path)
+                os.replace(str(tmp_path), str(self.db_path))
+            except OSError:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
+
+            # 重置一次性迁移标记，让新库重新走 schema 迁移
+            self._media_type_migrated = False
+            self._bgm_title_migrated = False
+            self._trakt_filter_migrated = False
+            self._match_fields_migrated = False
+            self._pending_sync_sync_record_id_migrated = False
+            self._pending_candidates_sync_record_id_migrated = False
+            self._agent_memory_migrated = False
+            self._migrated_columns = set()
+            self._tokens_encrypted_migrated = False
+
+            self._init_database()
+
     def _get_connection(self) -> sqlite3.Connection:
         """获取持久化数据库连接（线程安全），自动重连"""
         if self._conn is not None:

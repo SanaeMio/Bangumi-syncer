@@ -26,7 +26,7 @@ def _modal() -> str:
 def _modal_css_section() -> str:
     css = _CSS.read_text(encoding="utf-8")
     start = css.index("/* ---------- 通知规则模态框")
-    end = css.index("/* ---------- 恢复配置模态框")
+    end = css.index("/* ---------- 动效 ---------- */")
     return css[start:end]
 
 
