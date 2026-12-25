@@ -1,5 +1,5 @@
 """
-从 GitHub Raw（或本地/自定义 URL）拉取控制台公告 JSON，带缓存与多源回退。
+从 GitHub Raw / jsDelivr CDN（或本地/自定义 URL）拉取控制台公告 JSON，带缓存与失败兜底。
 """
 
 from __future__ import annotations
@@ -17,19 +17,29 @@ from ..core.logging import logger
 from .http_base import AsyncHttpClient
 
 ANNOUNCEMENTS_RAW_URL = "https://raw.githubusercontent.com/SanaeMio/Bangumi-syncer/main/docs/announcements.json"
+ANNOUNCEMENTS_CDN_URLS: tuple[str, ...] = (
+    "https://fastly.jsdelivr.net/gh/SanaeMio/Bangumi-syncer@main/docs/announcements.json",
+    "https://cdn.jsdelivr.net/gh/SanaeMio/Bangumi-syncer@main/docs/announcements.json",
+)
 
-# GitHub 访问基础常量（反代镜像 / UA / 超时 / 缓存 TTL）单源于 github_release，
-# 此处以公告模块既有名字转口（值此前与 github_release 逐字相同，纯重复）
+# GitHub 访问基础常量（UA / 缓存 TTL）与请求配置
+from .github_mirror import (  # noqa: E402
+    github_http_kwargs_for_url,
+    github_url_candidates,
+)
 from .github_release import (  # noqa: E402
     CACHE_TTL_SEC,
-    GH_PROXY_MIRRORS as _GH_PROXY_MIRRORS,
     GITHUB_USER_AGENT as USER_AGENT,
-    REQUEST_TIMEOUT,
 )
+
+REQUEST_TIMEOUT = 8.0
+FAILURE_COOLDOWN_SEC = 60.0
 
 _cache_body: list[dict[str, Any]] | None = None
 _cache_remote_loaded: bool = False
 _cache_expires_monotonic: float = 0.0
+_failure_until_monotonic: float = 0.0
+_failure_error: str | None = None
 
 
 @dataclass
@@ -43,9 +53,12 @@ class AnnouncementsFetchResult:
 
 def clear_announcements_cache() -> None:
     global _cache_body, _cache_remote_loaded, _cache_expires_monotonic
+    global _failure_until_monotonic, _failure_error
     _cache_body = None
     _cache_remote_loaded = False
     _cache_expires_monotonic = 0.0
+    _failure_until_monotonic = 0.0
+    _failure_error = None
 
 
 def _cache_ttl_sec() -> float:
@@ -58,9 +71,8 @@ def _cache_ttl_sec() -> float:
     return CACHE_TTL_SEC
 
 
-def _get_script_proxy() -> str | None:
-    proxy = config_manager.get("dev", "script_proxy", fallback="").strip()
-    return proxy or None
+def _format_error(err: Exception) -> str:
+    return str(err).strip() or type(err).__name__
 
 
 def _parse_announcements_payload(data: Any) -> list[dict[str, Any]]:
@@ -128,20 +140,17 @@ def _build_fetch_urls() -> list[str]:
     custom = config_manager.get("dev", "announcements_url", fallback="").strip()
     if custom:
         return [custom]
-    urls: list[str] = []
-    for mirror in _GH_PROXY_MIRRORS:
-        urls.append(mirror + ANNOUNCEMENTS_RAW_URL)
-    urls.append(ANNOUNCEMENTS_RAW_URL)
-    return urls
+    urls = [*github_url_candidates(ANNOUNCEMENTS_RAW_URL), *ANNOUNCEMENTS_CDN_URLS]
+    seen: set[str] = set()
+    return [u for u in urls if not (u in seen or seen.add(u))]
 
 
-async def _fetch_url(url: str, proxy: str | None) -> httpx.Response:
+async def _fetch_url(url: str) -> httpx.Response:
     kwargs: dict[str, Any] = {
         "timeout": REQUEST_TIMEOUT,
         "headers": {"User-Agent": USER_AGENT},
+        **github_http_kwargs_for_url(url),
     }
-    if proxy:
-        kwargs["proxy"] = proxy
     async with AsyncHttpClient(label="Announce", max_retries=0, **kwargs).prefix(
         "📢"
     ) as client:
@@ -150,10 +159,11 @@ async def _fetch_url(url: str, proxy: str | None) -> httpx.Response:
 
 async def fetch_announcements() -> AnnouncementsFetchResult:
     """
-    获取公告列表。优先本地文件，其次 HTTP 多源链。
-    成功响应使用内存缓存降低请求频率。
+    获取公告列表。优先本地文件，其次 HTTP 多源（GitHub Raw + jsDelivr CDN）。
+    成功响应使用内存缓存；全部源失败时冷却重试并返回旧缓存。
     """
     global _cache_body, _cache_remote_loaded, _cache_expires_monotonic
+    global _failure_until_monotonic, _failure_error
 
     local_file = config_manager.get("dev", "announcements_file", fallback="").strip()
     if local_file:
@@ -168,37 +178,52 @@ async def fetch_announcements() -> AnnouncementsFetchResult:
             from_cache=True,
         )
 
-    proxy = _get_script_proxy()
+    if now < _failure_until_monotonic:
+        stale = list(_cache_body or [])
+        return AnnouncementsFetchResult(
+            ok=False,
+            announcements=stale,
+            remote_loaded=bool(stale),
+            error=_failure_error or "无法拉取公告",
+            from_cache=bool(stale),
+        )
+
     last_error = "无法拉取公告"
 
     for url in _build_fetch_urls():
         try:
-            r = await _fetch_url(url, proxy)
+            r = await _fetch_url(url)
         except httpx.TimeoutException:
             last_error = "请求公告超时"
-            logger.warning(f"公告拉取超时: {url}")
+            logger.debug(f"公告拉取超时: {url}")
             continue
         except httpx.RequestError as e:
-            last_error = f"网络错误: {e}"
-            logger.warning(f"公告拉取网络错误 {url}: {e}")
+            last_error = f"网络错误: {_format_error(e)}"
+            logger.debug(f"公告拉取网络错误 {url}: {last_error}")
+            continue
+        except Exception as e:
+            last_error = f"网络错误: {_format_error(e)}"
+            logger.debug(f"公告拉取异常 {url}: {last_error}")
             continue
 
         if r.status_code != 200:
             last_error = f"HTTP {r.status_code}"
-            logger.warning(f"公告拉取非 200 {url}: {r.status_code}")
+            logger.debug(f"公告拉取非 200 {url}: {r.status_code}")
             continue
 
         try:
             data = r.json()
             items = _parse_announcements_payload(data)
         except (json.JSONDecodeError, ValueError) as e:
-            last_error = str(e)
-            logger.warning(f"公告 JSON 解析失败: {e}")
+            last_error = _format_error(e)
+            logger.debug(f"公告 JSON 解析失败: {last_error}")
             continue
 
         _cache_body = items
         _cache_remote_loaded = True
         _cache_expires_monotonic = time.monotonic() + _cache_ttl_sec()
+        _failure_until_monotonic = 0.0
+        _failure_error = None
         return AnnouncementsFetchResult(
             ok=True,
             announcements=items,
@@ -206,9 +231,13 @@ async def fetch_announcements() -> AnnouncementsFetchResult:
         )
 
     logger.warning(f"公告全部拉取源失败: {last_error}")
+    _failure_until_monotonic = time.monotonic() + FAILURE_COOLDOWN_SEC
+    _failure_error = last_error
+    stale = list(_cache_body or [])
     return AnnouncementsFetchResult(
         ok=False,
-        announcements=[],
-        remote_loaded=False,
+        announcements=stale,
+        remote_loaded=bool(stale),
         error=last_error,
+        from_cache=bool(stale),
     )

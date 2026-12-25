@@ -44,11 +44,6 @@ _DB_NAMES = ("a", "b")
 # 阈值设为 3000MB，预留约 400MB 余量避免导入中途写满
 _DEFAULT_MIN_DISK_SPACE_MB = 3000
 
-# 镜像源 fallback：单源定义于 github_release.GH_PROXY_MIRRORS（转口保持旧名）
-from ..github_release import (  # noqa: E402
-    GH_PROXY_MIRRORS as _GH_PROXY_MIRRORS,
-)
-
 # latest.json 拉取地址
 _LATEST_JSON_URL = (
     "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json"
@@ -81,7 +76,6 @@ class ArchiveStage(str, Enum):
     SKIPPED = "skipped"  # dump 未更新，跳过
     DOWNLOADING = "downloading"  # 下载 zip
     DOWNLOAD_RETRY = "download_retry"  # 下载重试
-    DOWNLOAD_SWITCH = "download_switch"  # 切换镜像源
     VERIFYING = "verifying"  # SHA256 校验
     EXTRACTING = "extracting"  # 解压
     IMPORTING = "importing"  # 导入数据
@@ -233,11 +227,6 @@ class BangumiArchive:
         )
         self.ssl_verify = bool(
             config_manager.get("bangumi-archive", "ssl_verify", fallback=True)
-        )
-        # 下载源顺序：mirror=镜像优先（默认，国内）、github=直连优先（海外）
-        self.github_first = (
-            config_manager.get("bangumi-archive", "download_source", fallback="mirror")
-            == "github"
         )
         self.update_cron = (
             config_manager.get("bangumi-archive", "update_cron", fallback="")
@@ -703,8 +692,6 @@ class BangumiArchive:
         downloader = ArchiveDownloader(
             http_proxy=self.http_proxy,
             ssl_verify=self.ssl_verify,
-            mirrors=_GH_PROXY_MIRRORS,
-            github_first=self.github_first,
             progress_cb=self._make_progress_cb(task_id),
         )
         latest = await downloader.fetch_latest(_LATEST_JSON_URL)

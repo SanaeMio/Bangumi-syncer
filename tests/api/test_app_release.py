@@ -818,3 +818,21 @@ async def test_release_info_prerelease_current_sorts_newer_with_stable_latest():
     sems = [x["semver"] for x in body["newer_releases"]]
     assert sems == ["1.0.0", "1.0.0-rc.2"]
     assert body["release_history"] == []
+
+
+def test_to_newer_models_uses_html_cleaner_for_atom_body():
+    from app.api.app_release import _to_newer_models
+
+    item = ReleaseListItem(
+        tag_name="v1.0.0",
+        semver="1.0.0",
+        html_url=None,
+        name="Release",
+        body="<h2>Changes</h2><h2>更新</h2><script>alert(1)</script>",
+        published_at=None,
+        body_is_html=True,
+    )
+    out = _to_newer_models([item])
+    assert "<h2>更新</h2>" in out[0].body_html
+    assert "<h2>Changes</h2>" not in out[0].body_html
+    assert "<script" not in out[0].body_html

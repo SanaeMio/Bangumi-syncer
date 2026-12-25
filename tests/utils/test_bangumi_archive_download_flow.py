@@ -86,19 +86,6 @@ class TestHelpers:
         assert dl._fmt_size(1024 * 1024) == "1MB"
         assert dl._fmt_size(5 * 1024 * 1024) == "5MB"
 
-    def test_ordered_sources_github_first_and_mirrors_first(self):
-        with_mirrors = dl.ArchiveDownloader(mirrors=("https://m1/", "https://m2/"))
-        assert with_mirrors._ordered_sources("https://gh/u") == [
-            ("https://m1/https://gh/u", "镜像1"),
-            ("https://m2/https://gh/u", "镜像2"),
-            ("https://gh/u", "GitHub"),
-        ]
-        gh_first = dl.ArchiveDownloader(mirrors=("https://m1/",), github_first=True)
-        assert gh_first._ordered_sources("https://gh/u") == [
-            ("https://gh/u", "GitHub"),
-            ("https://m1/https://gh/u", "镜像1"),
-        ]
-
     def test_emit_calls_callback_only_when_present(self):
         events = []
         cb = lambda *args: events.append(args)  # noqa: E731
@@ -110,36 +97,31 @@ class TestHelpers:
 
 class TestFetchLatest:
     @pytest.mark.asyncio
-    async def test_fallback_to_next_source_on_failure(self):
+    async def test_fetch_latest_success(self):
         clients = []
 
         def make_client(**kwargs):
             def handler(url):
                 clients.append((url, kwargs))
-                if "m1" in url:
-                    return _resp(502)
                 return _resp(200, {"created_at": "2026-01-01", "name": "x.zip"})
 
             return _FakeHttpClient(get_handler=handler)
 
-        downloader = dl.ArchiveDownloader(mirrors=("https://m1/",))
+        downloader = dl.ArchiveDownloader()
         with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
             data = await downloader.fetch_latest("https://gh/latest.json")
 
         assert data["name"] == "x.zip"
-        assert [c[0] for c in clients] == [
-            "https://m1/https://gh/latest.json",
-            "https://gh/latest.json",
-        ]
+        assert [c[0] for c in clients] == ["https://gh/latest.json"]
 
     @pytest.mark.asyncio
-    async def test_all_sources_fail_raises_aggregate_error(self):
+    async def test_fetch_latest_failure_raises_error(self):
         def make_client(**_kwargs):
             return _FakeHttpClient(get_handler=lambda url: _resp(500, json_data={}))
 
-        downloader = dl.ArchiveDownloader(mirrors=("https://m1/",))
+        downloader = dl.ArchiveDownloader()
         with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
-            with pytest.raises(RuntimeError, match="已尝试 2 个源"):
+            with pytest.raises(RuntimeError, match="拉取 latest.json 失败"):
                 await downloader.fetch_latest("https://gh/latest.json")
 
     @pytest.mark.asyncio
@@ -153,6 +135,76 @@ class TestFetchLatest:
         with patch.object(dl, "AsyncHttpClient", side_effect=make_client):
             with pytest.raises(RuntimeError):
                 await downloader.fetch_latest("https://gh/latest.json")
+
+
+class TestFetchLatestMirror:
+    @pytest.mark.asyncio
+    async def test_mirror_fallback_and_proxy_policy(self):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json"
+        )
+        calls = []
+
+        def make_client(**kwargs):
+            calls.append(kwargs)
+
+            def handler(url):
+                if url.startswith(mirror):
+                    return _resp(500, json_data={})
+                return _resp(200, {"created_at": "2026-01-01", "name": "x.zip"})
+
+            return _FakeHttpClient(get_handler=handler)
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): False,
+            }
+            return values.get((section, key), fallback)
+
+        downloader = dl.ArchiveDownloader(http_proxy="http://p")
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(dl, "AsyncHttpClient", side_effect=make_client),
+        ):
+            data = await downloader.fetch_latest(official)
+
+        assert data["name"] == "x.zip"
+        assert calls[0]["proxy"] is None
+        assert calls[1]["proxy"] == "http://p"
+
+    @pytest.mark.asyncio
+    async def test_mirror_uses_proxy_when_enabled(self):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json"
+        )
+        calls = []
+
+        def make_client(**kwargs):
+            calls.append(kwargs)
+            return _FakeHttpClient(
+                get_handler=lambda url: _resp(
+                    200, {"created_at": "2026-01-01", "name": "x.zip"}
+                )
+            )
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): True,
+            }
+            return values.get((section, key), fallback)
+
+        downloader = dl.ArchiveDownloader(http_proxy="http://p")
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(dl, "AsyncHttpClient", side_effect=make_client),
+        ):
+            await downloader.fetch_latest(official)
+
+        assert calls[0]["proxy"] == "http://p"
 
 
 class TestDownload:
@@ -171,7 +223,7 @@ class TestDownload:
             "name": "dump.zip",
         }
 
-        async def fake_single(url, zip_path, source_label, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             zip_path.write_bytes(b"data")
 
         with patch.object(d, "_download_single", side_effect=fake_single):
@@ -186,7 +238,7 @@ class TestDownload:
         d = dl.ArchiveDownloader()
         latest = {"browser_download_url": "https://gh/dump.zip"}
 
-        async def fake_single(url, zip_path, source_label, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             zip_path.write_bytes(b"x")
 
         with patch.object(d, "_download_single", side_effect=fake_single):
@@ -194,26 +246,21 @@ class TestDownload:
         assert zip_path.name == "dump.zip"
 
     @pytest.mark.asyncio
-    async def test_retry_sleep_mocked_and_switch_source_progress(self, tmp_path):
+    async def test_retry_sleep_mocked_and_retry_progress(self, tmp_path):
         events = []
-        d = dl.ArchiveDownloader(
-            mirrors=("https://m1/",), progress_cb=lambda *a: events.append(a)
-        )
+        d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
         latest = {
             "browser_download_url": "https://gh/dump.zip",
             "name": "dump.zip",
         }
         attempts = {"n": 0}
 
-        async def fake_single(url, zip_path, source_label, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             attempts["n"] += 1
             if attempts["n"] == 1:
-                # 第一次源（镜像）连续 3 次失败
                 raise httpx.TimeoutException("slow")
             if attempts["n"] == 2:
                 raise httpx.ConnectError("down")
-            if attempts["n"] == 3:
-                raise RuntimeError("bad")
             zip_path.write_bytes(b"ok")
 
         with (
@@ -223,23 +270,21 @@ class TestDownload:
             result = await d.download(latest, "t", tmp_path)
 
         assert result.read_bytes() == b"ok"
-        # 镜像 3 次 + GitHub 首次成功 = 4 次
-        assert attempts["n"] == 4
+        assert attempts["n"] == 3
         stages = [e[1] for e in events]
         assert ArchiveStage.DOWNLOAD_RETRY in stages
-        assert ArchiveStage.DOWNLOAD_SWITCH in stages
 
     @pytest.mark.asyncio
     async def test_all_sources_fail_cleans_task_dir_and_raises_proxy_hint(
         self, tmp_path
     ):
-        d = dl.ArchiveDownloader(mirrors=())
+        d = dl.ArchiveDownloader()
         latest = {
             "browser_download_url": "https://gh/dump.zip",
             "name": "dump.zip",
         }
 
-        async def always_fail(url, zip_path, source_label, task_id):
+        async def always_fail(url, zip_path, task_id, proxy=None):
             zip_path.parent.mkdir(parents=True, exist_ok=True)
             zip_path.write_bytes(b"partial")
             raise RuntimeError("boom")
@@ -251,14 +296,56 @@ class TestDownload:
             with pytest.raises(RuntimeError) as ei:
                 await d.download(latest, "t", tmp_path)
         assert "下载失败" in str(ei.value)
+        assert "已重试 3 次" in str(ei.value)
         assert "http_proxy" in str(ei.value)
         assert not (tmp_path / "t").exists()
+
+    @pytest.mark.asyncio
+    async def test_download_mirror_falls_back_official_without_proxy(self, tmp_path):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://github.com/bangumi/Archive/releases/download/archive/dump.zip"
+        )
+        calls = []
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): False,
+            }
+            return values.get((section, key), fallback)
+
+        d = dl.ArchiveDownloader(http_proxy="http://p")
+        latest = {
+            "browser_download_url": official,
+            "name": "dump.zip",
+        }
+
+        async def fake_single(url, zip_path, task_id, proxy=None):
+            calls.append((url, proxy))
+            if url.startswith(mirror):
+                raise RuntimeError("mirror failed")
+            zip_path.write_bytes(b"ok")
+
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(d, "_download_single", side_effect=fake_single),
+            patch.object(dl.asyncio, "sleep", new=AsyncMock()),
+        ):
+            result = await d.download(latest, "t", tmp_path)
+
+        assert result.read_bytes() == b"ok"
+        mirror_calls = [c for c in calls if c[0].startswith(mirror)]
+        official_calls = [c for c in calls if c[0] == official]
+        assert len(mirror_calls) == 3
+        assert all(proxy is None for _, proxy in mirror_calls)
+        assert official_calls == [(official, "http://p")]
 
     @pytest.mark.asyncio
     async def test_failure_with_proxy_omits_proxy_hint(self, tmp_path):
         d = dl.ArchiveDownloader(http_proxy="http://127.0.0.1:7890")
 
-        async def fail(url, zip_path, source_label, task_id):
+        async def fail(url, zip_path, task_id, proxy=None):
             raise RuntimeError("boom")
 
         with (
@@ -286,7 +373,7 @@ class TestDownloadSingle:
         d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
         zip_path = tmp_path / "dump.zip"
         with patch.object(dl, "AsyncHttpClient", return_value=fake):
-            await d._download_single("https://gh/d.zip", zip_path, "GitHub", "task-1")
+            await d._download_single("https://gh/d.zip", zip_path, "task-1")
         assert zip_path.read_bytes() == b"abcdefg"
         assert any(e[1] == ArchiveStage.DOWNLOADING for e in events)
 
@@ -297,7 +384,7 @@ class TestDownloadSingle:
         d = dl.ArchiveDownloader()
         with patch.object(dl, "AsyncHttpClient", return_value=fake):
             with pytest.raises(RuntimeError, match="HTTP 404"):
-                await d._download_single("https://x", tmp_path / "z.zip", "GitHub", "t")
+                await d._download_single("https://x", tmp_path / "z.zip", "t")
 
     @pytest.mark.asyncio
     async def test_unknown_length_with_chunks(self, tmp_path):
@@ -306,7 +393,7 @@ class TestDownloadSingle:
         fake = _FakeHttpClient(stream_handler=lambda url: resp)
         d = dl.ArchiveDownloader(progress_cb=lambda *a: events.append(a))
         with patch.object(dl, "AsyncHttpClient", return_value=fake):
-            await d._download_single("https://x", tmp_path / "z.zip", "镜像1", "t")
+            await d._download_single("https://x", tmp_path / "z.zip", "t")
         assert (tmp_path / "z.zip").read_bytes() == b"0123456789"
         # 未知总大小且首块 <100MB 时不推送进度，但文件应完整
         assert events == []

@@ -14,7 +14,7 @@ from ..utils.bangumi_archive import bangumi_archive
 from .base.notifier_helpers import notify_scheduler_failure
 from .base.scheduler import BaseScheduler
 
-# Archive 更新包含全量 dump 下载（约 400MB，含镜像回退与重试）、解压与导入，
+# Archive 更新包含全量 dump 下载（约 400MB，含重试）、解压与导入，
 # 耗时远高于普通同步任务。[scheduler] job_timeout 默认 300 秒，按该值取消会在
 # 下载或导入阶段中断更新；故以本常量作为下限，配置了更大的 job_timeout 时沿用。
 ARCHIVE_UPDATE_TIMEOUT_SECONDS = 7200

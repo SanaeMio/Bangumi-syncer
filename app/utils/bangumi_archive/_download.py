@@ -2,7 +2,7 @@
 
 职责：
 - 拉取 latest.json 获取最新 dump 地址
-- 下载 zip 文件（带镜像 fallback）
+- 从 GitHub 官方地址下载 zip 文件（带重试）
 - SHA256 校验
 
 进度回调签名：(task_id, ArchiveStage, percent, message) -> None
@@ -23,6 +23,7 @@ from typing import Any, Optional
 import httpx
 
 from ...core.logging import logger
+from ..github_mirror import github_proxy_for_url, github_url_candidates
 from ..http_base import AsyncHttpClient
 from ._archive import ArchiveStage
 
@@ -45,8 +46,6 @@ class ArchiveDownloader:
     Args:
         http_proxy: HTTP 代理（None 表示不使用代理）
         ssl_verify: SSL 证书校验
-        mirrors: GitHub 镜像源前缀列表
-        github_first: True 时 GitHub 直连在前、镜像兜底；False 时镜像在前
         progress_cb: 进度回调 (task_id, stage, percent, message)
     """
 
@@ -54,14 +53,10 @@ class ArchiveDownloader:
         self,
         http_proxy: Optional[str] = None,
         ssl_verify: bool = True,
-        mirrors: tuple[str, ...] = (),
-        github_first: bool = False,
         progress_cb: Optional[ProgressCb] = None,
     ) -> None:
         self.http_proxy = http_proxy
         self.ssl_verify = ssl_verify
-        self.mirrors = mirrors
-        self.github_first = github_first
         self._progress_cb = progress_cb
 
     def _emit(
@@ -73,53 +68,36 @@ class ArchiveDownloader:
     # ===== latest.json 拉取 =====
 
     async def fetch_latest(self, latest_json_url: str) -> dict[str, Any]:
-        """拉取 latest.json，返回解析后的字典"""
-        sources = self._ordered_sources(latest_json_url)
+        """拉取 latest.json（优先镜像，失败回退官方地址），返回解析后的字典"""
         last_error: Optional[Exception] = None
-
-        for url, source_label in sources:
+        for candidate_url in github_url_candidates(latest_json_url):
+            candidate_proxy = github_proxy_for_url(candidate_url, self.http_proxy)
             try:
                 async with AsyncHttpClient(
                     label="Archive-latest",
                     timeout=_LATEST_JSON_TIMEOUT,
-                    proxy=self.http_proxy,
+                    proxy=candidate_proxy,
                     verify=self.ssl_verify,
                     follow_redirects=True,
                     max_retries=2,
                 ).prefix("📦") as client:
-                    resp = await client.get(url)
+                    resp = await client.get(candidate_url)
                     if resp.status_code != 200:
-                        raise RuntimeError(
-                            f"拉取 latest.json 失败: HTTP {resp.status_code}"
-                        )
+                        raise RuntimeError(f"HTTP {resp.status_code}")
                     data = resp.json()
                     logger.info(
-                        f"bangumi_archive: 从 {source_label} 拉取 latest.json 成功，"
+                        f"bangumi_archive: 拉取 latest.json 成功 ({candidate_url})，"
                         f"created_at={data.get('created_at')}"
                     )
                     return data
             except (httpx.HTTPError, ValueError, RuntimeError) as e:
                 last_error = e
                 logger.warning(
-                    f"bangumi_archive: 从 {source_label} 拉取 latest.json 失败: {e}"
+                    f"bangumi_archive: 拉取 latest.json 失败 ({candidate_url}): {e}"
                 )
 
-        raise RuntimeError(
-            f"拉取 latest.json 失败（已尝试 {len(sources)} 个源）: {last_error}"
-        )
-
-    def _ordered_sources(self, github_url: str) -> list[tuple[str, str]]:
-        """返回 (url, 来源标签) 列表，按配置的下载源顺序排序。
-
-        github_first 时 GitHub 直连在前、镜像兜底；否则镜像在前、GitHub 兜底。
-        """
-        github = (github_url, "GitHub")
-        mirrors = [
-            (f"{m}{github_url}", f"镜像{i + 1}") for i, m in enumerate(self.mirrors)
-        ]
-        if self.github_first:
-            return [github, *mirrors]
-        return [*mirrors, github]
+        logger.warning(f"bangumi_archive: 拉取 latest.json 失败: {last_error}")
+        raise RuntimeError(f"拉取 latest.json 失败: {last_error}") from last_error
 
     # ===== zip 下载 =====
 
@@ -140,8 +118,6 @@ class ArchiveDownloader:
         if not download_url:
             raise RuntimeError("latest.json 缺少 browser_download_url 字段")
 
-        sources = self._ordered_sources(download_url)
-
         # 在 tmp_dir 下为本次任务创建独立子目录，便于导入后统一清理
         task_dir = tmp_dir / task_id
         task_dir.mkdir(parents=True, exist_ok=True)
@@ -157,54 +133,59 @@ class ArchiveDownloader:
             logger.info(f"bangumi_archive: 使用代理 {self.http_proxy}")
 
         last_error: Optional[Exception] = None
+        candidates = github_url_candidates(download_url)
 
-        for url_idx, (url, source_label) in enumerate(sources):
-            if url_idx > 0:
+        for candidate_idx, candidate_url in enumerate(candidates):
+            candidate_proxy = github_proxy_for_url(candidate_url, self.http_proxy)
+            if candidate_idx > 0:
+                logger.warning(
+                    f"bangumi_archive: 下载失败，切换到备用地址 {candidate_url}"
+                )
                 self._emit(
                     task_id,
-                    ArchiveStage.DOWNLOAD_SWITCH,
+                    ArchiveStage.DOWNLOADING,
                     10,
-                    f"主源下载失败，切换到 {source_label}",
+                    "镜像下载失败，切换到备用下载地址...",
                 )
 
             for attempt in range(_DOWNLOAD_MAX_RETRIES):
                 if attempt > 0:
                     wait = min(2**attempt, 10)
                     logger.warning(
-                        f"bangumi_archive: {source_label}下载失败，{wait}秒后重试"
+                        f"bangumi_archive: 下载失败，{wait}秒后重试"
                         f"（第{attempt + 1}/{_DOWNLOAD_MAX_RETRIES}次）"
                     )
                     self._emit(
                         task_id,
                         ArchiveStage.DOWNLOAD_RETRY,
                         10,
-                        f"{source_label}下载失败，{wait}秒后重试"
-                        f"（第{attempt + 1}/{_DOWNLOAD_MAX_RETRIES}次）",
+                        f"下载失败，{wait}秒后重试"
+                        f"（第 {attempt + 1}/{_DOWNLOAD_MAX_RETRIES} 次）",
                     )
                     await asyncio.sleep(wait)
 
                 try:
                     await self._download_single(
-                        url=url,
+                        url=candidate_url,
                         zip_path=zip_path,
-                        source_label=source_label,
                         task_id=task_id,
+                        proxy=candidate_proxy,
                     )
                     logger.info(
-                        f"从 {source_label} 下载成功，"
+                        f"bangumi_archive: 下载成功，"
                         f"文件大小: {zip_path.stat().st_size // 1024}KB"
                     )
                     return zip_path
 
                 except httpx.TimeoutException:
-                    last_error = RuntimeError(f"{source_label}下载超时")
+                    last_error = RuntimeError("下载超时")
                     logger.warning(f"下载失败: {last_error}")
                 except httpx.RequestError as e:
                     last_error = e
-                    logger.warning(f"{source_label} 下载连接失败: {e}")
+                    logger.warning(f"下载连接失败: {e}")
                 except RuntimeError as e:
                     last_error = e
-                    logger.warning(f"{source_label} 下载失败: {e}")
+                    logger.warning(f"下载失败: {e}")
 
         try:
             shutil.rmtree(task_dir, ignore_errors=True)
@@ -216,22 +197,21 @@ class ArchiveDownloader:
             proxy_hint = "。若网络受限，请在配置文件 [bangumi-archive] http_proxy 或 [dev] script_proxy 中设置代理"
 
         raise RuntimeError(
-            f"下载失败（已尝试 {len(sources)} 个源，每个重试 {_DOWNLOAD_MAX_RETRIES} 次）"
-            f"{proxy_hint}: {last_error}"
+            f"下载失败（已重试 {_DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}: {last_error}"
         )
 
     async def _download_single(
         self,
         url: str,
         zip_path: Path,
-        source_label: str,
         task_id: str,
+        proxy: Optional[str] = None,
     ) -> None:
         """从单个 URL 下载 zip 文件（流式）"""
         async with AsyncHttpClient(
             label="Archive-download",
             timeout=_DOWNLOAD_TIMEOUT,
-            proxy=self.http_proxy,
+            proxy=proxy,
             verify=self.ssl_verify,
             follow_redirects=True,
             max_retries=0,
@@ -275,7 +255,7 @@ class ArchiveDownloader:
                                     task_id,
                                     ArchiveStage.DOWNLOADING,
                                     pct,
-                                    f"正在从{source_label}下载... {_fmt_size(downloaded)} / {_fmt_size(total)}",
+                                    f"正在下载... {_fmt_size(downloaded)} / {_fmt_size(total)}",
                                 )
                         elif downloaded - last_reported >= _PROGRESS_INTERVAL:
                             last_reported = downloaded
@@ -283,7 +263,7 @@ class ArchiveDownloader:
                                 task_id,
                                 ArchiveStage.DOWNLOADING,
                                 30,
-                                f"正在从{source_label}下载... {_fmt_size(downloaded)}",
+                                f"正在下载... {_fmt_size(downloaded)}",
                             )
 
     # ===== SHA256 校验 =====

@@ -29,6 +29,11 @@ from ..core.config import config_manager
 from ..core.database import database_manager
 from ..core.logging import logger
 from ..utils.docker_helper import docker_helper
+from ..utils.github_mirror import (
+    get_github_mirror,
+    github_http_kwargs_for_url,
+    github_url_candidates,
+)
 from ..utils.http_base import AsyncHttpClient
 from ..utils.runtime_python import persist_runtime_python
 
@@ -36,20 +41,18 @@ DOWNLOAD_URL = "https://github.com/SanaeMio/Bangumi-syncer/releases/latest/downl
 DOWNLOAD_TIMEOUT = 300.0
 DOWNLOAD_MAX_RETRIES = 3
 KEEP_BACKUPS = 3
-# 下载与解压安全上限，防止异常镜像/损坏包占满磁盘
+# 下载与解压安全上限，防止异常响应/损坏包占满磁盘
 MAX_DOWNLOAD_SIZE_BYTES = 512 * 1024 * 1024
 MAX_EXTRACTED_SIZE_BYTES = 1024 * 1024 * 1024
 MAX_ZIP_MEMBERS = 2000
 
 
-class _DownloadHttpStatusError(RuntimeError):
-    """单个下载源返回非 200：跳过当前源剩余重试，直接切换下一源。"""
+class _RetryableDownloadError(RuntimeError):
+    """GitHub 下载返回瞬态 HTTP 状态，允许进入下一次重试。"""
 
 
-# 公共 GitHub 反代（下载失败备选源）：单源定义于 github_release.GH_PROXY_MIRRORS
-from ..utils.github_release import (  # noqa: E402
-    GH_PROXY_MIRRORS as _GH_PROXY_MIRRORS,
-)
+class _PermanentDownloadError(RuntimeError):
+    """GitHub 下载返回永久 HTTP 状态（如 403/404），不再重试但保留统一提示。"""
 
 
 class UpgradeStage(str, Enum):
@@ -209,7 +212,7 @@ class UpgradeService:
             # 1. 下载
             logger.info(f"{upgrade_id} 阶段 1/4: 下载新版本")
             self._update_progress(
-                upgrade_id, UpgradeStage.DOWNLOADING, 5, "正在连接下载源..."
+                upgrade_id, UpgradeStage.DOWNLOADING, 5, "正在连接 GitHub..."
             )
             zip_path = await self._download_zip(upgrade_id, temp_dir)
             size_str = (
@@ -310,7 +313,7 @@ class UpgradeService:
             self._cleanup_queue(upgrade_id)
 
     async def _download_zip(self, upgrade_id: str, temp_dir: Path) -> Path:
-        """下载 release zip，带重试和镜像回退机制"""
+        """从 GitHub 镜像或官方地址下载 release zip，带重试。"""
         temp_dir.mkdir(parents=True, exist_ok=True)
         zip_path = temp_dir / "Bangumi-syncer.zip"
 
@@ -318,47 +321,46 @@ class UpgradeService:
         if proxy:
             logger.info(f"使用代理: {proxy}")
 
-        # 构建下载源列表：镜像源优先，GitHub 兜底
-        urls = [m + DOWNLOAD_URL for m in _GH_PROXY_MIRRORS] + [DOWNLOAD_URL]
+        last_failure_msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）"
+        candidates = github_url_candidates(DOWNLOAD_URL)
 
-        for url_idx, url in enumerate(urls):
-            source_label = (
-                "GitHub" if url_idx == len(urls) - 1 else f"镜像{url_idx + 1}"
-            )
+        for download_url in candidates:
+            http_kwargs = github_http_kwargs_for_url(download_url)
+            client_proxy = http_kwargs.get("proxy")
+            client_verify = http_kwargs.get("verify", True)
+            permanent_error: _PermanentDownloadError | None = None
+            last_failure_msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）"
 
             for attempt in range(DOWNLOAD_MAX_RETRIES):
                 if attempt > 0:
                     wait = min(2**attempt, 10)
                     logger.warning(
-                        f"{source_label}下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
+                        f"GitHub 下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
                     )
                     self._update_progress(
                         upgrade_id,
                         UpgradeStage.DOWNLOADING,
                         10,
-                        f"{source_label}下载失败，{wait} 秒后重试（第 {attempt + 1}/{DOWNLOAD_MAX_RETRIES} 次）...",
+                        f"下载失败，{wait} 秒后重试（第 {attempt + 1}/{DOWNLOAD_MAX_RETRIES} 次）...",
                     )
                     await asyncio.sleep(wait)
-                elif url_idx > 0:
-                    logger.info(f"主源下载失败，切换到{source_label}: {url}")
-                    self._update_progress(
-                        upgrade_id,
-                        UpgradeStage.DOWNLOADING,
-                        10,
-                        f"正在尝试从{source_label}下载...",
-                    )
 
                 try:
                     async with AsyncHttpClient(
                         label="Upgrade",
                         timeout=DOWNLOAD_TIMEOUT,
-                        proxy=proxy,
+                        proxy=client_proxy,
+                        verify=client_verify,
                         follow_redirects=True,
                         max_retries=0,
                     ).prefix("⬆️") as client:
-                        async with client.stream("GET", url) as resp:
+                        async with client.stream("GET", download_url) as resp:
                             if resp.status_code != 200:
-                                raise _DownloadHttpStatusError(
+                                if resp.status_code in (408, 429, 500, 502, 503, 504):
+                                    raise _RetryableDownloadError(
+                                        f"下载失败: HTTP {resp.status_code}"
+                                    )
+                                raise _PermanentDownloadError(
                                     f"下载失败: HTTP {resp.status_code}"
                                 )
 
@@ -402,26 +404,37 @@ class UpgradeService:
                                         )
 
                     logger.info(
-                        f"从{source_label}下载成功，文件大小: {zip_path.stat().st_size // 1024}KB"
+                        f"从 GitHub 下载成功 ({download_url})，"
+                        f"文件大小: {zip_path.stat().st_size // 1024}KB"
                     )
                     return zip_path
 
-                except _DownloadHttpStatusError as e:
-                    logger.warning(
-                        f"{source_label}返回非 200 响应: {e}，切换下一镜像源"
-                    )
-                    # 非 200 通常不是瞬时网络抖动，跳过当前源剩余重试
-                    break
                 except httpx.TimeoutException:
-                    logger.warning(f"{source_label}下载超时")
+                    logger.warning(f"GitHub 下载超时: {download_url}")
+                except _RetryableDownloadError as e:
+                    logger.warning(f"GitHub 下载失败: {e}")
+                except _PermanentDownloadError as e:
+                    permanent_error = e
+                    logger.warning(f"GitHub 下载失败 ({download_url}): {e}")
+                    break
                 except httpx.RequestError as e:
-                    logger.warning(f"{source_label}下载连接失败: {e}")
+                    logger.warning(f"GitHub 下载连接失败 ({download_url}): {e}")
 
-        proxy_hint = ""
+            if permanent_error is not None:
+                last_failure_msg = str(permanent_error)
+
+        hint_parts: list[str] = []
+        if not get_github_mirror():
+            hint_parts.append("github_mirror（GitHub 镜像）")
         if not proxy:
-            proxy_hint = "。若网络受限，请在配置文件 [dev] script_proxy 中设置代理地址"
+            hint_parts.append("script_proxy（HTTP 代理）")
+        network_hint = ""
+        if hint_parts:
+            network_hint = "。若网络受限，可在配置文件 [dev] 中设置 " + " 或 ".join(
+                hint_parts
+            )
 
-        msg = f"下载失败（已尝试 {len(urls)} 个源，每个重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
+        msg = f"{last_failure_msg}{network_hint}"
         logger.error(f"{msg}")
         raise RuntimeError(msg)
 

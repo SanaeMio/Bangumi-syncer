@@ -316,6 +316,12 @@ class TestFieldMeta:
         assert config_schema.field_meta("dev", "mcp_base_url") is not None
         assert config_schema.field_default("dev", "mcp_base_url") == ""
 
+    def test_dev_github_mirror_registered(self):
+        assert config_schema.field_meta("dev", "github_mirror") is not None
+        assert config_schema.field_default("dev", "github_mirror") == ""
+        assert config_schema.field_meta("dev", "github_mirror_use_proxy") is not None
+        assert "dev.github_mirror_use_proxy" in config_schema.loose_true_fields()
+
     def test_auth_default_session_timeout(self):
         assert config_schema.field_default("auth", "session_timeout") == 3600
 
@@ -423,8 +429,9 @@ class TestLooseTrueFields:
         """原硬编码 4 个 loose_true 字段；ECH 改造新增 dev.ech_doh_use_proxy 第 5 个；
         archive BK-tree 开关新增 bangumi_archive.use_bktree 第 6 个；
         裁决层开关新增 matching.arbiter_enabled 第 7 个；
-        集数一致性加权新增 matching.episode_count_weight 第 8 个"""
-        assert len(config_schema.loose_true_fields()) == 8
+        集数一致性加权新增 matching.episode_count_weight 第 8 个；
+        GitHub 镜像代理开关新增 dev.github_mirror_use_proxy 第 9 个"""
+        assert len(config_schema.loose_true_fields()) == 9
 
     def test_includes_matching_arbiter_enabled(self):
         assert "matching.arbiter_enabled" in config_schema.loose_true_fields()

@@ -3138,7 +3138,7 @@ class TestConfigPagePolish:
         assert "安全提醒" in auth
         assert "外网环境建议启用认证，修改密码后需重新登录" in auth
 
-        # 网络配置：四组严格按 HTTP 代理 → 反向代理 → MCP → ECH 排列
+        # 网络配置：五组严格按 HTTP 代理 → 反向代理 → MCP → ECH → GitHub 镜像 排列
         network = self._tpl("config/_advanced.html")
         assert network.count("config-advanced-item") == 1
         for removed in (
@@ -3149,7 +3149,7 @@ class TestConfigPagePolish:
             "DNS 与 ECH",
         ):
             assert removed not in network, removed
-        titles = ["HTTP 代理", "反向代理", "MCP", "ECH"]
+        titles = ["HTTP 代理", "反向代理", "MCP", "ECH", "GitHub 镜像"]
         positions = [network.index(f">{title}</div>") for title in titles]
         assert positions == sorted(positions)
 
@@ -3192,7 +3192,7 @@ class TestConfigPagePolish:
 
         # MCP 服务公共 URL 独立为一个 MCP 分组，长说明收进问号 tooltip
         ech_section_start = network.rindex(
-            '<div class="config-subsection mt-3">', 0, positions[3]
+            '<div class="config-subsection mt-3">', 0, positions[4]
         )
         mcp_group = network[mcp_section_start:ech_section_start]
         assert "config-reveal config-reveal--advanced-item" in mcp_group
@@ -3203,7 +3203,7 @@ class TestConfigPagePolish:
         assert "MCP 客户端将通过该地址访问" in mcp_group
         assert "config-network-advanced" not in network
 
-        ech_group = network[positions[2] :]
+        ech_group = network[positions[3] : positions[4]]
         for needle in (
             "dev.ech_mode",
             "dev.ech_doh_url",
@@ -3212,6 +3212,16 @@ class TestConfigPagePolish:
             "dev.ech_ech_config",
         ):
             assert needle in ech_group, needle
+
+        # GitHub 镜像分组默认显示，不受「显示高级设置」开关控制
+        github_group = network[positions[4] :]
+        assert "dev.github_mirror" in github_group
+        assert "dev.github_mirror_use_proxy" in github_group
+        assert "镜像地址" in github_group
+        assert "镜像走代理" in github_group
+        assert "config-reveal" not in github_group
+        assert 'id="github-mirror"' in github_group
+        assert 'id="github-mirror-use-proxy"' in github_group
 
         # 日志配置独立成卡，且字段键保持不变
         logs = self._tpl("config/_logs.html")

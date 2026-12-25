@@ -78,7 +78,7 @@
                                     <i class="bi bi-globe me-1 text-secondary" aria-hidden="true"></i>HTTP 代理
                                     <i class="bi bi-question-circle ms-1 text-muted"
                                        data-bs-toggle="tooltip"
-                                       title="下载 dump zip 时使用的代理，留空则继承 [dev] script_proxy。镜像源 fallback 链会自动尝试。"
+                                       title="下载 dump zip 时使用的代理，留空则继承 [dev] script_proxy。"
                                        aria-hidden="true"></i>
                                 </label>
                                 <input type="text"
@@ -87,22 +87,6 @@
                                        name="bangumi_archive.http_proxy"
                                        placeholder="留空继承 script_proxy"
                                        autocomplete="off" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="bangumi-archive-download-source" class="form-label fw-semibold">
-                                    <i class="bi bi-shuffle me-1 text-info" aria-hidden="true"></i>下载源顺序
-                                    <i class="bi bi-question-circle ms-1 text-muted"
-                                       data-bs-toggle="tooltip"
-                                       title="镜像优先（默认，国内网络更快）或 GitHub 直连优先（海外直连更快）。"
-                                       aria-hidden="true"></i>
-                                </label>
-                                <select class="form-select"
-                                        id="bangumi-archive-download-source"
-                                        name="bangumi_archive.download_source"
-                                        autocomplete="off">
-                                    <option value="mirror">镜像优先</option>
-                                    <option value="github">GitHub 直连优先</option>
-                                </select>
                             </div>
                             <div class="col-md-3">
                                 <label for="bangumi-archive-min-disk-space" class="form-label fw-semibold">

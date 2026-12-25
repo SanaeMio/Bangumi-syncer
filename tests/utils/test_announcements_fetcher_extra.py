@@ -61,16 +61,12 @@ class TestParsingAndConfig:
         with patch.object(af.config_manager, "get", return_value=""):
             assert af._cache_ttl_sec() == af.CACHE_TTL_SEC
 
-    def test_script_proxy_and_urls(self):
-        with patch.object(af.config_manager, "get", return_value=""):
-            assert af._get_script_proxy() is None
-        with patch.object(af.config_manager, "get", return_value=" http://p "):
-            assert af._get_script_proxy() == "http://p"
-
+    def test_build_fetch_urls(self):
         with patch.object(af.config_manager, "get", return_value=""):
             urls = af._build_fetch_urls()
-        assert urls[-1] == af.ANNOUNCEMENTS_RAW_URL
-        assert any("ghfast" in u for u in urls)
+        assert urls[0] == af.ANNOUNCEMENTS_RAW_URL
+        assert any("jsdelivr.net" in u for u in urls)
+        assert all("ghfast" not in u and "gh-proxy" not in u for u in urls)
 
         with patch.object(
             af.config_manager, "get", return_value="https://custom/ann.json"
@@ -123,14 +119,23 @@ class _FakeHttp:
 
 class TestFetchBranches:
     @pytest.mark.asyncio
-    async def test_fetch_url_passes_proxy_only_when_set(self):
+    async def test_fetch_url_uses_shared_http_kwargs(self):
         resp = MagicMock(status_code=200)
         fake_cls = MagicMock(return_value=_FakeHttp(resp))
-        with patch.object(af, "AsyncHttpClient", fake_cls):
-            await af._fetch_url("https://u", None)
-            await af._fetch_url("https://u", "http://p")
+        with (
+            patch.object(af, "AsyncHttpClient", fake_cls),
+            patch.object(
+                af,
+                "github_http_kwargs_for_url",
+                side_effect=[{}, {"proxy": "http://p", "verify": False}],
+            ),
+        ):
+            await af._fetch_url("https://u")
+            await af._fetch_url("https://u")
         assert "proxy" not in fake_cls.call_args_list[0].kwargs
+        assert "verify" not in fake_cls.call_args_list[0].kwargs
         assert fake_cls.call_args_list[1].kwargs["proxy"] == "http://p"
+        assert fake_cls.call_args_list[1].kwargs["verify"] is False
 
     @pytest.mark.asyncio
     async def test_timeout_request_error_http_error_and_bad_json(self):
@@ -148,11 +153,21 @@ class TestFetchBranches:
                 "_fetch_url",
                 new=AsyncMock(side_effect=[timeout, reqerr, r500, r_bad]),
             ),
-            patch.object(af, "_get_script_proxy", return_value=None),
         ):
             result = await af.fetch_announcements()
         assert result.ok is False
         assert "bad json" in result.error
+
+    @pytest.mark.asyncio
+    async def test_empty_connect_error_message_falls_back_to_exception_type(self):
+        err = httpx.ConnectError("")
+        with (
+            patch.object(af, "_build_fetch_urls", return_value=["u1"]),
+            patch.object(af, "_fetch_url", new=AsyncMock(side_effect=err)),
+        ):
+            result = await af.fetch_announcements()
+        assert result.ok is False
+        assert "ConnectError" in (result.error or "")
 
     @pytest.mark.asyncio
     async def test_local_file_short_circuits_before_http(self):

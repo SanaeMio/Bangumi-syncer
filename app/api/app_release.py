@@ -25,7 +25,7 @@ from ..utils.github_release import (
     fetch_releases_in_minor_line,
     strip_tag_for_semver,
 )
-from ..utils.release_markdown import markdown_to_safe_html
+from ..utils.release_markdown import html_to_safe_html, markdown_to_safe_html
 from ..utils.semver_util import is_less_than, normalize_version_label, version_sort_key
 from .deps import get_current_user_optional
 
@@ -123,6 +123,7 @@ def _merge_latest_if_missing(
     gh_name: str | None,
     gh_body: str | None,
     gh_published: str | None,
+    gh_body_is_html: bool = False,
     current_cmp: str,
 ) -> None:
     """当列表分页未包含 latest 对应 tag 时，用 releases/latest 补一条。"""
@@ -148,6 +149,7 @@ def _merge_latest_if_missing(
             name=gh_name,
             body=gh_body,
             published_at=gh_published,
+            body_is_html=gh_body_is_html,
         )
     )
 
@@ -159,7 +161,11 @@ def _to_newer_models(items: list[ReleaseListItem]) -> list[NewerReleaseItem]:
             version_display=get_display_version(it.semver),
             tag_name=it.tag_name,
             title=it.name,
-            body_html=markdown_to_safe_html(it.body),
+            body_html=(
+                html_to_safe_html(it.body)
+                if it.body_is_html
+                else markdown_to_safe_html(it.body)
+            ),
             html_url=it.html_url,
             published_at=it.published_at,
         )
@@ -176,6 +182,7 @@ def _ensure_latest_in_list(
     gh_name: str | None,
     gh_body: str | None,
     gh_published: str | None,
+    gh_body_is_html: bool = False,
 ) -> None:
     """当 minor 线列表分页未包含 latest 时，用 releases/latest 补一条。"""
 
@@ -193,6 +200,7 @@ def _ensure_latest_in_list(
             name=gh_name,
             body=gh_body,
             published_at=gh_published,
+            body_is_html=gh_body_is_html,
         )
     )
     items.sort(key=lambda x: version_sort_key(x.semver), reverse=True)
@@ -218,7 +226,11 @@ def _single_latest_history_item(
             version_display=disp,
             tag_name=tag_name.strip(),
             title=gh.name,
-            body_html=markdown_to_safe_html(gh.body),
+            body_html=(
+                html_to_safe_html(gh.body)
+                if gh.body_is_html
+                else markdown_to_safe_html(gh.body)
+            ),
             html_url=gh.html_url,
             published_at=gh.published_at,
         )
@@ -297,6 +309,7 @@ async def release_info(
         gh_name=gh.name,
         gh_body=gh.body,
         gh_published=gh.published_at,
+        gh_body_is_html=gh.body_is_html,
         current_cmp=current_cmp,
     )
 
@@ -321,6 +334,7 @@ async def release_info(
                 gh_name=gh.name,
                 gh_body=gh.body,
                 gh_published=gh.published_at,
+                gh_body_is_html=gh.body_is_html,
             )
         if history_raw:
             release_history_models = _to_newer_models(history_raw)

@@ -1,6 +1,6 @@
 """Release Markdown → 安全 HTML。"""
 
-from app.utils.release_markdown import markdown_to_safe_html
+from app.utils.release_markdown import html_to_safe_html, markdown_to_safe_html
 
 
 def test_markdown_to_safe_html_basic():
@@ -90,3 +90,16 @@ def test_image_with_unparsable_host_is_dropped():
     html = markdown_to_safe_html("![x](https://[abc/a.png)")
     assert "<img" not in html
     assert "<a" not in html
+
+
+def test_html_to_safe_html_sanitizes_atom_content():
+    html = html_to_safe_html(
+        '<h2>Changes</h2><script>alert(1)</script><p onclick="x">ok</p>'
+    )
+    assert "<h2>Changes</h2>" not in html
+    assert "<script" not in html
+    assert "onclick" not in html
+    assert "ok" in html
+    assert html_to_safe_html("<h2>标题</h2><p>正文</p>") == "<h2>标题</h2><p>正文</p>"
+    assert html_to_safe_html("") == ""
+    assert html_to_safe_html(None) == ""
