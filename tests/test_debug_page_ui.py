@@ -56,3 +56,8 @@ class TestDebugStepper:
         assert "var(--app-divider)" in connector
         assert "z-index: -1;" in connector
         assert not re.search(r"#[0-9a-fA-F]{3,8}\b", connector)
+
+    def test_open_select_lifts_step_above_following_steps(self):
+        css = _css()
+        rule = _rule(css, ".debug-page .debug-stepper__item:has(.dropdown-menu.show)")
+        assert "z-index: 50;" in rule

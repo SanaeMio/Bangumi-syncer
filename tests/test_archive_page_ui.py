@@ -322,7 +322,7 @@ class TestArchiveFeedbackPolish:
         assert "logEl.classList.toggle('d-none', !_logHasContent())" in js
         assert "logEl.classList.add('d-none');\n}" in js
 
-    def test_force_update_hint_is_hover_focus_tooltip(self, html, css):
+    def test_force_update_hint_is_hover_focus_tooltip(self, html, css, js):
         wrap = _slice(
             html,
             '<span class="archive-force-wrap">',
@@ -330,7 +330,8 @@ class TestArchiveFeedbackPolish:
         )
         assert 'id="archiveForceBtn"' in wrap
         assert 'aria-describedby="archiveForceHint"' in wrap
-        assert 'title="忽略 dump_date 一致性检查强制更新"' in wrap
+        assert "title=" not in wrap
+        assert "forceBtn.title" not in js
         assert 'id="archiveForceHint"' in wrap
         assert 'role="tooltip"' in wrap
         assert "强制更新会忽略 dump 日期检查，重复导入同一份数据。" in html
@@ -353,6 +354,12 @@ class TestArchiveFeedbackPolish:
         reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
         assert ".archive-page .archive-action-hint {" in reduced
         assert "transition: none;" in reduced
+
+    def test_force_hint_not_clipped_by_actions_card(self, css):
+        card = _rule(css, ".archive-page #archive-actions-card")
+        assert "position: relative;" in card
+        assert "z-index: 2;" in card
+        assert "overflow: visible;" in card
 
     def test_sidebar_archive_nav_renamed_and_animated(self):
         base = (REPO_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
