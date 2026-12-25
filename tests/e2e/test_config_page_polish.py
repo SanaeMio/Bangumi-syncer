@@ -1040,7 +1040,7 @@ def test_restore_point_import_preview_flow(authed_page, base_url: str):
         "import_id": "e2e-import-id",
         "source": {
             "app_version": "1.2.3",
-            "created_at": "2026-01-01T00:00:00+00:00",
+            "created_at": "2026-01-01T11:00:00+08:00",
             "schema_version": 1,
         },
         "summary": {
@@ -1088,6 +1088,7 @@ def test_restore_point_import_preview_flow(authed_page, base_url: str):
     )
     expect(page.locator("#rp-preview-view")).to_be_visible(timeout=10000)
     expect(page.locator("#rp-preview-meta")).to_contain_text("来源版本 1.2.3")
+    expect(page.locator("#rp-preview-meta")).to_contain_text("北京时间")
     expect(page.locator("#rp-preview-prefs")).to_contain_text("深色模式")
     expect(page.locator("#rp-preview-warnings")).to_contain_text("还原点来自版本")
     expect(page.locator("#rp-import-confirm")).to_be_enabled()

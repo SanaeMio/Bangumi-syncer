@@ -850,8 +850,27 @@
       const parts = []
       if (source.app_version) parts.push('来源版本 ' + source.app_version)
       if (source.created_at) {
-        const timeText = String(source.created_at).replace('T', ' ').slice(0, 19)
-        parts.push('导出于 ' + timeText + ' UTC')
+        const raw = String(source.created_at).trim()
+        const m = raw.match(
+          /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/,
+        )
+        if (m) {
+          const offset = m[3] || ''
+          let tzLabel = ''
+          if (offset === '+08:00' || offset === '+0800') {
+            tzLabel = '北京时间'
+          } else if (offset === 'Z') {
+            tzLabel = 'UTC'
+          } else if (offset) {
+            const normalized = offset.replace(/^([+-]\d{2}):?(\d{2})$/, '$1:$2')
+            tzLabel = 'UTC' + normalized
+          }
+          parts.push(
+            '导出于 ' + m[1] + ' ' + m[2] + (tzLabel ? ' ' + tzLabel : ''),
+          )
+        } else {
+          parts.push('导出于 ' + raw)
+        }
       }
       meta.textContent = parts.length ? parts.join(' · ') : '还原点内容预览'
     }

@@ -27,9 +27,10 @@ import uuid
 import zipfile
 from configparser import ConfigParser
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from ..core.app_version import get_version
 from ..core.config import config_manager
@@ -69,6 +70,7 @@ MAX_BROWSER_PREF_BYTES = 256 * 1024
 MAX_SMALL_MEMBER_BYTES = 64 * 1024 * 1024
 IMPORT_TTL_SECONDS = 30 * 60
 
+DEFAULT_RESTORE_POINT_TIMEZONE = "Asia/Shanghai"
 BROWSER_PREFERENCE_KEYS = (
     "app-theme",
     "app-color",
@@ -253,6 +255,22 @@ def _active_env_override_names() -> list[str]:
     return sorted(names)
 
 
+def _restore_point_timezone() -> ZoneInfo:
+    """还原点时间默认按中国时区；环境变量 TZ 显式指定时优先使用 TZ。"""
+    tz_name = (os.environ.get("TZ") or "").strip().lstrip(":") or (
+        DEFAULT_RESTORE_POINT_TIMEZONE
+    )
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        logger.warning(
+            "环境变量 TZ=%r 无法识别，还原点时间回退默认时区 %s",
+            tz_name,
+            DEFAULT_RESTORE_POINT_TIMEZONE,
+        )
+        return ZoneInfo(DEFAULT_RESTORE_POINT_TIMEZONE)
+
+
 def validate_browser_preferences(raw: Any) -> dict[str, str]:
     """校验并过滤浏览器偏好（仅保留白名单键）。"""
     if raw is None:
@@ -415,12 +433,13 @@ def build_export(browser_preferences: Any = None) -> RestorePointBuildResult:
                 files_meta[member] = _sha256_file(file_path)
 
         summary = collect_export_summary()
+        export_time = datetime.now(_restore_point_timezone())
         manifest = {
             "product": PRODUCT,
             "package_type": PACKAGE_TYPE,
             "schema_version": RESTORE_POINT_FORMAT_VERSION,
             "app_version": get_version(),
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": export_time.isoformat(),
             "files": files_meta,
             "summary": summary,
             "browser_preferences_keys": sorted(prefs.keys()),
@@ -430,7 +449,7 @@ def build_export(browser_preferences: Any = None) -> RestorePointBuildResult:
             json.dumps(manifest, ensure_ascii=False, indent=2),
         )
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = export_time.strftime("%Y%m%d_%H%M%S")
         filename = f"{PRODUCT}-restore-point-{timestamp}.zip"
         zip_path = work_dir / filename
         with zipfile.ZipFile(

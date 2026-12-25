@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import json
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -442,6 +443,29 @@ async def test_apply_import_rolls_back_on_failure(rp_env, monkeypatch):
     assert "Before Anime" in titles
     assert env["mcp_private"].read_text(encoding="utf-8") == "BEFORE-PRIVATE"
     rp.cleanup_export(result)
+
+
+def test_export_time_defaults_to_china_and_respects_tz_env(rp_env, monkeypatch):
+    tmp = rp_env["tmp"]
+    monkeypatch.delenv("TZ", raising=False)
+    result, _ = _make_export(tmp)
+    try:
+        with zipfile.ZipFile(result.zip_path) as zf:
+            manifest = json.loads(zf.read(rp.MANIFEST_NAME))
+        created = datetime.fromisoformat(manifest["created_at"])
+        assert created.utcoffset() == timedelta(hours=8)
+    finally:
+        rp.cleanup_export(result)
+
+    monkeypatch.setenv("TZ", "UTC")
+    result2, _ = _make_export(tmp)
+    try:
+        with zipfile.ZipFile(result2.zip_path) as zf:
+            manifest2 = json.loads(zf.read(rp.MANIFEST_NAME))
+        created2 = datetime.fromisoformat(manifest2["created_at"])
+        assert created2.utcoffset() == timedelta(0)
+    finally:
+        rp.cleanup_export(result2)
 
 
 def test_browser_preference_validation_limits():
