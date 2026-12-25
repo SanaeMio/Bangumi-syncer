@@ -104,6 +104,12 @@
     padding-left: var(--debug-step-rail);
 }
 
+/* 每步的 isolation 形成独立层叠上下文；展开下拉时抬起所在步骤，
+   避免后续步骤绘制在菜单之上（看起来像菜单透明）。 */
+.debug-page .debug-stepper__item:has(.dropdown-menu.show) {
+    z-index: 50;
+}
+
 .debug-page .debug-stepper__item:not(:last-child)::before {
     content: "";
     position: absolute;

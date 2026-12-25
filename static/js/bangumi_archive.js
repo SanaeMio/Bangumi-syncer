@@ -265,8 +265,6 @@ function _applyTaskLock() {
     }
     if (forceBtn) {
         forceBtn.disabled = locked;
-        if (busy) forceBtn.title = '导入任务进行中，完成后再试';
-        else forceBtn.title = '忽略 dump_date 一致性检查强制更新';
     }
     if (uploadBtn) {
         uploadBtn.disabled = locked || archiveUploading;

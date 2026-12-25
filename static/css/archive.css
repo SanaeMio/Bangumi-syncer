@@ -151,6 +151,14 @@
     display: inline-flex;
 }
 
+/* 强制更新的说明气泡绝对定位在按钮下方，会超出卡片底部；
+   放开本卡溢出并抬高层级，避免被后续卡片遮挡。 */
+.archive-page #archive-actions-card {
+    position: relative;
+    z-index: 2;
+    overflow: visible;
+}
+
 /* 强制更新说明改为悬浮气泡：默认隐藏，悬停或键盘聚焦按钮时显示；只用动效 token，
    颜色走卡片/描边/阴影 token，暗色模式自动跟随。 */
 .archive-page .archive-action-hint {
