@@ -47,6 +47,42 @@
                         </div>
                     </div>
                     <div class="config-subsection mt-3">
+                        <div class="config-subsection__title">GitHub 镜像</div>
+                        <div class="row g-3 align-items-start">
+                            <div class="col-12 col-md-8 col-xl-9">
+                                <label for="github-mirror" class="form-label fw-semibold">
+                                    <i class="bi bi-github me-1 text-dark" aria-hidden="true"></i>镜像地址
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       title="GitHub 镜像前缀，例如 https://gh-proxy.com/。程序会自动拼接为 https://gh-proxy.com/https://github.com/...；留空则直连 GitHub 官方地址，镜像失败时自动回退官方。仅使用镜像时无需配置 HTTP 代理"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="github-mirror"
+                                       name="dev.github_mirror"
+                                       placeholder="如：https://gh-proxy.com/"
+                                       autocomplete="off">
+                            </div>
+                            <div class="col-12 col-md-4 col-xl-3">
+                                <div class="form-label fw-semibold">
+                                    <i class="bi bi-shield-shaded me-1 text-warning" aria-hidden="true"></i>镜像走代理
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       title="默认关闭：直接连接 GitHub 镜像。仅当镜像本身也需要代理才能访问时开启，开启后使用上方 HTTP 代理"
+                                       aria-hidden="true"></i>
+                                </div>
+                                <div class="form-check form-switch d-flex align-items-center">
+                                    <input class="form-check-input me-2"
+                                           type="checkbox"
+                                           id="github-mirror-use-proxy"
+                                           name="dev.github_mirror_use_proxy">
+                                    <label class="form-check-label" for="github-mirror-use-proxy">镜像走代理</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="config-subsection mt-3">
                         <div class="config-subsection__title">反向代理</div>
                         <div class="row g-3">
                             <div class="col-md-6">

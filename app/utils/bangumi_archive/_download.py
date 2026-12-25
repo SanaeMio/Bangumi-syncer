@@ -23,6 +23,7 @@ from typing import Any, Optional
 import httpx
 
 from ...core.logging import logger
+from ..github_mirror import github_proxy_for_url, github_url_candidates
 from ..http_base import AsyncHttpClient
 from ._archive import ArchiveStage
 
@@ -67,28 +68,36 @@ class ArchiveDownloader:
     # ===== latest.json 拉取 =====
 
     async def fetch_latest(self, latest_json_url: str) -> dict[str, Any]:
-        """拉取 latest.json，返回解析后的字典"""
-        try:
-            async with AsyncHttpClient(
-                label="Archive-latest",
-                timeout=_LATEST_JSON_TIMEOUT,
-                proxy=self.http_proxy,
-                verify=self.ssl_verify,
-                follow_redirects=True,
-                max_retries=2,
-            ).prefix("📦") as client:
-                resp = await client.get(latest_json_url)
-                if resp.status_code != 200:
-                    raise RuntimeError(f"HTTP {resp.status_code}")
-                data = resp.json()
-                logger.info(
-                    f"bangumi_archive: 拉取 latest.json 成功，"
-                    f"created_at={data.get('created_at')}"
+        """拉取 latest.json（优先镜像，失败回退官方地址），返回解析后的字典"""
+        last_error: Optional[Exception] = None
+        for candidate_url in github_url_candidates(latest_json_url):
+            candidate_proxy = github_proxy_for_url(candidate_url, self.http_proxy)
+            try:
+                async with AsyncHttpClient(
+                    label="Archive-latest",
+                    timeout=_LATEST_JSON_TIMEOUT,
+                    proxy=candidate_proxy,
+                    verify=self.ssl_verify,
+                    follow_redirects=True,
+                    max_retries=2,
+                ).prefix("📦") as client:
+                    resp = await client.get(candidate_url)
+                    if resp.status_code != 200:
+                        raise RuntimeError(f"HTTP {resp.status_code}")
+                    data = resp.json()
+                    logger.info(
+                        f"bangumi_archive: 拉取 latest.json 成功 ({candidate_url})，"
+                        f"created_at={data.get('created_at')}"
+                    )
+                    return data
+            except (httpx.HTTPError, ValueError, RuntimeError) as e:
+                last_error = e
+                logger.warning(
+                    f"bangumi_archive: 拉取 latest.json 失败 ({candidate_url}): {e}"
                 )
-                return data
-        except (httpx.HTTPError, ValueError, RuntimeError) as e:
-            logger.warning(f"bangumi_archive: 拉取 latest.json 失败: {e}")
-            raise RuntimeError(f"拉取 latest.json 失败: {e}") from e
+
+        logger.warning(f"bangumi_archive: 拉取 latest.json 失败: {last_error}")
+        raise RuntimeError(f"拉取 latest.json 失败: {last_error}") from last_error
 
     # ===== zip 下载 =====
 
@@ -124,44 +133,59 @@ class ArchiveDownloader:
             logger.info(f"bangumi_archive: 使用代理 {self.http_proxy}")
 
         last_error: Optional[Exception] = None
+        candidates = github_url_candidates(download_url)
 
-        for attempt in range(_DOWNLOAD_MAX_RETRIES):
-            if attempt > 0:
-                wait = min(2**attempt, 10)
+        for candidate_idx, candidate_url in enumerate(candidates):
+            candidate_proxy = github_proxy_for_url(candidate_url, self.http_proxy)
+            if candidate_idx > 0:
                 logger.warning(
-                    f"bangumi_archive: 下载失败，{wait}秒后重试"
-                    f"（第{attempt + 1}/{_DOWNLOAD_MAX_RETRIES}次）"
+                    f"bangumi_archive: 下载失败，切换到备用地址 {candidate_url}"
                 )
                 self._emit(
                     task_id,
-                    ArchiveStage.DOWNLOAD_RETRY,
+                    ArchiveStage.DOWNLOADING,
                     10,
-                    f"下载失败，{wait}秒后重试"
-                    f"（第 {attempt + 1}/{_DOWNLOAD_MAX_RETRIES} 次）",
+                    "镜像下载失败，切换到备用下载地址...",
                 )
-                await asyncio.sleep(wait)
 
-            try:
-                await self._download_single(
-                    url=download_url,
-                    zip_path=zip_path,
-                    task_id=task_id,
-                )
-                logger.info(
-                    f"bangumi_archive: 下载成功，"
-                    f"文件大小: {zip_path.stat().st_size // 1024}KB"
-                )
-                return zip_path
+            for attempt in range(_DOWNLOAD_MAX_RETRIES):
+                if attempt > 0:
+                    wait = min(2**attempt, 10)
+                    logger.warning(
+                        f"bangumi_archive: 下载失败，{wait}秒后重试"
+                        f"（第{attempt + 1}/{_DOWNLOAD_MAX_RETRIES}次）"
+                    )
+                    self._emit(
+                        task_id,
+                        ArchiveStage.DOWNLOAD_RETRY,
+                        10,
+                        f"下载失败，{wait}秒后重试"
+                        f"（第 {attempt + 1}/{_DOWNLOAD_MAX_RETRIES} 次）",
+                    )
+                    await asyncio.sleep(wait)
 
-            except httpx.TimeoutException:
-                last_error = RuntimeError("下载超时")
-                logger.warning(f"下载失败: {last_error}")
-            except httpx.RequestError as e:
-                last_error = e
-                logger.warning(f"下载连接失败: {e}")
-            except RuntimeError as e:
-                last_error = e
-                logger.warning(f"下载失败: {e}")
+                try:
+                    await self._download_single(
+                        url=candidate_url,
+                        zip_path=zip_path,
+                        task_id=task_id,
+                        proxy=candidate_proxy,
+                    )
+                    logger.info(
+                        f"bangumi_archive: 下载成功，"
+                        f"文件大小: {zip_path.stat().st_size // 1024}KB"
+                    )
+                    return zip_path
+
+                except httpx.TimeoutException:
+                    last_error = RuntimeError("下载超时")
+                    logger.warning(f"下载失败: {last_error}")
+                except httpx.RequestError as e:
+                    last_error = e
+                    logger.warning(f"下载连接失败: {e}")
+                except RuntimeError as e:
+                    last_error = e
+                    logger.warning(f"下载失败: {e}")
 
         try:
             shutil.rmtree(task_dir, ignore_errors=True)
@@ -181,12 +205,13 @@ class ArchiveDownloader:
         url: str,
         zip_path: Path,
         task_id: str,
+        proxy: Optional[str] = None,
     ) -> None:
         """从单个 URL 下载 zip 文件（流式）"""
         async with AsyncHttpClient(
             label="Archive-download",
             timeout=_DOWNLOAD_TIMEOUT,
-            proxy=self.http_proxy,
+            proxy=proxy,
             verify=self.ssl_verify,
             follow_redirects=True,
             max_retries=0,

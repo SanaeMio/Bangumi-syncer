@@ -137,6 +137,76 @@ class TestFetchLatest:
                 await downloader.fetch_latest("https://gh/latest.json")
 
 
+class TestFetchLatestMirror:
+    @pytest.mark.asyncio
+    async def test_mirror_fallback_and_proxy_policy(self):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json"
+        )
+        calls = []
+
+        def make_client(**kwargs):
+            calls.append(kwargs)
+
+            def handler(url):
+                if url.startswith(mirror):
+                    return _resp(500, json_data={})
+                return _resp(200, {"created_at": "2026-01-01", "name": "x.zip"})
+
+            return _FakeHttpClient(get_handler=handler)
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): False,
+            }
+            return values.get((section, key), fallback)
+
+        downloader = dl.ArchiveDownloader(http_proxy="http://p")
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(dl, "AsyncHttpClient", side_effect=make_client),
+        ):
+            data = await downloader.fetch_latest(official)
+
+        assert data["name"] == "x.zip"
+        assert calls[0]["proxy"] is None
+        assert calls[1]["proxy"] == "http://p"
+
+    @pytest.mark.asyncio
+    async def test_mirror_uses_proxy_when_enabled(self):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json"
+        )
+        calls = []
+
+        def make_client(**kwargs):
+            calls.append(kwargs)
+            return _FakeHttpClient(
+                get_handler=lambda url: _resp(
+                    200, {"created_at": "2026-01-01", "name": "x.zip"}
+                )
+            )
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): True,
+            }
+            return values.get((section, key), fallback)
+
+        downloader = dl.ArchiveDownloader(http_proxy="http://p")
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(dl, "AsyncHttpClient", side_effect=make_client),
+        ):
+            await downloader.fetch_latest(official)
+
+        assert calls[0]["proxy"] == "http://p"
+
+
 class TestDownload:
     @pytest.mark.asyncio
     async def test_missing_download_url_raises(self):
@@ -153,7 +223,7 @@ class TestDownload:
             "name": "dump.zip",
         }
 
-        async def fake_single(url, zip_path, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             zip_path.write_bytes(b"data")
 
         with patch.object(d, "_download_single", side_effect=fake_single):
@@ -168,7 +238,7 @@ class TestDownload:
         d = dl.ArchiveDownloader()
         latest = {"browser_download_url": "https://gh/dump.zip"}
 
-        async def fake_single(url, zip_path, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             zip_path.write_bytes(b"x")
 
         with patch.object(d, "_download_single", side_effect=fake_single):
@@ -185,7 +255,7 @@ class TestDownload:
         }
         attempts = {"n": 0}
 
-        async def fake_single(url, zip_path, task_id):
+        async def fake_single(url, zip_path, task_id, proxy=None):
             attempts["n"] += 1
             if attempts["n"] == 1:
                 raise httpx.TimeoutException("slow")
@@ -214,7 +284,7 @@ class TestDownload:
             "name": "dump.zip",
         }
 
-        async def always_fail(url, zip_path, task_id):
+        async def always_fail(url, zip_path, task_id, proxy=None):
             zip_path.parent.mkdir(parents=True, exist_ok=True)
             zip_path.write_bytes(b"partial")
             raise RuntimeError("boom")
@@ -231,10 +301,51 @@ class TestDownload:
         assert not (tmp_path / "t").exists()
 
     @pytest.mark.asyncio
+    async def test_download_mirror_falls_back_official_without_proxy(self, tmp_path):
+        mirror = "https://gh-proxy.com/"
+        official = (
+            "https://github.com/bangumi/Archive/releases/download/archive/dump.zip"
+        )
+        calls = []
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "github_mirror_use_proxy"): False,
+            }
+            return values.get((section, key), fallback)
+
+        d = dl.ArchiveDownloader(http_proxy="http://p")
+        latest = {
+            "browser_download_url": official,
+            "name": "dump.zip",
+        }
+
+        async def fake_single(url, zip_path, task_id, proxy=None):
+            calls.append((url, proxy))
+            if url.startswith(mirror):
+                raise RuntimeError("mirror failed")
+            zip_path.write_bytes(b"ok")
+
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch.object(d, "_download_single", side_effect=fake_single),
+            patch.object(dl.asyncio, "sleep", new=AsyncMock()),
+        ):
+            result = await d.download(latest, "t", tmp_path)
+
+        assert result.read_bytes() == b"ok"
+        mirror_calls = [c for c in calls if c[0].startswith(mirror)]
+        official_calls = [c for c in calls if c[0] == official]
+        assert len(mirror_calls) == 3
+        assert all(proxy is None for _, proxy in mirror_calls)
+        assert official_calls == [(official, "http://p")]
+
+    @pytest.mark.asyncio
     async def test_failure_with_proxy_omits_proxy_hint(self, tmp_path):
         d = dl.ArchiveDownloader(http_proxy="http://127.0.0.1:7890")
 
-        async def fail(url, zip_path, task_id):
+        async def fail(url, zip_path, task_id, proxy=None):
             raise RuntimeError("boom")
 
         with (

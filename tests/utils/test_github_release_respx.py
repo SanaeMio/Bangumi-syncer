@@ -527,7 +527,7 @@ def _mock_atom(entries: list[tuple[str, str, str, str]]):
     )
 
 
-def testgithub_http_kwargs_reads_proxy_and_ssl_verify():
+def test_github_http_kwargs_reads_proxy_and_ssl_verify():
     def cfg(section, key, fallback=None):
         return {"script_proxy": " http://p ", "ssl_verify": "false"}.get(key, fallback)
 
@@ -769,3 +769,149 @@ async def test_fetch_latest_handles_invalid_proxy_without_raising():
 
     assert r.ok is False
     assert "配置异常" in (r.error or "")
+
+
+def _patch_mirror_cfg(values: dict):
+    def fake_get(section, key, fallback=None):
+        if (section, key) in values:
+            return values[(section, key)]
+        return fallback
+
+    return patch.object(github_release.config_manager, "get", side_effect=fake_get)
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_prefers_mirror_atom_and_falls_back_official():
+    mirror = "https://gh-proxy.com/"
+    mirror_route = respx.get(f"{mirror}{github_release.GITHUB_RELEASES_ATOM_URL}").mock(
+        return_value=httpx.Response(503)
+    )
+    official_route = respx.get(github_release.GITHUB_RELEASES_ATOM_URL).mock(
+        return_value=httpx.Response(
+            200,
+            text=_atom_xml(
+                [("v9.0.0", "Nine", "<p>notes</p>", "2026-01-01T00:00:00Z")]
+            ),
+        )
+    )
+
+    with _patch_mirror_cfg({("dev", "github_mirror"): mirror}):
+        r = await github_release.fetch_latest_release()
+
+    assert r.ok
+    assert r.tag_name == "v9.0.0"
+    assert mirror_route.call_count == 1
+    assert official_route.call_count == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_uses_mirror_api_after_atom_failure():
+    mirror = "https://gh-proxy.com/"
+    respx.get(f"{mirror}{github_release.GITHUB_RELEASES_ATOM_URL}").mock(
+        return_value=httpx.Response(503)
+    )
+    respx.get(github_release.GITHUB_RELEASES_ATOM_URL).mock(
+        return_value=httpx.Response(503)
+    )
+    mirror_api = respx.get(f"{mirror}{github_release.GITHUB_LATEST_URL}").mock(
+        return_value=httpx.Response(200, json={"tag_name": "v9.1.0"})
+    )
+    official_api = respx.get(github_release.GITHUB_LATEST_URL).mock(
+        return_value=httpx.Response(500)
+    )
+
+    with _patch_mirror_cfg({("dev", "github_mirror"): mirror}):
+        r = await github_release.fetch_latest_release()
+
+    assert r.ok
+    assert r.tag_name == "v9.1.0"
+    assert mirror_api.call_count == 1
+    assert official_api.call_count == 0
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_falls_back_official_api_when_mirror_api_fails():
+    mirror = "https://gh-proxy.com/"
+    respx.get(f"{mirror}{github_release.GITHUB_RELEASES_ATOM_URL}").mock(
+        return_value=httpx.Response(503)
+    )
+    respx.get(github_release.GITHUB_RELEASES_ATOM_URL).mock(
+        return_value=httpx.Response(503)
+    )
+    mirror_api = respx.get(f"{mirror}{github_release.GITHUB_LATEST_URL}").mock(
+        return_value=httpx.Response(503)
+    )
+    official_api = respx.get(github_release.GITHUB_LATEST_URL).mock(
+        return_value=httpx.Response(200, json={"tag_name": "v9.2.0"})
+    )
+
+    with _patch_mirror_cfg({("dev", "github_mirror"): mirror}):
+        r = await github_release.fetch_latest_release()
+
+    assert r.ok
+    assert r.tag_name == "v9.2.0"
+    assert mirror_api.call_count == 1
+    assert official_api.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_fetch_latest_atom_mirror_proxy_switch():
+    mirror = "https://gh-proxy.com/"
+
+    class FakeHttp:
+        instances = []
+
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+            FakeHttp.instances.append(self)
+
+        def prefix(self, *_a, **_k):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def get(self, url, **kwargs):
+            return httpx.Response(
+                200,
+                text=_atom_xml(
+                    [("v1.0.0", "One", "<p>ok</p>", "2026-01-01T00:00:00Z")]
+                ),
+            )
+
+    def make_cfg(use_proxy):
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "script_proxy"): "http://p",
+                ("dev", "ssl_verify"): True,
+                ("dev", "github_mirror_use_proxy"): use_proxy,
+            }
+            return values.get((section, key), fallback)
+
+        return cfg
+
+    with (
+        patch.object(github_release, "AsyncHttpClient", FakeHttp),
+        patch.object(github_release.config_manager, "get", side_effect=make_cfg(False)),
+    ):
+        r = await github_release.fetch_latest_release()
+    assert r.ok
+    assert "proxy" not in FakeHttp.instances[0].kwargs
+    assert FakeHttp.instances[0].kwargs["verify"] is True
+
+    github_release.clear_github_release_cache()
+    FakeHttp.instances.clear()
+    with (
+        patch.object(github_release, "AsyncHttpClient", FakeHttp),
+        patch.object(github_release.config_manager, "get", side_effect=make_cfg(True)),
+    ):
+        r2 = await github_release.fetch_latest_release()
+    assert r2.ok
+    assert FakeHttp.instances[0].kwargs["proxy"] == "http://p"

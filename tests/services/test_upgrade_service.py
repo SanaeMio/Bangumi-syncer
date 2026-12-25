@@ -744,6 +744,119 @@ class TestDownloadZip:
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
             assert "代理" not in str(exc_info.value)
 
+    @pytest.mark.asyncio
+    async def test_download_zip_mirror_then_official_fallback(
+        self, upgrade_service, tmp_path
+    ):
+        """镜像返回永久错误时回退官方；镜像默认直连，官方继续走代理"""
+        from app.services.upgrade_service import DOWNLOAD_URL
+
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mirror = "https://gh-proxy.com/"
+        calls = []
+
+        async def aiter_bytes(chunk_size=8192):
+            yield b"PKOK"
+
+        ok_resp = AsyncMock()
+        ok_resp.status_code = 200
+        ok_resp.headers = {"content-length": "4"}
+        ok_resp.aiter_bytes = aiter_bytes
+
+        bad_resp = AsyncMock()
+        bad_resp.status_code = 404
+
+        def make_client(*args, **kwargs):
+            proxy = kwargs.get("proxy")
+            client = MagicMock()
+
+            def stream(method, url):
+                calls.append((url, proxy))
+                return _AsyncContextManager(
+                    bad_resp if url.startswith(mirror) else ok_resp
+                )
+
+            client.stream.side_effect = stream
+            client.aclose = AsyncMock()
+            return client
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "script_proxy"): "http://p",
+                ("dev", "ssl_verify"): True,
+                ("dev", "github_mirror_use_proxy"): False,
+            }
+            return values.get((section, key), fallback)
+
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch(
+                "app.services.upgrade_service.httpx.AsyncClient",
+                side_effect=make_client,
+            ),
+        ):
+            upgrade_id = "dl_mirror"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            zip_path = await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert zip_path.exists()
+        assert calls == [(f"{mirror}{DOWNLOAD_URL}", None), (DOWNLOAD_URL, "http://p")]
+
+    @pytest.mark.asyncio
+    async def test_download_zip_mirror_uses_proxy_when_enabled(
+        self, upgrade_service, tmp_path
+    ):
+        """开启镜像走代理后，镜像请求应携带 script_proxy"""
+        from app.services.upgrade_service import DOWNLOAD_URL
+
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mirror = "https://gh-proxy.com/"
+        calls = []
+
+        async def aiter_bytes(chunk_size=8192):
+            yield b"PK"
+
+        ok_resp = AsyncMock()
+        ok_resp.status_code = 200
+        ok_resp.headers = {"content-length": "2"}
+        ok_resp.aiter_bytes = aiter_bytes
+
+        def make_client(*args, **kwargs):
+            proxy = kwargs.get("proxy")
+            client = MagicMock()
+
+            def stream(method, url):
+                calls.append((url, proxy))
+                return _AsyncContextManager(ok_resp)
+
+            client.stream.side_effect = stream
+            client.aclose = AsyncMock()
+            return client
+
+        def cfg(section, key, fallback=None):
+            values = {
+                ("dev", "github_mirror"): mirror,
+                ("dev", "script_proxy"): "http://p",
+                ("dev", "ssl_verify"): True,
+                ("dev", "github_mirror_use_proxy"): True,
+            }
+            return values.get((section, key), fallback)
+
+        with (
+            patch("app.utils.github_mirror.config_manager.get", side_effect=cfg),
+            patch(
+                "app.services.upgrade_service.httpx.AsyncClient",
+                side_effect=make_client,
+            ),
+        ):
+            upgrade_id = "dl_mirror_proxy"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            zip_path = await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert zip_path.exists()
+        assert calls == [(f"{mirror}{DOWNLOAD_URL}", "http://p")]
+
 
 class TestBackupDatabaseError:
     """数据库备份失败测试"""

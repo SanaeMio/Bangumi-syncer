@@ -22,11 +22,14 @@ ANNOUNCEMENTS_CDN_URLS: tuple[str, ...] = (
     "https://cdn.jsdelivr.net/gh/SanaeMio/Bangumi-syncer@main/docs/announcements.json",
 )
 
-# GitHub 访问基础常量（UA / 缓存 TTL）与请求配置单源于 github_release
+# GitHub 访问基础常量（UA / 缓存 TTL）与请求配置
+from .github_mirror import (  # noqa: E402
+    github_http_kwargs_for_url,
+    github_url_candidates,
+)
 from .github_release import (  # noqa: E402
     CACHE_TTL_SEC,
     GITHUB_USER_AGENT as USER_AGENT,
-    github_http_kwargs,
 )
 
 REQUEST_TIMEOUT = 8.0
@@ -137,14 +140,16 @@ def _build_fetch_urls() -> list[str]:
     custom = config_manager.get("dev", "announcements_url", fallback="").strip()
     if custom:
         return [custom]
-    return [ANNOUNCEMENTS_RAW_URL, *ANNOUNCEMENTS_CDN_URLS]
+    urls = [*github_url_candidates(ANNOUNCEMENTS_RAW_URL), *ANNOUNCEMENTS_CDN_URLS]
+    seen: set[str] = set()
+    return [u for u in urls if not (u in seen or seen.add(u))]
 
 
 async def _fetch_url(url: str) -> httpx.Response:
     kwargs: dict[str, Any] = {
         "timeout": REQUEST_TIMEOUT,
         "headers": {"User-Agent": USER_AGENT},
-        **github_http_kwargs(),
+        **github_http_kwargs_for_url(url),
     }
     async with AsyncHttpClient(label="Announce", max_retries=0, **kwargs).prefix(
         "📢"

@@ -3138,7 +3138,7 @@ class TestConfigPagePolish:
         assert "安全提醒" in auth
         assert "外网环境建议启用认证，修改密码后需重新登录" in auth
 
-        # 网络配置：四组严格按 HTTP 代理 → 反向代理 → MCP → ECH 排列
+        # 网络配置：五组严格按 HTTP 代理 → GitHub 镜像 → 反向代理 → MCP → ECH 排列
         network = self._tpl("config/_advanced.html")
         assert network.count("config-advanced-item") == 1
         for removed in (
@@ -3149,7 +3149,7 @@ class TestConfigPagePolish:
             "DNS 与 ECH",
         ):
             assert removed not in network, removed
-        titles = ["HTTP 代理", "反向代理", "MCP", "ECH"]
+        titles = ["HTTP 代理", "GitHub 镜像", "反向代理", "MCP", "ECH"]
         positions = [network.index(f">{title}</div>") for title in titles]
         assert positions == sorted(positions)
 
@@ -3161,8 +3161,18 @@ class TestConfigPagePolish:
         assert 'for="ssl-verify"' in http_group
         assert 'for="script-proxy"' in http_group
 
-        mcp_section_start = network.index("<!-- MCP 服务公共 URL", positions[1])
-        reverse_group = network[positions[1] : mcp_section_start]
+        # GitHub 镜像分组默认显示，不受「显示高级设置」开关控制
+        github_group = network[positions[1] : positions[2]]
+        assert "dev.github_mirror" in github_group
+        assert "dev.github_mirror_use_proxy" in github_group
+        assert "镜像地址" in github_group
+        assert "镜像走代理" in github_group
+        assert "config-reveal" not in github_group
+        assert 'id="github-mirror"' in github_group
+        assert 'id="github-mirror-use-proxy"' in github_group
+
+        mcp_section_start = network.index("<!-- MCP 服务公共 URL", positions[2])
+        reverse_group = network[positions[2] : mcp_section_start]
         for needle in (
             "web.base_path",
             "dev.bgm_api_proxy",
@@ -3192,7 +3202,7 @@ class TestConfigPagePolish:
 
         # MCP 服务公共 URL 独立为一个 MCP 分组，长说明收进问号 tooltip
         ech_section_start = network.rindex(
-            '<div class="config-subsection mt-3">', 0, positions[3]
+            '<div class="config-subsection mt-3">', 0, positions[4]
         )
         mcp_group = network[mcp_section_start:ech_section_start]
         assert "config-reveal config-reveal--advanced-item" in mcp_group
@@ -3203,7 +3213,7 @@ class TestConfigPagePolish:
         assert "MCP 客户端将通过该地址访问" in mcp_group
         assert "config-network-advanced" not in network
 
-        ech_group = network[positions[2] :]
+        ech_group = network[positions[3] :]
         for needle in (
             "dev.ech_mode",
             "dev.ech_doh_url",

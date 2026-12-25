@@ -126,7 +126,7 @@ class TestFetchBranches:
             patch.object(af, "AsyncHttpClient", fake_cls),
             patch.object(
                 af,
-                "github_http_kwargs",
+                "github_http_kwargs_for_url",
                 side_effect=[{}, {"proxy": "http://p", "verify": False}],
             ),
         ):

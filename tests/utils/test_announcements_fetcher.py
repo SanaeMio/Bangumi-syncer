@@ -131,3 +131,59 @@ async def test_all_sources_fail_returns_stale_cache_and_backs_off():
 
     # 冷却期内不会重复请求首个源
     assert raw_route.call_count == 2
+
+
+def _patch_af_cfg(values: dict):
+    def fake_get(section, key, fallback=""):
+        if (section, key) in values:
+            return values[(section, key)]
+        return fallback
+
+    return patch.object(af.config_manager, "get", side_effect=fake_get)
+
+
+def test_build_fetch_urls_with_mirror():
+    mirror = "https://gh-proxy.com/"
+    with _patch_af_cfg({("dev", "github_mirror"): mirror}):
+        urls = af._build_fetch_urls()
+    assert urls[0] == f"{mirror}{af.ANNOUNCEMENTS_RAW_URL}"
+    assert urls[1] == af.ANNOUNCEMENTS_RAW_URL
+    assert urls[2:] == list(af.ANNOUNCEMENTS_CDN_URLS)
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_announcements_prefers_mirror():
+    mirror = "https://gh-proxy.com/"
+    mirror_route = respx.get(f"{mirror}{af.ANNOUNCEMENTS_RAW_URL}").mock(
+        return_value=httpx.Response(200, json=SAMPLE_JSON)
+    )
+    raw_route = respx.get(af.ANNOUNCEMENTS_RAW_URL).mock(
+        return_value=httpx.Response(500)
+    )
+
+    with _patch_af_cfg({("dev", "github_mirror"): mirror}):
+        result = await af.fetch_announcements()
+
+    assert result.ok is True
+    assert mirror_route.call_count == 1
+    assert raw_route.call_count == 0
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_announcements_mirror_failure_falls_back_raw():
+    mirror = "https://gh-proxy.com/"
+    mirror_route = respx.get(f"{mirror}{af.ANNOUNCEMENTS_RAW_URL}").mock(
+        return_value=httpx.Response(500)
+    )
+    raw_route = respx.get(af.ANNOUNCEMENTS_RAW_URL).mock(
+        return_value=httpx.Response(200, json=SAMPLE_JSON)
+    )
+
+    with _patch_af_cfg({("dev", "github_mirror"): mirror}):
+        result = await af.fetch_announcements()
+
+    assert result.ok is True
+    assert mirror_route.call_count == 1
+    assert raw_route.call_count == 1

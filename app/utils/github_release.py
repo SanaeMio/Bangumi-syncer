@@ -12,6 +12,7 @@ import httpx
 
 from ..core.config import config_manager
 from ..core.logging import logger
+from .github_mirror import github_http_kwargs_for_url, github_url_candidates
 from .http_base import AsyncHttpClient
 from .semver_util import (
     is_strictly_newer,
@@ -234,29 +235,35 @@ async def fetch_releases_atom() -> tuple[list[ReleaseListItem], str | None]:
             _atom_cache_data or []
         ), _atom_failure_error or "Releases Atom 暂时不可用"
 
-    try:
-        async with AsyncHttpClient(
-            label="GitHub-Atom",
-            timeout=ATOM_TIMEOUT,
-            max_retries=0,
-            **github_http_kwargs(),
-        ).prefix("🐙") as client:
-            resp = await client.get(
-                GITHUB_RELEASES_ATOM_URL,
-                headers={
-                    "User-Agent": GITHUB_USER_AGENT,
-                    "Accept": "application/atom+xml",
-                },
-            )
-        if resp.status_code != 200:
-            raise RuntimeError(f"Releases Atom 返回 HTTP {resp.status_code}")
-        items = _parse_atom_feed(resp.text)
-    except Exception as e:
-        err = str(e) or type(e).__name__
-        logger.info(f"GitHub Releases Atom 拉取失败: {err}")
+    last_err = "Releases Atom 暂时不可用"
+    items: list[ReleaseListItem] | None = None
+    for atom_url in github_url_candidates(GITHUB_RELEASES_ATOM_URL):
+        try:
+            async with AsyncHttpClient(
+                label="GitHub-Atom",
+                timeout=ATOM_TIMEOUT,
+                max_retries=0,
+                **github_http_kwargs_for_url(atom_url),
+            ).prefix("🐙") as client:
+                resp = await client.get(
+                    atom_url,
+                    headers={
+                        "User-Agent": GITHUB_USER_AGENT,
+                        "Accept": "application/atom+xml",
+                    },
+                )
+            if resp.status_code != 200:
+                raise RuntimeError(f"Releases Atom 返回 HTTP {resp.status_code}")
+            items = _parse_atom_feed(resp.text)
+            break
+        except Exception as e:
+            last_err = str(e) or type(e).__name__
+            logger.info(f"GitHub Releases Atom 拉取失败 ({atom_url}): {last_err}")
+
+    if items is None:
         _atom_failure_until = time.monotonic() + _ATOM_FAILURE_COOLDOWN_SEC
-        _atom_failure_error = err
-        return list(_atom_cache_data or []), err
+        _atom_failure_error = last_err
+        return list(_atom_cache_data or []), last_err
 
     _atom_cache_data = items
     _atom_cache_expires = time.monotonic() + CACHE_TTL_SEC
@@ -315,56 +322,73 @@ async def fetch_latest_release() -> LatestReleaseResult:
     if _cache_etag:
         headers["If-None-Match"] = _cache_etag
 
-    try:
-        async with AsyncHttpClient(
-            label="GitHub",
-            timeout=REQUEST_TIMEOUT,
-            max_retries=0,
-            **github_http_kwargs(),
-        ).prefix("🐙") as client:
-            r = await client.get(GITHUB_LATEST_URL, headers=headers)
-    except httpx.TimeoutException:
-        err = "请求 GitHub 超时"
-        _record_api_failure(err)
-        logger.warning("GitHub releases/latest 请求超时")
-        return _latest_failure_result(err)
-    except httpx.RequestError as e:
-        err = "无法连接 GitHub"
-        _record_api_failure(err)
-        logger.warning("GitHub releases/latest 网络错误: %s", e)
-        return _latest_failure_result(err)
-    except Exception as e:
-        err = f"GitHub 请求配置异常: {type(e).__name__}"
-        _record_api_failure(err)
-        logger.warning("GitHub releases/latest 请求异常: %s", e)
-        return _latest_failure_result(err)
+    r: httpx.Response | None = None
+    last_resp: httpx.Response | None = None
+    last_err: str | None = None
+    for latest_url in github_url_candidates(GITHUB_LATEST_URL):
+        try:
+            async with AsyncHttpClient(
+                label="GitHub",
+                timeout=REQUEST_TIMEOUT,
+                max_retries=0,
+                **github_http_kwargs_for_url(latest_url),
+            ).prefix("🐙") as client:
+                cand_r = await client.get(latest_url, headers=headers)
+        except httpx.TimeoutException:
+            last_resp = None
+            last_err = "请求 GitHub 超时"
+            logger.info(f"GitHub releases/latest 请求超时: {latest_url}")
+            continue
+        except httpx.RequestError as e:
+            last_resp = None
+            last_err = "无法连接 GitHub"
+            logger.info(f"GitHub releases/latest 网络错误 {latest_url}: {e}")
+            continue
+        except Exception as e:
+            last_resp = None
+            last_err = f"GitHub 请求配置异常: {type(e).__name__}"
+            logger.info(f"GitHub releases/latest 请求异常 {latest_url}: {e}")
+            continue
 
-    if r.status_code == 304 and _cache_body is not None:
-        _cache_expires_monotonic = time.monotonic() + CACHE_TTL_SEC
-        _clear_api_failure()
-        return _build_result_from_payload(_cache_body, from_cache=True)
+        if cand_r.status_code == 304 and _cache_body is not None:
+            _cache_expires_monotonic = time.monotonic() + CACHE_TTL_SEC
+            _clear_api_failure()
+            return _build_result_from_payload(_cache_body, from_cache=True)
+        if cand_r.status_code == 200:
+            r = cand_r
+            break
+        last_resp = cand_r
+        last_err = None
+        logger.info(f"GitHub releases/latest 非 200 {latest_url}: {cand_r.status_code}")
 
-    if r.status_code == 403:
-        err = _api_error_for_status(403)
-        logger.warning("GitHub releases/latest 返回 403: %s", r.text[:200])
-        _record_api_failure(err, resp=r)
-        return _latest_failure_result(err)
-    if r.status_code == 429:
-        err = _api_error_for_status(429)
-        logger.warning("GitHub releases/latest 返回 429")
-        _record_api_failure(err, resp=r)
-        return _latest_failure_result(err)
-    if r.status_code == 404:
-        return _latest_failure_result("未找到 latest release")
-    if r.status_code != 200:
-        logger.warning(
-            "GitHub releases/latest 返回非预期状态 %s: %s",
-            r.status_code,
-            r.text[:200],
-        )
-        err = _api_error_for_status(r.status_code)
-        if r.status_code >= 500:
-            _record_api_failure(err, resp=r)
+    if r is None:
+        if last_resp is not None:
+            status = last_resp.status_code
+            if status == 403:
+                err = _api_error_for_status(403)
+                logger.warning(
+                    "GitHub releases/latest 返回 403: %s", last_resp.text[:200]
+                )
+                _record_api_failure(err, resp=last_resp)
+                return _latest_failure_result(err)
+            if status == 429:
+                err = _api_error_for_status(429)
+                logger.warning("GitHub releases/latest 返回 429")
+                _record_api_failure(err, resp=last_resp)
+                return _latest_failure_result(err)
+            if status == 404:
+                return _latest_failure_result("未找到 latest release")
+            logger.warning(
+                "GitHub releases/latest 返回非预期状态 %s: %s",
+                status,
+                last_resp.text[:200],
+            )
+            err = _api_error_for_status(status)
+            if status >= 500:
+                _record_api_failure(err, resp=last_resp)
+            return _latest_failure_result(err)
+        err = last_err or "无法连接 GitHub"
+        _record_api_failure(err)
         return _latest_failure_result(err)
 
     try:
@@ -525,91 +549,110 @@ async def _fetch_api_releases_raw(
     if can_revalidate:
         headers["If-None-Match"] = _releases_list_etag or ""
 
-    collected: list[ReleaseListItem] = []
-    new_etag: str | None = None
-    try:
-        async with AsyncHttpClient(
-            label="GitHub",
-            timeout=RELEASES_LIST_TIMEOUT,
-            max_retries=0,
-            **github_http_kwargs(),
-        ).prefix("🐙") as client:
-            for page in range(1, max_pages + 1):
-                page_headers = headers
-                if page > 1:
-                    page_headers = {
-                        k: v for k, v in headers.items() if k != "If-None-Match"
-                    }
-                r = await client.get(
-                    GITHUB_RELEASES_URL,
-                    headers=page_headers,
-                    params={"page": page, "per_page": per_page},
-                )
-                if (
-                    page == 1
-                    and r.status_code == 304
-                    and _releases_list_cache_key == cache_key
-                    and _releases_list_cache_data is not None
-                ):
-                    _releases_list_cache_expires = time.monotonic() + CACHE_TTL_SEC
-                    _clear_api_failure()
-                    return list(_releases_list_cache_data), None
-                if r.status_code == 403:
-                    err = "无法拉取发行列表（可能触发 GitHub API 限流）"
-                    _record_api_failure("GitHub API 拒绝访问（可能触发限流）", resp=r)
-                    if _releases_list_cache_data is not None:
+    last_resp: httpx.Response | None = None
+    last_err: str | None = None
+    for base_url in github_url_candidates(GITHUB_RELEASES_URL):
+        collected: list[ReleaseListItem] = []
+        new_etag: str | None = None
+        failed = False
+        try:
+            async with AsyncHttpClient(
+                label="GitHub",
+                timeout=RELEASES_LIST_TIMEOUT,
+                max_retries=0,
+                **github_http_kwargs_for_url(base_url),
+            ).prefix("🐙") as client:
+                for page in range(1, max_pages + 1):
+                    page_headers = headers
+                    if page > 1:
+                        page_headers = {
+                            k: v for k, v in headers.items() if k != "If-None-Match"
+                        }
+                    r = await client.get(
+                        base_url,
+                        headers=page_headers,
+                        params={"page": page, "per_page": per_page},
+                    )
+                    if (
+                        page == 1
+                        and r.status_code == 304
+                        and _releases_list_cache_key == cache_key
+                        and _releases_list_cache_data is not None
+                    ):
+                        _releases_list_cache_expires = time.monotonic() + CACHE_TTL_SEC
+                        _clear_api_failure()
                         return list(_releases_list_cache_data), None
-                    return collected, err
-                if r.status_code != 200:
-                    err = f"发行列表请求失败（HTTP {r.status_code}）"
-                    if r.status_code >= 500:
-                        _record_api_failure(err, resp=r)
-                    if _releases_list_cache_data is not None:
-                        return list(_releases_list_cache_data), None
-                    return collected, err
-                try:
-                    arr = r.json()
-                except ValueError:
-                    err = "发行列表响应不是合法 JSON"
-                    _record_api_failure(err)
-                    if _releases_list_cache_data is not None:
-                        return list(_releases_list_cache_data), None
-                    return collected, err
-                if not isinstance(arr, list) or not arr:
-                    break
-                for row in arr:
-                    item = _parse_release_row(row)
-                    if item is not None:
-                        collected.append(item)
-                if page == 1:
-                    new_etag = r.headers.get("ETag")
-                if len(arr) < per_page:
-                    break
-    except httpx.TimeoutException:
-        _record_api_failure("拉取发行列表超时")
-        if _releases_list_cache_data is not None:
-            return list(_releases_list_cache_data), None
-        return collected, "拉取发行列表超时"
-    except httpx.RequestError as e:
-        err = f"拉取发行列表网络错误: {e}"
-        _record_api_failure(err)
-        if _releases_list_cache_data is not None:
-            return list(_releases_list_cache_data), None
-        return collected, err
-    except Exception as e:
-        err = f"发行列表请求配置异常: {type(e).__name__}"
-        _record_api_failure(err)
-        if _releases_list_cache_data is not None:
-            return list(_releases_list_cache_data), None
-        return collected, err
+                    if r.status_code != 200:
+                        last_resp = r
+                        last_err = None
+                        failed = True
+                        logger.info(
+                            f"GitHub releases 列表非 200 {base_url}: {r.status_code}"
+                        )
+                        break
+                    try:
+                        arr = r.json()
+                    except ValueError:
+                        last_resp = None
+                        last_err = "发行列表响应不是合法 JSON"
+                        failed = True
+                        break
+                    if not isinstance(arr, list) or not arr:
+                        break
+                    for row in arr:
+                        item = _parse_release_row(row)
+                        if item is not None:
+                            collected.append(item)
+                    if page == 1:
+                        new_etag = r.headers.get("ETag")
+                    if len(arr) < per_page:
+                        break
+        except httpx.TimeoutException:
+            last_resp = None
+            last_err = "拉取发行列表超时"
+            failed = True
+            logger.info(f"拉取发行列表超时: {base_url}")
+        except httpx.RequestError as e:
+            last_resp = None
+            last_err = f"拉取发行列表网络错误: {e}"
+            failed = True
+            logger.info(f"拉取发行列表网络错误 {base_url}: {e}")
+        except Exception as e:
+            last_resp = None
+            last_err = f"发行列表请求配置异常: {type(e).__name__}"
+            failed = True
+            logger.info(f"发行列表请求异常 {base_url}: {e}")
 
-    uniq = _dedupe_and_sort_releases(collected)
-    _releases_list_cache_key = cache_key
-    _releases_list_cache_data = uniq
-    _releases_list_cache_expires = time.monotonic() + CACHE_TTL_SEC
-    _releases_list_etag = new_etag
-    _clear_api_failure()
-    return list(uniq), None
+        if failed:
+            continue
+
+        uniq = _dedupe_and_sort_releases(collected)
+        _releases_list_cache_key = cache_key
+        _releases_list_cache_data = uniq
+        _releases_list_cache_expires = time.monotonic() + CACHE_TTL_SEC
+        _releases_list_etag = new_etag
+        _clear_api_failure()
+        return list(uniq), None
+
+    if last_resp is not None:
+        if last_resp.status_code == 403:
+            err = "无法拉取发行列表（可能触发 GitHub API 限流）"
+            _record_api_failure("GitHub API 拒绝访问（可能触发限流）", resp=last_resp)
+            if _releases_list_cache_data is not None:
+                return list(_releases_list_cache_data), None
+            return [], err
+        err = f"发行列表请求失败（HTTP {last_resp.status_code}）"
+        if last_resp.status_code >= 500:
+            _record_api_failure(err, resp=last_resp)
+        if _releases_list_cache_data is not None:
+            return list(_releases_list_cache_data), None
+        return [], err
+
+    err = last_err or "拉取发行列表网络错误"
+    _record_api_failure(err)
+    if _releases_list_cache_data is not None:
+        return list(_releases_list_cache_data), None
+    return [], err
 
 
 def _atom_newer_is_complete(
