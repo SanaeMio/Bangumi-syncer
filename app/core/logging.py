@@ -8,10 +8,13 @@ import os
 import sys
 import threading
 import time
+import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from ..utils.secret_redact import redact_secrets
 
 if TYPE_CHECKING:
     from .config import ConfigManager
@@ -428,14 +431,25 @@ class Logger:
         return new
 
     def mix_args_str(self, *args) -> list:
-        """混淆敏感信息"""
-        return [
-            str(i)
-            .replace(self.api_key, "_hide_api_key_")
-            .replace(self.netloc, self.netloc_replace)
-            .replace(self.user_name, "_hide_user_")
-            for i in args
-        ]
+        """混淆敏感信息（保留旧接口；仅在占位值非空时替换，避免空串误伤正文）。"""
+        result: list[str] = []
+        for item in args:
+            text = str(item)
+            if self.api_key:
+                text = text.replace(self.api_key, "_hide_api_key_")
+            if self.netloc:
+                text = text.replace(self.netloc, self.netloc_replace)
+            if self.user_name:
+                text = text.replace(self.user_name, "_hide_user_")
+            result.append(text)
+        return result
+
+    def _sanitize_message(self, message: str) -> str:
+        """日志消息统一脱敏：用户名遮蔽 + 常见密钥模式脱敏。"""
+        if self.need_mix:
+            message = self.mix_args_str(message)[0]
+        masked = redact_secrets(message)
+        return masked if isinstance(masked, str) else message
 
     @staticmethod
     def _format_message(*args) -> str:
@@ -450,6 +464,24 @@ class Logger:
             except (TypeError, ValueError):
                 pass
         return " ".join(str(i) for i in args)
+
+    @staticmethod
+    def _format_exception(exc_info) -> str:
+        """把 exc_info（True / 异常对象 / 三元组）格式化为堆栈文本。"""
+        if not exc_info:
+            return ""
+        if exc_info is True:
+            info = sys.exc_info()
+        elif isinstance(exc_info, BaseException):
+            info = (type(exc_info), exc_info, exc_info.__traceback__)
+        else:
+            info = exc_info
+        if not info or info[0] is None:
+            return ""
+        try:
+            return "".join(traceback.format_exception(*info)).rstrip("\n")
+        except Exception:
+            return ""
 
     def _format_level_field(self, level: str | None) -> str:
         """级别标签，如 [INFO]、[DEBUG]。"""
@@ -457,24 +489,14 @@ class Logger:
             return ""
         return f"[{level}]"
 
-    @staticmethod
-    def _format_message(*args) -> str:
-        """将日志参数格式化为消息文本（兼容 stdlib 风格的 % 占位符）。"""
-        if not args:
-            return ""
-        if len(args) == 1:
-            return str(args[0])
-        if isinstance(args[0], str):
-            try:
-                return args[0] % args[1:]
-            except (TypeError, ValueError):
-                pass
-        return " ".join(str(i) for i in args)
-
-    def _format_log_line(self, *args, level: str | None) -> str:
+    def _format_log_line(self, *args, level: str | None, exc_info=None) -> str:
         """格式化日志行（不输出）"""
         timestamp = f"[{datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S.%f')[:-3]}]"
         message = self._format_message(*args)
+        exception_text = self._format_exception(exc_info)
+        if exception_text:
+            message = f"{message}\n{exception_text}" if message else exception_text
+        message = self._sanitize_message(message)
         head = timestamp
         if level:
             head += " " + self._format_level_field(level)
@@ -495,6 +517,7 @@ class Logger:
         end: str | None = None,
         silence: bool = False,
         level: str | None = None,
+        exc_info=None,
     ) -> None:
         """统一的日志输出方法"""
         if silence:
@@ -503,12 +526,15 @@ class Logger:
         # 控制台/文件受阈值过滤；监听器不受限制（重试等场景仍需低级别日志）
         if not self.log_level_enabled(level):
             if self._listeners:
-                self._notify_listeners(self._format_log_line(*args, level=level), level)
+                self._notify_listeners(
+                    self._format_log_line(*args, level=level, exc_info=exc_info),
+                    level,
+                )
             return
 
         self._lazy_init_log_file_once()
 
-        log_line = self._format_log_line(*args, level=level)
+        log_line = self._format_log_line(*args, level=level, exc_info=exc_info)
 
         # 确保有换行符
         if end is None:
@@ -533,29 +559,61 @@ class Logger:
         # 通知监听器
         self._notify_listeners(log_line, level)
 
-    def info(self, *args, end: str | None = None, silence: bool = False) -> None:
+    def info(
+        self,
+        *args,
+        end: str | None = None,
+        silence: bool = False,
+        exc_info=None,
+    ) -> None:
         """INFO级别日志"""
-        if not silence and self.need_mix:
-            args = self.mix_args_str(*args)
-        self.log(*args, end=end, silence=silence, level=self.INFO)
+        self.log(*args, end=end, silence=silence, level=self.INFO, exc_info=exc_info)
 
-    def debug(self, *args, end: str | None = None, silence: bool = False) -> None:
+    def debug(
+        self,
+        *args,
+        end: str | None = None,
+        silence: bool = False,
+        exc_info=None,
+    ) -> None:
         """DEBUG级别日志"""
-        if not silence and self.need_mix:
-            args = self.mix_args_str(*args)
-        self.log(*args, end=end, silence=silence, level=self.DEBUG)
+        self.log(*args, end=end, silence=silence, level=self.DEBUG, exc_info=exc_info)
 
-    def error(self, *args, end: str | None = None, silence: bool = False) -> None:
+    def error(
+        self,
+        *args,
+        end: str | None = None,
+        silence: bool = False,
+        exc_info=None,
+    ) -> None:
         """ERROR级别日志"""
-        if not silence and self.need_mix:
-            args = self.mix_args_str(*args)
-        self.log(*args, end=end, silence=silence, level=self.ERROR)
+        self.log(*args, end=end, silence=silence, level=self.ERROR, exc_info=exc_info)
 
-    def warning(self, *args, end: str | None = None, silence: bool = False) -> None:
+    def warning(
+        self,
+        *args,
+        end: str | None = None,
+        silence: bool = False,
+        exc_info=None,
+    ) -> None:
         """WARNING级别日志"""
-        if not silence and self.need_mix:
-            args = self.mix_args_str(*args)
-        self.log(*args, end=end, silence=silence, level=self.WARNING)
+        self.log(*args, end=end, silence=silence, level=self.WARNING, exc_info=exc_info)
+
+    def exception(
+        self,
+        *args,
+        end: str | None = None,
+        silence: bool = False,
+        exc_info=True,
+    ) -> None:
+        """ERROR 级别并附带异常堆栈（默认取当前正在处理的异常）。"""
+        self.log(
+            *args,
+            end=end,
+            silence=silence,
+            level=self.ERROR,
+            exc_info=exc_info,
+        )
 
 
 # 全局日志实例

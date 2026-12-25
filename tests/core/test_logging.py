@@ -677,3 +677,54 @@ class TestPercentFormatting:
         assert "用户 _hide_user_ 登录" in captured.out
         assert "realuser" not in captured.out
         assert "%s" not in captured.out
+
+    def test_numeric_formatting_with_mix_enabled(self, capsys):
+        """开启脱敏时数值占位符仍须正确格式化，而非退化为空格拼接。"""
+        logger = _make_logger()
+        logger.need_mix = True
+        logger._debug_mode = True
+        logger.info("相似度 %.2f，记录 %d 条", 0.456, 7)
+        captured = capsys.readouterr()
+        assert "相似度 0.46，记录 7 条" in captured.out
+        assert "%.2f" not in captured.out
+
+    def test_secret_patterns_redacted(self, capsys):
+        """消息中的常见密钥模式统一脱敏。"""
+        logger = _make_logger()
+        logger.need_mix = False
+        logger.warning("请求失败 Authorization: Bearer abc.def token=topsecret")
+        captured = capsys.readouterr()
+        assert "Bearer ***" in captured.out
+        assert "token=***" in captured.out
+        assert "abc.def" not in captured.out
+        assert "topsecret" not in captured.out
+
+    def test_exception_appends_continuation_stack(self, capsys):
+        """exception() 在中文消息后追加堆栈续行，且首行保留日志头。"""
+        logger = _make_logger()
+        logger._debug_mode = True
+        try:
+            raise ValueError("坏数据")
+        except ValueError as exc:
+            logger.exception("处理失败: %s", exc)
+        captured = capsys.readouterr().out
+        lines = captured.splitlines()
+        assert lines[0].startswith("[") and "[ERROR]" in lines[0]
+        assert "处理失败: 坏数据" in lines[0]
+        assert any(
+            line.strip() == "Traceback (most recent call last):" for line in lines[1:]
+        )
+        assert any("ValueError: 坏数据" in line for line in lines)
+        assert not any("[ERROR]" in line for line in lines[1:])
+
+    def test_error_exc_info_keyword(self, capsys):
+        """error(..., exc_info=True) 与 exception() 等价追加堆栈。"""
+        logger = _make_logger()
+        logger._debug_mode = True
+        try:
+            raise RuntimeError("oops")
+        except RuntimeError:
+            logger.error("调用失败", exc_info=True)
+        captured = capsys.readouterr()
+        assert "调用失败" in captured.out
+        assert "RuntimeError: oops" in captured.out
