@@ -462,3 +462,92 @@ async def test_clear_logs_backup_failure_keeps_original_file(app_with_auth, tmp_
     assert r.status_code == 500
     assert "未清空日志" in r.json()["detail"]
     assert log_f.read_text(encoding="utf-8") == "must survive\n"
+
+
+@pytest.mark.asyncio
+async def test_level_filter_uses_log_header_not_message_text(app_with_auth, tmp_path):
+    """正文里出现 ERROR 字样的 INFO 日志不应被级别筛选误命中。"""
+    log_f = tmp_path / "filter.log"
+    log_f.write_text(
+        "[2026/12/25 10:00:00.000] [INFO] [mod:匹配] 正文提到 ERROR 不算错误级别\n"
+        "[2026/12/25 10:00:01.000] [ERROR] [mod:匹配] 真正错误\n",
+        encoding="utf-8",
+    )
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            r = await ac.get("/api/logs?level=ERROR")
+
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert "真正错误" in data["content"]
+    assert "正文提到 ERROR" not in data["content"]
+    assert data["stats"]["lines"] == 2
+    assert data["stats"]["errors"] == 1
+    assert data["stats"]["matched_lines"] == 1
+
+
+@pytest.mark.asyncio
+async def test_limit_applies_after_filter_so_early_error_is_returned(
+    app_with_auth, tmp_path
+):
+    """先筛选再按 limit 取最新：limit=1 仍应返回文件中较早的 ERROR。"""
+    lines = ["[2026/12/25 10:00:00.000] [ERROR] [mod:匹配] 更早的错误"] + [
+        f"[2026/12/25 10:0{i}:00.000] [INFO] [mod:匹配] 后续日志 {i}"
+        for i in range(1, 5)
+    ]
+    log_f = tmp_path / "limit.log"
+    log_f.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            r = await ac.get("/api/logs?level=ERROR&limit=1")
+
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert "更早的错误" in data["content"]
+    assert "后续日志" not in data["content"]
+    assert data["stats"]["lines"] == 5
+    assert data["stats"]["errors"] == 1
+    assert data["stats"]["matched_lines"] == 1
+
+
+@pytest.mark.asyncio
+async def test_stats_whole_file_and_search_keeps_stack_continuation(
+    app_with_auth, tmp_path
+):
+    """stats 按整文件统计；搜索命中堆栈续行时保留所属主行及全部续行。"""
+    log_f = tmp_path / "stack.log"
+    log_f.write_text(
+        "[2026/12/25 10:00:00.000] [ERROR] [mod:同步编排] 同步处理失败\n"
+        "Traceback (most recent call last):\n"
+        '  File "x.py", line 1, in f\n'
+        "ValueError: boom\n"
+        "[2026/12/25 10:00:01.000] [INFO] [mod:同步编排] 后续日志\n",
+        encoding="utf-8",
+    )
+
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            matched = await ac.get("/api/logs?search=ValueError")
+            limited = await ac.get("/api/logs?limit=1")
+
+    matched_data = matched.json()["data"]
+    assert "同步处理失败" in matched_data["content"]
+    assert "ValueError: boom" in matched_data["content"]
+    assert "后续日志" not in matched_data["content"]
+    assert matched_data["stats"]["lines"] == 5
+    assert matched_data["stats"]["errors"] == 1
+    assert matched_data["stats"]["matched_lines"] == 4
+
+    limited_data = limited.json()["data"]
+    assert "后续日志" in limited_data["content"]
+    assert "同步处理失败" not in limited_data["content"]
+    assert limited_data["stats"]["lines"] == 5
+    assert limited_data["stats"]["errors"] == 1
+    assert limited_data["stats"]["matched_lines"] == 1

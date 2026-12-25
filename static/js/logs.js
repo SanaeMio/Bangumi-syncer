@@ -659,6 +659,7 @@
             sizeEl.textContent = formatFileSize(size);
         }
         if (linesEl) {
+            linesEl.title = '日志文件总行数（整文件统计，不受筛选影响）';
             animateLogStatNumber(linesEl, lines);
         }
         if (modifiedEl) {
@@ -672,6 +673,7 @@
             }
         }
         if (errorsEl) {
+            errorsEl.title = 'ERROR 级别日志条数（整文件统计，不受筛选影响）';
             animateLogStatNumber(errorsEl, errors);
             errorsEl.classList.toggle('text-danger', errors > 0);
         }

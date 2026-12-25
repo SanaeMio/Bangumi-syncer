@@ -366,7 +366,13 @@ async def get_logs(
                 "status": "success",
                 "data": {
                     "content": "",
-                    "stats": {"size": 0, "lines": 0, "modified": None, "errors": 0},
+                    "stats": {
+                        "size": 0,
+                        "lines": 0,
+                        "modified": None,
+                        "errors": 0,
+                        "matched_lines": 0,
+                    },
                     "notice": (
                         "文件日志已被禁用（[dev] log_file 为空）。"
                         "请在 Web 配置页「高级配置 → 日志文件」填写路径后重试。"
@@ -381,7 +387,13 @@ async def get_logs(
                 "status": "success",
                 "data": {
                     "content": "",
-                    "stats": {"size": 0, "lines": 0, "modified": None, "errors": 0},
+                    "stats": {
+                        "size": 0,
+                        "lines": 0,
+                        "modified": None,
+                        "errors": 0,
+                        "matched_lines": 0,
+                    },
                     "notice": f"日志文件不存在: {log_file_path}",
                 },
             }
@@ -402,7 +414,7 @@ async def get_logs(
                 kept = result["content"].splitlines(keepends=True)
                 if len(kept) > limit:
                     result["content"] = "".join(kept[-limit:])
-            result["stats"]["lines"] = result["content"].count("\n")
+            result["stats"]["matched_lines"] = len(result["content"].splitlines())
 
         return {"status": "success", "data": result}
     except ToolError:

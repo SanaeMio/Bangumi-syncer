@@ -25,6 +25,11 @@ LOG_HEADER_RE = re.compile(
     r"(?: \[(?P<level>DEBUG|INFO ?|WARN(?:ING)? ?|ERROR)\])?"
     r"(?: \[mod:(?P<component>[^\]]+)\])?"
 )
+# 兼容非方括号历史格式（如 ``2024-01-01 10:00:00 ERROR ...``）的头部解析
+PLAIN_HEADER_RE = re.compile(
+    r"^(?P<timestamp>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+"
+    r"(?P<level>DEBUG|INFO|WARN(?:ING)?|ERROR)\b"
+)
 LEVEL_WEIGHT = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}
 
 SYNC_START_RE = re.compile(
@@ -51,18 +56,28 @@ _SOURCE_PAREN_RE = re.compile(r"\(([^)]+)\)\s*$")
 def parse_log_header(line: str) -> dict[str, str | None]:
     """严格解析日志头：返回 timestamp / level（规范化）/ component，未命中字段为 None。"""
     m = LOG_HEADER_RE.match(line)
-    if not m:
-        return {"timestamp": None, "level": None, "component": None}
-    level = m.group("level")
-    if level:
-        level = level.strip().upper()
+    if m:
+        level = m.group("level")
+        if level:
+            level = level.strip().upper()
+            if level in ("WARN", "WARNING"):
+                level = "WARNING"
+        return {
+            "timestamp": m.group("timestamp"),
+            "level": level or None,
+            "component": (m.group("component") or "").strip() or None,
+        }
+    m = PLAIN_HEADER_RE.match(line)
+    if m:
+        level = m.group("level").upper()
         if level in ("WARN", "WARNING"):
             level = "WARNING"
-    return {
-        "timestamp": m.group("timestamp"),
-        "level": level or None,
-        "component": (m.group("component") or "").strip() or None,
-    }
+        return {
+            "timestamp": m.group("timestamp"),
+            "level": level,
+            "component": None,
+        }
+    return {"timestamp": None, "level": None, "component": None}
 
 
 def _extract_timestamp(line: str) -> str | None:
