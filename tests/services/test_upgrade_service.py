@@ -561,6 +561,33 @@ class TestDownloadZip:
         assert call_count == 1
 
     @pytest.mark.asyncio
+    async def test_download_zip_403_includes_proxy_hint(
+        self, upgrade_service, tmp_path
+    ):
+        """HTTP 403 不重试，但错误信息应提示配置代理"""
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mock_client = MagicMock()
+        bad_resp = AsyncMock()
+        bad_resp.status_code = 403
+        mock_client.stream.return_value = _AsyncContextManager(bad_resp)
+        mock_client.aclose = AsyncMock()
+
+        with (
+            patch(
+                "app.services.upgrade_service.httpx.AsyncClient",
+                return_value=mock_client,
+            ),
+            patch("app.services.upgrade_service.config_manager") as mock_config,
+        ):
+            mock_config.get.return_value = ""
+            upgrade_id = "dl_403"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            with pytest.raises(RuntimeError, match="HTTP 403") as exc_info:
+                await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert "script_proxy" in str(exc_info.value)
+
+    @pytest.mark.asyncio
     async def test_download_zip_retries_transient_5xx_then_succeeds(
         self, upgrade_service, tmp_path
     ):

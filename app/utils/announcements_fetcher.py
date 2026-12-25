@@ -22,10 +22,11 @@ ANNOUNCEMENTS_CDN_URLS: tuple[str, ...] = (
     "https://cdn.jsdelivr.net/gh/SanaeMio/Bangumi-syncer@main/docs/announcements.json",
 )
 
-# GitHub 访问基础常量（UA / 缓存 TTL）单源于 github_release
+# GitHub 访问基础常量（UA / 缓存 TTL）与请求配置单源于 github_release
 from .github_release import (  # noqa: E402
     CACHE_TTL_SEC,
     GITHUB_USER_AGENT as USER_AGENT,
+    github_http_kwargs,
 )
 
 REQUEST_TIMEOUT = 8.0
@@ -65,11 +66,6 @@ def _cache_ttl_sec() -> float:
         except ValueError:
             pass
     return CACHE_TTL_SEC
-
-
-def _get_script_proxy() -> str | None:
-    proxy = config_manager.get("dev", "script_proxy", fallback="").strip()
-    return proxy or None
 
 
 def _format_error(err: Exception) -> str:
@@ -144,13 +140,12 @@ def _build_fetch_urls() -> list[str]:
     return [ANNOUNCEMENTS_RAW_URL, *ANNOUNCEMENTS_CDN_URLS]
 
 
-async def _fetch_url(url: str, proxy: str | None) -> httpx.Response:
+async def _fetch_url(url: str) -> httpx.Response:
     kwargs: dict[str, Any] = {
         "timeout": REQUEST_TIMEOUT,
         "headers": {"User-Agent": USER_AGENT},
+        **github_http_kwargs(),
     }
-    if proxy:
-        kwargs["proxy"] = proxy
     async with AsyncHttpClient(label="Announce", max_retries=0, **kwargs).prefix(
         "📢"
     ) as client:
@@ -188,12 +183,11 @@ async def fetch_announcements() -> AnnouncementsFetchResult:
             from_cache=bool(stale),
         )
 
-    proxy = _get_script_proxy()
     last_error = "无法拉取公告"
 
     for url in _build_fetch_urls():
         try:
-            r = await _fetch_url(url, proxy)
+            r = await _fetch_url(url)
         except httpx.TimeoutException:
             last_error = "请求公告超时"
             logger.debug(f"公告拉取超时: {url}")

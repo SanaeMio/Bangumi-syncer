@@ -527,18 +527,18 @@ def _mock_atom(entries: list[tuple[str, str, str, str]]):
     )
 
 
-def test_github_http_kwargs_reads_proxy_and_ssl_verify():
+def testgithub_http_kwargs_reads_proxy_and_ssl_verify():
     def cfg(section, key, fallback=None):
         return {"script_proxy": " http://p ", "ssl_verify": "false"}.get(key, fallback)
 
     with patch.object(github_release.config_manager, "get", side_effect=cfg):
-        assert github_release._github_http_kwargs() == {
+        assert github_release.github_http_kwargs() == {
             "proxy": "http://p",
             "verify": False,
         }
 
     with patch.object(github_release.config_manager, "get", return_value=""):
-        assert github_release._github_http_kwargs() == {"verify": True}
+        assert github_release.github_http_kwargs() == {"verify": True}
 
 
 @pytest.mark.asyncio
@@ -564,6 +564,9 @@ async def test_fetch_latest_prefers_atom_and_caches():
     assert r2.ok and r2.tag_name == "v3.11.3"
     assert atom_route.call_count == 1
     assert api_route.call_count == 0
+    req = atom_route.calls[0].request
+    assert req.headers["user-agent"] == github_release.GITHUB_USER_AGENT
+    assert req.headers["accept"] == "application/atom+xml"
 
 
 @pytest.mark.asyncio

@@ -95,7 +95,7 @@ def strip_tag_for_semver(tag_name: str) -> str:
     return _strip_tag_version(tag_name)
 
 
-def _github_http_kwargs() -> dict[str, Any]:
+def github_http_kwargs() -> dict[str, Any]:
     """读取 [dev] script_proxy / ssl_verify，供所有 GitHub 请求复用。"""
     proxy = config_manager.get("dev", "script_proxy", fallback="")
     proxy = str(proxy or "").strip() or None
@@ -239,9 +239,15 @@ async def fetch_releases_atom() -> tuple[list[ReleaseListItem], str | None]:
             label="GitHub-Atom",
             timeout=ATOM_TIMEOUT,
             max_retries=0,
-            **_github_http_kwargs(),
+            **github_http_kwargs(),
         ).prefix("🐙") as client:
-            resp = await client.get(GITHUB_RELEASES_ATOM_URL)
+            resp = await client.get(
+                GITHUB_RELEASES_ATOM_URL,
+                headers={
+                    "User-Agent": GITHUB_USER_AGENT,
+                    "Accept": "application/atom+xml",
+                },
+            )
         if resp.status_code != 200:
             raise RuntimeError(f"Releases Atom 返回 HTTP {resp.status_code}")
         items = _parse_atom_feed(resp.text)
@@ -314,7 +320,7 @@ async def fetch_latest_release() -> LatestReleaseResult:
             label="GitHub",
             timeout=REQUEST_TIMEOUT,
             max_retries=0,
-            **_github_http_kwargs(),
+            **github_http_kwargs(),
         ).prefix("🐙") as client:
             r = await client.get(GITHUB_LATEST_URL, headers=headers)
     except httpx.TimeoutException:
@@ -526,7 +532,7 @@ async def _fetch_api_releases_raw(
             label="GitHub",
             timeout=RELEASES_LIST_TIMEOUT,
             max_retries=0,
-            **_github_http_kwargs(),
+            **github_http_kwargs(),
         ).prefix("🐙") as client:
             for page in range(1, max_pages + 1):
                 page_headers = headers
@@ -609,6 +615,11 @@ async def _fetch_api_releases_raw(
 def _atom_newer_is_complete(
     atom_items: list[ReleaseListItem], newer_items: list[ReleaseListItem]
 ) -> bool:
+    """启发式判断 Atom feed 是否已覆盖全部“更新”条目。
+
+    假设 feed 按发布时间倒序且发布节奏单调；仅当 10 条全部新于当前版本时
+    才认为可能还有更早的更新条目，需要 API 补充。
+    """
     if len(atom_items) < ATOM_FEED_LIMIT:
         return True
     # 只要出现一条不晚于当前版本的条目，就说明已经越过“更新”边界
@@ -618,6 +629,11 @@ def _atom_newer_is_complete(
 def _atom_minor_line_is_complete(
     atom_items: list[ReleaseListItem], reference_semver: str
 ) -> bool:
+    """启发式判断 Atom feed 是否已覆盖目标 minor 线。
+
+    若 feed 末尾已越过目标 minor 线（出现更老的其他 minor 线）则认为完整；
+    旧线热修插入新版本中间等异常发布顺序下可能少补 API，属已知取舍。
+    """
     if len(atom_items) < ATOM_FEED_LIMIT:
         return True
     matched = [it for it in atom_items if same_minor_line(it.semver, reference_semver)]

@@ -46,6 +46,10 @@ class _RetryableDownloadError(RuntimeError):
     """GitHub 下载返回瞬态 HTTP 状态，允许进入下一次重试。"""
 
 
+class _PermanentDownloadError(RuntimeError):
+    """GitHub 下载返回永久 HTTP 状态（如 403/404），不再重试但保留统一提示。"""
+
+
 class UpgradeStage(str, Enum):
     DOWNLOADING = "downloading"
     BACKING_UP = "backing_up"
@@ -312,6 +316,8 @@ class UpgradeService:
         if proxy:
             logger.info(f"使用代理: {proxy}")
 
+        permanent_error: _PermanentDownloadError | None = None
+
         for attempt in range(DOWNLOAD_MAX_RETRIES):
             if attempt > 0:
                 wait = min(2**attempt, 10)
@@ -340,7 +346,9 @@ class UpgradeService:
                                 raise _RetryableDownloadError(
                                     f"下载失败: HTTP {resp.status_code}"
                                 )
-                            raise RuntimeError(f"下载失败: HTTP {resp.status_code}")
+                            raise _PermanentDownloadError(
+                                f"下载失败: HTTP {resp.status_code}"
+                            )
 
                         try:
                             total = int(resp.headers.get("content-length", 0) or 0)
@@ -390,6 +398,10 @@ class UpgradeService:
                 logger.warning("GitHub 下载超时")
             except _RetryableDownloadError as e:
                 logger.warning(f"GitHub 下载失败: {e}")
+            except _PermanentDownloadError as e:
+                permanent_error = e
+                logger.warning(f"GitHub 下载失败: {e}")
+                break
             except httpx.RequestError as e:
                 logger.warning(f"GitHub 下载连接失败: {e}")
 
@@ -397,7 +409,10 @@ class UpgradeService:
         if not proxy:
             proxy_hint = "。若网络受限，请在配置文件 [dev] script_proxy 中设置代理地址"
 
-        msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
+        if permanent_error is not None:
+            msg = f"{permanent_error}{proxy_hint}"
+        else:
+            msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
         logger.error(f"{msg}")
         raise RuntimeError(msg)
 
