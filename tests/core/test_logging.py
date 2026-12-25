@@ -916,7 +916,15 @@ class TestStdlibLoggingBridge:
 
 
 class TestUniformLogStyle:
-    """日志消息规范守卫：禁止表情符号、手写模块前缀和英文整句。"""
+    """日志消息规范守卫（仅覆盖静态可解析的 ``logger.*`` 调用）。
+
+    扫描范围：``app/`` 下 ``logger.{debug,info,warning,error,exception}`` 调用中
+    可直接解析的字符串 / f-string 模板，检查表情符号、手写模块前缀和英文整句。
+
+    不覆盖：``logger.log(...)``、变量拼接生成的消息、标准库 ``logging`` 与第三方
+    日志。这些来源不作“已全量清理”的承诺：标准库/第三方日志通过桥接统一格式，
+    其余消息由代码评审把关。
+    """
 
     _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2713\u2717\u2299]")
     _CJK_RE = re.compile(r"[\u4e00-\u9fff]")

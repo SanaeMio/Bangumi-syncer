@@ -743,6 +743,7 @@ if HAS_PYTEST_PLAYWRIGHT:
                 "127.0.0.1",
                 "--port",
                 "8000",
+                "--no-access-log",
             ],
             env=env,
             stdout=subprocess.DEVNULL,

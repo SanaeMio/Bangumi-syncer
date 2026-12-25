@@ -28,7 +28,7 @@ order: 9
 - 异常对象与 Python 堆栈保留原始文本，前面给出中文上下文；`logger.exception()` / `exc_info=True` 会把堆栈作为同一日志条目的续行输出，日志页按异常堆栈折叠展示。
 - 机器解析关键字保持不翻译：`同步开始:`、`同步结束: status=...`、`bgm:`、`接收到同步请求`、日志分组规则依赖的状态字面量；`[ECH]` 作为固定协议标记保留。
 - 日志消息禁止使用表情符号（`📚`、`🤖`、`⚠️` 等）和英文整句；通知标题、启动横幅不属于日志消息，不受此限制。
-- 规范由 `tests/core/test_logging.py::TestUniformLogStyle` 静态守卫：新增日志若含表情符号、重复模块前缀或英文整句会在 CI 失败；纯技术模板与机器解析关键字在守卫白名单中维护。
+- 规范由 `tests/core/test_logging.py::TestUniformLogStyle` 静态守卫：新增日志若含表情符号、重复模块前缀或英文整句会在 CI 失败；纯技术模板与机器解析关键字在守卫白名单中维护。守卫仅覆盖 `app/` 下 `logger.{debug,info,warning,error,exception}` 调用中可直接解析的字符串 / f-string 模板，不覆盖 `logger.log(...)`、变量拼接消息、标准库 `logging` 与第三方日志；这些来源仍依赖代码评审与桥接后的统一格式。
 
 ## 级别判据
 

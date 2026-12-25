@@ -53,7 +53,7 @@ uv export --format requirements.txt --no-dev -o requirements.txt
 本地启动 Web 服务（等价于仓库内 `start.bat` / 镜像内 uvicorn 目标模块）：
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
 ```
 
 更完整的说明（Fork、PR、Docker 集成测试路径等）见 [CONTRIBUTING.md](https://github.com/SanaeMio/Bangumi-syncer/blob/main/CONTRIBUTING.md)。
