@@ -183,9 +183,7 @@ class TraceRecorder(BudgetRecorder):
             )
         else:
             # LLM 调用异常 / 流中断：写 error span 但不遮掩原始异常
-            logger.warning(
-                f"[agent] LLM 调用异常（iteration={iteration}），写 error span"
-            )
+            logger.warning(f"LLM 调用异常（iteration={iteration}），写 error span")
             end_span(
                 span_id,
                 status="error",

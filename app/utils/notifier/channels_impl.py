@@ -183,7 +183,7 @@ class EmailChannel(NotificationChannel):
                 if smtp_username and smtp_password:
                     server.login(smtp_username, smtp_password)
                 server.send_message(msg)
-                logger.debug(f"✅ 邮件发送成功: {to_email} (channel={self.channel_id})")
+                logger.debug(f"邮件发送成功: {to_email} (channel={self.channel_id})")
                 return ChannelSendResult(
                     success=True,
                     channel_id=self.channel_id,
@@ -195,13 +195,13 @@ class EmailChannel(NotificationChannel):
                 except Exception:
                     pass
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"❌ 邮件认证失败 (channel={self.channel_id}): {e}")
+            logger.error(f"邮件认证失败 (channel={self.channel_id}): {e}")
             err_msg = str(e)
         except smtplib.SMTPException as e:
-            logger.error(f"❌ SMTP 错误 (channel={self.channel_id}): {e}")
+            logger.error(f"SMTP 错误 (channel={self.channel_id}): {e}")
             err_msg = str(e)
         except Exception as e:
-            logger.error(f"❌ 邮件发送失败 (channel={self.channel_id}): {e}")
+            logger.error(f"邮件发送失败 (channel={self.channel_id}): {e}")
             err_msg = str(e)
         else:
             err_msg = ""

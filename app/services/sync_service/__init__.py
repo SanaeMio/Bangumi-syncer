@@ -656,7 +656,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         bk = build_match_business_key(item.user_name, item.title, item.season)
         if decision not in ("created", "enqueue_failed"):
             logger.error(
-                "[pending_candidate] 违反写入契约: "
+                "违反写入契约: "
                 f"decision={decision}, sync_record_id={sync_record_id}, "
                 f"business_key={bk}"
             )
@@ -692,14 +692,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             )
         except Exception as e:
             logger.error(
-                "[pending_candidate] 候选沉淀异常: "
-                f"sync_record_id={sync_record_id}, business_key={bk}: {e}"
+                f"候选沉淀异常: sync_record_id={sync_record_id}, business_key={bk}: {e}"
             )
             raise PendingCandidatePersistError(sync_record_id, str(e)) from e
 
         if row_id is None:
             logger.error(
-                "[pending_candidate] 候选沉淀失败（log_pending_candidate 返回 None）: "
+                "候选沉淀失败（log_pending_candidate 返回 None）: "
                 f"sync_record_id={sync_record_id}, business_key={bk}"
             )
             raise PendingCandidatePersistError(
@@ -910,7 +909,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                     payload=item.model_dump(),
                 )
                 queued_message = (
-                    f"📚 Bangumi API 不可达，已入待同步队列："
+                    f"Bangumi API 不可达，已入待同步队列："
                     f"{item.title} → subject/{subject_id}"
                 )
                 logger.warning(queued_message)
@@ -945,7 +944,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                         )
                     except Exception as link_err:
                         logger.warning(
-                            f"📚 回填 sync_record_id 失败（不影响入队）: {link_err}"
+                            f"回填 sync_record_id 失败（不影响入队）: {link_err}"
                         )
                 try:
                     notification_service.notify(
@@ -2199,7 +2198,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 api.mark_api_reachable()
                 count += 1
         if count:
-            logger.info(f"📚 已统一复位 {count} 个 BangumiApi 实例的不可达标记")
+            logger.info(f"已统一复位 {count} 个 BangumiApi 实例的不可达标记")
         return count
 
     # ------------------------------------------------------------------
@@ -2408,11 +2407,11 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                             database_manager.update_sync_record_status(
                                 sync_record_id,
                                 "retried",
-                                f"📚 补发成功（{result.get('message', '')}）",
+                                f"补发成功（{result.get('message', '')}）",
                             )
                         except Exception as e:
                             logger.warning(
-                                f"📚 回写 sync_records 状态失败 "
+                                f"回写 sync_records 状态失败 "
                                 f"sync_record_id={sync_record_id}: {e}"
                             )
             else:
@@ -2423,7 +2422,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                     consecutive_unreachable += 1
                     # 连续 N 条不可达才中止，避免单条瞬时故障阻断后续
                     if consecutive_unreachable >= threshold:
-                        logger.info(f"📚 连续 {threshold} 条任务不可达，中止本轮补发")
+                        logger.info(f"连续 {threshold} 条任务不可达，中止本轮补发")
                         break
                 else:
                     failed += 1
@@ -2444,13 +2443,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                                 database_manager.update_sync_record_status(
                                     sync_record_id,
                                     "error",
-                                    f"📚 补发放弃：超过最大重试次数 "
+                                    f"补发放弃：超过最大重试次数 "
                                     f"({max_attempts})，最后错误："
                                     f"{result.get('message', '')}",
                                 )
                             except Exception as e:
                                 logger.warning(
-                                    f"📚 回写 sync_records 状态失败 "
+                                    f"回写 sync_records 状态失败 "
                                     f"sync_record_id={sync_record_id}: {e}"
                                 )
 

@@ -191,20 +191,20 @@ class ArchiveDownloader:
                         task_id=task_id,
                     )
                     logger.info(
-                        f"bangumi_archive: 从 {source_label} 下载成功，"
+                        f"从 {source_label} 下载成功，"
                         f"文件大小: {zip_path.stat().st_size // 1024}KB"
                     )
                     return zip_path
 
                 except httpx.TimeoutException:
                     last_error = RuntimeError(f"{source_label}下载超时")
-                    logger.warning(f"bangumi_archive: {last_error}")
+                    logger.warning(f"下载失败: {last_error}")
                 except httpx.RequestError as e:
                     last_error = e
-                    logger.warning(f"bangumi_archive: {source_label}下载连接失败: {e}")
+                    logger.warning(f"{source_label} 下载连接失败: {e}")
                 except RuntimeError as e:
                     last_error = e
-                    logger.warning(f"bangumi_archive: {source_label}下载失败: {e}")
+                    logger.warning(f"{source_label} 下载失败: {e}")
 
         try:
             shutil.rmtree(task_dir, ignore_errors=True)

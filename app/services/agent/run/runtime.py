@@ -149,7 +149,7 @@ async def run(
         # LLMCallError 携带 retryable 标志区分可重试/确定性失败
         if not e.retryable:
             # 确定性失败（401/403/400/refusal）→ 立即标记 failed，不浪费重试次数
-            logger.error(f"[{hooks.task_type}] run {run_id} 确定性 LLM 失败: {e}")
+            logger.error(f"run {run_id} 确定性 LLM 失败: {e}")
             dbm.agent_runs.mark_failed(
                 run_id,
                 stop_reason="llm_error",
@@ -162,7 +162,7 @@ async def run(
             return "failed"
         # 可重试（429/5xx/超时）→ 累加 attempts；达上限时由仓储在**同一次调用事务内**
         # 单点置终态（status='failed' + last_error），此处不得再 mark_failed（避免双写）。
-        logger.error(f"[{hooks.task_type}] run {run_id} 可重试 LLM 失败: {e}")
+        logger.error(f"run {run_id} 可重试 LLM 失败: {e}")
         attempts = dbm.agent_runs.increment_attempts(run_id, last_error=str(e))
         if attempts >= MAX_RUN_ATTEMPTS:
             await _emit_run_failed(
@@ -174,7 +174,7 @@ async def run(
             )
         return "failed" if attempts >= MAX_RUN_ATTEMPTS else "processing"
     except Exception as e:
-        logger.error(f"[{hooks.task_type}] run {run_id} LLM 调用异常: {e}")
+        logger.error(f"run {run_id} LLM 调用异常: {e}")
         attempts = dbm.agent_runs.increment_attempts(run_id, last_error=str(e))
         return "failed" if attempts >= MAX_RUN_ATTEMPTS else "processing"
 
@@ -423,7 +423,7 @@ async def continue_run(
             # 必须先于下方 normalize_stop_reason：其「未知有内容 → end_turn」兜底会把
             # stop_reason=终止工具名的场景误判为 end_turn。
             logger.warning(
-                f"🤖 恢复续跑 {run_id} stop_reason={stop} 但 tool_calls 无 "
+                f"恢复续跑 {run_id} stop_reason={stop} 但 tool_calls 无 "
                 f"{stop} 调用，无有效终局，降级 exhausted"
             )
             _mark_exhausted(
@@ -496,13 +496,13 @@ async def continue_run(
     except LLMCallError as e:
         # LLM 调用失败：按可重试性分流
         if not e.retryable:
-            logger.error(f"🤖 恢复续跑 {run_id} 确定性 LLM 失败: {e}")
+            logger.error(f"恢复续跑 {run_id} 确定性 LLM 失败: {e}")
             repo.mark_failed(run_id, stop_reason="llm_error", last_error=str(e))
             await _emit_run_failed(
                 hooks, run_id=run_id, stop_reason="llm_error", last_error=str(e)
             )
         else:
-            logger.error(f"🤖 恢复续跑 {run_id} 可重试 LLM 失败: {e}")
+            logger.error(f"恢复续跑 {run_id} 可重试 LLM 失败: {e}")
             attempts = repo.increment_attempts(run_id, last_error=str(e))
             if attempts >= MAX_RUN_ATTEMPTS:
                 await _emit_run_failed(
@@ -515,7 +515,7 @@ async def continue_run(
     except Exception as e:
         # 附带当前 run 状态，便于区分「处理中异常」与「已终态后的异常」
         logger.error(
-            f"🤖 恢复续跑 {run_id} 异常（当前 run 状态="
+            f"恢复续跑 {run_id} 异常（当前 run 状态="
             f"{_current_run_status(repo, run_id)}）: {e}"
         )
         repo.increment_attempts(run_id, last_error=str(e))
@@ -528,7 +528,7 @@ def _mark_exhausted(repo, run_id: str, *, note: str, total_tokens: int = 0) -> N
     ``total_tokens`` 为 replay 累计的历史轮次用量，透传至终态记录（口径与其它终态一致）。
     """
     logger.warning(
-        f"🤖 恢复(replay)路径预算耗尽，run {run_id} {note}已无剩余轮次，"
+        f"恢复(replay)路径预算耗尽，run {run_id} {note}已无剩余轮次，"
         f"标记 succeeded(stop_reason=exhausted)"
     )
     repo.mark_succeeded(run_id, stop_reason="exhausted", total_tokens=total_tokens)
@@ -543,7 +543,7 @@ def _current_run_status(repo, run_id: str) -> str:
     try:
         row = repo.get_run(run_id)
     except Exception as e:  # best-effort：状态读取失败不遮蔽原始异常
-        logger.warning(f"🤖 恢复续跑读取 run {run_id} 状态失败（日志降级）: {e}")
+        logger.warning(f"恢复续跑读取 run {run_id} 状态失败（日志降级）: {e}")
         return "unknown"
     if not row:
         return "missing"
@@ -652,7 +652,7 @@ async def _replay_missing_tool(
     name = tool_call.name
     if not name:
         # 防御分支：缺失工具无 name 无法执行/登记，跳过并留日志（不静默）
-        logger.info("🤖 恢复补执行：缺失工具无 name，跳过")
+        logger.info("恢复补执行：缺失工具无 name，跳过")
         return
     args = tool_call.input or {}
     tool_use_id = tool_call.id
@@ -660,7 +660,7 @@ async def _replay_missing_tool(
     tool_use_block = ToolUseBlock(id=tool_use_id, name=name, input=args or {})
 
     if defn is None or not defn.idempotent:
-        logger.info(f"🤖 恢复补执行：工具 {name} 非只读/未注册，回填占位结果")
+        logger.info(f"恢复补执行：工具 {name} 非只读/未注册，回填占位结果")
         _append_tool_result(
             messages, tool_use_id, _SKIP_PLACEHOLDER_CONTENT, is_error=False
         )
@@ -683,9 +683,7 @@ async def _replay_missing_tool(
     )
     if isinstance(outcome, TerminalCapture):
         # 防御：read 门控保证不会到达；一旦到达说明门控失效——按占位处理，不重放副作用
-        logger.warning(
-            f"🤖 恢复补执行遇到终止工具 {name}（read 门控失效），回填占位结果"
-        )
+        logger.warning(f"恢复补执行遇到终止工具 {name}（read 门控失效），回填占位结果")
         outcome = ToolResultBlock(
             tool_use_id=tool_use_id,
             content=_SKIP_PLACEHOLDER_CONTENT,

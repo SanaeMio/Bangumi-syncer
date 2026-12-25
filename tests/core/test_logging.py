@@ -2,6 +2,7 @@
 Logger tests - Simplified version
 """
 
+import ast
 import logging
 import re
 from pathlib import Path
@@ -535,6 +536,16 @@ class TestSyncLogContext:
         assert "[run:sync_test_1]  hello" not in captured.out
         assert "[run:sync_test_1] hello" in captured.out
 
+    def test_log_line_injects_single_module_tag_before_context_tags(self, capsys):
+        """日志头自动注入一次中文/模块标签，位于级别之后、关联标签之前。"""
+        logger = _make_logger()
+        with sync_log_context("sync_tag_1"):
+            logger.info("模块标签测试")
+        line = capsys.readouterr().out.strip()
+        assert line.count("[mod:") == 1
+        assert line.index("] [mod:") < line.index("[run:sync_tag_1]")
+        assert "模块标签测试" in line
+
     def test_log_without_run_id_omits_field(self, capsys):
         logger = _make_logger()
         logger.info("plain message")
@@ -902,3 +913,66 @@ class TestStdlibLoggingBridge:
             "[mod:Uvicorn 服务]" in line and "Uvicorn 桥接告警" in line
             for line, _level in seen
         )
+
+
+class TestUniformLogStyle:
+    """日志消息规范守卫：禁止表情符号、手写模块前缀和英文整句。"""
+
+    _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2713\u2717\u2299]")
+    _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+    _LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+    _ALLOWED_PREFIX_RE = re.compile(r"^\[(?:ECH|\{\})")
+    _ALLOWED_ENGLISH_RE = re.compile(r"^bgm:")
+
+    @staticmethod
+    def _message_template(node: ast.Call) -> str | None:
+        if not node.args:
+            return None
+        first = node.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value
+        if isinstance(first, ast.JoinedStr):
+            parts: list[str] = []
+            for value in first.values:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    parts.append(value.value)
+                else:
+                    parts.append("{}")
+            return "".join(parts)
+        return None
+
+    def test_app_logger_messages_follow_uniform_style(self):
+        root = Path(__file__).resolve().parents[2] / "app"
+        violations: list[str] = []
+        for path in root.rglob("*.py"):
+            source = path.read_text(encoding="utf-8", errors="ignore")
+            tree = ast.parse(source)
+            for node in ast.walk(tree):
+                if not (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "logger"
+                    and node.func.attr
+                    in ("debug", "info", "warning", "error", "exception")
+                ):
+                    continue
+                template = self._message_template(node)
+                if template is None:
+                    continue
+                rel = path.relative_to(root)
+                where = f"{rel}:{node.lineno}"
+                if self._EMOJI_RE.search(template):
+                    violations.append(f"{where} 含表情符号: {template[:80]}")
+                stripped = template.lstrip()
+                if stripped.startswith("[") and not self._ALLOWED_PREFIX_RE.match(
+                    stripped
+                ):
+                    violations.append(f"{where} 手写模块前缀: {template[:80]}")
+                if (
+                    not self._CJK_RE.search(template)
+                    and self._LATIN_WORD_RE.search(template)
+                    and not self._ALLOWED_ENGLISH_RE.match(stripped)
+                ):
+                    violations.append(f"{where} 英文整句: {template[:80]}")
+        assert not violations, "\n".join(violations)

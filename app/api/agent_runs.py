@@ -126,7 +126,7 @@ def _log_access_denied(
 ) -> None:
     """拒绝访问追踪记录时记录审计日志（不静默）。"""
     logger.warning(
-        f"⚠️ 追踪记录访问拒绝 endpoint={endpoint} run_id={run_id} "
+        f"追踪记录访问拒绝 endpoint={endpoint} run_id={run_id} "
         f"username={current_user.get('username')} reason={reason} owner={owner}"
     )
 
@@ -196,7 +196,7 @@ def _fit_preview_within_limit(
     for _ in range(8):
         text_fields = [(k, v) for k, v in result.items() if isinstance(v, str)]
         if not text_fields:
-            logger.warning("⚠️ display_json 预览无可截断字符串字段，返回空对象")
+            logger.warning("display_json 预览无可截断字符串字段，返回空对象")
             return {}
         key, value = max(text_fields, key=lambda kv: len(kv[1].encode("utf-8")))
         # 该字段可用预算 = 总上限 - 其余字段（含本字段空串占位）序列化开销
@@ -204,7 +204,7 @@ def _fit_preview_within_limit(
         result[key] = truncate_text_with_marker(value, max(0, max_bytes - overhead))
         if _json_byte_size(result) <= max_bytes:
             return result
-    logger.warning("⚠️ display_json 预览截断多轮后仍超限，返回空对象")
+    logger.warning("display_json 预览截断多轮后仍超限，返回空对象")
     return {}
 
 

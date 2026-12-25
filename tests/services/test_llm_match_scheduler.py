@@ -299,7 +299,7 @@ def test_cleanup_deletes_expired_terminal_and_logs():
         asyncio.run(sched._run_sync_job())
     # retention 值由集中 getter 提供，调度器不再自行解析
     repo.cleanup_expired.assert_called_once_with(retention_days=30)
-    log.info.assert_any_call("🤖 清理过期 agent_run 3 条")
+    log.info.assert_any_call("清理过期 agent_run 3 条")
 
 
 def test_cleanup_no_log_when_nothing_expired():
@@ -349,7 +349,7 @@ def test_run_round_marks_residual_running_spans_and_logs():
 
         asyncio.run(sched._run_sync_job())
     repo.mark_residual_running_spans.assert_called_once()
-    log.info.assert_any_call("🤖 清理未闭合 span 2 条（进程中断遗留）")
+    log.info.assert_any_call("清理未闭合 span 2 条（进程中断遗留）")
 
 
 def test_run_round_residual_span_failure_is_ignored():

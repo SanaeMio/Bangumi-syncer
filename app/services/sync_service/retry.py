@@ -57,7 +57,7 @@ class RetryMixin:
                 # API 不可达：入队并返回 MARK_QUEUED，不再重试
                 if is_replay_enabled() and queue_payload is not None:
                     logger.warning(
-                        f"📚 API 不可达，已入待同步队列: subject={e.subject_id} "
+                        f"API 不可达，已入待同步队列: subject={e.subject_id} "
                         f"ep={e.ep_id} reason={e.reason}"
                     )
                     self._enqueue_pending_sync(
@@ -114,7 +114,7 @@ class RetryMixin:
             except _PendingSyncQueued as e:
                 if is_replay_enabled() and queue_payload is not None:
                     logger.warning(
-                        f"📚 API 不可达，已入待同步队列: subject={e.subject_id} "
+                        f"API 不可达，已入待同步队列: subject={e.subject_id} "
                         f"ep={e.ep_id} reason={e.reason}"
                     )
                     self._enqueue_pending_sync(

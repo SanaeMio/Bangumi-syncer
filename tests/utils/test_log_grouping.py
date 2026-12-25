@@ -39,13 +39,13 @@ class TestGroupLogLines:
         assert len(result["orphans"]) == 1
         assert "登录成功" in result["orphans"][0]
 
-    def test_emoji_preserved_in_group(self):
+    def test_module_tag_preserved_in_group(self):
         lines = [
             _line("sync_1", "INFO", "同步开始: 番剧A S01E01 (plex)"),
-            _line("sync_1", "INFO", "📚 [Bangumi] GET /v0/subjects/1 成功"),
+            _line("sync_1", "INFO", "[mod:匹配] Bangumi API 请求成功"),
         ]
         result = group_log_lines(lines)
-        assert "📚" in result["groups"][0]["lines"][1]
+        assert "[mod:匹配]" in result["groups"][0]["lines"][1]
 
     def test_heuristic_ambiguous_on_overlap(self):
         lines = [

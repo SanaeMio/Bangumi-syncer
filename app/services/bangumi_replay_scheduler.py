@@ -52,7 +52,7 @@ class BangumiReplayScheduler(BaseScheduler):
     async def _run_sync_job(self) -> None:
         """单轮补发入口：cron 与立即任务共用互斥标记，避免并发重复补发。"""
         if getattr(self, "_job_running", False):
-            logger.info("📚 补发任务正在执行，跳过本次触发")
+            logger.info("补发任务正在执行，跳过本次触发")
             return
         self._job_running = True
         try:
@@ -71,11 +71,11 @@ class BangumiReplayScheduler(BaseScheduler):
         try:
             pending_count = database_manager.count_pending_sync()
         except Exception as e:
-            logger.debug(f"📚 统计待同步队列失败: {e}")
+            logger.debug(f"统计待同步队列失败: {e}")
             pending_count = 0
 
         if pending_count <= 0:
-            logger.debug("📚 待同步队列为空，本轮跳过")
+            logger.debug("待同步队列为空，本轮跳过")
             return
 
         # 队列堆积预警（默认阈值 100）
@@ -84,7 +84,7 @@ class BangumiReplayScheduler(BaseScheduler):
         )
         if queue_threshold > 0 and pending_count >= queue_threshold:
             logger.warning(
-                f"📚 待同步队列堆积 {pending_count} 条，已超过阈值 {queue_threshold}"
+                f"待同步队列堆积 {pending_count} 条，已超过阈值 {queue_threshold}"
             )
             await asyncio.to_thread(
                 notify_queue_size_warning, pending_count, queue_threshold
@@ -92,7 +92,7 @@ class BangumiReplayScheduler(BaseScheduler):
 
         # 探测 API 可达性
         if not await self._probe_api():
-            logger.debug("📚 Bangumi API 仍不可达，本轮补发跳过")
+            logger.debug("Bangumi API 仍不可达，本轮补发跳过")
             return
 
         # API 已恢复：批量补发
@@ -109,7 +109,7 @@ class BangumiReplayScheduler(BaseScheduler):
             )
             if stats["total"] > 0:
                 logger.info(
-                    f"📚 待同步队列补发完成: 总计 {stats['total']}，"
+                    f"待同步队列补发完成: 总计 {stats['total']}，"
                     f"成功 {stats['success']}，失败 {stats['failed']}，"
                     f"仍不可达 {stats['still_unreachable']}"
                 )
@@ -122,7 +122,7 @@ class BangumiReplayScheduler(BaseScheduler):
                     skipped=stats["still_unreachable"],
                 )
         except asyncio.TimeoutError:
-            logger.error("📚 待同步队列补发超时")
+            logger.error("待同步队列补发超时")
             await asyncio.to_thread(
                 notify_scheduler_failure,
                 "bangumi-replay",
@@ -130,7 +130,7 @@ class BangumiReplayScheduler(BaseScheduler):
                 timeout=True,
             )
         except Exception as e:
-            logger.error(f"📚 待同步队列补发异常: {e}")
+            logger.error(f"待同步队列补发异常: {e}")
             await asyncio.to_thread(notify_scheduler_failure, "bangumi-replay", str(e))
 
     def trigger_immediate_run(self) -> None:
@@ -164,9 +164,9 @@ class BangumiReplayScheduler(BaseScheduler):
                 name=f"{self.DRIVER_NAME} immediate",
                 replace_existing=True,
             )
-            logger.debug("📚 队列有新条目，已触发立即补发")
+            logger.debug("队列有新条目，已触发立即补发")
         except Exception as e:
-            logger.debug(f"📚 触发立即补发失败: {e}")
+            logger.debug(f"触发立即补发失败: {e}")
 
     async def _probe_api(self) -> bool:
         """轻量探测 Bangumi API 是否恢复可达
@@ -181,7 +181,7 @@ class BangumiReplayScheduler(BaseScheduler):
 
             cfg = get_primary_bangumi_config()
             if not cfg or not cfg.get("username") or not cfg.get("access_token"):
-                logger.debug("📚 无可用账号配置用于探测 API")
+                logger.debug("无可用账号配置用于探测 API")
                 return False
 
             dev_snapshot = config_manager.get_dev_http_snapshot()
@@ -212,15 +212,15 @@ class BangumiReplayScheduler(BaseScheduler):
 
                         reset_count = sync_service.reset_all_api_unreachable_flags()
                         if reset_count:
-                            logger.info(f"📚 探测成功，已统一复位 {reset_count} 个实例")
+                            logger.info(f"探测成功，已统一复位 {reset_count} 个实例")
                     except Exception as reset_err:
-                        logger.debug(f"📚 统一复位不可达标记失败: {reset_err}")
+                        logger.debug(f"统一复位不可达标记失败: {reset_err}")
                 return reachable
             finally:
                 probe_api.req.close()
                 probe_api._req_not_auth.close()
         except Exception as e:
-            logger.debug(f"📚 API 探测失败: {e}")
+            logger.debug(f"API 探测失败: {e}")
             return False
 
     def get_status(self) -> dict[str, Any]:

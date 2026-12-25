@@ -164,5 +164,5 @@ class RecorderChatSpan(ChatSpan):
             )
         except Exception as e:
             # 观测层 best-effort：落库自身失败绝不遮蔽主流程（尤其原始流异常）
-            logger.warning(f"[agent] chat span 落库失败（已忽略）: {e}")
+            logger.warning(f"chat span 落库失败（已忽略）: {e}")
         return False

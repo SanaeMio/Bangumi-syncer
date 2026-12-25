@@ -105,13 +105,13 @@ def decode_replay_delta(raw: Any) -> ReplayDelta | None:
         first = e.errors()[0] if e.errors() else {}
         loc = ".".join(str(p) for p in first.get("loc", ())) or "?"
         logger.warning(
-            f"[delta] replay_delta 形态校验失败，已降级跳过"
+            f"replay_delta 形态校验失败，已降级跳过"
             f"（loc={loc}: {first.get('msg', type(e).__name__)}）"
         )
         return None
     if delta.delta_version != DELTA_VERSION:
         logger.warning(
-            f"[delta] replay_delta 未知 delta_version={delta.delta_version}"
+            f"replay_delta 未知 delta_version={delta.delta_version}"
             f"（当前支持 {DELTA_VERSION}），已降级跳过"
         )
         return None

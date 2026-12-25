@@ -371,7 +371,7 @@ class SyncOrchestrator:
         if not (is_replay_enabled() and bgm and bgm.is_api_unreachable()):
             return None
         logger.warning(
-            f"📚 Bangumi API 不可达，本轮跳过匹配: {item.title} "
+            f"Bangumi API 不可达，本轮跳过匹配: {item.title} "
             f"S{item.season:02d}E{item.episode:02d}（等待批量探测复位）"
         )
         trace.finish()
@@ -380,7 +380,7 @@ class SyncOrchestrator:
 
             bangumi_replay_scheduler.trigger_immediate_run()
         except Exception as e:
-            logger.debug(f"📚 触发补发探测失败: {e}")
+            logger.debug(f"触发补发探测失败: {e}")
         return SyncResponse(
             status="ignored",
             message="Bangumi API 不可达：跳过本轮匹配，等待恢复后由补发调度器补发",
@@ -563,9 +563,9 @@ class SyncOrchestrator:
                 decision=decision,
             )
         except PendingCandidateContractError as e:
-            logger.error(f"[pending_candidate] 跳过候选沉淀（契约校验）: {e}")
+            logger.error(f"跳过候选沉淀（契约校验）: {e}")
         except PendingCandidatePersistError as e:
-            logger.error(f"[pending_candidate] 候选沉淀失败: {e}")
+            logger.error(f"候选沉淀失败: {e}")
             not_found_message = "未找到匹配的番剧，且候选保存失败，请查看日志"
         status_holder[0] = "error"
         return SyncResponse(status="error", message=not_found_message)
@@ -848,7 +848,7 @@ class SyncOrchestrator:
         trace.finish()
 
         queued_message = (
-            f"📚 Bangumi API 不可达，已入待同步队列："
+            f"Bangumi API 不可达，已入待同步队列："
             f"{item.title} S{item.season:02d}E{item.episode:02d} → "
             f"subject/{bgm_se_id}" + (f" · ep/{bgm_ep_id}" if bgm_ep_id else "")
         )
@@ -875,7 +875,7 @@ class SyncOrchestrator:
                     sync_record_id=queued_record_id,
                 )
             except Exception as link_err:
-                logger.warning(f"📚 回填 sync_record_id 失败（不影响入队）: {link_err}")
+                logger.warning(f"回填 sync_record_id 失败（不影响入队）: {link_err}")
         try:
             notification_service.notify(
                 "sync_queued",

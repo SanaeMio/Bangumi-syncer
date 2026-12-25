@@ -232,7 +232,7 @@ def test_compute_match_run_timeout_non_positive_override_warns_and_falls_back(ba
 # --- 预算覆盖解析单一实现（resolve_match_iterations_override） ---
 #
 # 该函数是覆盖解析的唯一实现：场景侧 llm_assist.resolve_max_iterations_override
-# 仅做薄委托并传 log_prefix="[llm_assist]"，故此处直接锁定解析语义与告警前缀。
+# 仅做薄委托；模块标签由统一 Logger 自动注入，消息模板不再手写模块前缀。
 
 
 @pytest.mark.parametrize("blank", [None, "", "   "])
@@ -244,12 +244,12 @@ def test_resolve_match_iterations_override_blank_silently_returns_none(blank):
 
 
 def test_resolve_match_iterations_override_invalid_warns_and_returns_none():
-    """非法整数 → None + 告警，默认前缀为 [budget]。"""
+    """非法整数 → None + 告警（消息不手写模块前缀）。"""
     log = MagicMock()
     assert resolve_match_iterations_override("abc", log) is None
     log.warning.assert_called_once()
     message = log.warning.call_args[0][0]
-    assert message.startswith("[budget] llm_match_max_iterations='abc' 非法整数")
+    assert message.startswith("llm_match_max_iterations='abc' 非法整数")
     assert "已忽略该覆盖（回退思考强度策略默认）" in message
 
 
@@ -260,9 +260,7 @@ def test_resolve_match_iterations_override_non_positive_warns_and_returns_none(b
     assert resolve_match_iterations_override(bad, log) is None
     log.warning.assert_called_once()
     message = log.warning.call_args[0][0]
-    assert message.startswith(
-        f"[budget] llm_match_max_iterations={int(bad)} 必须为正整数"
-    )
+    assert message.startswith(f"llm_match_max_iterations={int(bad)} 必须为正整数")
     assert "已忽略该覆盖（回退思考强度策略默认）" in message
 
 
@@ -274,12 +272,11 @@ def test_resolve_match_iterations_override_positive_returns_value():
     log.warning.assert_not_called()
 
 
-def test_resolve_match_iterations_override_custom_log_prefix_in_message():
-    """log_prefix 参数化告警前缀：场景侧传 [llm_assist] 时文案前缀随之外显。"""
+def test_resolve_match_iterations_override_has_no_manual_module_prefix():
+    """告警前缀由日志模块标签自动提供，消息正文不重复手写 [budget]/[llm_assist]。"""
     log = MagicMock()
-    assert (
-        resolve_match_iterations_override("abc", log, log_prefix="[llm_assist]") is None
-    )
+    assert resolve_match_iterations_override("abc", log) is None
     message = log.warning.call_args[0][0]
-    assert message.startswith("[llm_assist]")
+    assert message.startswith("llm_match_max_iterations='abc' 非法整数")
     assert "[budget]" not in message
+    assert "[llm_assist]" not in message

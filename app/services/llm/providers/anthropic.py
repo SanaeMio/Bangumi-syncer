@@ -137,7 +137,7 @@ class AnthropicProvider(BaseProvider):
         model = kwargs.get("model", self.model)
         proxy_label = f", proxy={self.proxy}" if self.proxy else ""
         logger.debug(
-            f"LLM stream request: url={url}, model={model}, "
+            f"LLM 流式请求: url={url}, model={model}, "
             f"timeout={self.timeout}s{proxy_label}"
         )
 

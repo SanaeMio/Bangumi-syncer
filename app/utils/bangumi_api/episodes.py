@@ -59,7 +59,7 @@ class EpisodesMixin:
         """
         if self.is_api_unreachable():
             logger.warning(
-                f"📚 Bangumi API 不可达（TTL 内），get_episodes({subject_id}) 返回空"
+                f"Bangumi API 不可达（TTL 内），get_episodes({subject_id}) 返回空"
             )
             return {"data": [], "total": 0}
         try:

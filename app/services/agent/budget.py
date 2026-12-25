@@ -92,20 +92,16 @@ def register_defaults() -> None:
 def resolve_match_iterations_override(
     raw_max: object,
     log: _LogLike | None = None,
-    *,
-    log_prefix: str = "[budget]",
 ) -> int | None:
     """解析 ``[sync] llm_match_max_iterations`` 覆盖值（本模块为唯一实现）。
 
     本函数是预算覆盖解析的**单一实现**（agent 骨架侧）；场景侧
     ``app/services/matching/llm_assist.py::resolve_max_iterations_override``
-    仅做薄委托（传入 ``log_prefix="[llm_assist]"``），不再各自复刻、避免漂移。
+    仅做薄委托，不再各自复刻、避免漂移。
 
     - 空值（None / 空串 / 纯空白）→ None（静默，属默认配置）
     - 非法整数 → None + 告警
     - 非正数（<=0）→ None + 告警（否则 max_iterations<=0 会让循环空跑）
-
-    ``log_prefix`` 参数化告警前缀（默认 ``[budget]``），其余文案不变。
     """
     _log = log if log is not None else logger
     if raw_max is None:
@@ -117,13 +113,13 @@ def resolve_match_iterations_override(
         value = int(text)
     except (TypeError, ValueError):
         _log.warning(
-            f"{log_prefix} llm_match_max_iterations={raw_max!r} 非法整数，"
+            f"llm_match_max_iterations={raw_max!r} 非法整数，"
             f"已忽略该覆盖（回退思考强度策略默认）"
         )
         return None
     if value <= 0:
         _log.warning(
-            f"{log_prefix} llm_match_max_iterations={value} 必须为正整数，"
+            f"llm_match_max_iterations={value} 必须为正整数，"
             f"已忽略该覆盖（回退思考强度策略默认）"
         )
         return None

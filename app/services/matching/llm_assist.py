@@ -172,8 +172,7 @@ def register_match_tools(registry: ToolRegistry, bgm: Any) -> list[ToolDefinitio
         sid = _parse_subject_id(args.get("subject_id"))
         if sid is None:
             logger.warning(
-                f"[llm_assist] get_subject_detail 收到非法 subject_id: "
-                f"{args.get('subject_id')!r}"
+                f"get_subject_detail 收到非法 subject_id: {args.get('subject_id')!r}"
             )
             return {"error": "invalid subject_id"}
         return await bgm.get_subject_async(sid)
@@ -186,8 +185,7 @@ def register_match_tools(registry: ToolRegistry, bgm: Any) -> list[ToolDefinitio
         sid = _parse_subject_id(args.get("subject_id"))
         if sid is None:
             logger.warning(
-                f"[llm_assist] get_related_subjects 收到非法 subject_id: "
-                f"{args.get('subject_id')!r}"
+                f"get_related_subjects 收到非法 subject_id: {args.get('subject_id')!r}"
             )
             return {"error": "invalid subject_id"}
         return await bgm.get_related_subjects_async(sid)
@@ -326,7 +324,7 @@ def _extract_candidates(sync_record: dict) -> list[dict]:
             raw = json.loads(raw)
         except (ValueError, TypeError) as e:
             # 脏数据（历史行/外部写入）不应中断匹配，但必须可观测
-            logger.warning(f"[llm_assist] match_trace JSON 解析失败（已忽略）: {e}")
+            logger.warning(f"match_trace JSON 解析失败（已忽略）: {e}")
             raw = None
     if not isinstance(raw, dict):
         return []
@@ -335,20 +333,18 @@ def _extract_candidates(sync_record: dict) -> list[dict]:
     merged: list[dict] = []
     for step in steps:
         if not isinstance(step, dict):
-            logger.info(f"[llm_assist] 跳过非 dict step（类型={type(step).__name__}）")
+            logger.info(f"跳过非 dict step（类型={type(step).__name__}）")
             continue
         for cand in step.get("candidates") or []:
             if not isinstance(cand, dict):
-                logger.info(
-                    f"[llm_assist] 跳过非 dict 候选（类型={type(cand).__name__}）"
-                )
+                logger.info(f"跳过非 dict 候选（类型={type(cand).__name__}）")
                 continue
             sid = str(cand.get("subject_id") or "")
             if not sid:
-                logger.info("[llm_assist] 跳过 subject_id 为空的候选")
+                logger.info("跳过 subject_id 为空的候选")
                 continue
             if sid in seen:
-                logger.info(f"[llm_assist] 跳过重复 subject_id 的候选: {sid}")
+                logger.info(f"跳过重复 subject_id 的候选: {sid}")
                 continue
             seen.add(sid)
             merged.append(cand)
@@ -421,9 +417,7 @@ def _prefetch_bgm_name(bgm: Any, subject_id: str) -> str:
             return data.get("name") or data.get("name_cn") or ""
     except Exception as e:
         # best-effort：失败仅存 id，但必须可观测（网络/类型异常）
-        logger.error(
-            f"[llm_assist] 预取 Bangumi 条目名称失败（subject_id={subject_id}）: {e}"
-        )
+        logger.error(f"预取 Bangumi 条目名称失败（subject_id={subject_id}）: {e}")
     return ""
 
 
@@ -518,7 +512,7 @@ def _send_notification(
             top_candidate_name=name,
         )
     except Exception as e:  # best-effort：失败不影响已提交的评估结果
-        logger.warning(f"[llm_assist] 发送通知失败（已忽略）: {e}")
+        logger.warning(f"发送通知失败（已忽略）: {e}")
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +525,7 @@ def resolve_max_iterations_override(raw_max: Any, log: Any = None) -> int | None
 
     本函数为场景侧**薄委托**：解析逻辑的唯一实现位于
     ``app/services/agent/budget.py::resolve_match_iterations_override``（骨架侧），
-    此处仅绑定场景告警前缀 ``[llm_assist]``，避免两处复刻产生语义漂移。
+    模块标签由统一 Logger 自动注入，避免两处复刻产生语义漂移。
     返回语义见该实现：
 
     - 空值（None / 空串 / 纯空白）→ None（静默，属默认配置）
@@ -544,11 +538,7 @@ def resolve_max_iterations_override(raw_max: Any, log: Any = None) -> int | None
     # 显式 Any 局部变量：避免 ``log``（Any）经 ``is not None`` 收窄为
     # ``Any & ~None`` 联合类型后被骨架侧 ``_LogLike`` 参数判定为不兼容。
     _log: Any = log if log is not None else logger
-    return resolve_match_iterations_override(
-        raw_max,
-        _log,
-        log_prefix="[llm_assist]",
-    )
+    return resolve_match_iterations_override(raw_max, _log)
 
 
 # ---------------------------------------------------------------------------
@@ -730,7 +720,7 @@ def build_bgm(user_name: str | None) -> BangumiApi | None:
     try:
         cfg = get_primary_bangumi_config(user_name)
         if not cfg or not cfg.get("username") or not cfg.get("access_token"):
-            logger.debug("[llm_assist] 无可用 Bangumi 账号配置，bgm 为 None")
+            logger.debug("无可用 Bangumi 账号配置，bgm 为 None")
             return None
 
         dev = config_manager.get_dev_http_snapshot()
@@ -746,9 +736,7 @@ def build_bgm(user_name: str | None) -> BangumiApi | None:
         )
     except Exception as e:
         # 脱敏：异常文本可能包含构造参数（access_token），仅记录类型 + 用户维度
-        logger.warning(
-            f"[llm_assist] 构造 BangumiApi 失败（user={user_name}）: {type(e).__name__}"
-        )
+        logger.warning(f"构造 BangumiApi 失败（user={user_name}）: {type(e).__name__}")
         return None
 
 
@@ -864,7 +852,7 @@ def _handle_result(
             # 放弃协议：模型明确放弃 → 不落库、不通知，直接记 succeeded(stop_reason='give_up')。
             # 这是被鼓励的正确终态（好于提交不确定的推荐），reason 仅作观测。
             logger.info(
-                f"[llm_assist] run {run_id} LLM 明确放弃（give_up）："
+                f"run {run_id} LLM 明确放弃（give_up）："
                 f"{str(suggestion.get('reason', '') or '')[:200]}"
             )
             dbm.agent_runs.mark_succeeded(
@@ -998,14 +986,11 @@ def _persist_and_notify(
         # 属确定性失败，终态化 failed(stop_reason='persist_error') 防止 run 悬空。
         if _is_transient_db_error(e):
             logger.warning(
-                f"[llm_assist] run {run_id} 候选落库遇瞬时 DB 错误"
-                f"（保留活性态待重试）: {e}"
+                f"run {run_id} 候选落库遇瞬时 DB 错误（保留活性态待重试）: {e}"
             )
             _mark_persist_transient(dbm, run_id, e)
             return False
-        logger.error(
-            f"[llm_assist] run {run_id} 候选落库失败（已终态化 persist_error）: {e}"
-        )
+        logger.error(f"run {run_id} 候选落库失败（已终态化 persist_error）: {e}")
         _mark_persist_failed(dbm, run_id, e)
         return False
     if candidate_id is None:
@@ -1044,7 +1029,7 @@ def _mark_persist_transient(dbm, run_id: str, error: Exception) -> None:
         dbm.agent_runs.increment_attempts(run_id, last_error=str(error))
     except Exception as e:  # 累加自身失败：必须留痕，绝不静默
         logger.error(
-            f"[llm_assist] run {run_id} 瞬时落库错误后累加 attempts 亦失败"
+            f"run {run_id} 瞬时落库错误后累加 attempts 亦失败"
             f"（保持活性待恢复扫描）: {e}"
         )
 
@@ -1068,6 +1053,4 @@ def _mark_persist_failed(dbm, run_id: str, error: Exception) -> None:
             last_error=str(error),
         )
     except Exception as e:  # 终态化自身失败：必须留痕，绝不静默
-        logger.error(
-            f"[llm_assist] run {run_id} 落库失败后终态化 persist_error 亦失败: {e}"
-        )
+        logger.error(f"run {run_id} 落库失败后终态化 persist_error 亦失败: {e}")

@@ -54,15 +54,10 @@ def _project_llm_fields(record: dict[str, Any] | None) -> dict[str, Any] | None:
         parsed = json.loads(raw) if raw else []
     except (ValueError, TypeError) as e:
         # 脏数据不应中断读取，但必须可观测（保留列值）
-        logger.warning(
-            f"[pending_candidates] candidates_json 解析失败（保留列值）: {e}"
-        )
+        logger.warning(f"candidates_json 解析失败（保留列值）: {e}")
         return record
     if not isinstance(parsed, list):
-        logger.info(
-            f"[pending_candidates] candidates_json 非列表"
-            f"（类型={type(parsed).__name__}，保留列值）"
-        )
+        logger.info(f"candidates_json 非列表（类型={type(parsed).__name__}，保留列值）")
         return record
     llm_entry = next(
         (
@@ -304,7 +299,7 @@ class PendingCandidatesRepository(BaseRepository):
                         conn, run_id, stop_reason=_STOP_REASON_USER_RESOLVED
                     )
                     logger.info(
-                        f"[llm_assist] run {run_id} 候选(pending_candidates.id="
+                        f"run {run_id} 候选(pending_candidates.id="
                         f"{existing_id}) 在落库瞬间状态变更/内容被并发修改，"
                         f"跳过落库并标 run cancelled"
                     )
@@ -319,7 +314,7 @@ class PendingCandidatesRepository(BaseRepository):
                 # SQL 与源状态守卫与 mark_cancelled 完全一致。
                 apply_cancelled(conn, run_id, stop_reason=_STOP_REASON_USER_RESOLVED)
                 logger.info(
-                    f"[llm_assist] run {run_id} 候选(pending_candidates.id={row[0]}) "
+                    f"run {run_id} 候选(pending_candidates.id={row[0]}) "
                     f"状态={row[2]} 已被用户处理，跳过落库并标 run cancelled"
                 )
                 return None
@@ -397,11 +392,10 @@ class PendingCandidatesRepository(BaseRepository):
                 except Exception as e:  # 读状态失败仅降级日志，不影响返回契约
                     current_status = "unknown"
                     logger.warning(
-                        f"[llm_assist] run {run_id} succeeded 守卫命中 0 行后"
-                        f"读当前状态失败: {e}"
+                        f"run {run_id} succeeded 守卫命中 0 行后读当前状态失败: {e}"
                     )
                 logger.warning(
-                    f"[llm_assist] run {run_id} succeeded 守卫命中 0 行"
+                    f"run {run_id} succeeded 守卫命中 0 行"
                     f"（当前状态={current_status}），跳过通知"
                 )
                 return None
@@ -409,7 +403,7 @@ class PendingCandidatesRepository(BaseRepository):
 
         return self._run_write(
             _write,
-            error_msg="[llm_assist] 候选落库失败（已回滚）",
+            error_msg="候选落库失败（已回滚）",
             reraise=True,
         )
 

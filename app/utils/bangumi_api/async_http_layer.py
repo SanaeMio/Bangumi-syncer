@@ -78,7 +78,7 @@ class AsyncHttpLayer:
                         attempt, base=BGM_REQUEST_BACKOFF_BASE
                     )
                     logger.warning(
-                        f"📚 Bangumi 异步请求异常，"
+                        f"Bangumi 异步请求异常，"
                         f"第 {attempt + 1}/{BGM_REQUEST_MAX_ATTEMPTS} 次尝试，"
                         f"{delay}秒后重试"
                     )
@@ -93,7 +93,7 @@ class AsyncHttpLayer:
             notify_limiter_from_response(res)
 
             if res.status_code == 429:
-                logger.warning("📚 Bangumi API HTTP 429（快速失败，不重试）")
+                logger.warning("Bangumi API HTTP 429（快速失败，不重试）")
                 # 只冻结令牌桶，不标记 300s 不可达；否则搜索会被 TTL 短路，
                 # Retry-After / 指数退避无法生效。
                 raise httpx.HTTPStatusError(
@@ -108,7 +108,7 @@ class AsyncHttpLayer:
             ):
                 delay = compute_backoff_delay(attempt, base=BGM_REQUEST_BACKOFF_BASE)
                 logger.warning(
-                    f"📚 Bangumi API HTTP {res.status_code}，"
+                    f"Bangumi API HTTP {res.status_code}，"
                     f"第 {attempt + 1}/{BGM_REQUEST_MAX_ATTEMPTS} 次尝试，"
                     f"{delay}秒后重试"
                 )
@@ -118,7 +118,7 @@ class AsyncHttpLayer:
             if res.status_code in RETRY_STATUS_CODES:
                 # 重试耗尽仍失败（5xx）：与同步一致标记不可达并升格为异常
                 logger.warning(
-                    f"📚 Bangumi API HTTP {res.status_code}（重试耗尽），标记不可达"
+                    f"Bangumi API HTTP {res.status_code}（重试耗尽），标记不可达"
                 )
                 if classify_status(res.status_code) is FailureKind.UNREACHABLE:
                     self.mark_api_unreachable()

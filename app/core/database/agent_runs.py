@@ -87,7 +87,7 @@ def _encrypt_replay_delta(raw: Any) -> str:
         text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
         return encrypt(text)
     except Exception as e:  # best-effort：加密失败降级存明文
-        logger.warning(f"[agent_runs] replay_delta 加密失败（已降级存明文）: {e}")
+        logger.warning(f"replay_delta 加密失败（已降级存明文）: {e}")
         return raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
 
 

@@ -157,8 +157,7 @@ class SyncActionStep(ExecutionStepBase):
                 payload=ctx.item.model_dump(),
             )
             logger.warning(
-                f"📚 API 不可达，已入待同步队列: subject={e.subject_id} "
-                f"reason={e.reason}"
+                f"API 不可达，已入待同步队列: subject={e.subject_id} reason={e.reason}"
             )
             return StepOutcome(
                 status=STATUS_HIT,

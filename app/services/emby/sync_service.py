@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import traceback
 from typing import Any
 
 from ...core.logging import logger
@@ -116,8 +115,7 @@ class EmbySyncService:
                 )
             return sync_svc.sync_custom_item(custom_item, source=EMBY_SYNC_SOURCE)
         except Exception as e:
-            logger.error(f"Emby同步处理出错: {e}")
-            logger.error(traceback.format_exc())
+            logger.exception(f"Emby同步处理出错: {e}")
             return SyncResponse(status="error", message=f"处理失败: {str(e)}")
 
 
