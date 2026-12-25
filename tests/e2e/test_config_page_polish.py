@@ -599,7 +599,7 @@ def test_config_network_groups_layout_and_smart_helper_removed(
             document.querySelectorAll('#config-section-advanced .config-subsection__title')
         ).map((el) => el.textContent.trim())"""
     )
-    assert titles == ["HTTP 代理", "GitHub 镜像", "反向代理", "MCP", "ECH"]
+    assert titles == ["HTTP 代理", "反向代理", "MCP", "ECH", "GitHub 镜像"]
 
     geom = page.evaluate(
         """() => {

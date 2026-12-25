@@ -139,7 +139,7 @@ OAuth 授权所需的应用凭证（Client ID / Client Secret）已**内置，�
 ### 网络代理
 
 - **HTTP 代理**（`script_proxy`）：需要翻墙或公司网络走代理时填写，程序访问外网（Bangumi、GitHub 等）都从它走；留空则直连。Docker 里要注意写法：bridge 模式用 `http://172.17.0.1:端口` 或 `http://host.docker.internal:端口`，host 模式用 `http://127.0.0.1:端口`。
-- **GitHub 镜像**（`github_mirror`）：访问 GitHub（公告、版本检查、升级包、Archive 数据）缓慢或打不开时，可填写前缀式镜像地址，例如 `https://gh-proxy.com/`；程序会拼接为 `https://gh-proxy.com/https://github.com/...` 并优先经镜像访问，镜像失败自动回退 GitHub 官方地址。留空则只访问官方地址。仅使用镜像时无需配置 HTTP 代理；请使用可信的镜像服务，请求内容会经过该镜像。
+- **GitHub 镜像**（`github_mirror`）：访问 GitHub（公告、版本检查、升级包、Archive 数据）缓慢或打不开时，可填写前缀式镜像地址，例如 `https://gh-proxy.com/`；程序会拼接为 `https://gh-proxy.com/https://github.com/...` 并优先经镜像访问，镜像失败自动回退 GitHub 官方地址。留空则只访问官方地址。部分公共镜像仅支持网页或 raw 内容，不支持 `api.github.com` 或 Release 安装包等地址，遇此类情况会自动回退官方。仅使用镜像时无需配置 HTTP 代理；请使用可信的镜像服务，请求内容会经过该镜像。
 - **镜像走代理**（`github_mirror_use_proxy`）：请求 GitHub 镜像时是否走上方的 HTTP 代理，默认关闭（直接连接镜像）；仅当镜像本身也需要代理才能访问时开启。该开关不影响回退到 GitHub 官方地址时的代理行为。
 - **Bangumi API 反向代理**（`bgm_api_proxy`）：程序连 `api.bgm.tv` 打不开或很慢时，换成你自行搭建或第三方提供的加速地址（用于替代 `https://api.bgm.tv`）；留空则使用默认地址。
 - **Bangumi Next 反向代理**（`bgm_next_proxy`）：点击「授权登录」跳转的授权页打不开时，换成加速地址（用于替代 `https://next.bgm.tv`）；留空则使用默认地址。

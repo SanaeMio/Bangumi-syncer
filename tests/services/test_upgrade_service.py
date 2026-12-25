@@ -585,7 +585,53 @@ class TestDownloadZip:
             with pytest.raises(RuntimeError, match="HTTP 403") as exc_info:
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
 
-        assert "script_proxy" in str(exc_info.value)
+        err = str(exc_info.value)
+        assert "script_proxy" in err
+        assert "github_mirror" in err
+
+    @pytest.mark.asyncio
+    async def test_download_zip_respects_ssl_verify(self, upgrade_service, tmp_path):
+        """升级包下载应使用 [dev] ssl_verify（与公告/Release 一致）"""
+        tmp_path.mkdir(parents=True, exist_ok=True)
+        mock_client = MagicMock()
+        bad_resp = AsyncMock()
+        bad_resp.status_code = 403
+        mock_client.stream.return_value = _AsyncContextManager(bad_resp)
+        mock_client.aclose = AsyncMock()
+        create_calls: list[dict] = []
+
+        def capture_create(**kwargs):
+            create_calls.append(kwargs)
+            return mock_client
+
+        def config_get(section, key, fallback=None):
+            if section == "dev" and key == "ssl_verify":
+                return False
+            if section == "dev" and key == "script_proxy":
+                return ""
+            if section == "dev" and key == "github_mirror":
+                return ""
+            if section == "dev" and key == "github_mirror_use_proxy":
+                return False
+            return fallback
+
+        with (
+            patch(
+                "app.utils.http_base.create_async_client",
+                side_effect=capture_create,
+            ),
+            patch("app.utils.github_release.config_manager") as release_config,
+            patch("app.services.upgrade_service.config_manager") as mock_config,
+        ):
+            release_config.get.side_effect = config_get
+            mock_config.get.side_effect = config_get
+            upgrade_id = "dl_ssl"
+            upgrade_service._progress[upgrade_id] = MagicMock()
+            with pytest.raises(RuntimeError):
+                await upgrade_service._download_zip(upgrade_id, tmp_path)
+
+        assert create_calls
+        assert create_calls[0].get("verify") is False
 
     @pytest.mark.asyncio
     async def test_download_zip_retries_transient_5xx_then_succeeds(
@@ -722,7 +768,7 @@ class TestDownloadZip:
     async def test_download_zip_no_proxy_hint_when_proxy_configured(
         self, upgrade_service, tmp_path
     ):
-        """已配置代理时不应提示设置代理"""
+        """已配置 script_proxy 时不应再提示设置 HTTP 代理"""
         tmp_path.mkdir(parents=True, exist_ok=True)
 
         mock_client = MagicMock()
@@ -742,7 +788,8 @@ class TestDownloadZip:
             upgrade_service._progress[upgrade_id] = MagicMock()
             with pytest.raises(RuntimeError, match="已重试 3 次") as exc_info:
                 await upgrade_service._download_zip(upgrade_id, tmp_path)
-            assert "代理" not in str(exc_info.value)
+            err = str(exc_info.value)
+            assert "script_proxy" not in err
 
     @pytest.mark.asyncio
     async def test_download_zip_mirror_then_official_fallback(

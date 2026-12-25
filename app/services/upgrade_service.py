@@ -29,7 +29,11 @@ from ..core.config import config_manager
 from ..core.database import database_manager
 from ..core.logging import logger
 from ..utils.docker_helper import docker_helper
-from ..utils.github_mirror import github_proxy_for_url, github_url_candidates
+from ..utils.github_mirror import (
+    get_github_mirror,
+    github_http_kwargs_for_url,
+    github_url_candidates,
+)
 from ..utils.http_base import AsyncHttpClient
 from ..utils.runtime_python import persist_runtime_python
 
@@ -321,7 +325,9 @@ class UpgradeService:
         candidates = github_url_candidates(DOWNLOAD_URL)
 
         for download_url in candidates:
-            candidate_proxy = github_proxy_for_url(download_url, proxy)
+            http_kwargs = github_http_kwargs_for_url(download_url)
+            client_proxy = http_kwargs.get("proxy")
+            client_verify = http_kwargs.get("verify", True)
             permanent_error: _PermanentDownloadError | None = None
             last_failure_msg = f"下载失败（已重试 {DOWNLOAD_MAX_RETRIES} 次）"
 
@@ -343,7 +349,8 @@ class UpgradeService:
                     async with AsyncHttpClient(
                         label="Upgrade",
                         timeout=DOWNLOAD_TIMEOUT,
-                        proxy=candidate_proxy,
+                        proxy=client_proxy,
+                        verify=client_verify,
                         follow_redirects=True,
                         max_retries=0,
                     ).prefix("⬆️") as client:
@@ -416,11 +423,18 @@ class UpgradeService:
             if permanent_error is not None:
                 last_failure_msg = str(permanent_error)
 
-        proxy_hint = ""
+        hint_parts: list[str] = []
+        if not get_github_mirror():
+            hint_parts.append("github_mirror（GitHub 镜像）")
         if not proxy:
-            proxy_hint = "。若网络受限，请在配置文件 [dev] script_proxy 中设置代理地址"
+            hint_parts.append("script_proxy（HTTP 代理）")
+        network_hint = ""
+        if hint_parts:
+            network_hint = "。若网络受限，可在配置文件 [dev] 中设置 " + " 或 ".join(
+                hint_parts
+            )
 
-        msg = f"{last_failure_msg}{proxy_hint}"
+        msg = f"{last_failure_msg}{network_hint}"
         logger.error(f"{msg}")
         raise RuntimeError(msg)
 
