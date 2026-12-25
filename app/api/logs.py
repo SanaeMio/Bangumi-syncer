@@ -3,11 +3,14 @@
 """
 
 import asyncio
+import datetime
 import os
+import shutil
 from collections import deque
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 
 from ..core.config import config_manager
 from ..core.logging import logger, resolved_dev_log_file_path
@@ -15,6 +18,12 @@ from ..utils.log_grouping import group_log_lines
 from .deps import get_current_user_flexible
 
 router = APIRouter(prefix="/api", tags=["logs"])
+
+
+class ClearLogsRequest(BaseModel):
+    """清空日志请求体；未传或旧客户端省略时按不备份处理。"""
+
+    backup: bool = False
 
 
 def _read_lines_tail(log_file_path: str, limit: str) -> list[str]:
@@ -103,11 +112,37 @@ def _read_log_file(
     }
 
 
-def _clear_log_file(log_file_path: str) -> None:
-    """同步清空日志文件（阻塞 I/O，需在线程中执行）"""
-    if os.path.exists(log_file_path):
-        with open(log_file_path, "w", encoding="utf-8") as f:
-            f.write("")
+def _clear_log_file(log_file_path: str, backup: bool = False) -> str | None:
+    """同步清空日志文件；backup=True 时先生成带时间戳的同目录备份。
+
+    备份失败会抛出异常且不会截断原日志，保证“勾选备份”不会静默丢数据。
+    """
+    if not os.path.exists(log_file_path):
+        return None
+
+    backup_path: str | None = None
+    if backup:
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        base = f"{log_file_path}.bak.{stamp}"
+        candidate = base
+        counter = 1
+        while os.path.exists(candidate):
+            candidate = f"{base}-{counter}"
+            counter += 1
+        try:
+            with open(log_file_path, "rb") as src, open(candidate, "xb") as dst:
+                shutil.copyfileobj(src, dst)
+        except Exception:
+            try:
+                os.unlink(candidate)
+            except OSError:
+                pass
+            raise
+        backup_path = candidate
+
+    with open(log_file_path, "w", encoding="utf-8") as f:
+        f.write("")
+    return backup_path
 
 
 @router.get("/logs")
@@ -148,19 +183,30 @@ async def get_logs(
 
 @router.post("/logs/clear")
 async def clear_logs(
-    request: Request, current_user: dict = Depends(get_current_user_flexible)
+    request: Request,
+    payload: ClearLogsRequest | None = None,
+    current_user: dict = Depends(get_current_user_flexible),
 ) -> dict[str, Any]:
-    """清空日志文件"""
+    """清空日志文件；可选在清空前创建备份。"""
+    backup = bool(payload.backup) if payload is not None else False
     try:
         log_path = resolved_dev_log_file_path(config_manager)
         if log_path is None:
-            return {"status": "success", "message": "日志清空成功"}
+            return {"status": "success", "message": "日志清空成功", "backup_path": None}
 
         log_file_path = os.fspath(log_path)
 
-        await asyncio.to_thread(_clear_log_file, log_file_path)
+        backup_path = await asyncio.to_thread(_clear_log_file, log_file_path, backup)
 
-        return {"status": "success", "message": "日志清空成功"}
+        message = "日志清空成功"
+        if backup_path:
+            message += f"，备份已保存: {backup_path}"
+        return {
+            "status": "success",
+            "message": message,
+            "backup_path": backup_path,
+        }
     except Exception as e:
-        logger.error(f"清空日志失败: {e}")
-        raise HTTPException(status_code=500, detail=f"清空日志失败: {str(e)}")
+        action = "备份日志失败，未清空日志" if backup else "清空日志失败"
+        logger.error(f"{action}: {e}")
+        raise HTTPException(status_code=500, detail=f"{action}: {str(e)}")

@@ -1635,7 +1635,11 @@
                 if (clearLogsModal) {
                     clearLogsModal.hide();
                 }
-                showAlert('日志已清空', 'success');
+                const backupPath = data.backup_path || '';
+                showAlert(
+                    backupPath ? '日志已清空，备份已保存：' + backupPath : '日志已清空',
+                    'success'
+                );
                 lastModified = null;
                 lastGrouped = null;
                 lastDataSignature = null;

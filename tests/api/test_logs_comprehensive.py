@@ -398,3 +398,67 @@ async def test_logs_clear_truncates_file(app_with_auth, tmp_path):
             r = await ac.post("/api/logs/clear")
     assert r.status_code == 200
     assert log_f.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.asyncio
+async def test_clear_logs_with_backup_creates_timestamped_copy(app_with_auth, tmp_path):
+    """勾选 backup 时先复制原日志，再截断目标文件。"""
+    original = "line1\nline2\nline3\n"
+    log_f = tmp_path / "run.log"
+    log_f.write_text(original, encoding="utf-8")
+
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            r = await ac.post("/api/logs/clear", json={"backup": True})
+
+    assert r.status_code == 200
+    data = r.json()
+    assert data["status"] == "success"
+    backup_path = Path(data["backup_path"])
+    assert backup_path.parent == tmp_path
+    assert backup_path.name.startswith("run.log.bak.")
+    assert backup_path.read_text(encoding="utf-8") == original
+    assert log_f.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.asyncio
+async def test_clear_logs_without_backup_does_not_create_copy(app_with_auth, tmp_path):
+    """未勾选 backup 时保持原有直接清空行为，不产生备份文件。"""
+    log_f = tmp_path / "run.log"
+    log_f.write_text("line1\n", encoding="utf-8")
+
+    with patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            r = await ac.post("/api/logs/clear", json={"backup": False})
+
+    assert r.status_code == 200
+    assert r.json()["backup_path"] is None
+    assert log_f.read_text(encoding="utf-8") == ""
+    assert list(tmp_path.glob("run.log.bak.*")) == []
+
+
+@pytest.mark.asyncio
+async def test_clear_logs_backup_failure_keeps_original_file(app_with_auth, tmp_path):
+    """备份失败时返回错误且不截断原日志。"""
+    log_f = tmp_path / "run.log"
+    log_f.write_text("must survive\n", encoding="utf-8")
+
+    with (
+        patch("app.api.logs.resolved_dev_log_file_path", return_value=log_f),
+        patch(
+            "app.api.logs.shutil.copyfileobj",
+            side_effect=OSError("disk full"),
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth), base_url="http://test"
+        ) as ac:
+            r = await ac.post("/api/logs/clear", json={"backup": True})
+
+    assert r.status_code == 500
+    assert "未清空日志" in r.json()["detail"]
+    assert log_f.read_text(encoding="utf-8") == "must survive\n"
