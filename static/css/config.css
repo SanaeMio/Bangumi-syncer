@@ -2306,7 +2306,7 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 .rp-panel {
@@ -2424,9 +2424,11 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
 }
 
 .rp-side-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+  display: contents;
+}
+
+.rp-side-stack > .rp-warning-panel {
+  grid-column: 1 / -1;
 }
 
 .rp-pref-chips {
@@ -2540,8 +2542,7 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   border-color: var(--app-divider);
 }
 
-.btn.btn-rp-primary,
-.btn.btn-danger.rp-btn-danger {
+.btn.btn-rp-primary {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -2562,8 +2563,7 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
     filter 0.2s var(--app-ease-smooth);
 }
 
-.btn.btn-rp-primary::after,
-.btn.btn-danger.rp-btn-danger::after {
+.btn.btn-rp-primary::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2572,13 +2572,11 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
   transition: transform 0.65s var(--app-ease-smooth);
 }
 
-.btn.btn-rp-primary:hover:not(:disabled)::after,
-.btn.btn-danger.rp-btn-danger:hover:not(:disabled)::after {
+.btn.btn-rp-primary:hover:not(:disabled)::after {
   transform: translateX(120%);
 }
 
-.btn.btn-rp-primary:hover:not(:disabled),
-.btn.btn-danger.rp-btn-danger:hover:not(:disabled) {
+.btn.btn-rp-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.04);
   box-shadow:
@@ -2586,15 +2584,7 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
     inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
 }
 
-.btn.btn-danger.rp-btn-danger {
-  background: linear-gradient(135deg, var(--app-red), color-mix(in srgb, var(--app-red) 72%, var(--app-orange)));
-  box-shadow:
-    0 12px 26px -14px color-mix(in srgb, var(--app-red) 75%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 25%, transparent);
-}
-
-.btn.btn-rp-primary:disabled,
-.btn.btn-danger.rp-btn-danger:disabled {
+.btn.btn-rp-primary:disabled {
   filter: saturate(0.7);
   opacity: 0.62;
   transform: none;
