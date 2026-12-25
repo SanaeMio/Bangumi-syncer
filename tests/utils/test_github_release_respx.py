@@ -497,3 +497,272 @@ async def test_fetch_releases_in_minor_line_second_call_uses_cache():
     assert len(r1) == 1
     assert len(r2) == 1
     assert route.call_count == 1
+
+
+# ===== Atom 主源、代理配置与失败冷却 =====
+
+
+def _atom_xml(entries: list[tuple[str, str, str, str]]) -> str:
+    from xml.sax.saxutils import escape
+
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
+    ]
+    for tag, title, body, updated in entries:
+        href = f"https://github.com/SanaeMio/Bangumi-syncer/releases/tag/{tag}"
+        parts.append(
+            f"<entry><id>tag:github.com,2008:Repository/1/{tag}</id>"
+            f"<updated>{updated}</updated>"
+            f'<link rel="alternate" type="text/html" href="{href}"/>'
+            f"<title>{escape(title)}</title>"
+            f'<content type="html">{escape(body)}</content></entry>'
+        )
+    parts.append("</feed>")
+    return "".join(parts)
+
+
+def _mock_atom(entries: list[tuple[str, str, str, str]]):
+    return respx.get(github_release.GITHUB_RELEASES_ATOM_URL).mock(
+        return_value=httpx.Response(200, text=_atom_xml(entries))
+    )
+
+
+def test_github_http_kwargs_reads_proxy_and_ssl_verify():
+    def cfg(section, key, fallback=None):
+        return {"script_proxy": " http://p ", "ssl_verify": "false"}.get(key, fallback)
+
+    with patch.object(github_release.config_manager, "get", side_effect=cfg):
+        assert github_release._github_http_kwargs() == {
+            "proxy": "http://p",
+            "verify": False,
+        }
+
+    with patch.object(github_release.config_manager, "get", return_value=""):
+        assert github_release._github_http_kwargs() == {"verify": True}
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_prefers_atom_and_caches():
+    atom_route = _mock_atom(
+        [
+            ("v3.12.0-rc.1", "RC", "<h2>RC</h2>", "2026-08-01T00:00:00Z"),
+            ("v3.11.3", "Stable", "<h2>Stable</h2>", "2026-07-07T00:00:00Z"),
+        ]
+    )
+    api_route = respx.get(github_release.GITHUB_LATEST_URL).mock(
+        return_value=httpx.Response(500)
+    )
+
+    r = await github_release.fetch_latest_release()
+    r2 = await github_release.fetch_latest_release()
+
+    assert r.ok
+    assert r.tag_name == "v3.11.3"
+    assert r.body_is_html is True
+    assert r.body == "<h2>Stable</h2>"
+    assert r2.ok and r2.tag_name == "v3.11.3"
+    assert atom_route.call_count == 1
+    assert api_route.call_count == 0
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_newer_releases_than_uses_atom_without_api():
+    _mock_atom(
+        [
+            ("v1.2.0", "1.2", "<p>2</p>", "2026-02-01T00:00:00Z"),
+            ("v1.1.0", "1.1", "<p>1</p>", "2026-01-01T00:00:00Z"),
+        ]
+    )
+    api_route = respx.get(url=re.compile(r".*/Bangumi-syncer/releases\?.*")).mock(
+        return_value=httpx.Response(500)
+    )
+
+    items, err = await github_release.fetch_newer_releases_than("1.0.0")
+
+    assert err is None
+    assert [x.semver for x in items] == ["1.2.0", "1.1.0"]
+    assert all(x.body_is_html for x in items)
+    assert api_route.call_count == 0
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_atom_incomplete_newer_falls_back_to_api_supplement():
+    atom_entries = [
+        (f"v1.{n}.0", f"1.{n}", "", "2026-01-01T00:00:00Z") for n in range(1, 11)
+    ]
+    _mock_atom(atom_entries)
+    api_row = {
+        "tag_name": "v1.0.0",
+        "draft": False,
+        "html_url": "https://example.com/100",
+        "name": "100",
+        "body": "",
+        "published_at": None,
+    }
+    api_route = respx.get(url=re.compile(r".*/Bangumi-syncer/releases\?.*")).mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                *[
+                    {
+                        "tag_name": f"v1.{n}.0",
+                        "draft": False,
+                        "html_url": None,
+                        "name": None,
+                        "body": "",
+                        "published_at": None,
+                    }
+                    for n in range(1, 11)
+                ],
+                api_row,
+            ],
+        )
+    )
+
+    items, err = await github_release.fetch_newer_releases_than("1.0.0")
+
+    assert err is None
+    assert api_route.call_count == 1
+    assert [x.semver for x in items] == [f"1.{n}.0" for n in range(10, 0, -1)]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_403_sets_cooldown_and_skips_repeat_api_call():
+    _mock_atom([])
+    api_route = respx.get(github_release.GITHUB_LATEST_URL).mock(
+        return_value=httpx.Response(403)
+    )
+
+    r1 = await github_release.fetch_latest_release()
+    r2 = await github_release.fetch_latest_release()
+
+    assert not r1.ok and "限流" in (r1.error or "")
+    assert not r2.ok
+    assert api_route.call_count == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_returns_stale_cache_on_api_failure():
+    _mock_atom([])
+    api_route = respx.get(github_release.GITHUB_LATEST_URL).mock(
+        side_effect=[
+            httpx.Response(200, json={"tag_name": "v1.0.0"}),
+            httpx.Response(500),
+        ]
+    )
+
+    first = await github_release.fetch_latest_release()
+    assert first.ok and first.tag_name == "v1.0.0"
+    github_release._cache_expires_monotonic = 0.0
+
+    second = await github_release.fetch_latest_release()
+
+    assert second.ok
+    assert second.tag_name == "v1.0.0"
+    assert second.from_cache is True
+    assert api_route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_fetch_latest_304_refreshes_cache_expiry():
+    _mock_atom([])
+    respx.get(github_release.GITHUB_LATEST_URL).mock(
+        side_effect=[
+            httpx.Response(200, json={"tag_name": "v3.1.0"}, headers={"ETag": '"e1"'}),
+            httpx.Response(304),
+        ]
+    )
+
+    await github_release.fetch_latest_release()
+    github_release._cache_expires_monotonic = 0.0
+    r = await github_release.fetch_latest_release()
+
+    assert r.ok and r.from_cache is True
+    assert github_release._cache_expires_monotonic > 0.0
+
+
+@pytest.mark.asyncio
+async def test_fetch_latest_passes_proxy_and_verify():
+    instances = []
+
+    class FakeHttp:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+            instances.append(self)
+
+        def prefix(self, *_a, **_k):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def get(self, url, **kwargs):
+            return httpx.Response(
+                200,
+                text=_atom_xml(
+                    [("v1.0.0", "1.0", "<p>ok</p>", "2026-01-01T00:00:00Z")]
+                ),
+            )
+
+    def cfg(section, key, fallback=None):
+        return {"script_proxy": "http://p", "ssl_verify": False}.get(key, fallback)
+
+    with (
+        patch.object(github_release, "AsyncHttpClient", FakeHttp),
+        patch.object(github_release.config_manager, "get", side_effect=cfg),
+    ):
+        r = await github_release.fetch_latest_release()
+
+    assert r.ok and r.tag_name == "v1.0.0"
+    assert instances[0].kwargs["proxy"] == "http://p"
+    assert instances[0].kwargs["verify"] is False
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_shared_releases_cache_between_newer_and_minor_line():
+    _mock_atom([])
+    rows = [
+        {
+            "tag_name": tag,
+            "draft": False,
+            "html_url": None,
+            "name": tag,
+            "body": "",
+            "published_at": None,
+        }
+        for tag in ("v3.11.1", "v3.11.0", "v3.10.0")
+    ]
+    api_route = respx.get(url=re.compile(r".*/Bangumi-syncer/releases\?.*")).mock(
+        return_value=httpx.Response(200, json=rows)
+    )
+
+    newer, err1 = await github_release.fetch_newer_releases_than("3.10.0")
+    minor, err2 = await github_release.fetch_releases_in_minor_line("3.11.0")
+
+    assert err1 is None and err2 is None
+    assert [x.semver for x in newer] == ["3.11.1", "3.11.0"]
+    assert [x.semver for x in minor] == ["3.11.1", "3.11.0"]
+    assert api_route.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_fetch_latest_handles_invalid_proxy_without_raising():
+    class RaisingHttp:
+        def __init__(self, **_kwargs):
+            raise ValueError("Invalid proxy URL")
+
+    with patch.object(github_release, "AsyncHttpClient", RaisingHttp):
+        r = await github_release.fetch_latest_release()
+
+    assert r.ok is False
+    assert "配置异常" in (r.error or "")

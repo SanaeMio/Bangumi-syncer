@@ -173,3 +173,19 @@ def markdown_to_safe_html(text: str | None) -> str:
         output_format="html",
     )
     return _CLEANER.clean(html)
+
+
+def html_to_safe_html(text: str | None) -> str:
+    """已是 HTML 的正文（如 Releases Atom 的 content）直接按白名单清洗。"""
+    raw = (text or "").strip()
+    if raw:
+        raw = re.sub(
+            r"\A\s*<h[12][^>]*>\s*Changes\s*</h[12]>\s*",
+            "",
+            raw,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    if not raw:
+        return ""
+    return _CLEANER.clean(raw)
