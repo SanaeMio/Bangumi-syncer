@@ -3446,12 +3446,12 @@ class TestConfigPagePolish:
         assert "white-space: nowrap;" in action_btn
         assert (
             ".config-toolbar__inner {\n    justify-content: space-between;\n"
-            "    gap: 0.5rem 0.6rem;" in css
+            "    gap: 0.35rem 0.45rem;" in css
         )
         assert (
             ".config-advanced-toggle .form-check.form-switch {\n"
             "    min-height: 2.75rem;\n"
-            "    gap: 0.45rem;\n"
+            "    gap: 0.35rem;\n"
             "  }" in css
         )
         assert ".config-toolbar__actions {\n    width: auto;" in css

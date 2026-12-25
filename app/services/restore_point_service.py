@@ -136,6 +136,11 @@ def create_upload_temp_path() -> Path:
     return _tmp_root() / f"upload_{uuid.uuid4().hex}.zip"
 
 
+def discard_upload_temp(path: Path) -> None:
+    """删除上传临时文件（inspect 失败/取消时调用）。"""
+    _safe_unlink(Path(path))
+
+
 def _safe_unlink(path: Path) -> None:
     try:
         path.unlink(missing_ok=True)
@@ -893,17 +898,13 @@ async def apply_import(import_id: str) -> dict[str, Any]:
                     src = extracted / src_member
                     if src.is_file():
                         _atomic_write_bytes(target, src.read_bytes())
+                    else:
+                        # 完整复刻：还原点未包含该密钥时清除目标机已有密钥
+                        _safe_unlink(target)
 
                 await asyncio.to_thread(
                     database_manager.replace_database_file, extracted / DB_MEMBER
                 )
-
-                try:
-                    from .mapping_service import mapping_service
-
-                    await asyncio.to_thread(mapping_service.reload_custom_mappings)
-                except Exception as e:  # noqa: BLE001
-                    logger.warning(f"导入后重载映射失败: {e}")
 
                 report = await config_runtime.apply_full_reload(clear_sessions=True)
                 try:

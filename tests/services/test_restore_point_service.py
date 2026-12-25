@@ -351,6 +351,45 @@ async def test_apply_import_full_clone_and_restore(rp_env, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_apply_import_removes_mcp_keys_absent_in_package(rp_env, monkeypatch):
+    env = rp_env
+    tmp = env["tmp"]
+    # 导出时没有 MCP 密钥
+    env["mcp_private"].unlink()
+    env["mcp_public"].unlink()
+    result, paths = _make_export(tmp)
+    # 目标机当前存在旧密钥
+    env["mcp_private"].write_text("OLD-PRIVATE", encoding="utf-8")
+    env["mcp_public"].write_text("OLD-PUBLIC", encoding="utf-8")
+
+    preview = rp.inspect_upload(Path(paths["upload"]))
+    assert preview["summary"]["mcp_keys"] == []
+
+    fake_runtime = MagicMock()
+    fake_runtime.suspend_external_reload.return_value = contextlib.nullcontext()
+    fake_runtime.apply_full_reload = AsyncMock(return_value=ConfigReloadReport())
+    fake_registry = MagicMock()
+    fake_registry.stop_all = AsyncMock()
+    fake_registry.start_all = AsyncMock()
+    fake_security = MagicMock()
+    fake_security.get_auth_config.return_value = {"enabled": False}
+    import app.core.scheduler_registry as sr_module
+    import app.core.security as sec_module
+    import app.services.config_runtime as cr_module
+
+    monkeypatch.setattr(cr_module, "config_runtime", fake_runtime)
+    monkeypatch.setattr(sr_module, "scheduler_registry", fake_registry)
+    monkeypatch.setattr(sec_module, "security_manager", fake_security)
+    with patch("app.services.mapping_service.mapping_service", env["mapping"]):
+        out = await rp.apply_import(preview["import_id"])
+
+    assert out["need_relogin"] is False
+    assert not env["mcp_private"].exists()
+    assert not env["mcp_public"].exists()
+    rp.cleanup_export(result)
+
+
+@pytest.mark.asyncio
 async def test_apply_import_rolls_back_on_failure(rp_env, monkeypatch):
     env = rp_env
     tmp = env["tmp"]

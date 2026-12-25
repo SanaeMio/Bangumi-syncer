@@ -96,13 +96,13 @@ async def inspect_restore_point(
         data = await asyncio.to_thread(rp.inspect_upload, temp_path)
         return {"status": "success", "data": data}
     except HTTPException:
-        rp._safe_unlink(temp_path)
+        rp.discard_upload_temp(temp_path)
         raise
     except rp.RestorePointError as e:
-        rp._safe_unlink(temp_path)
+        rp.discard_upload_temp(temp_path)
         _raise_http(e)
     except Exception as e:  # noqa: BLE001
-        rp._safe_unlink(temp_path)
+        rp.discard_upload_temp(temp_path)
         logger.error(f"解析还原点失败: {e}")
         raise HTTPException(status_code=500, detail="解析还原点失败") from e
     finally:
