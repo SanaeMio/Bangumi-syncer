@@ -167,7 +167,7 @@ class SearchMixin:
         # 跳过实际请求直接返回空结果（避免每次都等待 10s×3 重试拖垮同步流程）。
         # 注意：不写入缓存，TTL 到期后下一次调用仍会恢复探测。
         if self.is_api_unreachable():
-            logger.warning("📚 Bangumi API 不可达（TTL 内），search 返回空结果")
+            logger.warning("Bangumi API 不可达（TTL 内），search 返回空结果")
             return [] if list_only else {"data": []}
 
         try:
@@ -223,7 +223,7 @@ class SearchMixin:
             return self._cache["search"][cache_key]
 
         if self.is_api_unreachable():
-            logger.warning("📚 Bangumi API 不可达（TTL 内），search_async 返回空结果")
+            logger.warning("Bangumi API 不可达（TTL 内），search_async 返回空结果")
             return [] if list_only else {"data": []}
 
         try:
@@ -272,7 +272,7 @@ class SearchMixin:
         # API 不可达短路（同 search）
         if self.is_api_unreachable():
             logger.warning(
-                f"📚 Bangumi API 不可达（TTL 内），get_subject({subject_id}) 返回空"
+                f"Bangumi API 不可达（TTL 内），get_subject({subject_id}) 返回空"
             )
             return {}
 
@@ -313,8 +313,7 @@ class SearchMixin:
 
         if self.is_api_unreachable():
             logger.warning(
-                f"📚 Bangumi API 不可达（TTL 内），"
-                f"get_subject_async({subject_id}) 返回空"
+                f"Bangumi API 不可达（TTL 内），get_subject_async({subject_id}) 返回空"
             )
             return {}
 
@@ -352,7 +351,7 @@ class SearchMixin:
         # API 不可达短路（同 search）
         if self.is_api_unreachable():
             logger.warning(
-                f"📚 Bangumi API 不可达（TTL 内），"
+                f"Bangumi API 不可达（TTL 内），"
                 f"get_related_subjects({subject_id}) 返回空"
             )
             return []
@@ -389,7 +388,7 @@ class SearchMixin:
 
         if self.is_api_unreachable():
             logger.warning(
-                f"📚 Bangumi API 不可达（TTL 内），"
+                f"Bangumi API 不可达（TTL 内），"
                 f"get_related_subjects_async({subject_id}) 返回空"
             )
             return []

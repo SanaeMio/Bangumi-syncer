@@ -119,7 +119,7 @@ async def fetch_latest_release() -> LatestReleaseResult:
         return _build_result_from_payload(_cache_body, from_cache=True)
 
     if r.status_code == 403:
-        logger.warning("GitHub releases/latest 403: %s", r.text[:200])
+        logger.warning("GitHub releases/latest 返回 403: %s", r.text[:200])
         # 缓存 403 结果 10 分钟，避免反复触发限流
         _cache_expires_monotonic = time.monotonic() + 600.0
         return LatestReleaseResult(
@@ -129,7 +129,7 @@ async def fetch_latest_release() -> LatestReleaseResult:
         return LatestReleaseResult(ok=False, error="未找到 latest release")
     if r.status_code != 200:
         logger.warning(
-            "GitHub releases/latest 非预期状态 %s: %s",
+            "GitHub releases/latest 返回非预期状态 %s: %s",
             r.status_code,
             r.text[:200],
         )

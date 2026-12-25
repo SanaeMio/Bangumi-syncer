@@ -58,6 +58,11 @@ import pytest  # noqa: E402
 
 _cfg = configparser.ConfigParser()
 _cfg.read(_TEST_CONFIG_INI, encoding="utf-8")
+# 隔离文件日志：测试期间禁止写入仓库根目录/用户配置中的 log.txt，避免测试输出
+# 污染真实日志并在轮转时挤掉历史日志。需要验证文件日志的用例自行 patch 路径。
+if not _cfg.has_section("dev"):
+    _cfg.add_section("dev")
+_cfg.set("dev", "log_file", "")
 if not _cfg.has_section("bangumi-archive"):
     _cfg.add_section("bangumi-archive")
 _cfg.set("bangumi-archive", "enabled", "false")
@@ -101,6 +106,18 @@ def _ensure_main_thread_loop():
     except RuntimeError:
         asyncio.set_event_loop(asyncio.new_event_loop())
     yield
+
+
+@pytest.fixture(autouse=True)
+def _isolate_stdlib_logging_bridge():
+    """测试结束恢复被接管的 stdlib/uvicorn logger，避免跨用例污染 caplog。"""
+    yield
+    try:
+        from app.core.logging import uninstall_stdlib_logging_bridge
+
+        uninstall_stdlib_logging_bridge()
+    except Exception:
+        pass
 
 
 # ===== 隔离数据库：所有测试写入临时 data 目录，避免污染真实 data/sync_records.db =====
@@ -726,6 +743,7 @@ if HAS_PYTEST_PLAYWRIGHT:
                 "127.0.0.1",
                 "--port",
                 "8000",
+                "--no-access-log",
             ],
             env=env,
             stdout=subprocess.DEVNULL,

@@ -209,7 +209,7 @@ JWT claims：
 | --- | --- | --- |
 | `level` | string? | 日志级别：DEBUG / INFO / WARNING / ERROR（WARN 自动映射为 WARNING） |
 | `search` | string? | 关键字搜索 |
-| `limit` | int? | 返回行数（1-10000，默认 50） |
+| `limit` | int? | 返回日志条目数（1-10000，默认 50）；堆栈续行随所属条目保留，不单独计入条目数 |
 | `since` | string? | 起始时间（ISO 格式） |
 | `until` | string? | 结束时间（ISO 格式） |
 
@@ -274,7 +274,7 @@ uv sync --group dev
 ### 运行 BS（含内置 MCP）
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
 ```
 
 ### 运行测试

@@ -97,7 +97,9 @@ class SummaryScheduler:
             try:
                 trigger = self._parse_cron(job_config.cron)
             except ValueError as e:
-                logger.warning(f"Summary job '{job_config.name}' cron 无效，跳过: {e}")
+                logger.warning(
+                    f"追番总结任务 '{job_config.name}' 的 cron 无效，已跳过: {e}"
+                )
                 continue
 
             self.scheduler.add_job(
@@ -109,7 +111,7 @@ class SummaryScheduler:
                 replace_existing=True,
             )
             logger.info(
-                f"Summary job registered: {job_config.name} (cron: {job_config.cron})"
+                f"追番总结任务已注册: {job_config.name}（cron: {job_config.cron}）"
             )
 
         # 移除配置中已删除或禁用的任务
@@ -118,9 +120,9 @@ class SummaryScheduler:
             if jid.startswith("summary_") and jid not in active_ids:
                 try:
                     self.scheduler.remove_job(jid)
-                    logger.info(f"Summary job removed: {jid}")
+                    logger.info(f"追番总结任务已移除: {jid}")
                 except Exception as e:
-                    logger.warning(f"移除 Summary 任务 {jid} 失败: {e}")
+                    logger.warning(f"移除追番总结任务 {jid} 失败: {e}")
 
     def _parse_cron(self, cron_expression: str) -> CronTrigger:
         """解析 5 字段 cron 表达式，无效时抛出 ValueError。"""
@@ -147,7 +149,7 @@ class SummaryScheduler:
                 timeout=timeout,
             )
         except asyncio.TimeoutError:
-            logger.error(f"Summary job '{job_config.name}' timed out ({timeout}s)")
+            logger.error(f"追番总结任务 '{job_config.name}' 执行超时（{timeout} 秒）")
             await asyncio.to_thread(
                 notify_scheduler_failure,
                 "summary",
@@ -156,7 +158,7 @@ class SummaryScheduler:
                 job_name=job_config.name,
             )
         except Exception as e:
-            logger.error(f"Summary job '{job_config.name}' failed: {e}")
+            logger.error(f"追番总结任务 '{job_config.name}' 执行失败: {e}")
             await asyncio.to_thread(
                 notify_scheduler_failure, "summary", str(e), job_name=job_config.name
             )
@@ -165,7 +167,7 @@ class SummaryScheduler:
             # 重叠），非失败——跳过即可，不得发失败通知。
             if not executed:
                 logger.warning(
-                    f"Summary job '{job_config.name}' 正在执行中，本次定时触发已跳过"
+                    f"追番总结任务 '{job_config.name}' 正在执行中，本次定时触发已跳过"
                 )
 
     def refresh_scheduler_config(self) -> None:

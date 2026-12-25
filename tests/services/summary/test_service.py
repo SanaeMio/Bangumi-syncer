@@ -1520,7 +1520,7 @@ class TestIncrementalWindow:
         mock_db.get_records_in_date_range.assert_called_once()
         call_kwargs = mock_db.get_records_in_date_range.call_args.kwargs
         assert call_kwargs["date_from"] == call_kwargs["date_to"]
-        assert "window inverted" in capsys.readouterr().out
+        assert "增量总结时间窗口倒置" in capsys.readouterr().out
 
     def test_placeholder_row_serves_as_incremental_start(
         self, temp_dir, reset_singletons

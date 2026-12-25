@@ -119,10 +119,10 @@ pending  ──补发成功──→  synced
 1. **检查 Bangumi 账号配置**：探测使用的账号来自 `[sync] mode` 对应的段
    - `mode = single`（默认）→ 读 `[bangumi]` 段的 `username` / `access_token`
    - `mode = multi` → 读第一个用户映射指向的 `[bangumi-*]` 段
-   - 任一字段为空都会导致探测直接返回失败（日志：`📚 无可用账号配置用于探测 API`）
+   - 任一字段为空都会导致探测直接返回失败（日志：`无可用账号配置用于探测 API`）
 2. **检查代理与 SSL**：`[dev] script_proxy` 不通或 `ssl_verify=false` 配置错误都会让探测请求失败
 3. **手动验证账号可用性**：用相同 `access_token` 直接请求 `https://api.bgm.tv/v0/subjects/1`，确认 token 未过期（有效期 1 年）
-4. **查看应用日志**：`log.txt` 中搜索 `📚 API 探测失败` 查看具体异常
+4. **查看应用日志**：`log.txt` 中搜索 `API 探测失败` 查看具体异常
 5. **强制清除不可达标记**：调度器探测成功后会自动清除；如仍异常可重启服务
 
 ### 入队后一直不补发
@@ -131,7 +131,7 @@ pending  ──补发成功──→  synced
 2. 查看调度器状态：`GET /api/bangumi_replay/status`，关注 `enabled` / `cron` / `next_run`
 3. 手动触发补发：队列页点击「批量补发」或 `POST /api/bangumi_replay/replay`
 4. 检查调度器是否已启动：`status.running = false` 时立即触发与定时补发都不会执行，需保存一次 Replay 配置触发重启或重启程序
-5. 看日志是否有 `📚 待同步队列为空，本轮跳过`：说明队列被其他进程/线程先行补发完，属正常行为
+5. 看日志是否有 `待同步队列为空，本轮跳过`：说明队列被其他进程/线程先行补发完，属正常行为
 
 ### 队列堆积过多
 

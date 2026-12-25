@@ -286,7 +286,7 @@ class LLMClient:
                     job_name=job_name,
                 )
                 logger.debug(
-                    f"LLM stream call: model={model} "
+                    f"LLM 流式调用: model={model} "
                     f"tokens={usage.total_tokens if usage else 0} "
                     f"latency={latency_ms}ms"
                 )
@@ -342,7 +342,7 @@ class LLMClient:
                 if isinstance(e, LLMCallError):
                     # 确定性 LLMCallError 不套用重试策略，保留 retryable 原样抛出
                     logger.info(
-                        "LLM stream 收到 LLMCallError，直接透传（不重试）: "
+                        "LLM 流式调用收到 LLMCallError，直接透传（不重试）: "
                         f"{_format_error_detail(e)}"
                     )
                     raise
@@ -353,15 +353,15 @@ class LLMClient:
                     if e.retryable and attempt < self.MAX_RETRIES:
                         delay = _retry_delay(e, self.RETRY_BACKOFF[attempt])
                         logger.warning(
-                            f"LLM stream retry {attempt + 1}/{self.MAX_RETRIES} "
-                            f"after {delay}s: {error_detail}"
+                            f"LLM 流式调用重试 {attempt + 1}/{self.MAX_RETRIES} "
+                            f"{delay} 秒后重试: {error_detail}"
                         )
                         await asyncio.sleep(delay)
                         attempt += 1
                         t_attempt = time.time()
                         continue
                     logger.error(
-                        f"LLM stream 收到 provider 错误事件，不再重试: {error_detail}"
+                        f"LLM 流式调用收到 provider 错误事件，不再重试: {error_detail}"
                     )
                     self._log_error(
                         error_detail,
@@ -375,7 +375,7 @@ class LLMClient:
                     latency_ms = int((time.time() - t_attempt) * 1000)
                     error_detail = _format_error_detail(e)
                     logger.error(
-                        f"LLM stream 中断（已产出内容，不再重试）: {error_detail}"
+                        f"LLM 流式调用中断（已产出内容，不再重试）: {error_detail}"
                     )
                     self._log_error(
                         error_detail,
@@ -413,12 +413,11 @@ class LLMClient:
                     )
                     if degrade_tool_choice:
                         logger.warning(
-                            "LLM endpoint rejected forced tool_choice, "
-                            f"degraded to auto: {_format_error_detail(e)}"
+                            "LLM 端点拒绝强制 tool_choice，已降级为 auto: "
+                            f"{_format_error_detail(e)}"
                         )
                     logger.warning(
-                        "LLM endpoint rejected extra params, "
-                        f"degraded retry without them: {_format_error_detail(e)}"
+                        f"LLM 端点拒绝额外参数，已移除后重试: {_format_error_detail(e)}"
                     )
                     # 降级重试前重置计时，避免把首次失败请求耗时计入 latency
                     t_attempt = time.time()
@@ -431,8 +430,8 @@ class LLMClient:
                 if attempt < self.MAX_RETRIES:
                     delay = _retry_delay(e, self.RETRY_BACKOFF[attempt])
                     logger.warning(
-                        f"LLM stream retry {attempt + 1}/{self.MAX_RETRIES} "
-                        f"after {delay}s: {_format_error_detail(e)}"
+                        f"LLM 流式调用重试 {attempt + 1}/{self.MAX_RETRIES} "
+                        f"{delay} 秒后重试: {_format_error_detail(e)}"
                     )
                     await asyncio.sleep(delay)
                 attempt += 1
@@ -445,7 +444,7 @@ class LLMClient:
                     await aclose()
                 else:
                     logger.debug(
-                        "LLM stream source 无 aclose 方法，跳过显式关闭: %s",
+                        "LLM 流式调用 source 无 aclose 方法，跳过显式关闭: %s",
                         type(source).__name__,
                     )
 
@@ -453,7 +452,7 @@ class LLMClient:
         latency_ms = int((time.time() - t_attempt) * 1000)
         error_detail = _format_error_detail(last_error) if last_error else "unknown"
         logger.error(
-            f"LLM stream failed after {self.MAX_RETRIES} retries: {error_detail}"
+            f"LLM 流式调用在 {self.MAX_RETRIES} 次重试后仍失败: {error_detail}"
         )
         self._log_error(
             error_detail,
@@ -495,7 +494,7 @@ class LLMClient:
                 status="success",
             )
         except Exception as e:
-            logger.error(f"Failed to log LLM usage: {e}")
+            logger.error(f"记录 LLM 调用用量失败: {e}")
 
     def _log_error(
         self,
@@ -518,7 +517,7 @@ class LLMClient:
                 error_message=error_message,
             )
         except Exception as e:
-            logger.error(f"Failed to log LLM usage: {e}")
+            logger.error(f"记录 LLM 调用用量失败: {e}")
 
 
 # 模块级单例 ----------------------------------------------------------------

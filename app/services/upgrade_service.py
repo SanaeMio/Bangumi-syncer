@@ -187,7 +187,7 @@ class UpgradeService:
 
         current = get_version()
         logger.info(
-            f"[升级] 启动升级任务 {upgrade_id}，当前版本: {current}，目标版本: {target_version or 'latest'}"
+            f"启动升级任务 {upgrade_id}，当前版本: {current}，目标版本: {target_version or 'latest'}"
         )
 
         self._queues[upgrade_id] = asyncio.Queue(maxsize=100)
@@ -202,12 +202,12 @@ class UpgradeService:
         replace_dirs = list(self._REPLACE_DIRS)
         replace_files = list(self._REPLACE_FILES)
 
-        logger.info(f"[升级] {upgrade_id} 开始执行升级流程")
+        logger.info(f"{upgrade_id} 开始执行升级流程")
         full_backup_dir: Optional[Path] = None
 
         try:
             # 1. 下载
-            logger.info(f"[升级] {upgrade_id} 阶段 1/4: 下载新版本")
+            logger.info(f"{upgrade_id} 阶段 1/4: 下载新版本")
             self._update_progress(
                 upgrade_id, UpgradeStage.DOWNLOADING, 5, "正在连接下载源..."
             )
@@ -215,13 +215,13 @@ class UpgradeService:
             size_str = (
                 self._fmt_size(zip_path.stat().st_size) if zip_path.exists() else "?"
             )
-            logger.info(f"[升级] {upgrade_id} 下载完成: {zip_path} ({size_str})")
+            logger.info(f"{upgrade_id} 下载完成: {zip_path} ({size_str})")
             self._update_progress(
                 upgrade_id, UpgradeStage.DOWNLOADING, 55, f"下载完成 ({size_str})"
             )
 
             # 2. 备份数据库和关键文件
-            logger.info(f"[升级] {upgrade_id} 阶段 2/4: 备份数据库和关键文件")
+            logger.info(f"{upgrade_id} 阶段 2/4: 备份数据库和关键文件")
             self._update_progress(
                 upgrade_id, UpgradeStage.BACKING_UP, 60, "正在备份数据库和关键文件..."
             )
@@ -231,18 +231,18 @@ class UpgradeService:
             await asyncio.sleep(0.5)
 
             # 3. 替换文件
-            logger.info(f"[升级] {upgrade_id} 阶段 3/4: 替换应用文件")
+            logger.info(f"{upgrade_id} 阶段 3/4: 替换应用文件")
             self._update_progress(
                 upgrade_id, UpgradeStage.APPLYING, 70, "正在替换应用文件..."
             )
             app_backup_dir = await self._run_sync_shielded(
                 self._apply_update, zip_path, temp_dir, upgrade_id
             )
-            logger.info(f"[升级] {upgrade_id} 文件替换完成")
+            logger.info(f"{upgrade_id} 文件替换完成")
             await asyncio.sleep(0.5)
 
             # 4. 安装依赖
-            logger.info(f"[升级] {upgrade_id} 阶段 4/4: 安装依赖")
+            logger.info(f"{upgrade_id} 阶段 4/4: 安装依赖")
             self._update_progress(
                 upgrade_id,
                 UpgradeStage.INSTALLING_DEPS,
@@ -251,7 +251,7 @@ class UpgradeService:
             )
             # 在线程池中执行，避免 subprocess.run 阻塞事件循环导致 SSE 推送中断
             await self._run_sync_shielded(self._install_deps)
-            logger.info(f"[升级] {upgrade_id} 依赖安装完成")
+            logger.info(f"{upgrade_id} 依赖安装完成")
             self._update_progress(
                 upgrade_id, UpgradeStage.INSTALLING_DEPS, 95, "依赖安装完成"
             )
@@ -266,13 +266,13 @@ class UpgradeService:
                 shutil.rmtree(temp_dir, ignore_errors=True)
 
             new_ver = get_version()
-            logger.info(f"[升级] {upgrade_id} 升级流程全部完成，当前版本: {new_ver}")
+            logger.info(f"{upgrade_id} 升级流程全部完成，当前版本: {new_ver}")
             self._update_progress(
                 upgrade_id, UpgradeStage.DONE, 100, "升级完成，即将重启..."
             )
 
         except BaseException as e:
-            logger.error(f"[升级] {upgrade_id} 升级失败: {e}")
+            logger.error(f"{upgrade_id} 升级失败: {e}")
             self._update_progress(
                 upgrade_id, UpgradeStage.ERROR, 0, "升级失败", error=str(e)
             )
@@ -284,11 +284,11 @@ class UpgradeService:
                     )
                 except Exception as rollback_err:
                     logger.error(
-                        f"[升级] {upgrade_id} 数据库回滚失败（不掩盖原始错误）: {rollback_err}"
+                        f"{upgrade_id} 数据库回滚失败（不掩盖原始错误）: {rollback_err}"
                     )
             # 回滚已替换的文件
             if app_backup_dir and app_backup_dir.exists():
-                logger.warning(f"[升级] {upgrade_id} 正在回滚应用文件...")
+                logger.warning(f"{upgrade_id} 正在回滚应用文件...")
                 try:
                     await self._run_sync_shielded(
                         self._rollback_files,
@@ -298,7 +298,7 @@ class UpgradeService:
                     )
                 except Exception as rollback_err:
                     logger.error(
-                        f"[升级] {upgrade_id} 应用文件回滚失败（不掩盖原始错误）: {rollback_err}"
+                        f"{upgrade_id} 应用文件回滚失败（不掩盖原始错误）: {rollback_err}"
                     )
             # 尝试清理临时文件
             if temp_dir.exists():
@@ -316,7 +316,7 @@ class UpgradeService:
 
         proxy = self._get_proxy()
         if proxy:
-            logger.info(f"[升级] 使用代理: {proxy}")
+            logger.info(f"使用代理: {proxy}")
 
         # 构建下载源列表：镜像源优先，GitHub 兜底
         urls = [m + DOWNLOAD_URL for m in _GH_PROXY_MIRRORS] + [DOWNLOAD_URL]
@@ -330,7 +330,7 @@ class UpgradeService:
                 if attempt > 0:
                     wait = min(2**attempt, 10)
                     logger.warning(
-                        f"[升级] {source_label}下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
+                        f"{source_label}下载失败，{wait}秒后重试（第{attempt + 1}/{DOWNLOAD_MAX_RETRIES}次）"
                     )
                     self._update_progress(
                         upgrade_id,
@@ -340,7 +340,7 @@ class UpgradeService:
                     )
                     await asyncio.sleep(wait)
                 elif url_idx > 0:
-                    logger.info(f"[升级] 主源下载失败，切换到{source_label}: {url}")
+                    logger.info(f"主源下载失败，切换到{source_label}: {url}")
                     self._update_progress(
                         upgrade_id,
                         UpgradeStage.DOWNLOADING,
@@ -402,27 +402,27 @@ class UpgradeService:
                                         )
 
                     logger.info(
-                        f"[升级] 从{source_label}下载成功，文件大小: {zip_path.stat().st_size // 1024}KB"
+                        f"从{source_label}下载成功，文件大小: {zip_path.stat().st_size // 1024}KB"
                     )
                     return zip_path
 
                 except _DownloadHttpStatusError as e:
                     logger.warning(
-                        f"[升级] {source_label}返回非 200 响应: {e}，切换下一镜像源"
+                        f"{source_label}返回非 200 响应: {e}，切换下一镜像源"
                     )
                     # 非 200 通常不是瞬时网络抖动，跳过当前源剩余重试
                     break
                 except httpx.TimeoutException:
-                    logger.warning(f"[升级] {source_label}下载超时")
+                    logger.warning(f"{source_label}下载超时")
                 except httpx.RequestError as e:
-                    logger.warning(f"[升级] {source_label}下载连接失败: {e}")
+                    logger.warning(f"{source_label}下载连接失败: {e}")
 
         proxy_hint = ""
         if not proxy:
             proxy_hint = "。若网络受限，请在配置文件 [dev] script_proxy 中设置代理地址"
 
         msg = f"下载失败（已尝试 {len(urls)} 个源，每个重试 {DOWNLOAD_MAX_RETRIES} 次）{proxy_hint}"
-        logger.error(f"[升级] {msg}")
+        logger.error(f"{msg}")
         raise RuntimeError(msg)
 
     def _backup_all(self, backup_dir: Path, upgrade_id: str = "") -> Path:
@@ -603,7 +603,7 @@ class UpgradeService:
         if extract_dir.exists():
             shutil.rmtree(extract_dir)
 
-        logger.info(f"[升级] 正在解压 {zip_path.name}")
+        logger.info(f"正在解压 {zip_path.name}")
         if upgrade_id:
             self._update_progress(
                 upgrade_id, UpgradeStage.APPLYING, 70, f"正在解压 {zip_path.name}..."
@@ -611,7 +611,7 @@ class UpgradeService:
         try:
             self._safe_extract_zip(zip_path, extract_dir)
         except zipfile.BadZipFile:
-            logger.error("[升级] 下载的 zip 文件损坏")
+            logger.error("下载的 zip 文件损坏")
             raise RuntimeError("下载的文件损坏，请重试")
 
         # 替换目录/文件列表
@@ -646,7 +646,7 @@ class UpgradeService:
                     if dst.exists():
                         shutil.rmtree(dst)
                     shutil.copytree(src, dst)
-                    logger.info(f"[升级] 已替换目录: {d}/")
+                    logger.info(f"已替换目录: {d}/")
                     if upgrade_id:
                         self._update_progress(
                             upgrade_id,
@@ -660,7 +660,7 @@ class UpgradeService:
                 src = extract_dir / f
                 if src.exists():
                     shutil.copy2(src, project_root / f)
-                    logger.info(f"[升级] 已替换文件: {f}")
+                    logger.info(f"已替换文件: {f}")
 
             if upgrade_id:
                 self._update_progress(
@@ -669,7 +669,7 @@ class UpgradeService:
 
         except Exception as e:
             # 回滚
-            logger.error(f"[升级] 文件替换失败，正在回滚: {e}")
+            logger.error(f"文件替换失败，正在回滚: {e}")
             self._rollback_files(app_backup_dir, replace_dirs, replace_files)
             raise RuntimeError(f"文件替换失败: {e}")
 
@@ -714,7 +714,7 @@ class UpgradeService:
         try:
             persist_runtime_python()
         except Exception as e:
-            logger.warning(f"[升级] 记录运行时 Python 路径失败: {e}")
+            logger.warning(f"记录运行时 Python 路径失败: {e}")
 
         proxy = self._get_proxy()
         cmd = [
@@ -729,7 +729,7 @@ class UpgradeService:
         if proxy:
             cmd.extend(["--proxy", proxy])
 
-        logger.info(f"[升级] 开始安装依赖: {' '.join(cmd)}")
+        logger.info(f"开始安装依赖: {' '.join(cmd)}")
 
         try:
             result = subprocess.run(
@@ -740,13 +740,11 @@ class UpgradeService:
             )
             if result.returncode != 0:
                 stderr_tail = result.stderr[-500:]
-                logger.error(
-                    f"[升级] pip 安装失败 (exit={result.returncode}):\n{stderr_tail}"
-                )
+                logger.error(f"pip 安装失败 (exit={result.returncode}):\n{stderr_tail}")
                 raise RuntimeError(f"依赖安装失败:\n{stderr_tail}")
-            logger.info("[升级] pip install 执行成功")
+            logger.info("pip install 执行成功")
         except subprocess.TimeoutExpired:
-            logger.error("[升级] pip install 超时（超过10分钟）")
+            logger.error("pip install 超时（超过10分钟）")
             raise RuntimeError("依赖安装超时（超过10分钟）")
 
     def _cleanup_old_backups(self, backup_dir: Path, keep: int):
@@ -769,7 +767,7 @@ class UpgradeService:
             removed += 1
 
         if removed:
-            logger.info(f"[升级] 已清理 {removed} 个旧备份")
+            logger.info(f"已清理 {removed} 个旧备份")
 
     def verify_upgrade(self, expected_version: str) -> bool:
         """验证升级后版本是否正确"""
@@ -836,9 +834,9 @@ def restart_application() -> None:
     if sys.platform == "win32":
         start_bat = Path("start.bat")
         if start_bat.exists():
-            logger.info("[重启] 通过 start.bat 启动新进程")
+            logger.info("通过 start.bat 启动新进程")
             subprocess.Popen(["cmd", "/c", str(start_bat)], cwd=str(Path.cwd()))
-            logger.info("[重启] 新进程已启动，当前进程即将退出")
+            logger.info("新进程已启动，当前进程即将退出")
             os._exit(0)
 
         # 回退：用 python -m uvicorn 重建命令
@@ -848,9 +846,9 @@ def restart_application() -> None:
         else:
             cmd = [sys.executable] + sys.argv
 
-        logger.info(f"[重启] 命令: {' '.join(cmd)}")
+        logger.info(f"命令: {' '.join(cmd)}")
         subprocess.Popen(cmd)
-        logger.info("[重启] 新进程已启动，当前进程即将退出")
+        logger.info("新进程已启动，当前进程即将退出")
         os._exit(0)
     else:
         os.execv(sys.executable, [sys.executable] + sys.argv)

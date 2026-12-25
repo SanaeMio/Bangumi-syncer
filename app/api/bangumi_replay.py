@@ -205,7 +205,7 @@ async def replay_single(
                     )
                 except Exception as e:
                     logger.warning(
-                        f"📚 回写 sync_records 状态失败 "
+                        f"回写 sync_records 状态失败 "
                         f"sync_record_id={sync_record_id}: {e}"
                     )
         elif not result["success"]:

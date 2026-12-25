@@ -20,7 +20,7 @@ order: 8
 uv sync --group dev
 
 # 运行开发服务器
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log
 # 或用 start.bat（Windows）
 ```
 

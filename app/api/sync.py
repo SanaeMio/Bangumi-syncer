@@ -6,7 +6,6 @@ import ast
 import asyncio
 import json
 import time
-import traceback
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -1164,8 +1163,7 @@ async def _handle_emby_sync(
         # _parse_emby_body 可能抛出 ValueError（格式错误），需单独处理
         return {"status": "error", "message": str(e)}
     except Exception as e:
-        logger.error(f"Emby同步处理出错: {e}")
-        logger.error(traceback.format_exc())
+        logger.exception(f"Emby同步处理出错: {e}")
         return {"status": "error", "message": f"处理失败: {str(e)}"}
 
 

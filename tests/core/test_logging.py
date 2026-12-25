@@ -2,6 +2,9 @@
 Logger tests - Simplified version
 """
 
+import ast
+import logging
+import re
 from pathlib import Path
 from types import ModuleType
 from typing import cast
@@ -533,6 +536,16 @@ class TestSyncLogContext:
         assert "[run:sync_test_1]  hello" not in captured.out
         assert "[run:sync_test_1] hello" in captured.out
 
+    def test_log_line_injects_single_module_tag_before_context_tags(self, capsys):
+        """日志头自动注入一次中文/模块标签，位于级别之后、关联标签之前。"""
+        logger = _make_logger()
+        with sync_log_context("sync_tag_1"):
+            logger.info("模块标签测试")
+        line = capsys.readouterr().out.strip()
+        assert line.count("[mod:") == 1
+        assert line.index("] [mod:") < line.index("[run:sync_tag_1]")
+        assert "模块标签测试" in line
+
     def test_log_without_run_id_omits_field(self, capsys):
         logger = _make_logger()
         logger.info("plain message")
@@ -677,3 +690,297 @@ class TestPercentFormatting:
         assert "用户 _hide_user_ 登录" in captured.out
         assert "realuser" not in captured.out
         assert "%s" not in captured.out
+
+    def test_numeric_formatting_with_mix_enabled(self, capsys):
+        """开启脱敏时数值占位符仍须正确格式化，而非退化为空格拼接。"""
+        logger = _make_logger()
+        logger.need_mix = True
+        logger._debug_mode = True
+        logger.info("相似度 %.2f，记录 %d 条", 0.456, 7)
+        captured = capsys.readouterr()
+        assert "相似度 0.46，记录 7 条" in captured.out
+        assert "%.2f" not in captured.out
+
+    def test_secret_patterns_redacted(self, capsys):
+        """消息中的常见密钥模式统一脱敏。"""
+        logger = _make_logger()
+        logger.need_mix = False
+        logger.warning("请求失败 Authorization: Bearer abc.def token=topsecret")
+        captured = capsys.readouterr()
+        assert "Bearer ***" in captured.out
+        assert "token=***" in captured.out
+        assert "abc.def" not in captured.out
+        assert "topsecret" not in captured.out
+
+    def test_exception_appends_continuation_stack(self, capsys):
+        """exception() 在中文消息后追加堆栈续行，且首行保留日志头。"""
+        logger = _make_logger()
+        logger._debug_mode = True
+        try:
+            raise ValueError("坏数据")
+        except ValueError as exc:
+            logger.exception("处理失败: %s", exc)
+        captured = capsys.readouterr().out
+        lines = captured.splitlines()
+        assert lines[0].startswith("[") and "[ERROR]" in lines[0]
+        assert "处理失败: 坏数据" in lines[0]
+        assert any(
+            line.strip() == "Traceback (most recent call last):" for line in lines[1:]
+        )
+        assert any("ValueError: 坏数据" in line for line in lines)
+        assert not any("[ERROR]" in line for line in lines[1:])
+
+    def test_error_exc_info_keyword(self, capsys):
+        """error(..., exc_info=True) 与 exception() 等价追加堆栈。"""
+        logger = _make_logger()
+        logger._debug_mode = True
+        try:
+            raise RuntimeError("oops")
+        except RuntimeError:
+            logger.error("调用失败", exc_info=True)
+        captured = capsys.readouterr()
+        assert "调用失败" in captured.out
+        assert "RuntimeError: oops" in captured.out
+
+
+class TestStdlibLoggingBridge:
+    """标准库 logging 接入自研 Logger。"""
+
+    def test_component_labels_are_chinese_and_cover_app_modules(self):
+        from app.core.logging import component_label_for_module
+
+        assert (
+            component_label_for_module("app.services.sync_service.orchestrator")
+            == "同步编排"
+        )
+        assert (
+            component_label_for_module("app.services.llm.providers.anthropic")
+            == "LLM 调用"
+        )
+        assert component_label_for_module("app.mcp.keys") == "MCP 服务"
+        assert component_label_for_module("uvicorn.error") == "Uvicorn 服务"
+
+        app_dir = Path(__file__).resolve().parents[2] / "app"
+        call_re = re.compile(r"\blogger\.(?:debug|info|warning|error|exception)\(")
+        missing = []
+        for path in app_dir.rglob("*.py"):
+            if not call_re.search(path.read_text(encoding="utf-8", errors="ignore")):
+                continue
+            rel = path.relative_to(app_dir).with_suffix("")
+            parts = list(rel.parts)
+            if parts[-1] == "__init__":
+                parts.pop()
+            module_name = "app." + ".".join(parts)
+            label = component_label_for_module(module_name)
+            if not re.search(r"[\u4e00-\u9fff]", label):
+                missing.append((module_name, label))
+        assert not missing, f"日志模块缺少中文标签映射: {missing}"
+
+    def test_bridge_writes_file_and_notifies_listener(self, tmp_path):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        log_file = tmp_path / "bridge.log"
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "INFO"
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+
+        probe = logging.getLogger("app.services.llm.bridge_probe")
+        try:
+            with (
+                patch(
+                    "app.core.logging.effective_dev_log_file_raw",
+                    return_value=str(log_file),
+                ),
+                patch(
+                    "app.core.logging.resolve_dev_log_file_path",
+                    return_value=log_file,
+                ),
+            ):
+                install_stdlib_logging_bridge(target)
+                try:
+                    probe.info("桥接测试 %s", "信息")
+                    probe.debug("桥接调试不可见")
+                    probe.warning("桥接告警")
+                finally:
+                    uninstall_stdlib_logging_bridge()
+        finally:
+            logging.Logger.manager.loggerDict.pop("app.services.llm.bridge_probe", None)
+
+        content = log_file.read_text(encoding="utf-8")
+        assert "[INFO] [mod:LLM 调用]" in content
+        assert "桥接测试 信息" in content
+        assert "桥接告警" in content
+        assert "桥接调试不可见" not in content
+        # 监听器仍接收低于输出阈值的 DEBUG 行
+        assert any(
+            level == "DEBUG" and "桥接调试不可见" in line for line, level in seen
+        )
+        target._close_log_file_handle()
+
+    def test_bridge_keeps_caplog_working(self, caplog):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "WARNING"
+        caplog.set_level(logging.WARNING)
+        try:
+            install_stdlib_logging_bridge(target)
+            logging.getLogger("app.mcp.keys").warning("桥接 caplog 告警 %s", "ok")
+            assert any(
+                "桥接 caplog 告警 ok" in record.message for record in caplog.records
+            )
+        finally:
+            uninstall_stdlib_logging_bridge()
+
+    def test_bridge_forwards_exception_stack(self):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = True
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+        try:
+            install_stdlib_logging_bridge(target)
+            try:
+                raise RuntimeError("桥接异常")
+            except RuntimeError:
+                logging.getLogger("app.services.summary.service").exception(
+                    "总结任务失败"
+                )
+        finally:
+            uninstall_stdlib_logging_bridge()
+
+        assert seen
+        line, level = seen[-1]
+        assert level == "ERROR"
+        assert "[mod:追番总结]" in line
+        assert "总结任务失败" in line
+        assert "Traceback (most recent call last):" in line
+        assert "RuntimeError: 桥接异常" in line
+
+    def test_bridge_takes_over_uvicorn_and_disables_access_log(self):
+        from app.core.logging import (
+            install_stdlib_logging_bridge,
+            uninstall_stdlib_logging_bridge,
+        )
+
+        target = _make_logger()
+        target._debug_mode = False
+        target._log_level = "INFO"
+        seen: list[tuple[str, str]] = []
+        target.add_listener(lambda line, level: seen.append((line, level)))
+
+        uvicorn_logger = logging.getLogger("uvicorn")
+        uvicorn_error = logging.getLogger("uvicorn.error")
+        uvicorn_access = logging.getLogger("uvicorn.access")
+        uvicorn_logger.addHandler(logging.NullHandler())
+        uvicorn_logger.propagate = False
+        uvicorn_error.addHandler(logging.NullHandler())
+        uvicorn_error.propagate = False
+        uvicorn_access.disabled = False
+
+        try:
+            install_stdlib_logging_bridge(target)
+            assert uvicorn_logger.handlers == []
+            assert uvicorn_logger.propagate is True
+            assert uvicorn_error.propagate is True
+            assert uvicorn_access.disabled is True
+            uvicorn_error.warning("Uvicorn 桥接告警")
+        finally:
+            uninstall_stdlib_logging_bridge()
+            assert uvicorn_logger.propagate is False
+            assert uvicorn_error.propagate is False
+            assert uvicorn_access.disabled is False
+            # 清理测试注入的旧 handler，避免污染后续用例
+            for lg in (uvicorn_logger, uvicorn_error):
+                for h in list(lg.handlers):
+                    if isinstance(h, logging.NullHandler):
+                        lg.removeHandler(h)
+
+        assert any(
+            "[mod:Uvicorn 服务]" in line and "Uvicorn 桥接告警" in line
+            for line, _level in seen
+        )
+
+
+class TestUniformLogStyle:
+    """日志消息规范守卫（仅覆盖静态可解析的 ``logger.*`` 调用）。
+
+    扫描范围：``app/`` 下 ``logger.{debug,info,warning,error,exception}`` 调用中
+    可直接解析的字符串 / f-string 模板，检查表情符号、手写模块前缀和英文整句。
+
+    不覆盖：``logger.log(...)``、变量拼接生成的消息、标准库 ``logging`` 与第三方
+    日志。这些来源不作“已全量清理”的承诺：标准库/第三方日志通过桥接统一格式，
+    其余消息由代码评审把关。
+    """
+
+    _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2713\u2717\u2299]")
+    _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+    _LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+    _ALLOWED_PREFIX_RE = re.compile(r"^\[(?:ECH|\{\})")
+    _ALLOWED_ENGLISH_RE = re.compile(r"^bgm:")
+
+    @staticmethod
+    def _message_template(node: ast.Call) -> str | None:
+        if not node.args:
+            return None
+        first = node.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value
+        if isinstance(first, ast.JoinedStr):
+            parts: list[str] = []
+            for value in first.values:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    parts.append(value.value)
+                else:
+                    parts.append("{}")
+            return "".join(parts)
+        return None
+
+    def test_app_logger_messages_follow_uniform_style(self):
+        root = Path(__file__).resolve().parents[2] / "app"
+        violations: list[str] = []
+        for path in root.rglob("*.py"):
+            source = path.read_text(encoding="utf-8", errors="ignore")
+            tree = ast.parse(source)
+            for node in ast.walk(tree):
+                if not (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "logger"
+                    and node.func.attr
+                    in ("debug", "info", "warning", "error", "exception")
+                ):
+                    continue
+                template = self._message_template(node)
+                if template is None:
+                    continue
+                rel = path.relative_to(root)
+                where = f"{rel}:{node.lineno}"
+                if self._EMOJI_RE.search(template):
+                    violations.append(f"{where} 含表情符号: {template[:80]}")
+                stripped = template.lstrip()
+                if stripped.startswith("[") and not self._ALLOWED_PREFIX_RE.match(
+                    stripped
+                ):
+                    violations.append(f"{where} 手写模块前缀: {template[:80]}")
+                if (
+                    not self._CJK_RE.search(template)
+                    and self._LATIN_WORD_RE.search(template)
+                    and not self._ALLOWED_ENGLISH_RE.match(stripped)
+                ):
+                    violations.append(f"{where} 英文整句: {template[:80]}")
+        assert not violations, "\n".join(violations)

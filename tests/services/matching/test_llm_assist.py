@@ -2128,15 +2128,16 @@ def test_resolve_max_iterations_override_blank_returns_none_silently(blank):
     log.warning.assert_not_called()
 
 
-def test_resolve_max_iterations_override_invalid_uses_llm_assist_prefix():
-    """非法值告警由 budget 单一实现产出，但前缀绑定场景 [llm_assist]。"""
+def test_resolve_max_iterations_override_invalid_has_no_manual_prefix():
+    """非法值告警由 budget 单一实现产出；模块标签由 Logger 注入，消息不手写前缀。"""
     from unittest.mock import MagicMock
 
     log = MagicMock()
     assert llm_assist.resolve_max_iterations_override("abc", log) is None
     log.warning.assert_called_once()
     message = log.warning.call_args[0][0]
-    assert message.startswith("[llm_assist]")
+    assert message.startswith("llm_match_max_iterations='abc' 非法整数")
+    assert "[llm_assist]" not in message
     assert "[budget]" not in message
 
 

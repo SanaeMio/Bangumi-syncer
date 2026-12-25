@@ -400,7 +400,7 @@ class RateLimiter:
                 cooldown = backoff
             self._frozen_until = max(self._frozen_until, now + cooldown)
             logger.warning(
-                f"🚦 Bangumi API 返回 429，令牌桶冷却 {cooldown:.0f}s"
+                f"Bangumi API 返回 429，令牌桶冷却 {cooldown:.0f}s"
                 f"（连续第 {self._consecutive_429} 次）"
             )
             # 注：acquire/acquire_async 采用"锁内预约、锁外休眠 + 醒来复查"，
@@ -478,7 +478,7 @@ def get_bgm_rate_limiter() -> RateLimiter:
                     DEFAULT_BURST,
                 )
                 _limiter = RateLimiter(rate=rate, burst=burst)
-                logger.info(f"🚦 Bangumi API 限速器已初始化：{rate}/s，burst={burst}")
+                logger.info(f"Bangumi API 限速器已初始化：{rate}/s，burst={burst}")
     return _limiter
 
 

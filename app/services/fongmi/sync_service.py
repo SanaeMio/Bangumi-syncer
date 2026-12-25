@@ -157,7 +157,7 @@ class FongmiSyncService:
             if key in self._synced_keys:
                 skipped += 1
                 sync_logs.append(
-                    f"  ⊙ 跳过(已同步): {rec.title} 第{rec.episode}集 [{rec.device_name}]"
+                    f"  跳过(已同步): {rec.title} 第{rec.episode}集 [{rec.device_name}]"
                 )
                 continue
 
@@ -169,7 +169,7 @@ class FongmiSyncService:
             except Exception as e:
                 errors += 1
                 sync_logs.append(
-                    f"  ✗ 同步异常: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {e}"
+                    f"  同步异常: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {e}"
                 )
                 continue
 
@@ -177,17 +177,17 @@ class FongmiSyncService:
                 self._synced_keys.add(key)
                 synced += 1
                 sync_logs.append(
-                    f"  ✓ 已同步: {rec.title} 第{rec.episode}集 [{rec.device_name}]"
+                    f"  已同步: {rec.title} 第{rec.episode}集 [{rec.device_name}]"
                 )
             elif result.status == "ignored":
                 skipped += 1
                 sync_logs.append(
-                    f"  ⊙ 已忽略: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {result.message}"
+                    f"  已忽略: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {result.message}"
                 )
             else:
                 errors += 1
                 sync_logs.append(
-                    f"  ✗ 同步失败: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {result.message}"
+                    f"  同步失败: {rec.title} 第{rec.episode}集 [{rec.device_name}] - {result.message}"
                 )
 
         if sync_logs:
@@ -196,9 +196,9 @@ class FongmiSyncService:
         ok = errors == 0
         msg = f"fongmi 同步: 已同步 {synced}, 跳过 {skipped}, 失败 {errors}, 设备 {len(devices)}"
         if ok:
-            logger.info(f"✓ {msg}")
+            logger.info(msg)
         else:
-            logger.warning(f"✗ {msg}")
+            logger.warning(msg)
         return FongmiSyncResult(
             ok,
             msg,

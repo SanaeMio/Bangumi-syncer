@@ -155,7 +155,7 @@ class BangumiApi(
         # TTL 已过期，自动恢复探测
         if time.time() >= self._api_unreachable_until:
             self._api_unreachable = False
-            logger.info("📚 Bangumi API 不可达 TTL 已过期，恢复探测")
+            logger.info("Bangumi API 不可达 TTL 已过期，恢复探测")
             return False
         return True
 
@@ -174,13 +174,13 @@ class BangumiApi(
         self._api_unreachable_until = time.time() + ttl
         self._api_unreachable_ttl = ttl
         logger.warning(
-            f"📚 Bangumi API 标记为不可达，{ttl} 秒内读操作走 archive、写操作入待同步队列"
+            f"Bangumi API 标记为不可达，{ttl} 秒内读操作走 archive、写操作入待同步队列"
         )
 
     def mark_api_reachable(self) -> None:
         """请求成功后清除不可达标记（API 已恢复）"""
         if self._api_unreachable:
-            logger.info("📚 Bangumi API 已恢复可达，清除不可达标记")
+            logger.info("Bangumi API 已恢复可达，清除不可达标记")
         self._api_unreachable = False
         self._api_unreachable_until = 0.0
 

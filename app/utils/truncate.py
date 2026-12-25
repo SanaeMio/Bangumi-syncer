@@ -49,7 +49,7 @@ def _safe_json_dumps(obj: Any) -> str | None:
         return json.dumps(obj, ensure_ascii=False)
     except RecursionError:
         logger.error(
-            "❌ JSON 序列化触发 RecursionError（payload 嵌套过深），降级为截断包壳"
+            "JSON 序列化触发 RecursionError（payload 嵌套过深），降级为截断包壳"
         )
         return None
 
@@ -102,7 +102,7 @@ def truncate_text_with_marker(text: str, max_bytes: int) -> str:
     marker_bytes = SHRINKED_MARKER.encode("utf-8")
     if max_bytes <= len(marker_bytes):
         logger.warning(
-            f"⚠️ 截断预算过小 (max_bytes={max_bytes})，无法容纳完整 shrinked 标记"
+            f"截断预算过小 (max_bytes={max_bytes})，无法容纳完整 shrinked 标记"
         )
         return marker_bytes[:max_bytes].decode("utf-8", "ignore")
     lo, hi = 0, len(text)

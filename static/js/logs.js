@@ -14,7 +14,7 @@
 
     const TIMESTAMP_RE = /^\[(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\s?/;
     const LEVEL_RE = /^\[(DEBUG|INFO|WARN(?:ING)?|ERROR)\]\s?/;
-    const TAG_RE = /^\[(run|req|batch):([^\]]+)\]\s?/;
+    const TAG_RE = /^\[(run|req|batch|mod):([^\]]+)\]\s?/;
     const STACK_HINT_RE = new RegExp(
         'Traceback \\(most recent call last\\):' +
         '|^\\s+File ".*", line \\d+' +
@@ -27,6 +27,7 @@
     let autoRefreshInterval = null;
     let clearLogsModal = null;
     let lastModified = null;
+    let lastSize = null;
     let lastGrouped = null;
     let lastDataSignature = null;
     /** @type {Record<string, boolean>} run_id -> true 表示折叠 */
@@ -401,7 +402,11 @@
 
     async function loadLogs(options) {
         const opts = Object.assign({ showLoading: false, reason: 'poll' }, options || {});
-        const filter = getFilterState();
+        const currentFilter = getFilterState();
+        // 自动轮询沿用「已应用」筛选，避免未点「应用」的输入框改动被后台轮询悄悄生效
+        const filter = opts.reason === 'poll'
+            ? Object.assign({}, appliedFilter)
+            : currentFilter;
         const grouped = filter.grouped;
         const requestId = ++requestSeq;
 
@@ -416,6 +421,10 @@
             if (filter.search) params.set('search', filter.search);
             if (filter.limit) params.set('limit', filter.limit);
             if (grouped) params.set('grouped', 'true');
+            if (opts.reason === 'poll' && lastModified !== null && lastSize !== null) {
+                params.set('modified', String(lastModified));
+                params.set('size', String(lastSize));
+            }
             const response = await apiFetch('/api/logs?' + params.toString());
             if (requestId !== requestSeq) {
                 return;
@@ -438,6 +447,10 @@
         if (requestId !== requestSeq) {
             return;
         }
+        if (data && data.not_modified) {
+            updateFollowButton();
+            return;
+        }
         handleLoadedData(data, filter, grouped, opts);
     }
 
@@ -448,6 +461,8 @@
             : !(data.content && data.content.trim());
         const sameSignature = lastModified !== null
             && stats.modified === lastModified
+            && lastSize !== null
+            && stats.size === lastSize
             && lastGrouped === grouped;
 
         if (
@@ -463,6 +478,7 @@
         const changed = lastDataSignature !== null && lastDataSignature !== dataSig;
         const terms = buildHighlightTerms(filter.search);
         lastModified = stats.modified;
+        lastSize = stats.size != null ? stats.size : null;
         lastGrouped = grouped;
         lastDataSignature = dataSig;
 
@@ -515,12 +531,12 @@
             const groups = data.groups || [];
             const last = groups.length ? groups[groups.length - 1] : null;
             return [
-                'g', stats.modified, stats.lines, groups.length,
+                'g', stats.modified, stats.size, stats.lines, groups.length,
                 last ? last.line_count : 0, (data.orphans || []).length,
             ].join('|');
         }
         const content = data.content || '';
-        return ['p', stats.modified, stats.lines, content.length].join('|');
+        return ['p', stats.modified, stats.size, stats.lines, content.length].join('|');
     }
 
     // ── 状态渲染（loading / empty / error） ───────────────────────────────
@@ -659,6 +675,7 @@
             sizeEl.textContent = formatFileSize(size);
         }
         if (linesEl) {
+            linesEl.title = '日志文件总行数（整文件统计，不受筛选影响）';
             animateLogStatNumber(linesEl, lines);
         }
         if (modifiedEl) {
@@ -672,6 +689,7 @@
             }
         }
         if (errorsEl) {
+            errorsEl.title = 'ERROR 级别日志条数（整文件统计，不受筛选影响）';
             animateLogStatNumber(errorsEl, errors);
             errorsEl.classList.toggle('text-danger', errors > 0);
         }
@@ -824,13 +842,14 @@
         const opts = options || {};
         const groupKey = opts.groupKey || 'plain';
         const terms = opts.terms || [];
+        const rowOptions = { hideContextTags: !!opts.hideContextTags };
         const fragment = document.createDocumentFragment();
         const entries = buildEntries(lines || []);
         const occurrence = new Map();
 
         entries.forEach(function (entry) {
             if (entry.fragment) {
-                fragment.appendChild(buildLogRow(entry, terms, null));
+                fragment.appendChild(buildLogRow(entry, terms, null, rowOptions));
                 entry.continuations.forEach(function (cont) {
                     fragment.appendChild(buildFragmentRow(cont, terms));
                 });
@@ -839,7 +858,7 @@
             const occ = occurrence.get(entry.raw) || 0;
             occurrence.set(entry.raw, occ + 1);
             const stackKey = groupKey + '|' + entry.raw + '#' + occ;
-            fragment.appendChild(buildLogRow(entry, terms, stackKey));
+            fragment.appendChild(buildLogRow(entry, terms, stackKey, rowOptions));
             if (entry.continuations.length && !entry.hasStack) {
                 entry.continuations.forEach(function (cont) {
                     fragment.appendChild(buildFragmentRow(cont, terms));
@@ -849,7 +868,8 @@
         return fragment;
     }
 
-    function buildLogRow(entry, terms, stackKey) {
+    function buildLogRow(entry, terms, stackKey, options) {
+        const hideContextTags = !!(options && options.hideContextTags);
         const row = document.createElement('div');
         row.className = 'log-line';
         const levelClass = entry.level ? entry.level.toLowerCase() : '';
@@ -885,16 +905,27 @@
 
         const messageEl = document.createElement('span');
         messageEl.className = 'log-line__message';
+        let renderedTagCount = 0;
         entry.tags.forEach(function (tag) {
+            if (hideContextTags && tag.type !== 'mod') {
+                return;
+            }
             const tagEl = document.createElement('span');
-            tagEl.className = 'log-tag';
-            appendHighlighted(tagEl, tag.type + ':' + tag.value, terms);
+            if (tag.type === 'mod') {
+                tagEl.className = 'log-tag log-tag--module';
+                tagEl.title = '日志模块';
+                appendHighlighted(tagEl, tag.value, terms);
+            } else {
+                tagEl.className = 'log-tag';
+                appendHighlighted(tagEl, tag.type + ':' + tag.value, terms);
+            }
             messageEl.appendChild(tagEl);
             messageEl.appendChild(document.createTextNode(' '));
+            renderedTagCount += 1;
         });
         if (entry.message) {
             appendHighlighted(messageEl, entry.message, terms);
-        } else if (!entry.tags.length || entry.fragment) {
+        } else if (renderedTagCount === 0 || entry.fragment) {
             messageEl.appendChild(document.createTextNode(' '));
         }
         if (stackKey && entry.hasStack) {
@@ -974,9 +1005,10 @@
             return [];
         }
         const terms = [term];
-        const tagMatch = term.match(/^\[(run|req|batch):([^\]]+)\]$/);
+        const tagMatch = term.match(/^\[(run|req|batch|mod):([^\]]+)\]$/);
         if (tagMatch) {
-            const inner = tagMatch[1] + ':' + tagMatch[2].trim();
+            const value = tagMatch[2].trim();
+            const inner = tagMatch[1] === 'mod' ? value : tagMatch[1] + ':' + value;
             if (inner && inner !== term) {
                 terms.push(inner);
             }
@@ -1287,7 +1319,11 @@
         const prevTop = body.scrollTop;
         const stick = isNearBottom(body);
         body.innerHTML = '';
-        body.appendChild(renderLogLines(lines || [], { groupKey: key, terms: terms }));
+        body.appendChild(renderLogLines(lines || [], {
+            groupKey: key,
+            terms: terms,
+            hideContextTags: true,
+        }));
         body.scrollTop = stick ? body.scrollHeight : prevTop;
     }
 
@@ -1635,7 +1671,11 @@
                 if (clearLogsModal) {
                     clearLogsModal.hide();
                 }
-                showAlert('日志已清空', 'success');
+                const backupPath = data.backup_path || '';
+                showAlert(
+                    backupPath ? '日志已清空，备份已保存：' + backupPath : '日志已清空',
+                    'success'
+                );
                 lastModified = null;
                 lastGrouped = null;
                 lastDataSignature = null;

@@ -50,9 +50,7 @@ def _parse_retry_after(res: httpx.Response) -> float | None:
         return max(0.0, float(text))
     except (TypeError, ValueError) as e:
         # 正常降级路径：Retry-After 也可能是 HTTP-date，继续按 date 解析
-        logger.warning(
-            f"⚠️  Retry-After 非纯秒数，尝试按 HTTP-date 解析: {text!r} ({e})"
-        )
+        logger.warning(f"Retry-After 非纯秒数，尝试按 HTTP-date 解析: {text!r} ({e})")
 
     # HTTP-date
     try:
@@ -60,14 +58,14 @@ def _parse_retry_after(res: httpx.Response) -> float | None:
 
         dt = parsedate_to_datetime(text)
         if dt is None:
-            logger.warning(f"⚠️  Retry-After 无法解析: {text!r}，使用默认冷却")
+            logger.warning(f"Retry-After 无法解析: {text!r}，使用默认冷却")
             return None
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         delta = (dt - datetime.now(timezone.utc)).total_seconds()
         return max(0.0, delta)
     except (TypeError, ValueError, OverflowError) as e:
-        logger.warning(f"⚠️  Retry-After 无法解析: {text!r} ({e})，使用默认冷却")
+        logger.warning(f"Retry-After 无法解析: {text!r} ({e})，使用默认冷却")
         return None
 
 
@@ -129,7 +127,7 @@ class HttpLayerMixin:
         self, method: str, url: str, **kwargs: Any
     ) -> httpx.Response | None:
         """尝试直连（不使用代理）"""
-        logger.debug(f"🔄 尝试直连: {url}")
+        logger.debug(f"尝试直连: {url}")
 
         # 创建一个临时的 SyncHttpClient，不使用代理
         # 链式配置方法返回 HttpClientBase，会丢失 SyncHttpClient 的 client/request/close；
@@ -173,7 +171,7 @@ class HttpLayerMixin:
             if res.status_code < 400:
                 return res
             else:
-                logger.warning(f"⚠️  直连请求返回错误状态码: {res.status_code}")
+                logger.warning(f"直连请求返回错误状态码: {res.status_code}")
                 return None
 
         except Exception as e:
@@ -190,7 +188,7 @@ class HttpLayerMixin:
         hostname = parsed.hostname
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
 
-        logger.debug(f"🔍 开始网络诊断 - 目标: {hostname}:{port}")
+        logger.debug(f"开始网络诊断 - 目标: {hostname}:{port}")
 
         # 1. DNS解析测试
         try:
@@ -200,17 +198,17 @@ class HttpLayerMixin:
             ips = [ip[4][0] for ip in ip_list]
             # 地址可能是 str/bytes/int 混合，统一 str 后再去重拼接
             logger.debug(
-                f"✅ DNS解析成功: {hostname} -> {', '.join({str(ip) for ip in ips})}"
+                f"DNS解析成功: {hostname} -> {', '.join({str(ip) for ip in ips})}"
             )
         except socket.gaierror as e:
-            logger.error(f"❌ DNS解析失败: {e}")
-            logger.debug("💡 建议检查:")
+            logger.error(f"DNS解析失败: {e}")
+            logger.debug("建议检查:")
             logger.debug("   1. 网络连接是否正常")
             logger.debug("   2. DNS设置是否正确 (可尝试8.8.8.8或114.114.114.114)")
             logger.debug("   3. 是否需要配置代理")
             return
         except Exception as e:
-            logger.error(f"❌ DNS解析异常: {e}")
+            logger.error(f"DNS解析异常: {e}")
             return
 
         # 2. TCP连接测试
@@ -221,15 +219,15 @@ class HttpLayerMixin:
             sock.close()
 
             if result == 0:
-                logger.debug(f"✅ TCP连接成功: {ips[0]}:{port}")
+                logger.debug(f"TCP连接成功: {ips[0]}:{port}")
             else:
-                logger.error(f"❌ TCP连接失败: {ips[0]}:{port} (错误码: {result})")
-                logger.debug("💡 建议检查:")
+                logger.error(f"TCP连接失败: {ips[0]}:{port} (错误码: {result})")
+                logger.debug("建议检查:")
                 logger.debug("   1. 防火墙设置")
                 logger.debug("   2. 网络代理配置")
                 logger.debug("   3. 是否需要VPN或其他网络工具")
         except OSError as e:
-            logger.error(f"❌ TCP连接测试异常: {e}")
+            logger.error(f"TCP连接测试异常: {e}")
 
     def _request_with_retry(
         self,
@@ -253,7 +251,7 @@ class HttpLayerMixin:
 
         # 如果之前代理已经失败过，直接使用直连（直连内部已 acquire + notify）
         if self.http_proxy and self._proxy_failed:
-            logger.debug("💡 检测到代理之前已失败，本次请求直接使用直连")
+            logger.debug("检测到代理之前已失败，本次请求直接使用直连")
             direct_result = self._try_direct_connection(method, url, **kwargs)
             if direct_result is None:
                 # _try_direct_connection 仅在直连返回 >=400 时返回 None；
@@ -276,24 +274,24 @@ class HttpLayerMixin:
 
                 # 如果配置了代理且重试失败，尝试直连
                 if self.http_proxy:
-                    logger.warning("⚠️  代理请求失败，尝试抛弃代理直连...")
+                    logger.warning("代理请求失败，尝试抛弃代理直连...")
                     try:
                         direct_result = self._try_direct_connection(
                             method, url, **kwargs
                         )
                         if direct_result:
                             self._proxy_failed = True
-                            logger.debug("✅ 直连成功！已成功绕过代理问题")
+                            logger.debug("直连成功！已成功绕过代理问题")
                             return direct_result
                     except (httpx.HTTPError, ValueError) as direct_error:
-                        logger.error(f"❌ 直连也失败了: {str(direct_error)}")
+                        logger.error(f"直连也失败了: {str(direct_error)}")
 
                 if attempt < BGM_REQUEST_MAX_ATTEMPTS - 1:
                     delay = compute_backoff_delay(
                         attempt, base=BGM_REQUEST_BACKOFF_BASE
                     )
                     logger.warning(
-                        f"⚠️  Bangumi 请求异常（{type(e).__name__}），"
+                        f"Bangumi 请求异常（{type(e).__name__}），"
                         f"第 {attempt + 1}/{BGM_REQUEST_MAX_ATTEMPTS} 次尝试，"
                         f"{delay}秒后重试"
                     )
@@ -302,7 +300,7 @@ class HttpLayerMixin:
 
                 # 如果是DNS错误，进行网络诊断（仅在最终失败时诊断一次）
                 if dns_error:
-                    logger.warning("⚠️  检测到DNS解析问题，开始网络诊断...")
+                    logger.warning("检测到DNS解析问题，开始网络诊断...")
                     self._diagnose_network_issue(url)
 
                 # 标记 API 不可达，TTL 内后续请求直接走降级（写/读降级由配置控制）
@@ -336,7 +334,7 @@ class HttpLayerMixin:
             ):
                 delay = compute_backoff_delay(attempt, base=BGM_REQUEST_BACKOFF_BASE)
                 logger.warning(
-                    f"⚠️  Bangumi API HTTP {res.status_code}，"
+                    f"Bangumi API HTTP {res.status_code}，"
                     f"第 {attempt + 1}/{BGM_REQUEST_MAX_ATTEMPTS} 次尝试，"
                     f"{delay}秒后重试"
                 )

@@ -49,7 +49,7 @@ from .core.background_tasks import (
 from .core.cached_static import CachedStaticFiles
 from .core.config import config_manager
 from .core.database import database_manager
-from .core.logging import log_request_id, logger
+from .core.logging import install_stdlib_logging_bridge, log_request_id, logger
 from .core.public_url import get_public_base_path
 from .core.scheduler_registry import scheduler_registry
 from .core.startup_info import startup_info
@@ -74,6 +74,9 @@ if _rp:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期：启动与关闭"""
+    # 先接管标准库 logging / Uvicorn 日志，保证后续所有日志走统一管线
+    install_stdlib_logging_bridge()
+
     # ===== 启动 =====
     startup_info.print_info("🚀 应用启动中...")
     startup_info.print_separator()

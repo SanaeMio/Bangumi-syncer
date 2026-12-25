@@ -104,7 +104,7 @@ def start_span(
             }
         )
     except Exception as e:  # best-effort：失败不影响主流程
-        logger.error(f"[trace] start_span 写入失败（已忽略）: {e}")
+        logger.error(f"start_span 写入失败（已忽略）: {e}")
     return span_id
 
 
@@ -163,7 +163,7 @@ def end_span(
         dbm = get_database_manager()
         dbm.agent_runs.update_step(span_id, **fields)
     except Exception as e:  # best-effort：失败不影响主流程
-        logger.error(f"[trace] end_span 失败（已忽略）: {e}")
+        logger.error(f"end_span 失败（已忽略）: {e}")
 
 
 # ----------------------------------------------------------------------
@@ -237,7 +237,7 @@ def reopen_interrupted_chat_span(run_id: str, iteration: int) -> str | None:
             run_id, iteration
         )
     except Exception as e:  # best-effort：不阻塞恢复
-        logger.warning(f"[trace] 复用中断 chat span 失败（已忽略）: {e}")
+        logger.warning(f"复用中断 chat span 失败（已忽略）: {e}")
         return None
 
 
@@ -268,7 +268,7 @@ def _parse_tool_calls(raw_tool_calls: Any) -> list[ReplayToolCall]:
         return []
     if not isinstance(raw_tool_calls, list):
         logger.warning(
-            f"[trace] replay response.tool_calls 非列表"
+            f"replay response.tool_calls 非列表"
             f"（type={type(raw_tool_calls).__name__}），按空处理"
         )
         return []
@@ -281,7 +281,7 @@ def _parse_tool_calls(raw_tool_calls: Any) -> list[ReplayToolCall]:
             dropped.append(type(tc).__name__)
     if dropped:
         logger.warning(
-            f"[trace] replay response.tool_calls 丢弃非法元素 {len(dropped)}/"
+            f"replay response.tool_calls 丢弃非法元素 {len(dropped)}/"
             f"{len(raw_tool_calls)}（类型={dropped}），保留合法项"
         )
     return valid
@@ -335,7 +335,7 @@ def _restore_response_blocks(response: ReplayResponse) -> list[ContentBlock] | N
         return None
     if not isinstance(raw_blocks, list):
         logger.warning(
-            f"[trace] replay response.blocks 非列表"
+            f"replay response.blocks 非列表"
             f"（type={type(raw_blocks).__name__}），回退 tool_calls 重建"
         )
         return None
@@ -350,11 +350,11 @@ def _restore_response_blocks(response: ReplayResponse) -> list[ContentBlock] | N
             dropped.append(str(btype))
     if dropped:
         logger.warning(
-            f"[trace] replay response.blocks 丢弃非法元素 {len(dropped)}/{len(raw_blocks)}"
+            f"replay response.blocks 丢弃非法元素 {len(dropped)}/{len(raw_blocks)}"
             f"（类型={dropped}），保留合法块"
         )
     if not valid:
-        logger.warning("[trace] replay response.blocks 全部非法，回退 tool_calls 重建")
+        logger.warning("replay response.blocks 全部非法，回退 tool_calls 重建")
         return None
     return valid
 
@@ -367,20 +367,18 @@ def _restore_seed_messages(seed_step: dict, out: list[Message]) -> None:
     """
     obj = _parse_json(seed_step.get("replay_delta"), {})
     if not isinstance(obj, dict):
-        logger.warning(
-            "[trace] replay seed 行 replay_delta 结构非 dict，已跳过该 seed 行"
-        )
+        logger.warning("replay seed 行 replay_delta 结构非 dict，已跳过该 seed 行")
         return
     for m in obj.get("seed_messages") or []:
         if not isinstance(m, dict):
             logger.warning(
-                f"[trace] replay seed 条目非 dict（type={type(m).__name__}），已跳过"
+                f"replay seed 条目非 dict（type={type(m).__name__}），已跳过"
             )
             continue
         try:
             out.append(Message.model_validate(m))
         except Exception as e:  # 异常数据：跳过该条目，不影响其余 seed 重建
-            logger.warning(f"[trace] replay seed 消息反序列化失败，已跳过该条目: {e}")
+            logger.warning(f"replay seed 消息反序列化失败，已跳过该条目: {e}")
 
 
 def replay(run_id: str) -> ReplayResult:
@@ -439,16 +437,14 @@ def replay(run_id: str) -> ReplayResult:
         )
         if chat is None:
             # 该轮无 llm_chat（异常数据）：在该轮 break，交回调用方从该轮重新 chat
-            logger.warning(
-                f"[trace] replay iteration={it} 无 llm_chat 行，从该轮 break"
-            )
+            logger.warning(f"replay iteration={it} 无 llm_chat 行，从该轮 break")
             break
 
         response = _parse_response(chat)
         if response is None:
             # 空 delta（异常数据）：在该轮 break，交回调用方从该轮重新 chat
             logger.info(
-                f"[trace] replay iteration={it} llm_chat replay_delta 为空"
+                f"replay iteration={it} llm_chat replay_delta 为空"
                 "（无 response），从该轮 break"
             )
             break
@@ -468,7 +464,7 @@ def replay(run_id: str) -> ReplayResult:
                     ReplayToolCall(id=b.id, name=b.name, input=b.input) for b in derived
                 ]
                 logger.warning(
-                    f"[trace] replay iteration={it} tool_calls 缺失/为空但 blocks 含 "
+                    f"replay iteration={it} tool_calls 缺失/为空但 blocks 含 "
                     f"{len(derived)} 个 tool_use，已从 blocks 推导"
                 )
         # 变量在分支外单点声明：避免分支内注解在更严格的类型检查器下退化为
@@ -502,7 +498,7 @@ def replay(run_id: str) -> ReplayResult:
                     continue
                 if t["name"] != "tool_execute":
                     logger.warning(
-                        f"[trace] replay iteration={it} 跳过非 tool_execute 行:"
+                        f"replay iteration={it} 跳过非 tool_execute 行:"
                         f" name={t['name']}"
                     )
                     continue
@@ -510,7 +506,7 @@ def replay(run_id: str) -> ReplayResult:
                 if tr is None:
                     # 异常数据：无有效 tool_result，跳过该行（该工具由 missing 兜底）
                     logger.warning(
-                        f"[trace] replay iteration={it} tool_execute 行无有效"
+                        f"replay iteration={it} tool_execute 行无有效"
                         f" tool_result，已跳过: span_id={t.get('span_id', '')}"
                     )
                     continue

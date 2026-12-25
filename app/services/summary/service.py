@@ -50,7 +50,7 @@ def _utc_to_local_date(created_at: str, tz: tzinfo | None = None) -> str | None:
     except ValueError:
         # 防御分支：脏数据格式异常，记录后可观测，由调用方回退 lookback
         logger.warning(
-            f"Unparsable agent memory created_at, fallback to lookback: {created_at!r}"
+            f"无法解析 Agent 记忆创建时间 created_at={created_at!r}，回退到 lookback_days"
         )
         return None
     return dt_utc.astimezone(tz).strftime("%Y-%m-%d")
@@ -155,8 +155,8 @@ class SummaryService:
         # 夹紧为单日窗口，避免倒置区间静默返回空结果
         if date_from > date_to:
             logger.warning(
-                "Incremental summary window inverted (clock skew?): "
-                f"date_from={date_from} > date_to={date_to}; clamped to {date_to}"
+                "增量总结时间窗口倒置（可能是时钟回拨）: "
+                f"date_from={date_from} > date_to={date_to}，已收紧到 {date_to}"
             )
             date_from = date_to
 
@@ -363,7 +363,7 @@ class SummaryService:
         """
         name = job_config.name
         if name in self._running:
-            logger.warning(f"Summary job '{name}' 正在执行中，本次触发已跳过")
+            logger.warning(f"追番总结任务 '{name}' 正在执行中，本次触发已跳过")
             return False
 
         self._running.add(name)
@@ -451,10 +451,10 @@ class SummaryService:
             if stage == _STAGE_NOTIFY:
                 # 通知投递失败：总结/记忆已成功，消费标记已写，不二次通知
                 # （投递层问题走通知重试/告警兜底）。
-                logger.error(f"Notification failed for '{job_config.name}': {e}")
+                logger.error(f"追番总结任务 '{job_config.name}' 发送通知失败: {e}")
                 return
             logger.error(
-                f"Summary job '{job_config.name}' failed at stage={stage}: {e}"
+                f"追番总结任务 '{job_config.name}' 在 stage={stage} 阶段失败: {e}"
             )
             await asyncio.to_thread(
                 self._send_stage_failure_notification, job_config, stage, e
@@ -491,7 +491,7 @@ class SummaryService:
                 "以及网络连通性。"
             )
             logger.error(
-                f"Summary job '{job_config.name}' LLM 返回空内容，发送失败提示通知"
+                f"追番总结任务 '{job_config.name}' LLM 返回空内容，发送失败提示通知"
             )
             self._send_failure_notification(
                 job_config,

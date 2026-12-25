@@ -109,3 +109,78 @@ def test_logger_reopens_when_path_reported_missing(tmp_path, monkeypatch):
         body = log_path.read_text(encoding="utf-8")
         assert "before reopen" in body
         assert "after reopen" in body
+
+
+def test_config_change_switches_log_file_path(tmp_path):
+    """配置热重载后日志路径变化：关闭旧文件并写入新路径，不重复写旧文件。"""
+    from app.core.logging import Logger
+
+    log_a = tmp_path / "a.log"
+    log_b = tmp_path / "b.log"
+    current = {"path": str(log_a)}
+
+    def _effective(_cm):
+        return current["path"]
+
+    def _resolved(_cm):
+        raw = current["path"]
+        return Path(raw) if raw else None
+
+    with (
+        patch("app.core.logging.os.getlogin", side_effect=OSError()),
+        patch("app.core.logging.os.environ.get", return_value="test_user"),
+        patch("app.core.logging.effective_dev_log_file_raw", side_effect=_effective),
+        patch("app.core.logging.resolved_dev_log_file_path", side_effect=_resolved),
+    ):
+        lg = Logger()
+        lg.need_mix = False
+        lg._debug_mode = False
+        lg._log_level = "INFO"
+        lg.info("message A")
+        assert "message A" in log_a.read_text(encoding="utf-8")
+
+        current["path"] = str(log_b)
+        lg._invalidate_config_cache()
+        lg._debug_mode = False
+        lg._log_level = "INFO"
+        lg.info("message B")
+
+        assert log_a.read_text(encoding="utf-8").count("message B") == 0
+        assert "message B" in log_b.read_text(encoding="utf-8")
+        assert lg._log_file_path == log_b.resolve()
+
+
+def test_config_change_disables_log_file(tmp_path):
+    """配置热重载将 log_file 留空后停止写入文件。"""
+    from app.core.logging import Logger
+
+    log_a = tmp_path / "a.log"
+    current = {"path": str(log_a)}
+
+    with (
+        patch("app.core.logging.os.getlogin", side_effect=OSError()),
+        patch("app.core.logging.os.environ.get", return_value="test_user"),
+        patch(
+            "app.core.logging.effective_dev_log_file_raw",
+            side_effect=lambda _cm: current["path"],
+        ),
+        patch(
+            "app.core.logging.resolved_dev_log_file_path",
+            side_effect=lambda _cm: Path(current["path"]) if current["path"] else None,
+        ),
+    ):
+        lg = Logger()
+        lg.need_mix = False
+        lg._debug_mode = False
+        lg._log_level = "INFO"
+        lg.info("message A")
+        before = log_a.read_text(encoding="utf-8")
+
+        current["path"] = ""
+        lg._invalidate_config_cache()
+        lg._debug_mode = False
+        lg._log_level = "INFO"
+        lg.info("message after disable")
+
+        assert log_a.read_text(encoding="utf-8") == before
+        assert not hasattr(lg, "log_file")

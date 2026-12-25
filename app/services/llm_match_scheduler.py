@@ -103,9 +103,7 @@ def _parse_run_rows(raw_rows: list, *, source: str) -> list[AgentRunRecord]:
         try:
             records.append(AgentRunRecord.model_validate(raw))
         except ValidationError as e:
-            logger.error(
-                f"🤖 {source} 行解析为 AgentRunRecord 失败，已跳过: {raw!r}: {e}"
-            )
+            logger.error(f"{source} 行解析为 AgentRunRecord 失败，已跳过: {raw!r}: {e}")
     return records
 
 
@@ -157,11 +155,11 @@ class LlmMatchScheduler(BaseScheduler):
         cron = config_manager.get_sync_llm_match_config()["llm_match_cron"]
         expr = str(cron).strip()
         if not expr:
-            msg = f"🤖 llm_match_cron 为空，拒绝注册定时任务（原值={cron!r}）"
+            msg = f"llm_match_cron 为空，拒绝注册定时任务（原值={cron!r}）"
             logger.error(msg)
             raise ValueError(msg)
         if not self._is_valid_cron(expr):
-            msg = f"🤖 llm_match_cron 非法，拒绝注册定时任务（原值={cron!r}）"
+            msg = f"llm_match_cron 非法，拒绝注册定时任务（原值={cron!r}）"
             logger.error(msg)
             raise ValueError(msg)
         return expr
@@ -209,9 +207,7 @@ class LlmMatchScheduler(BaseScheduler):
             )
         except asyncio.TimeoutError:
             # CancelledError 不在此捕获：取消已传播至内部协程，各自 finally 正常执行
-            logger.error(
-                f"🤖 调度轮整体超时（>{tick_timeout:.0f}s），已取消，下一轮重试"
-            )
+            logger.error(f"调度轮整体超时（>{tick_timeout:.0f}s），已取消，下一轮重试")
 
     @staticmethod
     def _resolve_llm_timeout() -> float:
@@ -224,10 +220,10 @@ class LlmMatchScheduler(BaseScheduler):
             raw = config_manager.get_llm_config().get("timeout", 60)
             value = float(raw)
         except Exception as e:
-            logger.warning(f"🤖 读取 LLM timeout 失败，回退 60s: {type(e).__name__}")
+            logger.warning(f"读取 LLM timeout 失败，回退 60s: {type(e).__name__}")
             return 60.0
         if value <= 0:
-            logger.warning(f"🤖 LLM timeout={raw!r} 非正数，回退 60s")
+            logger.warning(f"LLM timeout={raw!r} 非正数，回退 60s")
             return 60.0
         return value
 
@@ -247,26 +243,26 @@ class LlmMatchScheduler(BaseScheduler):
         try:
             deleted = repo.cleanup_expired(retention_days=retention_days)
         except Exception as e:
-            logger.error(f"🤖 清理过期 agent_run 失败: {e}")
+            logger.error(f"清理过期 agent_run 失败: {e}")
             deleted = 0
         if deleted and deleted > 0:
-            logger.info(f"🤖 清理过期 agent_run {deleted} 条")
+            logger.info(f"清理过期 agent_run {deleted} 条")
 
         # 2. 残留 span 清理（观测）：所属 run 已终结但自身未闭合的 running →
         #    error（进程中断遗留），best-effort，失败仅日志、不影响本轮调度
         try:
             marked = repo.mark_residual_running_spans()
             if marked:
-                logger.info(f"🤖 清理未闭合 span {marked} 条（进程中断遗留）")
+                logger.info(f"清理未闭合 span {marked} 条（进程中断遗留）")
         except Exception as e:
-            logger.warning(f"🤖 清理未闭合 span 失败（已忽略）: {e}")
+            logger.warning(f"清理未闭合 span 失败（已忽略）: {e}")
 
         # 3. 恢复扫描（本进程已在处理（活着但慢）的 run 不得被重复捞起）
         recovery_timeout = match_cfg["llm_match_recovery_timeout_s"]
         try:
             stale_raw = repo.list_stale_processing(timeout_seconds=recovery_timeout)
         except Exception as e:
-            logger.error(f"🤖 恢复扫描失败: {e}")
+            logger.error(f"恢复扫描失败: {e}")
             stale_raw = []
         stale = [
             run
@@ -278,7 +274,7 @@ class LlmMatchScheduler(BaseScheduler):
         try:
             pending_raw = repo.list_pending(limit=self.BATCH_SIZE)[: self.BATCH_SIZE]
         except Exception as e:
-            logger.error(f"🤖 列出 pending agent_run 失败: {e}")
+            logger.error(f"列出 pending agent_run 失败: {e}")
             pending_raw = []
         pending = _parse_run_rows(pending_raw, source="pending")
 
@@ -302,18 +298,18 @@ class LlmMatchScheduler(BaseScheduler):
                 except asyncio.TimeoutError:
                     failures += 1
                     logger.error(
-                        f"🤖 run {run.run_id} 执行超时（>{run_timeout:.0f}s），"
+                        f"run {run.run_id} 执行超时（>{run_timeout:.0f}s），"
                         f"已取消，留待恢复扫描续跑"
                     )
                 except Exception as e:
                     failures += 1
-                    logger.error(f"🤖 处理 run {run.run_id} 异常: {e}")
+                    logger.error(f"处理 run {run.run_id} 异常: {e}")
 
         tasks = [(self._recover_run, run) for run in stale]
         tasks += [(self._process_run, run) for run in pending]
         await asyncio.gather(*(_consume(fn, run) for fn, run in tasks))
         if failures:
-            logger.error(f"🤖 本轮并发消费有 {failures} 条 run 处理异常")
+            logger.error(f"本轮并发消费有 {failures} 条 run 处理异常")
 
     # ------------------------------------------------------------------
     # 恢复扫描
@@ -337,10 +333,10 @@ class LlmMatchScheduler(BaseScheduler):
         # （不 mark_failed，等回填后下一轮再处理），且必须在 acquire 之前判断，
         # 避免占用（并随后释放）执行权造成同轮 pending 被误跳过。
         if not run.sync_record_id:
-            logger.info(f"🤖 run {run_id} 的 sync_record_id 尚未回填，跳过本轮")
+            logger.info(f"run {run_id} 的 sync_record_id 尚未回填，跳过本轮")
             return
         if not _try_acquire_run(run_id):
-            logger.info(f"🤖 恢复 run {run_id} 跳过：本进程已在处理")
+            logger.info(f"恢复 run {run_id} 跳过：本进程已在处理")
             return
         try:
             repo = get_database_manager().agent_runs
@@ -352,12 +348,12 @@ class LlmMatchScheduler(BaseScheduler):
             if not repo.refresh_started_at(
                 run_id, ts, expected_started_at=run.started_at
             ):
-                logger.info(f"🤖 恢复 run {run_id} 跳过：已被其他执行者抢占或状态已变")
+                logger.info(f"恢复 run {run_id} 跳过：已被其他执行者抢占或状态已变")
                 return
 
             sync_record = self._get_sync_record(run.sync_record_id)
             if sync_record is None:
-                logger.warning(f"🤖 恢复 run {run_id} 关联 sync_record 缺失，标记失败")
+                logger.warning(f"恢复 run {run_id} 关联 sync_record 缺失，标记失败")
                 repo.mark_failed(
                     run_id, stop_reason="error", last_error="sync_record missing"
                 )
@@ -383,7 +379,7 @@ class LlmMatchScheduler(BaseScheduler):
                 # 兜底：continue_run 内部已按可重试性完成计数/置终态（不向调用方抛），
                 # 走到这里说明出现未预期的外层异常，仅记录日志、不重复计数。
                 # 此处保留异常文本用于诊断（经评估该异常来自 LLM 处理链，不含凭据）。
-                logger.error(f"🤖 恢复续跑 {run_id} 未预期异常: {e}")
+                logger.error(f"恢复续跑 {run_id} 未预期异常: {e}")
         finally:
             _release_run(run_id)
 
@@ -401,17 +397,17 @@ class LlmMatchScheduler(BaseScheduler):
         # sync_record_id 由 persist 后回填，存在毫秒级窗口；未回填时跳过本轮
         # （不 mark_failed，等回填后下一轮再处理），避免无意义地占用执行权。
         if not run.sync_record_id:
-            logger.info(f"🤖 run {run_id} 的 sync_record_id 尚未回填，跳过本轮")
+            logger.info(f"run {run_id} 的 sync_record_id 尚未回填，跳过本轮")
             return
         if not _try_acquire_run(run_id):
-            logger.info(f"🤖 处理 run {run_id} 跳过：本进程已在处理")
+            logger.info(f"处理 run {run_id} 跳过：本进程已在处理")
             return
         try:
             repo = get_database_manager().agent_runs
 
             sync_record = self._get_sync_record(run.sync_record_id)
             if sync_record is None:
-                logger.warning(f"🤖 run {run_id} 关联 sync_record 缺失，标记失败")
+                logger.warning(f"run {run_id} 关联 sync_record 缺失，标记失败")
                 repo.mark_failed(
                     run_id, stop_reason="error", last_error="sync_record missing"
                 )
@@ -438,7 +434,7 @@ class LlmMatchScheduler(BaseScheduler):
                     notification_service=get_notification_service(),
                 )
             except Exception as e:
-                logger.error(f"🤖 处理 run {run_id} 异常: {e}")
+                logger.error(f"处理 run {run_id} 异常: {e}")
                 # 计数与达上限置终态在 repo 内单点事务完成，携带 last_error 供排查
                 repo.increment_attempts(run_id, last_error=str(e))
         finally:
@@ -455,7 +451,7 @@ class LlmMatchScheduler(BaseScheduler):
         try:
             return get_database_manager().get_sync_record_by_id(int(sync_record_id))
         except Exception as e:
-            logger.warning(f"🤖 查询 sync_record {sync_record_id} 失败: {e}")
+            logger.warning(f"查询 sync_record {sync_record_id} 失败: {e}")
             return None
 
 
