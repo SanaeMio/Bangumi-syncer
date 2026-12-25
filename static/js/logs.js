@@ -457,6 +457,8 @@
             : !(data.content && data.content.trim());
         const sameSignature = lastModified !== null
             && stats.modified === lastModified
+            && lastSize !== null
+            && stats.size === lastSize
             && lastGrouped === grouped;
 
         if (
@@ -525,12 +527,12 @@
             const groups = data.groups || [];
             const last = groups.length ? groups[groups.length - 1] : null;
             return [
-                'g', stats.modified, stats.lines, groups.length,
+                'g', stats.modified, stats.size, stats.lines, groups.length,
                 last ? last.line_count : 0, (data.orphans || []).length,
             ].join('|');
         }
         const content = data.content || '';
-        return ['p', stats.modified, stats.lines, content.length].join('|');
+        return ['p', stats.modified, stats.size, stats.lines, content.length].join('|');
     }
 
     // ── 状态渲染（loading / empty / error） ───────────────────────────────

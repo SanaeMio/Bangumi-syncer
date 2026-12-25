@@ -30,7 +30,6 @@ PLAIN_HEADER_RE = re.compile(
     r"^(?P<timestamp>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+"
     r"(?P<level>DEBUG|INFO|WARN(?:ING)?|ERROR)\b"
 )
-LEVEL_WEIGHT = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}
 
 SYNC_START_RE = re.compile(
     r"接收到同步请求|同步开始:|同步任务 .+ 已提交到异步队列|"
