@@ -168,6 +168,11 @@ class SummaryScheduler:
                     f"Summary job '{job_config.name}' 正在执行中，本次定时触发已跳过"
                 )
 
+    def refresh_scheduler_config(self) -> None:
+        """配置热重载后刷新缓存的全局参数与时区。"""
+        self._scheduler_config = config_manager.get_scheduler_config()
+        self._timezone = self._scheduler_config.get("timezone", "Asia/Shanghai")
+
     def reload_job_if_running(self) -> None:
         """配置变更后刷新任务（由 Web UI 保存流程调用）。"""
         if self.scheduler and self.scheduler.running:

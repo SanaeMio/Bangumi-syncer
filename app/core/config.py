@@ -246,6 +246,7 @@ class ConfigManager:
         # 本项目的配置值从不使用插值（config.example.ini 中 0 处），故关闭，
         # 使写入与读取的判定标准一致。
         config = ConfigParser(interpolation=None)
+        loaded_from_recovery: str | None = None
 
         # 读取配置文件
         try:
@@ -279,6 +280,7 @@ class ConfigManager:
                             f"从配置备份恢复写盘失败（{backup_path}）: {restore_err}，"
                             "本次继续使用内存中的备份配置"
                         )
+                        loaded_from_recovery = backup_text
                     config = backup_parser
             if not config.sections():
                 self._config_load_degraded = True
@@ -303,6 +305,13 @@ class ConfigManager:
             if self.active_config_path.exists()
             else 0
         )
+
+        # 成功加载后维护最近可用副本（降级态不覆盖已有副本）。
+        # 从备份恢复时直接记住恢复文本，避免活动文件写盘失败时把损坏内容写进 last-good。
+        if loaded_from_recovery is not None:
+            self._remember_last_good_config_text(loaded_from_recovery)
+        else:
+            self._remember_last_good_config()
 
         # 版本自增并标记待触发变更回调（由锁外的 _fire_pending_changes 统一触发）
         # getattr 兜底：部分测试绕过 __init__ 构造实例（patch __init__）
@@ -346,9 +355,54 @@ class ConfigManager:
                 pass
             raise
 
+    def _last_good_config_path(self) -> Path:
+        """自动维护的最近可用配置副本路径（与活动配置同目录）。"""
+        return self.active_config_path.with_name(
+            self.active_config_path.name + ".last_good.ini"
+        )
+
+    def _remember_last_good_config_text(self, text: str) -> None:
+        """保存最近一份可成功解析的配置文本；失败只告警，不影响主流程。"""
+        target = self._last_good_config_path()
+        try:
+            if target.is_file():
+                try:
+                    if target.read_text(encoding="utf-8-sig") == text:
+                        return
+                except (OSError, UnicodeError):
+                    pass
+            self._atomic_write_text(target, text)
+        except OSError as e:
+            logger.warning(f"写入最近可用配置副本失败（{target}）: {e}")
+
+    def _remember_last_good_config(self) -> None:
+        """从当前活动配置文件读取文本并维护 last-good 副本。"""
+        if getattr(self, "_config_load_degraded", False) is True:
+            return
+        try:
+            text = self.active_config_path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError):
+            return
+        self._remember_last_good_config_text(text)
+
     def _recover_config_from_backup(self) -> tuple[str, Path] | None:
-        """查找并返回最近可用的配置备份文本及路径；无可用备份返回 None。"""
+        """查找并返回最近可用的配置备份文本及路径；无可用备份返回 None。
+
+        优先使用与活动配置同目录的自动 last-good 副本；保留对历史
+        ``config_backups/*.ini`` 的只读兼容扫描。
+        """
         candidates: list[Path] = []
+        seen_paths: set[str] = set()
+        last_good = self._last_good_config_path()
+        try:
+            last_good_key = str(last_good.resolve())
+        except OSError:
+            last_good_key = str(last_good)
+        if last_good.is_file():
+            candidates.append(last_good)
+            seen_paths.add(last_good_key)
+
+        legacy_candidates: list[Path] = []
         seen_dirs: set[str] = set()
         backup_dirs = [Path("config_backups"), self.cwd / "config_backups"]
         for backup_dir in backup_dirs:
@@ -361,18 +415,29 @@ class ConfigManager:
                 continue
             seen_dirs.add(key)
             for file_path in resolved.glob("*.ini"):
-                candidates.append(file_path)
-        if not candidates:
-            return None
+                try:
+                    file_key = str(file_path.resolve())
+                except OSError:
+                    file_key = str(file_path)
+                if file_key in seen_paths:
+                    continue
+                if file_path.name.endswith(".corrupt.bak"):
+                    continue
+                seen_paths.add(file_key)
+                legacy_candidates.append(file_path)
         try:
-            candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            legacy_candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         except OSError:
             pass
+        candidates.extend(legacy_candidates)
+
         for backup_path in candidates:
             try:
                 text = backup_path.read_text(encoding="utf-8-sig")
                 parser = ConfigParser(interpolation=None)
                 parser.read_string(text)
+                if not parser.sections():
+                    raise ConfigParserError("配置为空或缺少任何配置段")
             except (ConfigParserError, UnicodeError, OSError) as e:
                 logger.warning(f"跳过无法使用的配置备份 {backup_path}: {e}")
                 continue
@@ -516,6 +581,20 @@ class ConfigManager:
         with self._lock:
             return getattr(self, "_config_version", 0)
 
+    def get_raw_snapshot(
+        self, *, fire_changes: bool = True
+    ) -> dict[str, dict[str, str]]:
+        """返回原始配置段快照（存储值，不解密），用于热重载差异比较。"""
+        with self._lock:
+            config = self._get_config_parser_nolock()
+            snapshot = {
+                section: {key: value for key, value in config.items(section)}
+                for section in config.sections()
+            }
+        if fire_changes:
+            self._fire_pending_changes()
+        return snapshot
+
     def register_config_change_listener(self, callback: Callable[[], None]) -> None:
         """注册配置变更回调：配置重载或保存后触发，用于各模块缓存失效。
 
@@ -645,7 +724,9 @@ class ConfigManager:
 
         buf = StringIO()
         config.write(buf)
-        self._atomic_write_text(self.active_config_path, buf.getvalue())
+        text = buf.getvalue()
+        self._atomic_write_text(self.active_config_path, text)
+        self._remember_last_good_config_text(text)
 
         # 更新缓存
         self._config_cache = config

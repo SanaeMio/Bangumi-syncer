@@ -38,6 +38,10 @@ class TraktScheduler:
         self.scheduler_config = config_manager.get_scheduler_config()
         self._user_jobs: dict[str, str] = {}  # user_id -> job_id
 
+    def refresh_scheduler_config(self) -> None:
+        """配置热重载后刷新缓存的全局参数。"""
+        self.scheduler_config = config_manager.get_scheduler_config()
+
     def _get_scheduler_timezone(self) -> str:
         """返回配置的调度器时区名（优先当前配置，失败回退初始化快照/默认值）。"""
         try:

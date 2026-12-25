@@ -167,6 +167,10 @@ class BaseScheduler(abc.ABC):
         )
         logger.info(f"{self.DRIVER_NAME} 定时任务已注册: {cron_expr}")
 
+    def refresh_scheduler_config(self) -> None:
+        """配置热重载后刷新缓存的调度器全局参数（job_timeout 等）。"""
+        self._scheduler_config = config_manager.get_scheduler_config()
+
     def reload_job_if_running(self) -> None:
         """配置保存后若调度器在运行，则按新 Cron 重建任务"""
         if self.scheduler and self.scheduler.running and self._is_enabled():

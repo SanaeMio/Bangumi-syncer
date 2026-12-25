@@ -25,7 +25,28 @@ order: 4
 | `get_<driver>_config()` | 按驱动聚合配置（如 `get_feiniu_config()`） |
 | `get_primary_bangumi_config(user_name)` | 按媒体服务器用户名路由到首选 Bangumi 账号 |
 | `get_section(section)` | 读整段为 dict |
+| `get_raw_snapshot()` | 原始段快照（存储值、不解密），用于热重载差异比较 |
 | `save_config()` / `reload_config()` | 保存 / 热重载 |
+| `restore_config_from_file(path)` | 校验备份文件并锁内原子替换/重载 |
+| `is_config_degraded()` | 当前配置是否因解析失败且无备份而处于降级态 |
+
+配置损坏恢复：成功加载/保存后自动在活动配置同目录维护 `config.ini.last_good.ini`；解析失败时优先用 last-good 副本恢复，并保留 `config.ini.corrupt.bak`，同时兼容扫描历史 `config_backups/*.ini`。无可用备份时进入降级态，`SecurityManager` 不会写入默认认证配置覆盖原文件。
+
+### 热重载运行时
+
+`app/services/config_runtime.py` 是配置变更的统一运行时同步入口：
+
+- Web 保存、外部手改 `config.ini`、还原点导入都通过它应用副作用。
+- 按变更段联动：调度器 `apply_config_by_section` / 全局超时与时区重建、`notify-*` 渠道重载、LLM 客户端重置、`dev.script_proxy` 触发 archive 重载、`summary-*` 任务重排、`auth` 初始化与会话清理、`feiniu.enabled` 水位设置/清除。
+- `SectionMeta.restart_required_fields` 标注启动期固化项（`web.base_path`、`scheduler.startup_delay`、`scheduler.max_concurrent_syncs`），由 schema 下发前端展示并随还原点导入结果返回。
+
+### 还原点（restore point）
+
+`app/services/restore_point_service.py` 与 `app/api/restore_point.py` 提供整包导出/上传校验/整体导入：
+
+- zip 内容：`manifest.json`（版本/checksum/摘要）、`config/config.ini`、`config/bangumi_mapping.json`、`data/sync_records.db`、MCP RSA 密钥、`browser/preferences.json`（localStorage 白名单偏好）。
+- 校验：白名单解压、防路径穿越/符号链接、sha256、INI 可解析、SQLite `PRAGMA integrity_check`、浏览器偏好格式与体积限制。
+- 导入：保存内部回滚快照，停止调度器后原子替换配置/映射/密钥/数据库（连接锁内替换并重新走 schema 迁移），执行完整热重载并重启调度器；失败自动回滚；成功后清空登录会话并返回需重启字段与浏览器偏好。
 
 配置路径查找顺序：
 
@@ -75,6 +96,7 @@ order: 4
 | `env_overrides` | 环境变量覆盖映射 |
 | `fields` | 字段元数据列表（`FieldMeta`） |
 | `notification_types` | 关联通知类型（如 `("airing_today",)`） |
+| `restart_required_fields` | 修改后需重启才完全生效的 option 名集合 |
 
 ### 常见场景
 

@@ -241,7 +241,7 @@ class TestActionCapsule:
         assert "justify-content: flex-end" in toolbar
 
     def test_config_toolbar_actions_are_horizontal(self):
-        """备份 / 恢复操作位于页头（与配置管理标题同行右侧），横向并排而非纵向堆叠。"""
+        """导出 / 导入还原点操作位于页头（与配置管理标题同行右侧），横向并排而非纵向堆叠。"""
         html = self._template("config.html")
         assert "配置操作" not in html
         assert 'id="config-section-actions"' not in html
@@ -249,9 +249,10 @@ class TestActionCapsule:
         toolbar = html[:form_start]
         assert 'class="card config-toolbar"' not in html
         assert 'class="config-toolbar"' in toolbar
-        assert "backupConfig()" in toolbar
-        assert "showRestoreModal()" in toolbar
+        assert "showExportRestorePointModal()" in toolbar
+        assert "showImportRestorePointModal()" in toolbar
         assert 'class="config-toolbar__actions"' in toolbar
+        assert 'id="config-show-advanced"' in toolbar
         toolbar_block = html[html.index('class="config-toolbar"') : form_start]
         assert "d-grid" not in toolbar_block
         assert toolbar_block.count("btn-outline-primary") == 2
@@ -3309,13 +3310,25 @@ class TestConfigPagePolish:
         # 失败提示 / 常驻错误状态保留
         assert "showAlert('配置保存失败: ' + message, 'danger')" in common
         assert "showConfigSaveStatus({" in common
-        # 备份 / 恢复 / 清理等显式操作提示保留
-        for text in (
-            "配置备份成功，已保存到服务器",
-            "配置已恢复，正在重新加载...",
-            "备份文件删除成功",
+        # 旧备份 / 恢复功能已彻底移除，配置页改为还原点导出导入
+        for removed in (
+            "backupConfig",
+            "showRestoreModal",
+            "loadBackupFiles",
+            "confirmRestore",
+            "confirmCleanup",
         ):
-            assert text in common
+            assert removed not in common
+        restore_point = (_REPO_ROOT / "static/js/config/restore-point.js").read_text(
+            encoding="utf-8"
+        )
+        for text in (
+            "/api/config/restore-point/summary",
+            "/api/config/restore-point/export",
+            "/api/config/restore-point/inspect",
+            "/api/config/restore-point/import/",
+        ):
+            assert text in restore_point
 
         ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
         assert "await window.saveConfig({ silentSuccess: true })" in ui
@@ -3397,7 +3410,8 @@ class TestConfigPagePolish:
         assert 'data-bs-toggle="tooltip"' in toolbar
         assert "关闭时只显示常用配置" in toolbar
         assert 'class="config-toolbar__actions"' in toolbar
-        assert toolbar.count('class="btn btn-outline-primary"') == 2
+        assert toolbar.count("btn-outline-primary") == 2
+        assert toolbar.count("rp-toolbar-btn") == 2
         assert "d-grid" not in toolbar
         # 原独立工具栏卡片已移除，页头工具栏不占 config-page 内容顶部空间
         page_content = html[content_start:form_start]
@@ -3432,12 +3446,12 @@ class TestConfigPagePolish:
         assert "white-space: nowrap;" in action_btn
         assert (
             ".config-toolbar__inner {\n    justify-content: space-between;\n"
-            "    gap: 0.5rem 0.6rem;" in css
+            "    gap: 0.35rem 0.45rem;" in css
         )
         assert (
             ".config-advanced-toggle .form-check.form-switch {\n"
             "    min-height: 2.75rem;\n"
-            "    gap: 0.45rem;\n"
+            "    gap: 0.35rem;\n"
             "  }" in css
         )
         assert ".config-toolbar__actions {\n    width: auto;" in css

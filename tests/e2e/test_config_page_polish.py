@@ -64,7 +64,18 @@ def _wait_modal_shown(page, selector: str, timeout: int = 3000) -> None:
             const animations = el.getAnimations
                 ? el.getAnimations({ subtree: true })
                 : [];
-            if (animations.some((anim) => anim.playState === 'running')) return false;
+            if (
+                animations.some((anim) => {
+                    const timing =
+                        anim.effect && anim.effect.getComputedTiming
+                            ? anim.effect.getComputedTiming()
+                            : null;
+                    // 还原点弹窗内含装饰性无限循环动画，不阻塞模态框打开完成判定
+                    if (timing && timing.iterations === Infinity) return false;
+                    return anim.playState === 'running';
+                })
+            )
+                return false;
             const instance = window.bootstrap && window.bootstrap.Modal
                 ? window.bootstrap.Modal.getInstance(el)
                 : null;
@@ -222,7 +233,7 @@ def test_config_advanced_toggle_and_wide_layout(authed_page, base_url: str):
 
 
 def test_config_directory_removed_and_toolbar_layout(authed_page, base_url: str):
-    """目录 / 跳转 UI 全部移除；顶行工具栏包含唯一高级开关与横向备份 / 恢复按钮。"""
+    """目录 / 跳转 UI 全部移除；顶行工具栏包含唯一高级开关与横向还原点按钮。"""
     page = authed_page
     page.set_viewport_size({"width": 1440, "height": 900})
     _open_config(page, base_url)
@@ -319,10 +330,10 @@ def test_config_directory_removed_and_toolbar_layout(authed_page, base_url: str)
         == 0
     )
 
-    backup = toolbar.get_by_role("button", name="备份配置")
-    restore = toolbar.get_by_role("button", name="恢复配置")
-    expect(backup).to_be_visible()
-    expect(restore).to_be_visible()
+    export_btn = toolbar.get_by_role("button", name="导出还原点")
+    import_btn = toolbar.get_by_role("button", name="导入还原点")
+    expect(export_btn).to_be_visible()
+    expect(import_btn).to_be_visible()
     actions = page.evaluate(
         """() => {
             const buttons = Array.from(
@@ -767,7 +778,7 @@ def test_config_control_heights_and_row_alignment(authed_page, base_url: str):
 
 
 def test_config_mobile_toolbar_toggle_and_actions(authed_page, base_url: str):
-    """移动端共享顶行工具栏：开关与紧凑备份/恢复按钮同行对齐，无溢出且点击区域足够。"""
+    """移动端共享顶行工具栏：开关与紧凑还原点按钮同行对齐，无溢出且点击区域足够。"""
     page = authed_page
     page.set_viewport_size({"width": 375, "height": 844})
     _open_config(page, base_url)
@@ -895,49 +906,197 @@ def test_config_mobile_toolbar_toggle_and_actions(authed_page, base_url: str):
 
 
 def test_config_toolbar_backup_and_restore_actions(authed_page, base_url: str):
-    """顶行备份会先落盘待保存修改，恢复按钮可正常打开模态框。"""
+    """顶行导出还原点会先落盘待保存修改，导入按钮可打开还原点模态框。"""
     page = authed_page
     posts = _mock_config_posts(page)
-    backup_posts: list[dict] = []
+    export_posts: list[dict] = []
 
-    def backup_handler(route) -> None:
+    def export_handler(route) -> None:
         if route.request.method != "POST":
             route.continue_()
             return
-        backup_posts.append(route.request.post_data_json or {})
+        export_posts.append(route.request.post_data_json or {})
         route.fulfill(
             status=200,
             content_type="application/json",
-            body=json.dumps({"status": "success", "data": {}}),
+            body=json.dumps(
+                {
+                    "status": "success",
+                    "data": {
+                        "summary": {
+                            "app_version": "1.0.0",
+                            "config_sections": 5,
+                            "accounts": 1,
+                            "blocked_keywords": 0,
+                            "mappings": 1,
+                            "mapping_rules": 0,
+                            "sync_records": 2,
+                            "db_size_bytes": 1024,
+                            "env_override_names": [],
+                        },
+                        "browser_preference_keys": ["app-theme"],
+                    },
+                }
+            ),
         )
 
-    def backups_handler(route) -> None:
-        route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps({"status": "success", "data": {"backups": []}}),
-        )
-
-    page.route("**/api/config/backup", backup_handler)
-    page.route("**/api/config/backups", backups_handler)
+    page.route("**/api/config/restore-point/summary", export_handler)
     _open_config(page, base_url)
 
     _enable_advanced(page)
-    page.locator("#log-file").fill("./toolbar-backup.log")
-    page.locator(".config-toolbar").get_by_role("button", name="备份配置").click()
-    page.wait_for_function(
-        "() => !!document.querySelector('.app-toast')", timeout=10000
+    page.locator("#log-file").fill("./toolbar-restore-point.log")
+    page.locator(".config-toolbar").get_by_role("button", name="导出还原点").click()
+    expect(page.locator("#restorePointModal")).to_be_visible()
+    _wait_modal_shown(page, "#restorePointModal")
+    expect(page.locator("#rp-export-state-badge")).to_have_text(
+        "可以导出", timeout=10000
     )
-    expect(page.locator("#app-toast-stack")).to_contain_text("配置备份成功")
-    assert len(posts) == 1, "备份前应先落盘自动保存的修改"
-    assert posts[0]["dev"]["log_file"] == "./toolbar-backup.log"
-    assert len(backup_posts) == 1
+    assert len(posts) == 1, "导出还原点前应先落盘自动保存的修改"
+    assert posts[0]["dev"]["log_file"] == "./toolbar-restore-point.log"
+    page.locator("#restorePointModal .btn-close").click()
+    expect(page.locator("#restorePointModal")).to_be_hidden()
 
-    page.locator(".config-toolbar").get_by_role("button", name="恢复配置").click()
-    expect(page.locator("#restoreConfigModal")).to_be_visible()
-    _wait_modal_shown(page, "#restoreConfigModal")
-    page.locator("#restoreConfigModal .btn-close").click()
-    expect(page.locator("#restoreConfigModal")).to_be_hidden()
+    page.locator(".config-toolbar").get_by_role("button", name="导入还原点").click()
+    expect(page.locator("#restorePointModal")).to_be_visible()
+    _wait_modal_shown(page, "#restorePointModal")
+    page.locator("#restorePointModal .btn-close").click()
+    expect(page.locator("#restorePointModal")).to_be_hidden()
+
+
+def test_restore_point_export_modal_flow(authed_page, base_url: str):
+    """导出还原点：展示概览与浏览器偏好，确认后下载并进入成功态。"""
+    page = authed_page
+    summary = {
+        "app_version": "1.2.3",
+        "config_sections": 5,
+        "accounts": 2,
+        "blocked_keywords": 3,
+        "mappings": 4,
+        "mapping_rules": 1,
+        "sync_records": 6,
+        "db_size_bytes": 2048,
+        "env_override_names": ["HTTP_PROXY"],
+    }
+    captured: dict = {}
+
+    def summary_handler(route) -> None:
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "status": "success",
+                    "data": {
+                        "summary": summary,
+                        "browser_preference_keys": ["app-theme", "app-color"],
+                    },
+                }
+            ),
+        )
+
+    def export_handler(route) -> None:
+        captured["body"] = route.request.post_data_json or {}
+        route.fulfill(
+            status=200,
+            headers={
+                "Content-Type": "application/zip",
+                "X-Restore-Point-Filename": "test-restore-point.zip",
+                "X-Restore-Point-Size": "7",
+            },
+            body="PK-zip!",
+        )
+
+    page.route("**/api/config/restore-point/summary", summary_handler)
+    page.route("**/api/config/restore-point/export", export_handler)
+    _open_config(page, base_url)
+    page.evaluate(
+        "() => { localStorage.setItem('app-theme', 'dark'); localStorage.setItem('app-color', 'sakura'); }"
+    )
+
+    page.locator(".config-toolbar").get_by_role("button", name="导出还原点").click()
+    expect(page.locator("#restorePointModal")).to_be_visible()
+    _wait_modal_shown(page, "#restorePointModal")
+    expect(page.locator("#rp-export-state-badge")).to_have_text(
+        "可以导出", timeout=10000
+    )
+    expect(page.locator("#rp-export-prefs")).to_contain_text("深色模式")
+    expect(page.locator("#rp-export-prefs")).to_contain_text("班娘粉")
+    expect(page.locator("#rp-env-warning")).to_contain_text("HTTP_PROXY")
+
+    page.locator("#rp-export-confirm").click()
+    expect(page.locator("#rp-export-success")).to_be_visible(timeout=10000)
+    expect(page.locator("#rp-export-success-file")).to_contain_text(
+        "test-restore-point.zip"
+    )
+    assert captured["body"]["browser_preferences"]["app-theme"] == "dark"
+    page.locator("#rp-export-success .btn").click()
+    expect(page.locator("#restorePointModal")).to_be_hidden()
+
+
+def test_restore_point_import_preview_flow(authed_page, base_url: str):
+    """导入还原点：上传后展示校验预览，可取消回到上传态。"""
+    page = authed_page
+    preview = {
+        "import_id": "e2e-import-id",
+        "source": {
+            "app_version": "1.2.3",
+            "created_at": "2026-01-01T11:00:00+08:00",
+            "schema_version": 1,
+        },
+        "summary": {
+            "config_sections": 5,
+            "accounts": 2,
+            "blocked_keywords": 3,
+            "mappings": 4,
+            "mapping_rules": 1,
+            "sync_records": 6,
+            "db_size_bytes": 2048,
+            "mcp_keys": ["mcp/private.pem"],
+            "browser_preference_keys": ["app-theme", "app-color"],
+        },
+        "browser_preferences": {"app-theme": "dark", "app-color": "sakura"},
+        "warnings": ["还原点来自版本 1.2.3"],
+    }
+
+    def inspect_handler(route) -> None:
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"status": "success", "data": preview}),
+        )
+
+    page.route("**/api/config/restore-point/inspect", inspect_handler)
+    page.route(
+        "**/api/config/restore-point/inspect/e2e-import-id",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"status": "success", "data": {"deleted": True}}),
+        ),
+    )
+    _open_config(page, base_url)
+
+    page.locator(".config-toolbar").get_by_role("button", name="导入还原点").click()
+    expect(page.locator("#restorePointModal")).to_be_visible()
+    _wait_modal_shown(page, "#restorePointModal")
+    page.locator("#rp-file-input").set_input_files(
+        {
+            "name": "restore.zip",
+            "mimeType": "application/zip",
+            "buffer": b"PK-zip!",
+        }
+    )
+    expect(page.locator("#rp-preview-view")).to_be_visible(timeout=10000)
+    expect(page.locator("#rp-preview-meta")).to_contain_text("来源版本 1.2.3")
+    expect(page.locator("#rp-preview-meta")).to_contain_text("北京时间")
+    expect(page.locator("#rp-preview-prefs")).to_contain_text("深色模式")
+    expect(page.locator("#rp-preview-warnings")).to_contain_text("还原点来自版本")
+    expect(page.locator("#rp-import-confirm")).to_be_enabled()
+
+    page.locator("#rp-preview-cancel").click()
+    expect(page.locator("#rp-import-view")).to_be_visible()
+    page.locator("#restorePointModal .btn-close").click()
+    expect(page.locator("#restorePointModal")).to_be_hidden()
 
 
 def test_config_subsection_title_refined_style(authed_page, base_url: str):

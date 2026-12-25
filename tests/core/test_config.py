@@ -3,6 +3,7 @@ ConfigManager tests - Simplified version
 """
 
 import os
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -863,7 +864,30 @@ class TestToBool:
 class TestConfigRecovery:
     """配置损坏回退与备份恢复原子化"""
 
-    def test_corrupted_config_recovers_latest_valid_backup(self, tmp_path, monkeypatch):
+    def test_corrupted_config_recovers_prefers_auto_last_good(
+        self, tmp_path, monkeypatch
+    ):
+        """存在自动 last-good 副本时优先使用它恢复，而不是旧 config_backups"""
+        monkeypatch.chdir(tmp_path)
+        backup_dir = tmp_path / "config_backups"
+        backup_dir.mkdir()
+        legacy = backup_dir / "config_backup_20260101_000000.ini"
+        legacy.write_text("[sync]\nmode = legacy\n", encoding="utf-8")
+
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        assert (tmp_path / "config.ini.last_good.ini").is_file()
+        active = tmp_path / "config.ini"
+        active.write_text("broken ini without section", encoding="utf-8")
+
+        cm._load_config()
+
+        assert cm.get("sync", "mode") == "good"
+        assert active.read_text(encoding="utf-8") == "[sync]\nmode = good\n"
+
+    def test_corrupted_config_recovers_latest_valid_legacy_backup(
+        self, tmp_path, monkeypatch
+    ):
+        """无自动 last-good 副本时兼容回退历史 config_backups"""
         monkeypatch.chdir(tmp_path)
         backup_dir = tmp_path / "config_backups"
         backup_dir.mkdir()
@@ -875,6 +899,7 @@ class TestConfigRecovery:
         os.utime(invalid_latest, (2000, 2000))
 
         cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini.last_good.ini").unlink()
         active = tmp_path / "config.ini"
         active.write_text("broken ini without section", encoding="utf-8")
 
@@ -883,11 +908,12 @@ class TestConfigRecovery:
         assert cm.get("sync", "mode") == "backup"
         assert active.read_text(encoding="utf-8") == "[sync]\nmode = backup\n"
 
-    def test_corrupted_config_without_backup_does_not_crash(
+    def test_corrupted_config_without_any_backup_does_not_crash(
         self, tmp_path, monkeypatch
     ):
         monkeypatch.chdir(tmp_path)
         cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini.last_good.ini").unlink()
         (tmp_path / "config.ini").write_text("broken", encoding="utf-8")
 
         cm._load_config()
@@ -908,6 +934,7 @@ class TestConfigRecovery:
         backup = backup_dir / "config_backup_20260101_000000.ini"
         backup.write_text("[sync]\nmode = backup\n", encoding="utf-8")
         cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini.last_good.ini").unlink()
         (tmp_path / "config.ini").write_text("broken", encoding="utf-8")
 
         def _fail_write(*args, **kwargs):
@@ -920,6 +947,34 @@ class TestConfigRecovery:
         assert cm.get("sync", "mode") == "backup"
         assert cm.is_config_degraded() is False
 
+    def test_recovery_write_failure_does_not_poison_last_good(
+        self, tmp_path, monkeypatch
+    ):
+        """活动配置恢复写盘失败时，不得把损坏原文覆盖进 last-good 副本"""
+        monkeypatch.chdir(tmp_path)
+        backup_dir = tmp_path / "config_backups"
+        backup_dir.mkdir()
+        backup = backup_dir / "config_backup_20260101_000000.ini"
+        backup.write_text("[sync]\nmode = backup\n", encoding="utf-8")
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        last_good = tmp_path / "config.ini.last_good.ini"
+        last_good.unlink()
+        active = tmp_path / "config.ini"
+        active.write_text("broken", encoding="utf-8")
+
+        original_write = cm._atomic_write_text
+
+        def _fail_active_only(target, text):
+            if Path(target) == active:
+                raise OSError("read-only active")
+            return original_write(target, text)
+
+        monkeypatch.setattr(cm, "_atomic_write_text", _fail_active_only)
+        cm._load_config()
+
+        assert cm.get("sync", "mode") == "backup"
+        assert "backup" in last_good.read_text(encoding="utf-8")
+
     def test_empty_existing_config_recovers_backup(self, tmp_path, monkeypatch):
         """0 字节/无 section 配置文件视为损坏，应触发备份恢复"""
         monkeypatch.chdir(tmp_path)
@@ -928,11 +983,26 @@ class TestConfigRecovery:
         backup = backup_dir / "config_backup_20260101_000000.ini"
         backup.write_text("[sync]\nmode = backup\n", encoding="utf-8")
         cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = good\n")
+        (tmp_path / "config.ini.last_good.ini").unlink()
         (tmp_path / "config.ini").write_text("", encoding="utf-8")
 
         cm._load_config()
 
         assert cm.get("sync", "mode") == "backup"
+
+    def test_save_and_restore_refresh_auto_last_good(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        cm = _config_manager_from_ini(tmp_path, "[sync]\nmode = old\n")
+        last_good = tmp_path / "config.ini.last_good.ini"
+        assert "old" in last_good.read_text(encoding="utf-8")
+
+        cm.set_config("sync", "mode", "saved")
+        assert "saved" in last_good.read_text(encoding="utf-8")
+
+        backup = tmp_path / "backup.ini"
+        backup.write_text("[sync]\nmode = restored\n", encoding="utf-8")
+        cm.restore_config_from_file(backup)
+        assert "restored" in last_good.read_text(encoding="utf-8")
 
     def test_restore_config_from_file_validates_and_replaces_atomically(
         self, tmp_path, monkeypatch
