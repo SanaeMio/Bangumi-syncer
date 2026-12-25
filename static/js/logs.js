@@ -417,7 +417,16 @@
             if (filter.search) params.set('search', filter.search);
             if (filter.limit) params.set('limit', filter.limit);
             if (grouped) params.set('grouped', 'true');
-            if (opts.reason === 'poll' && lastModified !== null && lastSize !== null) {
+            const controlsMatchApplied = filter.level === appliedFilter.level
+                && filter.search === appliedFilter.search
+                && filter.limit === appliedFilter.limit
+                && grouped === appliedFilter.grouped;
+            if (
+                opts.reason === 'poll'
+                && controlsMatchApplied
+                && lastModified !== null
+                && lastSize !== null
+            ) {
                 params.set('modified', String(lastModified));
                 params.set('size', String(lastSize));
             }
