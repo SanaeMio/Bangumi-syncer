@@ -361,9 +361,27 @@ class Logger:
         self._config_change_listener_registered = True
 
     def _invalidate_config_cache(self) -> None:
-        """配置变更回调：清空 log_level/debug_mode 缓存，下次访问重新读取。"""
+        """配置变更回调：清空 log_level/debug_mode 缓存并同步日志文件路径。"""
         self._debug_mode = None
         self._log_level = None
+        self._sync_log_file_path()
+
+    def _sync_log_file_path(self) -> None:
+        """配置变更后比较生效路径；路径变化则关闭旧句柄，下次写入按新配置重开。"""
+        with self._file_lock:
+            if not self._log_file_lazy_initialized and not hasattr(self, "log_file"):
+                # 尚未首次打开：保持懒初始化，下次写入自然读取新配置。
+                return
+            try:
+                from .config import config_manager
+
+                new_path = resolved_dev_log_file_path(config_manager)
+            except Exception:
+                return
+            if new_path == self._log_file_path:
+                return
+            self._close_log_file_handle()
+            self._log_file_lazy_initialized = False
 
     @property
     def debug_mode(self) -> bool:
