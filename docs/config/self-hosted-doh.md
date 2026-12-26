@@ -11,7 +11,7 @@ order: 999
 
 ## 为什么自建 DoH？
 
-默认使用公共 DoH 服务（如 Google）就能正常获取 ECH 配置。自建的理由通常是：
+默认使用公共 DoH 服务（默认阿里公共 DNS，海外网络可选 Google）就能正常获取 ECH 配置。自建的理由通常是：
 
 - 公共 DoH 在你的网络环境下**不可达或太慢**；
 - 想用**优选 IP**（自测更快的 Cloudflare 地址）替换默认解析结果；
@@ -57,7 +57,12 @@ order: 999
 
 ## 在 Bangumi-syncer 中使用
 
-在 `config.ini` 的 `[dev]` 段填写：
+在 Web 界面打开 **「配置管理」→「网络配置」→「ECH」**：
+
+- **ECH 模式**：选择「自动（DoH）」
+- **DoH 端点**：填入你的 Worker 地址（如 `https://ech.example.com/doh-ech-test`）
+
+也可以直接编辑 `config.ini` 的 `[dev]` 段：
 
 ```ini
 [dev]
@@ -71,4 +76,4 @@ ech_doh_url = https://ech.example.com/doh-ech-test
 
 ## 验证是否生效
 
-重启程序后查看运行日志，出现 `[ECH] ... 获取 ECH 配置成功` 即对接成功；若看到 `[ECH] ... 降级为普通 TLS`，检查域名是否可访问、是否已正确绑定 Worker。
+保存后设置会动态生效（如需立刻建立新连接，也可以重启一次程序）。查看运行日志，出现 `[ECH] ... 获取 ECH 配置成功` 即对接成功；若看到 `[ECH] ... 降级为普通 TLS`，检查域名是否可访问、是否已正确绑定 Worker。

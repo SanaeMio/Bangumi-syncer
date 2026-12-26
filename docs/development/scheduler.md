@@ -5,140 +5,105 @@ order: 3
 
 # ⏰ 调度器框架
 
-拉取型驱动（飞牛 / Fongmi / Trakt）通过继承 `BaseScheduler` 接入定时调度。
+拉取型驱动与后台周期任务通过继承 `BaseScheduler` 并注册到 `SchedulerRegistry` 接入统一启停、cron 管理与配置热重载。
 
 ## 技术栈
 
 - **调度引擎**：[APScheduler](https://apscheduler.readthedocs.io/)（`AsyncIOScheduler`）
 - **触发器**：`CronTrigger`（标准 5 字段 cron 表达式）
-- **时区**：默认 `Asia/Shanghai`，由 `[scheduler] timezone` 或 `TZ` 环境变量覆盖
+- **任务默认**：`coalesce=True`、`max_instances=1`、`misfire_grace_time=60`
+- **时区优先级**：`config.ini [scheduler] timezone` → `TZ` 环境变量 → `Asia/Shanghai`
 
 ---
 
-## BaseScheduler：如何实现子类
+## BaseScheduler 子类实现
 
-`app/services/base/scheduler.py` 封装了 APScheduler 的所有公共逻辑。子类只需定义 3 个类属性 + 实现 3 个方法：
+`app/services/base/scheduler.py` 封装 APScheduler 创建、启停、cron 解析与配置联动。子类需定义 3 个类属性并实现 3 个抽象方法：
 
 ```python
+import asyncio
+
+from ..base.notifier_helpers import notify_batch_sync_summary, notify_scheduler_failure
 from ..base.scheduler import BaseScheduler
 
 
 class MyDriverScheduler(BaseScheduler):
-    JOB_ID = "mydriver_sync"  # 任务唯一标识
+    JOB_ID = "mydriver_sync"       # 任务唯一标识
     DEFAULT_CRON = "*/10 * * * *"  # 默认 cron
-    DRIVER_NAME = "MyDriver"  # 日志名
+    DRIVER_NAME = "MyDriver"       # 日志名
 
     def _is_enabled(self) -> bool:
-        """是否启用（不能只看 enabled，还要校验外部依赖）"""
         cfg = config_manager.get_mydriver_config()
-        if not cfg.get("enabled"):
-            return False
-        return bool(cfg.get("api_url"))  # 必须填了 API 地址
+        return bool(cfg.get("enabled")) and bool(cfg.get("api_url"))
 
     def _get_driver_config(self) -> dict:
-        """获取驱动配置"""
         return config_manager.get_mydriver_config()
 
     async def _run_sync_job(self) -> None:
-        """执行同步（基类已包超时控制，子类只管业务）"""
-        result = await mydriver_sync_service.run_sync()
-        notify_batch_sync_summary("mydriver", ...)
+        if not self._is_enabled():
+            return
+        timeout = self._scheduler_config.get("job_timeout", 300)
+        try:
+            result = await asyncio.wait_for(
+                mydriver_sync_service.run_sync(), timeout=timeout
+            )
+            notify_batch_sync_summary(
+                "mydriver",
+                total=result.synced_count + result.skipped_count + result.error_count,
+                succeeded=result.synced_count,
+                failed=result.error_count,
+                skipped=result.skipped_count,
+            )
+        except asyncio.TimeoutError:
+            logger.error(f"MyDriver 定时同步超时（{timeout} 秒）")
+            notify_scheduler_failure(
+                "mydriver", f"定时同步超时 ({timeout} 秒)", timeout=True
+            )
+        except Exception as e:
+            logger.error(f"MyDriver 定时同步失败: {e}")
+            notify_scheduler_failure("mydriver", str(e))
 ```
 
-### 常见参数（类属性）
+### 基类边界（超时职责）
 
-| 参数 | 说明 | 示例 |
-| --- | --- | --- |
-| `JOB_ID` | APScheduler 任务唯一标识，用于启停与配置联动 | `"feiniu_trimmedia_sync"` |
-| `DEFAULT_CRON` | 默认 cron 表达式（用户未配置时回退） | `"*/15 * * * *"` |
-| `DRIVER_NAME` | 日志与通知中展示的名称 | `"飞牛"` |
+`BaseScheduler` **不会自动为 `_run_sync_job()` 包裹超时或捕获异常**。子类必须自行控制超时并吞掉异常，否则协程挂起会在 `max_instances=1` 下阻塞后续所有触发：
 
-### 基类自动处理
+- **方式 A（推荐，需要拿返回值或发告警时）**：如上例，显式用 `asyncio.wait_for(..., timeout=timeout)` 并配合 `try/except`。
+- **方式 B（即发即忘时）**：调用基类辅助方法 `self._run_sync_with_timeout(coro)`（返回 `asyncio.ensure_future(_wrapper())`，内部读 `self._scheduler_config.get("job_timeout", 300)` 并记录超时/异常日志）。
+- **动态超时特例**：`llm_match_scheduler` 使用 `compute_match_run_timeout()` 按 `max_iterations × (llm_timeout + 30s) + 120s` 计算单 run 超时，整轮再加 `60s` tick 兜底（见 [Agent 运行时](./agent-runtime)）。
 
-子类**无需**重复实现：
+### 基类自动提供
 
-- scheduler 创建 / start / stop
-- cron 解析与刷新（`apply_config_after_save`）
-- 配置保存后联动重建任务
-- 超时控制（从 `_scheduler_config.job_timeout` 读取，默认 300 秒）
-- 失败告警（配合 `notify_scheduler_failure`）
-
-### `_run_sync_job` 推荐模式
-
-```python
-async def _run_sync_job(self) -> None:
-    if not self._is_enabled():
-        logger.debug("MyDriver 未启用，跳过定时同步")
-        return
-    timeout = self._scheduler_config.get("job_timeout", 300)
-    try:
-        result = await asyncio.wait_for(
-            mydriver_sync_service.run_sync(), timeout=timeout
-        )
-        notify_batch_sync_summary(
-            "mydriver",
-            total=result.synced_count + result.skipped_count + result.error_count,
-            succeeded=result.synced_count,
-            failed=result.error_count,
-            skipped=result.skipped_count,
-        )
-    except asyncio.TimeoutError:
-        logger.error(f"MyDriver 定时同步超时 ({timeout} 秒)")
-        notify_scheduler_failure(
-            "mydriver", f"定时同步超时 ({timeout} 秒)", timeout=True
-        )
-    except Exception as e:
-        logger.error(f"MyDriver 定时同步失败: {e}")
-        notify_scheduler_failure("mydriver", str(e))
-```
-
-::: tip 异常不要向上抛
-`_run_sync_job` 内部要 try/except 包裹，超时和异常都发 `notify_scheduler_failure` 告警。向上抛出会让调度器卡死。
-:::
+- `start()` / `stop()`（含 `wait_scheduler_stopped` 等待退出）
+- `cron` 解析与非法回退 `DEFAULT_CRON`
+- `refresh_scheduler_config()` 刷新全局参数缓存（`job_timeout` 等）
+- `reload_job_if_running()` 与 `apply_config_after_save()` 按新配置启停/重建任务
 
 ---
 
-## SchedulerRegistry：注册表
+## SchedulerRegistry 与已注册调度器
 
-`app/core/scheduler_registry.py` 是所有调度器的**单一入口**。两种注册模式：
+`app/core/scheduler_registry.py` 是调度器统一入口，在 `app/services/scheduler_bootstrap.py::register_all()` 中集中登记（**先调用 `wire_scenarios()` 装配 Agent 场景，再注册调度器**）：
 
-| 方法 | 适用场景 | 示例 |
-| --- | --- | --- |
-| `register_spec(JobSpec)` | INI 驱动的单 job 调度器 | feiniu / fongmi / archive / replay |
-| `register_instance(scheduler_id, scheduler)` | 命令式调度器 | trakt / summary |
+| `scheduler_id` | 注册方式 | 调度器 | 说明 |
+| --- | --- | --- | --- |
+| `feiniu` | `register_spec` | `feiniu_scheduler` | 飞牛影视 SQLite 定时拉取 |
+| `fongmi` | `register_spec` | `fongmi_scheduler` | Fongmi 设备轮询 |
+| `bangumi_archive` | `register_spec` | `bangumi_archive_scheduler` | 离线归档更新（附 `pre_reload_hook=bangumi_archive.reload_config`） |
+| `bangumi_replay` | `register_spec` | `bangumi_replay_scheduler` | Replay 探测与队列补发 |
+| `llm_match` | `register_spec` | `llm_match_scheduler` | LLM 匹配增强消费、恢复续跑与过期清理 |
+| `airing_today` | `register_spec` | `airing_today_scheduler` | 今日放送提醒（默认 `0 9 * * *`） |
+| `trakt` | `register_instance` | `trakt_scheduler` | 多用户 Trakt 命令式调度器 |
+| `summary` | `register_instance` | `summary_scheduler` | 多实例追番总结调度器（独立实现，参与统一启停） |
 
-### 注册位置
-
-在 `app/services/scheduler_bootstrap.py` 的 `register_all()` 中添加：
-
-```python
-from .mydriver.scheduler import mydriver_scheduler
-
-scheduler_registry.register_spec(
-    JobSpec(scheduler_id="mydriver", runner=mydriver_scheduler)
-)
-```
-
-注册后，`main.py` 只需：
-
-```python
-await scheduler_registry.start_all()  # 启动
-await scheduler_registry.stop_all()  # 停止
-await scheduler_registry.apply_config_by_section("feiniu")  # 配置保存后联动
-```
-
-### 配置保存联动
-
-`SectionMeta.scheduler_id` 字段让用户改 cron 后自动触发对应调度器的 `apply_config_after_save()`，按新 cron 重建任务，**无需重启程序**。
+新增 spec 调度器只需在 `register_all()` 中追加 `register_spec(JobSpec(scheduler_id="...", runner=...))`，并在 `SectionMeta` 填写相同 `scheduler_id`。
 
 ---
 
-## 时区
+## 全局配置热重载
 
-`BaseScheduler` 默认用 `[scheduler]` 段的 `timezone`（默认 `Asia/Shanghai`）。优先级：
+配置保存或外部修改 `config.ini` 后，统一由 `app/services/config_runtime.py` 驱动调度器热重载：
 
-1. `config.ini [scheduler] timezone`
-2. `TZ` 环境变量
-3. `Asia/Shanghai`
-
-cron 表达式按该时区解释，不要在驱动里单独处理时区。
+- **分项联动**：`scheduler_registry.apply_config_by_section(raw_section)` 触发对应 `spec` 调度器的 `pre_reload_hook` 与 `apply_config_after_save()`，无需重启。
+- **全局参数联动**：`[scheduler]` 段变更时调用 `scheduler_registry.apply_global_scheduler_config(timezone_changed=...)`——仅刷新 `job_timeout` 等参数时调用各调度器 `refresh_scheduler_config()`；时区变更时重建调度器实例并按新时区重新解释 cron。
+- **启动期固化项**：`scheduler.startup_delay`、`scheduler.max_concurrent_syncs` 需重启进程才完全生效（见 [配置系统](./config)）。

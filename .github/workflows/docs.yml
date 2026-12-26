@@ -6,12 +6,16 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'CONTRIBUTING.md'
+      - 'scripts/sync-dev-docs.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/docs.yml'
   pull_request:
     paths:
       - 'docs/**'
+      - 'CONTRIBUTING.md'
+      - 'scripts/sync-dev-docs.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/docs.yml'

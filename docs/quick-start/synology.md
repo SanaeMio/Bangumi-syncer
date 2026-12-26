@@ -5,27 +5,25 @@ order: 12
 
 # 🏠 群晖 NAS
 
-**此处以 DSM 7.2 为例**
+以下以 DSM 7.2 的 Container Manager 为例，提供两种部署方式；环境变量、升级命令与 fongmi 网络模式说明详见 [Docker 部署](./docker)。
 
-## 方式一：通过 Container Manager 项目（docker-compose）
+## 方式一：Container Manager 项目（推荐）
 
-1. 打开 Container Manager，点击「项目」→「新增」
-2. 项目名称填写：`bangumi-syncer`
-3. 路径选择：`/docker/bangumi-syncer`
-4. 来源选择「创建 docker-compose.yml」，内容填写：
+1. 打开 Container Manager → **「项目」→「新增」**。
+2. 项目名称填 `bangumi-syncer`，路径选择 `/docker/bangumi-syncer`。
+3. 来源选择 **「创建 docker-compose.yml」**，填入以下内容：
 
 ```yaml
-version: '3.8'
-
 services:
   bangumi-syncer:
     image: sanaemio/bangumi-syncer:latest
     container_name: bangumi-syncer
+    # 默认使用 bridge + ports；若使用 fongmi 自动扫描局域网设备，
+    # 请注释掉下面三行，改为取消注释 network_mode: host。
     network_mode: bridge
-    # fongmi 驱动的自动扫描局域网设备，需使用 `host` 网络模式
-    # network_mode: host
     ports:
       - '8000:8000'
+    # network_mode: host
     volumes:
       - ./config:/app/config
       - ./logs:/app/logs
@@ -37,47 +35,27 @@ services:
       - TZ=Asia/Shanghai
 ```
 
-> 如有设置共享文件夹权限，也可以修改文件夹映射为如 `/volume1/docker/bangumi-syncer/...` 等绝对路径。
+> 若有权限需要，也可以把相对路径改为如 `/volume1/docker/bangumi-syncer/config` 的绝对路径。
 
-5. 点击「下一步」，根据需求设置 `Web Station 网页门户`（反向代理）
-6. 点击「下一步」，预览摘要，无误后点击「完成」并等待项目启动
-7. 浏览器访问 `http://群晖IP:8000` 进入 Web 管理界面
-8. **首次使用登录信息**：
-   - 用户名：`admin`
-   - 密码：`admin`
-   - 登录后请立即在「配置管理」页面修改默认密码
+4. 点击 **「下一步」**，按需配置反向代理，预览无误后点击 **「完成」** 等待启动。
 
-9. 点击「配置管理」进行在线配置
+## 方式二：镜像仓库（图形界面）
 
-::: tip 配置文件持久化
-首次启动时 `entrypoint.sh` 会自动从镜像内置模板复制 `config.ini` 到挂载目录（`/docker/bangumi-syncer/config/config.ini`），容器重建后配置不会丢失。后续通过 Web 界面修改并保存的配置也会写入该挂载目录。
-:::
+> 大陆网络环境下若拉取缓慢，请先在 Container Manager 中配置可用的镜像源。
 
-::: tip 注意：如果你使用 fongmi 驱动，推荐使用 `host` 网络模式
-fongmi 驱动的自动扫描局域网设备，需使用 `host` 网络模式，
-`bridge` 网络模式下容器只能扫描到 `172.x.x.x` 网段，无法发现局域网设备。
-:::
+1. 打开 Container Manager → **「镜像仓库」**，搜索 `sanaemio/bangumi-syncer`，选择 `latest` 标签下载。
+2. 在 **「映像」** 中选中该镜像并点击 **「运行」**，容器名称填 `bangumi-syncer`。
+3. 在 **「高级设置」** 中填写：
+   - **端口设置**：本地端口 `8000`，容器端口 `8000`，协议 `TCP`。
+   - **存储空间**：将以下三个共享目录挂载为可读写：
+     - `/docker/bangumi-syncer/config` → `/app/config`
+     - `/docker/bangumi-syncer/logs` → `/app/logs`
+     - `/docker/bangumi-syncer/data` → `/app/data`
+4. 点击 **「下一步」→「完成」**，等待容器启动。
 
-## 方式二：通过 Container Manager 镜像仓库（原注册表）
+## 启动后完成设置
 
-> **注意：** 由于大陆网络问题，请自行更换存储库。
-
-1. 打开 Container Manager，点击「镜像仓库」
-2. 搜索 `sanaemio/bangumi-syncer`，镜像并点击「下载」
-3. 选择标签：`latest` 并下载
-4. 点击「映像」找到下载好的 `sanaemio/bangumi-syncer`，打开点击「运行」
-5. 容器名称：`bangumi-syncer`
-6. 在「高级设置」中：
-   - 端口设置：本地端口 `8000`，容器端口 `8000`，默认 `TCP`
-   - 卷：添加以下映射（路径可以根据自己情况调整）
-     - `/docker/bangumi-syncer/config` → `/app/config`（默认选可读写）
-     - `/docker/bangumi-syncer/logs` → `/app/logs`（默认选可读写）
-     - `/docker/bangumi-syncer/data` → `/app/data`（默认选可读写）
-
-7. 点击「下一步」，预览摘要无误后点击「完成」并等待容器启动，浏览器访问 `http://群晖IP:8000` 进入 Web 管理界面
-8. **首次使用登录信息**：
-   - 用户名：`admin`
-   - 密码：`admin`
-   - 登录后请立即在「配置管理」页面修改默认密码
-
-9. 点击「配置管理」进行在线配置
+1. 浏览器访问 `http://群晖IP:8000` 进入 Web 管理界面。
+2. 首次登录用户名与密码均为 `admin`，登录后请立刻在 **「配置管理」→「安全配置」** 修改密码。
+3. 首次启动会在挂载的 `config` 目录自动生成 `config.ini`，容器重建或升级后配置与数据不会丢失。
+4. 接下来按 [⚡ 快速上手](/getting-started) 连接 Bangumi 账号并接入媒体库。

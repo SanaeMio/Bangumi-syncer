@@ -1,68 +1,48 @@
 ---
-title: ⚙️ 配置说明
-order: 20
+title: ⚙️ 配置与功能
+order: 30
 ---
 
-# ⚙️ 配置说明
+# ⚙️ 配置与功能
 
-Bangumi-syncer 的全部配置都集中在 Web 界面的 **「配置管理」** 页，按功能分卡片展示，**普通用户无需手写 INI**。本章节按功能模块拆分为多篇文档，分别介绍各配置项的含义与用法。
+Bangumi-syncer 的日常设置都在 Web 界面的 **「配置管理」** 页完成，按功能分卡片展示，**普通用户无需手写配置文件**。
 
-::: tip 配置入口
-启动后在浏览器打开 `http://localhost:8000`，左侧菜单点击 **「配置管理」**，即可可视化完成全部设置。修改后点击页面下方的 **「保存配置」** 生效，部分项保存后需**重启程序**（页面上会标注）。
+::: tip 入口与视图切换
+在浏览器打开 `http://localhost:8000`，点击左侧 **「配置管理」**：
+
+- **自动保存与热重载**：大多数选项修改后会自动保存并立即生效，少数启动期固定的选项需要重启服务（详见 [配置管理逐项说明](./configuration#需要重启才会生效的配置汇总)）。
+- **「显示高级设置」开关**（右上角）：默认关闭，只显示 **6 张常用卡片**；打开后显示全部 **17 张卡片**以及部分卡片内的高级选项。关闭时隐藏的内容仍会照常保留，不会丢失。
+- **「导出还原点 / 导入还原点」**（右上角）：可把全部配置、账号、映射、数据与浏览器偏好打包成 `.zip` 用于备份或迁移，详见 [还原点导出与导入](./configuration#还原点导出与导入)。
 :::
 
-## 配置文件
+## 本章节导航
 
-Web 界面背后对应一个 `config.ini` 文件（INI 格式），首次运行从 `config.example.ini` 自动复制。查找顺序：
+| 文档 | 内容说明 |
+| --- | --- |
+| [📋 配置管理逐项说明](./configuration) | 按配置页 17 张卡片顺序说明每一项设置，附带调度器参数、还原点与重启清单 |
+| [🔔 通知系统配置](./notification-configuration) | 通知规则、4 类外部渠道（Webhook / 邮件 / 企业微信 / 钉钉）、站内信与模板说明 |
+| [🗄️ Bangumi Archive 离线数据库](./bangumi-archive) | 导入官方全站快照到本地，优先查本地、减少 API 依赖、解锁「我在追的放送」与今日提醒 |
+| [🔄 Bangumi Replay 自动补发](./bangumi-replay) | 接口暂时不可达时把同步任务放入待同步队列，恢复后自动补发 |
+| [🧠 AI 追番总结与记忆](./summary-memory) | 让 AI 追番总结记住历史结论、关联同剧进度，附推荐提示词示例 |
+| [🔌 MCP 接入](./mcp) | 让 Claude Code / OpenCode 等 AI 助手通过 MCP 读取日志与调整配置 |
+| [🛠️ 自建 ECH DoH（进阶）](./self-hosted-doh) | 面向进阶用户：自建 DoH 服务（Total-ECH）作为 ECH 配置来源与优选 IP |
+| [🔀 自定义映射](/mapping/) | 片名对不上 Bangumi 条目时，手动指定「标题 → 条目 ID」的兜底方案 |
+
+## 配置文件与自动恢复
+
+Web 界面背后对应一个 `config.ini` 文件（首次运行会自动从 `config.example.ini` 复制）。程序按以下顺序查找：
 
 1. `CONFIG_FILE` 环境变量
 2. `/app/config/config.ini`（Docker 挂载）
-3. `config.dev.ini`（开发）
+3. `config.dev.ini`（开发环境）
 4. `config.ini`（默认）
 
-::: warning 不要混用
-推荐通过 Web 界面修改。若手动编辑 `config.ini`，需重启程序生效，且编辑期间不要在 Web 界面保存（会覆盖手改内容）。
+程序会在配置同目录自动维护一份最近可用副本 `config.ini.last_good.ini`。若原文件意外损坏，启动时会优先用该副本恢复，并将损坏文件另存为 `config.ini.corrupt.bak` 供排查。
+
+::: tip 账号与屏蔽词不写在 config.ini
+Bangumi 账号（令牌加密保存）和屏蔽关键词存储在本地数据库中，直接在网页界面管理即可，不必在 `config.ini` 中维护。
 :::
 
-## 本章节内容
-
-| 文档 | 说明 |
-| --- | --- |
-| [⚙️ 配置说明](./configuration) | 同步、Bangumi 账号、代理、安全、调度器等核心配置 |
-| [🔔 通知系统配置](./notification-configuration) | 通知场景、4 类渠道（Webhook / 邮件 / 企业微信 / 钉钉）、邮件自定义模板 |
-| [🔀 自定义映射](/mapping/) | 标题对不上时手工指定「标题 → 条目 ID」的兜底机制 |
-| [🗄️ Bangumi Archive](./bangumi-archive) | 本地归档，把全站数据快照下载到本地，优先查本地降低 API 依赖 |
-| [🔄 Bangumi Replay](./bangumi-replay) | 写降级与自动补发，API 不可达时入队暂存、恢复后自动补发 |
-| [🛠️ 自建 ECH DoH（进阶）](./self-hosted-doh) | 需要一定门槛：自行部署 DoH 服务（Total-ECH），自定义 ECH 配置来源与优选 IP |
-
-## 配置段速查
-
-`config.ini` 按功能分段。**普通用户不需要手改**，下表用于对照排查：
-
-| 段名 | 用途 |
-| --- | --- |
-| `[sync]` | 同步行为、屏蔽关键词、模糊匹配置信度 |
-| `[auth]` | 管理页登录、Webhook 认证 |
-| `[web]` | 子路径反向代理（`base_path`） |
-| `[dev]` | 网络代理、ECH、日志、同步记录保留 |
-| `[bangumi-data]` | 公共番剧资料库（用于片名匹配） |
-| `[matching]` | 匹配裁决层（双阈值门控，默认关闭） |
-| `[bangumi-archive]` | 本地归档（离线查询层） |
-| `[bangumi-replay]` | 写降级与自动补发 |
-| `[notify-airing-today]` | 今日放送提醒 |
-| `[notify-webhook-{n}]` / `[notify-email-{n}]` 等 | 通知渠道实例（由配置页弹窗管理） |
-| `[feiniu]` / `[fongmi]` / `[trakt]` | 拉取型数据源 |
-| `[llm]` | AI 追番总结所用的模型参数 |
-| `[summary-{name}]` | AI 追番总结任务（由配置页管理） |
-| `[scheduler]` | 调度器并发、超时、重试（一般无需修改） |
-| `[bangumi]` / `[bangumi-oauth]` | 旧版账号字段与 OAuth 应用凭证（一般无需修改） |
-
-::: tip 每一项的含义
-各配置项的用途、默认值与填写建议，见 [⚙️ 配置说明](./configuration)。该页覆盖了 `config.example.ini` 中的**全部配置项**。
+::: warning 避免两边同时修改
+若需要手动编辑 `config.ini` 调整少数专家参数，请不要同时在网页界面修改保存，以免互相覆盖。
 :::
-
-::: tip 账号存储位置
-Bangumi 账号（用户名、访问令牌、OAuth 令牌等）存储在 SQLite 数据库 `data/sync_records.db` 的 `bangumi_accounts` 表中，不再写入 `config.ini`。令牌加密存储，数据库文件泄露也不会暴露明文 token。
-:::
-
-具体字段含义请查看对应文档。

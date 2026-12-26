@@ -9,7 +9,7 @@
 阶段四：编排器收敛 + 剥离耦合点
 阶段五：archive 短路独立成 step
 
-详见 docs/development/matching-pipeline-refactor.md
+详见 docs/development/sync-service.md
 """
 
 from app.services.matching.context import MatchContext

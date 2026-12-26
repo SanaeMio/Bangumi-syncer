@@ -1,6 +1,6 @@
 """续篇 / 外传 / 特别篇 等 side-story 维度尾部后缀剥离的回归测试。
 
-源自 docs/design/评分体系统一设计.md §14 的 Archive 真实数据调研：原
+源自 Archive 真实数据调研：原
 `_strip_season_episode_suffix` 只覆盖季数/集数，未覆盖续篇维度，导致
 「向阳素描 特别篇」永远回退不到「向阳素描」。2026-08-15 将 `_strip_part_suffix`
 合并进 `_strip_season_episode_suffix`（单循环遍历 season_suffix 的 caller_title
