@@ -1,20 +1,17 @@
 /**
- * 品牌色取自 Logo 中「Bangumi-syncer」文字主色（品红）及图标深紫辅色。
+ * 品牌色对齐项目原生班娘粉体系（莓粉玫瑰实底 + 柔樱点缀）。
+ * 暗色模式采用温润暮色石板灰底色，柔和克制，无紫底荧光感。
  * 变量参考：https://github.com/vuejs/vitepress/blob/main/src/client/theme-default/styles/vars.css
  */
 :root {
-  /* Logo 文字色 #B32161 为轴心 */
-  --vp-c-brand-1: #b32161;
-  --vp-c-brand-2: #c9437e;
-  --vp-c-brand-3: #d9669a;
-  --vp-c-brand-soft: rgba(179, 33, 97, 0.12);
+  --vp-c-brand-1: #c63b5f;
+  --vp-c-brand-2: #b53456;
+  --vp-c-brand-3: #d65576;
+  --vp-c-brand-soft: rgba(243, 162, 168, 0.18);
 
-  --vp-button-brand-bg: var(--vp-c-brand-1);
-  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
-  --vp-button-brand-active-bg: #951a50;
-
-  /* Logo 图标中的深紫 */
-  --vp-logo-accent: #4b2261;
+  --vp-button-brand-bg: #cc3f63;
+  --vp-button-brand-hover-bg: #b53456;
+  --vp-button-brand-active-bg: #9f2a49;
 
   /* 动效：时长与曲线统一，便于全站一致微调 */
   --vp-motion-duration-xs: 0.14s;
@@ -27,35 +24,41 @@
   --vp-motion-ease-standard: cubic-bezier(0.45, 0, 0.55, 1);
   --vp-motion-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(
-    120deg,
-    #b32161 0%,
-    #4b2261 100%
-  );
+  --vp-home-hero-name-color: #2c272e;
+  --vp-home-hero-name-background: none;
 
-  --vp-home-hero-image-background-image: linear-gradient(
-    -45deg,
-    rgba(179, 33, 97, 0.32) 35%,
-    rgba(75, 34, 97, 0.22) 65%
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle,
+    rgba(243, 162, 168, 0.34) 0%,
+    rgba(204, 63, 99, 0.08) 58%,
+    transparent 74%
   );
-  --vp-home-hero-image-filter: blur(44px);
+  --vp-home-hero-image-filter: blur(40px);
 }
 
 .dark {
-  --vp-c-brand-1: #e0669a;
-  --vp-c-brand-2: #d44d8a;
-  --vp-c-brand-3: #c43b7a;
-  --vp-c-brand-soft: rgba(224, 102, 154, 0.18);
+  --vp-c-bg: #15171e;
+  --vp-c-bg-alt: #1b1e27;
+  --vp-c-bg-elv: #23252e;
+  --vp-c-bg-soft: #252834;
 
-  --vp-button-brand-bg: var(--vp-c-brand-2);
-  --vp-button-brand-hover-bg: var(--vp-c-brand-1);
-  --vp-button-brand-active-bg: #b32161;
+  --vp-c-brand-1: #df9ca8;
+  --vp-c-brand-2: #d38896;
+  --vp-c-brand-3: #c87a89;
+  --vp-c-brand-soft: rgba(200, 134, 146, 0.16);
 
-  --vp-home-hero-name-background: linear-gradient(
-    120deg,
-    #f080b0 0%,
-    #8b6cb0 100%
+  --vp-button-brand-bg: #bd4863;
+  --vp-button-brand-hover-bg: #cf5672;
+  --vp-button-brand-active-bg: #a93c56;
+  --vp-button-brand-text: #ffffff;
+
+  --vp-home-hero-name-color: #f0edf2;
+  --vp-home-hero-name-background: none;
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle,
+    rgba(200, 134, 146, 0.18) 0%,
+    rgba(189, 72, 99, 0.06) 58%,
+    transparent 74%
   );
 }
 
@@ -416,3 +419,65 @@
     transition: transform 0.11s var(--vp-motion-ease-out, cubic-bezier(0.33, 1, 0.68, 1));
   }
 }
+
+/* ---------- 自定义首页：满宽去边距，保留桌面端顶栏避让高度 ---------- */
+.Layout.bs-home-page .VPPage {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+.Layout.bs-home-page .VPContent {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.Layout.bs-home-page .vp-doc {
+  padding: 0;
+}
+
+/* 让首页顶栏在明亮/暗黑模式下呈轻磨砂玻璃，与画布自然融合 */
+.Layout.bs-home-page .VPNavBar {
+  background-color: rgba(250, 245, 246, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-bottom: 1px solid rgba(44, 39, 46, 0.08);
+}
+
+.dark .Layout.bs-home-page .VPNavBar {
+  background-color: rgba(21, 23, 30, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (min-width: 960px) {
+  .Layout.bs-home-page .VPNavBar .content-body {
+    background-color: transparent;
+  }
+
+  .Layout.bs-home-page .VPNavBar .divider-line {
+    background-color: transparent;
+  }
+}
+
+/* 防止首页意外横向溢出 */
+html:has(.Layout.bs-home-page),
+body:has(.Layout.bs-home-page) {
+  overflow-x: clip;
+}
+
+/* 文档内总览截图随明暗模式自动切换 */
+html.dark .vp-doc img[src$='/overview/screenshot.png'] {
+  display: none;
+}
+
+html:not(.dark) .vp-doc img[src$='/overview/screenshot-dark.png'] {
+  display: none;
+}
+
+html.dark .vp-doc img[src$='/overview/sync-demo.svg'] {
+  border-radius: 14px;
+  opacity: 0.94;
+}
+
