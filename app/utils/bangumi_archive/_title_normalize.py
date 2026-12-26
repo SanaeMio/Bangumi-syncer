@@ -89,7 +89,7 @@ _PART_SUFFIX_PATTERNS: tuple[re.Pattern[str], ...] = (
 # 「本体 ↔ 剧场版/映画」时，给核心标题加这些前缀再匹配（如查询「クドわふたー」
 # 精确命中同名游戏、type 过滤后空，尝试「劇場版 クドわふたー」精确命中剧场版动画）。
 #
-# 列表经 Archive 真实数据校准（subject 表 56,539 条，见 docs/design/评分体系统一设计.md §13）：
+# 列表经 Archive 真实数据校准（subject 表 56,539 条实测）：
 #   - 劇場版(name) 317、剧场版(name_cn) 240 → 保留（最常见，桥接同作本体）
 #   - 映画(name) 111、映画版(name) 1       → 补入（原列表漏收的真实目标）
 #   - OVA/OAD 已由评分侧 _strip_media_suffix 处理（trailing 形式 OVA 243 / OAD 283 条真实存在，

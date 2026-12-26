@@ -3,7 +3,7 @@
 锁定"瘦身 + 补映画"后的前缀集合，防止后续漂移回无效 leading 前缀
 （OVA/OAD 等），并确保补入的 映画/映画版 真实进入候选池。
 
-数据依据：docs/design/评分体系统一设计.md §13（Archive subject 表 56,539 条实测）。
+数据依据：Archive subject 表 56,539 条实测。
 """
 
 from __future__ import annotations
