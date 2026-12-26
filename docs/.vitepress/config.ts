@@ -8,11 +8,13 @@ export default defineConfig(
     {
       title: 'Bangumi-syncer',
       description:
-        '通过 Webhook 与 Bangumi API，在 Plex / Emby / Jellyfin 等看完后自动同步打格子。',
+        '把 Plex、Emby、Jellyfin、Trakt、飞牛与 fongmi 的观看进度自动同步到 Bangumi，支持离线快照、断网补发、AI 追番总结与 MCP 接入。',
       base: '/Bangumi-syncer/',
       lang: 'zh-Hans',
       cleanUrls: true,
       lastUpdated: true,
+      head: [['link', { rel: 'icon', href: '/Bangumi-syncer/images/branding/logo_simple.png' }]],
+      srcExclude: ['development/_includes/**'],
       sitemap: {
         hostname: `${SITE}/Bangumi-syncer/`,
       },
@@ -21,7 +23,9 @@ export default defineConfig(
         appearance: true,
         nav: [
           { text: '首页', link: '/' },
-          { text: '文档', link: '/intro' },
+          { text: '用户文档', link: '/intro' },
+          { text: '开发文档', link: '/development/' },
+          { text: '更新日志', link: '/changelog' },
         ],
         outline: { label: '本页目录' },
         docFooter: { prev: '上一页', next: '下一页' },
