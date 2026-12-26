@@ -3,90 +3,74 @@ title: 📖 简介
 order: 1
 ---
 
+# 简介
+
 ![Banner](/images/branding/banner.png)
 
-Bangumi-syncer 是一款把常见媒体库与 [Bangumi（番组计划）](https://bgm.tv/)连接在一起的轻量级小软件。
+Bangumi-syncer 是一款把常见媒体库与 [Bangumi（番组计划）](https://bgm.tv/) 连接在一起的轻量级工具。
 
-你可以在 Plex、Emby、Jellyfin、Trakt、飞牛、fongmi等任意媒体库客户端里照常看番，看完一集后会自动调用 [Bangumi API](https://bangumi.github.io/api/) 打格子，免去频繁打开网站的烦恼，省时省力。
+你在 Plex、Emby、Jellyfin、Trakt、飞牛、fongmi 等媒体库里照常看番，看完一集后就会自动调用 [Bangumi API](https://bangumi.github.io/api/) 打格子，省去打开网站手动记录的麻烦。
 
 ![同步流程图](/images/overview/sync-demo.svg)
 
-![Web 管理界面 - 仪表板](/images/overview/screenshot.png)
+![Web 管理界面 - 数据看板（浅色模式）](/images/overview/screenshot.png)
+
+![Web 管理界面 - 数据看板（深色模式）](/images/overview/screenshot-dark.png)
 
 ## 核心能力
 
 ### ✅ 看完即同步
 
-在 Plex / Emby / Jellyfin 等里标记看完后，由程序调用 **Bangumi 官方 API** 自动更新观看进度，无需反复打开 Bangumi 网站手点。
+在 Plex、Emby、Jellyfin 等媒体库里标记看完后，自动调用 Bangumi 官方 API 更新进度。内置 Bangumi OAuth 授权，连接账号开箱即用。
 
-### 🔌 常见媒体栈都能接
-
-已内置适配：
+### 🔌 主流媒体栈都能接
 
 - **Plex**：[Tautulli](/usage/tautulli)、[官方 Webhooks](/usage/plex-webhooks)
-- [Emby](/usage/emby) / [Jellyfin](/usage/jellyfin) / [自定义 Webhook](/usage/custom-webhook)
-- [Trakt 定时同步](/usage/trakt) / [飞牛定时同步](/usage/feiniu) / [fongmi 局域网同步](/usage/fongmi)
+- [Emby](/usage/emby)、[Jellyfin](/usage/jellyfin)、[自定义 Webhook](/usage/custom-webhook)
+- [Trakt 定时同步](/usage/trakt)（支持邮箱验证码一键登录）
+- [飞牛定时同步](/usage/feiniu)、[fongmi 局域网同步](/usage/fongmi)
 
-覆盖了绝大多数家庭媒体场景。
+### 🧠 智能匹配与可追溯记录
 
-### 🧠 智能匹配
+自动处理多季度、分割放送与别名差异；对不上时可在「映射管理」手动指定条目 ID，详见 [自定义映射](/mapping/)。
 
-自动把媒体库标题对齐到 Bangumi 条目，减轻多季、译名不一致带来的困扰。仍对不上时也可用 [自定义映射](/mapping/) 手工指定「标题 → 条目 ID」来兜底。
+- **同步记录**：每条记录都保留完整匹配过程、阶段耗时和多账号同步结果，方便排查问题。
+- **候选确认**：相似度不够或存在相近结果时，候选会进入「候选确认」页，点确认即可自动补发同步；忽略后自动加入屏蔽列表，避免反复误标。
 
-- 保留完整的匹配过程，可直观地了解匹配过程以便排查问题。
-- 「同步记录」详情页提供流水线摘要、各阶段步骤卡、步骤耗时表，以及多账号场景下各 Bangumi 账号的同步结果。
-- 候选确认与手动指定 Bangumi ID：自动匹配失败但存在相近结果时，候选会沉淀到「候选确认」页，确认即自动补发同步。
+### 🌐 全新 Web 管理界面
 
-### 🌐 现代化 Web 管理界面
-
-- 仪表板汇总总同步次数、今日同步、成功率与失败次数，支持最近 7 天趋势与用户分布等可视化。
-- Bangumi 账号、同步模式、代理、认证、通知、飞牛等均可通过 Web 配置管理保存生效。
-- 支持还原点导出 / 导入，整包迁移配置、数据与浏览器偏好，换机更省心。
+- **数据看板**：汇总总同步次数、今日同步、成功率、失败次数、最近同步时间线、时间胶囊热力图与最近 7 天趋势；点击右上角 **「自定义」** 可自由显隐、拖拽和调整卡片尺寸（包括按需开启「调度器状态」「我在追的放送」及 LLM 用量统计卡片）。
+- **个性化外观**：支持明暗模式切换，以及 **7 种主题色**（班娘粉、LCL 橘、樱木红、早苗绿、初音绿、天依蓝、罗兰紫）。
+- **收件箱**：右上角统一查看项目公告与站内通知。
+- **在线升级**：非 Docker 部署可在「数据看板」右上角 **「应用版本」** 弹窗中一键升级并重启。
+- **配置管理**：自动保存、热重载生效；右上角 **「显示高级设置」** 默认关闭，让常用界面更清爽。
 
 ### 👥 多用户同步
 
-按 **媒体服务器用户名** 路由到不同 Bangumi 账号，数据互不混杂；仪表板可按用户维度查看同步分布。
+按「媒体服务器用户名」自动将观看记录路由到对应的 Bangumi 账号。无需手动切换模式，添加一个账号即单人使用，添加多个账号即自动进入多用户分流。
 
-### 🛡️ 安全与告警
+### 🔔 安全与多渠道通知
 
-- 可选 Web 登录、会话超时、HTTPS Cookie、登录失败锁定等。
-- 同步过程支持 **Webhook / 邮件 / 企业微信 / 钉钉** 四类通知渠道。
-- 通知规则按事件分类订阅，模板可高度自定义。详见 [🔔 通知系统配置](/config/notification-configuration)。
+- 支持 Web 登录、会话超时、登录失败锁定、HTTPS 安全 Cookie 与 Webhook 认证密钥。
+- 内置 **Webhook、邮件、企业微信、钉钉** 四类通知渠道与站内信，按事件规则订阅，详见 [通知系统配置](/config/notification-configuration)。
 
-### 🔄 离线容错与自动补发（Replay）
+## v4.0.0 新亮点
 
-开启 [Bangumi Replay](/config/bangumi-replay) 后：
-
-- 当 Bangumi API 短暂不可达时，已匹配的写操作会进入本地队列暂存。
-- API 恢复后自动补发；**入队后立即触发补发**，秒级恢复体验。
-- 与 cron 定时调度形成双保险。
-
-### 🗄️ 可选本地归档（Archive）
-
-开启 [Bangumi Archive](/config/bangumi-archive) 后：
-
-- 把 Bangumi 全站数据快照下载到本地 SQLite。
-- 同步优先查本地、未命中再回退 API，显著降低延迟与对官方 API 的依赖。
-- 与 Replay 搭配可覆盖「API 完全不可达」的端到端无网场景。
-
-### 📺 番剧放送日历与今日提醒
-
-开启 Archive 后，仪表板自动显示「番剧放送日历」卡片：
-
-- 可查看未来 7/14/30 天的放送日程（含「仅我在追」筛选）。
-- 可启用「今日放送提醒」定时任务，每日通过通知渠道推送当日放送汇总。
-
-### 🤖 AI 追番总结
-
-接入 LLM（OpenAI 兼容接口）后，可创建多个总结任务（每日 / 每周 / 每月 / 每季度 / 年度），各自独立运行，总结结果通过通知系统发送。
+- **离线数据库与自动补发**：下载本地快照（[离线数据库](/config/bangumi-archive)）降低 API 依赖并提升命中率；Bangumi 暂时不可达时自动入队（[待同步队列](/config/bangumi-replay)），恢复后立即补发。两者互不依赖，可各自启停。
+- **我在追的放送 & 今日放送提醒**：启用离线数据库后，可在 **数据看板 → 自定义** 中开启 **「我在追的放送」** 卡片查看未来 30 天日程，也可开启「今日放送提醒」定时推送。
+- **LLM 匹配增强与运行观测**：接入兼容 OpenAI / Anthropic 的 LLM 后，匹配失败时自动提供候选建议（详见 [配置说明 - LLM 匹配增强](/config/configuration#同步配置)）；可在侧栏 **「运行观测」** 查看调用耗时、Token 与执行轨迹。
+- **AI 追番总结与记忆**：创建每日 / 每周 / 每月 / 每季 / 年度总结任务，并支持跨次记忆与同剧关联回忆，详见 [AI 追番总结 · 记忆功能](/config/summary-memory)。
+- **MCP 接入**：内置 MCP 服务，让支持 MCP 的 AI 助手直接查日志、排查失败和调整配置，详见 [MCP 接入](/config/mcp)。
+- **还原点迁移**：在「配置管理」右上角点击 **「导出还原点 / 导入还原点」**，整包迁移配置、账号、映射、同步记录与浏览器偏好，详见 [配置说明](/config/configuration)。
+- **GitHub 镜像与 ECH**：网络配置支持自定义 GitHub 镜像（检查更新/下载更顺畅）以及 ECH 加密访问（进阶可参考 [自建 ECH DoH](/config/self-hosted-doh)）。
 
 ## 接下来
 
-- 想立刻跑起来？看 [⚡ 快速上手](/getting-started)。
-- 想选部署方式？看 [🚀 安装指南](/quick-start/)。
-- 已部署好，想配置参数？看 [⚙️ 配置说明](/config/)。
-- 想接入具体的媒体服务器？看 [🔌 接入使用](/usage/)。
-- 标题对不上？看 [🔀 自定义映射](/mapping/)。
-- 遇到问题？看 [🔧 常见同步失败原因](/troubleshooting)。
-- 想看版本变更？看 [📝 更新日志](/changelog)。
-- 想参与开发或接入新驱动？看 [🛠️ 开发文档](/development/)。
+- 立刻跑起来：[⚡ 快速上手](/getting-started)
+- 选择部署方式：[🚀 安装指南](/quick-start/)
+- 接入媒体库：[🔌 接入使用](/usage/)
+- 了解全部选项：[⚙️ 配置说明](/config/)
+- 标题对不上：[🔀 自定义映射](/mapping/)
+- 遇到问题：[🔧 常见同步失败原因](/troubleshooting)
+- 查看更新：[📝 更新日志](/changelog)
+- 参与开发：[🛠️ 开发文档](/development/)

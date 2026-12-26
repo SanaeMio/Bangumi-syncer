@@ -5,27 +5,27 @@ order: 11
 
 # 📊 Plex（Tautulli）
 
-**（默认您已将 Plex 与 Tautulli 绑定完成，以下内容只需要设置一次）**
+> 免费方案，无需 Plex Pass。请先将 Plex 与 Tautulli 绑定完成。
 
-1. 运行 Bangumi-syncer。
-
-2. 打开 Tautulli 控制面板，右上角 `Settings` → `Notification Agents` → `Add a new notification agent` → 选择 `Webhook`。
+1. 启动 Bangumi-syncer，并在 **「配置管理」→「账号配置」** 填好对应的 Plex 用户名。
+2. 打开 Tautulli，进入右上角 `Settings` → `Notification Agents` → `Add a new notification agent` → 选择 `Webhook`。
 
 ![](/images/usage/tautulli/step-01.jpg)
 
-3. 在弹出页面的 `Configuration` 中的 `Webhook URL` 填写 `http://{ip}:8000/Custom`，`ip` 根据本机情况填写。
+3. 在 `Configuration` 的 `Webhook URL` 填写 `http://{ip}:8000/Custom`（`{ip}` 替换为实际地址）。
+   - 若开启了 Webhook 认证，请改用带密钥的地址，详见 [Webhook 认证密钥路径](/usage/#webhook-认证密钥路径)。
 
 ![](/images/usage/tautulli/step-02.jpg)
 
-4. `Triggers` 勾选 `Watched`。
+4. 在 `Triggers` 勾选 `Watched`。
 
 ![](/images/usage/tautulli/step-03.jpg)
 
-5. `Conditions` 建议填写，以减少 Webhook 请求次数。这里限制了用户名和单集的时候才会触发 Webhook。第一个条件是限制用户名，改成自己的。第二个条件是限制媒体类型为单集，写死为 `episode`。`Condition Logic` 填写为 `{1} and {2}`，表示两个条件同时满足时才触发。
+5. 建议在 `Conditions` 中过滤请求：第一条限制为你的 Plex 用户名；第二条限制媒体类型为 `episode`（单集）；`Condition Logic` 填 `{1} and {2}`。
 
 ![](/images/usage/tautulli/step-04.jpg)
 
-6. `Data` 中展开 `Watched`，在 `JSON Data` 中填写如下通知模版，然后点击右下角 `Save` 保存设置：
+6. 在 `Data` 中展开 `Watched`，将 `JSON Data` 填为以下内容，点击右下角 `Save`：
 
 ```json
 {"media_type": "{media_type}", "title": "{show_name}", "ori_title": " ", "season": "{season_num}", "episode": "{episode_num}", "release_date": "{air_date}", "user_name": "{username}", "source": "plex"}
@@ -33,35 +33,34 @@ order: 11
 
 ![](/images/usage/tautulli/step-05.jpg)
 
-7. 在 Plex 播放完成后，可在 Web 界面「日志管理」页面查看同步结果。
+7. 在 Plex 播完一集后，打开 Bangumi-syncer 侧栏 **「同步记录」** 查看结果。
 
-## ⚠️ v3.7.0版本后需额外操作
-**请注意：v3.7.0版本前的用户升级后需继续按如下操作额外新增一个通知代理才能支持「剧场版打格子」功能，新用户上下两个都要加。**
+## 支持剧场版同步（可选）
 
-1. 按照上面操作继续`Add a new notification agent`。
+如果需要同步剧场版动画的「在看」与「看过」，请再**新增第二个** `Webhook` 通知代理：
 
-2. 在弹出页面的 `Configuration` 中的 `Webhook URL` 填写 `http://{ip}:8000/Custom`，`ip` 根据本机情况填写。
+1. `Webhook URL` 同样填 `http://{ip}:8000/Custom`（开启认证时加上密钥后缀）。
 
 ![](/images/usage/tautulli/step-02.jpg)
 
-3. `Triggers` 勾选 `Watched` 和 `Playback Start`。
+2. 在 `Triggers` 勾选 `Watched` 和 `Playback Start`。
 
 ![](/images/usage/tautulli/step-03.jpg)
 
-4. `Conditions` 建议填写，以减少 Webhook 请求次数。这里限制了用户名和单集的时候才会触发 Webhook。第一个条件是限制用户名，改成自己的。第二个条件是限制媒体类型为单集，写死为 `movie`。`Condition Logic` 填写为 `{1} and {2}`，表示两个条件同时满足时才触发。
+3. 在 `Conditions` 中限制用户名和**电影**类型：第一条限制你的 Plex 用户名；第二条限制媒体类型为 `movie`（电影）；`Condition Logic` 填 `{1} and {2}`。
 
 ![](/images/usage/tautulli/movie-step-04.jpg)
 
-5. `Data` 中展开 `Watched`，在 `JSON Data` 中填写如下通知模版：
+4. 在 `Data` 中展开 `Watched`，`JSON Data` 填入：
 
 ```json
 {"media_type": "{media_type}", "title": "{title}", "ori_title": " ", "season": "1", "episode": "1", "release_date": "{air_date}", "user_name": "{username}", "source": "plex"}
 ```
 
-6. `Data` 中展开 `Playback Start`，在 `JSON Data` 中填写如下通知模版：
+5. 在 `Data` 中展开 `Playback Start`，`JSON Data` 填入：
 
 ```json
 {"media_type": "{media_type}", "title": "{title}", "ori_title": " ", "season": "1", "episode": "1", "release_date": "{air_date}", "user_name": "{username}", "source": "plex", "sync_action": "mark_watching"}
 ```
 
-7. 点击右下角 `Save` 保存设置。
+6. 点击右下角 `Save` 保存。

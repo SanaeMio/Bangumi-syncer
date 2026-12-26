@@ -3,101 +3,36 @@ title: 📺 fongmi 局域网同步
 order: 17
 ---
 
-# 📺 fongmi 是什么
+# 📺 fongmi 局域网同步
 
-fongmi是一个在android上面非常好用的爬虫类播放器，可以支持很多非常方便的源订阅，源于tvbox变种。
+fongmi 是一款 Android 端播放器，Bangumi-syncer 可定时轮询局域网内设备的播放状态，在剧集达到完成阈值后自动同步到 Bangumi，无需修改 APP 或安装插件。
 
-# fongmi 局域网同步
+## 1. 适用范围与前置准备
 
-通过定时轮询局域网内 [fongmi](https://github.com/fongmi) 设备的内置 HTTP API，检测「看完」的剧集并自动提交到 Bangumi。无需修改 APP 或安装插件。
+仅支持 **fongmi 及其二开版本**（如蜂蜜影视、TV-K、OK影视、WebHomeTV 等），**不支持原版 TVBoxOSC**。
 
-## 1. 适用范围
+接入前请先确认两件事：
 
-本驱动依赖 fongmi 扩展的 `/media` 与 `/device` 端点，**仅适用于 fongmi 及其 fork**：
+1. **开启局域网控制**：在 fongmi APP 中打开 **设置 → 关于 → 本地地址**（默认端口 `9978`）。用浏览器访问 `http://设备IP:9978/media`，能看到 JSON 内容即表示可用。
+2. **确认设备名**：设备名就是 fongmi 的「媒体服务器用户名」。可在侧栏 **「调试工具」→「fongmi」** 点击 **「搜寻设备并拉取状态」** 查看设备名，再填入 **「配置管理」→「账号配置」** 的 **「媒体服务器用户名」** 中。
 
-- [fongmi](https://github.com/fongmi)（蜂蜜影视，本体）
-- [TV-K](https://github.com/kknifer7/TV-K)（影视-K版）
-- [OK影视](https://github.com/okcaptain/TV)
-- [WebHomeTV](https://github.com/motao123/webtv)
-- 其他基于 fongmi 的二开版本
+## 2. 在「配置管理」中设置
 
-::: tip 判断方法
-在设备上打开 fongmi APP，用浏览器访问 `http://设备IP:9978/media`，若返回 JSON 则支持。
+1. 打开 **「配置管理」**，开启右上角 **「显示高级设置」**，找到 **「fongmi 局域网同步」** 卡片。
+2. 打开 **「启用 fongmi 同步」**，按需填写：
+   - **自动扫描网段**：开启后自动扫描下方网段的 `9978` 端口；只有单台固定 IP 设备时建议关闭。
+   - **设备列表**：手动填写设备 IP（可带端口），多个用英文逗号分隔，如 `192.168.1.100, 192.168.1.101:9979`。
+   - **网段**：自动扫描时填写前三段，如 `192.168.1`。
+   - **完成阈值（%）**：播放进度达到该百分比视为看完，默认 `80`。
+   - **同步频率（Cron）**：默认每 3 分钟 `*/3 * * * *`。
+3. 配置自动保存并热重载生效，无需重启。
+
+::: warning Docker 用户注意
+自动扫描局域网设备需要让容器使用 `network_mode: host`（并注释掉 `ports:`）；默认的 `bridge` 模式无法发现局域网设备。示例见 [Docker 部署](/quick-start/docker)。
 :::
 
-::: warning 不兼容原版 TVBoxOSC
-原版 TVBoxOSC 谱系（q215613905/TVBoxOS、takagen99/Box 等）没有 `/media` 端点，无法使用本驱动。
-:::
+## 3. 排查与测试
 
-## 2. 工作原理
-
-```
-Bangumi-syncer  ──轮询──>  fongmi APP（电视/手机）
-     │                         │
-     │  GET /device            │  设备信息（uuid/name/ip/type）
-     │  GET /media             │  播放状态（title/url/position/duration）
-     │                         │
-     └── 检测播放完成(≥80%) ──> 标记 Bangumi 单集为看过
-```
-
-- **设备发现**：扫描局域网默认端口 9978（通过 `/device` 端点识别 fongmi 设备）；非标端口的设备请在配置中手动指定 `ip:port`
-- **集数解析**：从 `/media` 的 `url` 与 `artist` 字段解析集号（支持 `S01E001`、`EP01`、`第N集` 等格式）
-- **完成判定**：`position / duration ≥ min_percent`（默认 80%），直播流不判定
-- **去重**：每个设备每集只同步一次（进程内去重，重启后重置，Bangumi 标记操作幂等）
-
-## 3. 配置
-
-### 在 WebUI「配置管理」中设置
-
-- 在配置区找到 **fongmi**。
-- 勾选 **启用**。
-- **设备 IP**：手动指定设备 IP（逗号分隔，可带端口），例如 `192.168.1.100` 或 `192.168.1.100:9979`。
-- **自动扫描**：开启后会扫描下方网段。
-- **网段**：例如 `192.168.1`（会扫描 `192.168.1.1-254` 的默认端口 9978）。
-- **视为看完的最低进度**：默认 80%。
-- **定时 Cron**：默认每 3 分钟 `*/3 * * * *`。
-- 保存配置后，定时任务会随配置热更新，无需重启。
-
-### Docker 部署注意事项
-
-fongmi 设备发现依赖局域网扫描，Docker 部署时需使用 `host` 网络模式：
-
-```yaml
-services:
-  bangumi-syncer:
-    network_mode: host
-    environment:
-      - FONGMI_ENABLED=true
-      - FONGMI_DEVICES=192.168.1.100
-      # 或自动扫描
-      - FONGMI_AUTO_SCAN=true
-      - FONGMI_SUBNET=192.168.1
-```
-
-::: warning
-bridge 网络模式下容器只能扫描到 `172.x.x.x` 网段，无法发现局域网设备。
-:::
-
-### 环境变量
-
-| 环境变量               | 说明                           |
-| ---------------------- | ------------------------------ |
-| `FONGMI_ENABLED`       | 启用同步（`true`/`false`）     |
-| `FONGMI_DEVICES`       | 设备 IP 列表（逗号分隔）       |
-| `FONGMI_SUBNET`        | 自动扫描网段                   |
-| `FONGMI_AUTO_SCAN`     | 启用自动扫描（`true`/`false`） |
-| `FONGMI_SYNC_INTERVAL` | 定时 Cron 表达式               |
-| `FONGMI_MIN_PERCENT`   | 完成阈值百分比                 |
-
-## 4. API
-
-| 端点                      | 方法 | 说明                                 |
-| ------------------------- | ---- | ------------------------------------ |
-| `/api/fongmi/status`      | GET  | 查看配置状态                         |
-| `/api/fongmi/sync/manual` | POST | 手动触发一次同步                     |
-| `/api/fongmi/debug/scan`  | POST | 调试：搜寻设备并拉取 /media 状态     |
-| `/api/fongmi/debug/sync`  | POST | 调试：指定设备执行同步，返回前后对比 |
-
-## 5. 手动同步测试
-
-- 调用 `POST /api/fongmi/sync/manual` 或在 WebUI 调试工具中触发。
+- 打开侧栏 **「调试工具」→「fongmi」**，点击 **「搜寻设备并拉取状态」**，可只读验证能否发现设备、获取当前播放进度与设备名。
+- 实际同步结果请在侧栏 **「同步记录」** 查看。
+- 每次重启前，同一设备同一集只会同步一次；重启后若仍在播放已达标剧集，会重新检查（Bangumi 标记本身幂等，不会重复计集）。
