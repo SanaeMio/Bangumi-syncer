@@ -54,16 +54,6 @@ Bangumi-syncer 是一款把常见媒体库与 [Bangumi（番组计划）](https:
 - 支持 Web 登录、会话超时、登录失败锁定、HTTPS 安全 Cookie 与 Webhook 认证密钥。
 - 内置 **Webhook、邮件、企业微信、钉钉** 四类通知渠道与站内信，按事件规则订阅，详见 [通知系统配置](/config/notification-configuration)。
 
-## v4.0.0 新亮点
-
-- **离线数据库与自动补发**：下载本地快照（[离线数据库](/config/bangumi-archive)）降低 API 依赖并提升命中率；Bangumi 暂时不可达时自动入队（[待同步队列](/config/bangumi-replay)），恢复后立即补发。两者互不依赖，可各自启停。
-- **我在追的放送 & 今日放送提醒**：启用离线数据库后，可在 **数据看板 → 自定义** 中开启 **「我在追的放送」** 卡片查看未来 30 天日程，也可开启「今日放送提醒」定时推送。
-- **LLM 匹配增强与运行观测**：接入兼容 OpenAI / Anthropic 的 LLM 后，匹配失败时自动提供候选建议（详见 [配置说明 - LLM 匹配增强](/config/configuration#同步配置)）；可在侧栏 **「运行观测」** 查看调用耗时、Token 与执行轨迹。
-- **AI 追番总结与记忆**：创建每日 / 每周 / 每月 / 每季 / 年度总结任务，并支持跨次记忆与同剧关联回忆，详见 [AI 追番总结 · 记忆功能](/config/summary-memory)。
-- **MCP 接入**：内置 MCP 服务，让支持 MCP 的 AI 助手直接查日志、排查失败和调整配置，详见 [MCP 接入](/config/mcp)。
-- **还原点迁移**：在「配置管理」右上角点击 **「导出还原点 / 导入还原点」**，整包迁移配置、账号、映射、同步记录与浏览器偏好，详见 [配置说明](/config/configuration)。
-- **GitHub 镜像与 ECH**：网络配置支持自定义 GitHub 镜像（检查更新/下载更顺畅）以及 ECH 加密访问（进阶可参考 [自建 ECH DoH](/config/self-hosted-doh)）。
-
 ## 接下来
 
 - 立刻跑起来：[⚡ 快速上手](/getting-started)

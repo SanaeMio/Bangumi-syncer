@@ -1,9 +1,9 @@
 ---
-title: 🗄️ Bangumi Archive 离线数据库
+title: 🗄️ 离线数据库
 order: 33
 ---
 
-# 🗄️ Bangumi Archive 离线数据库
+# 🗄️ 离线数据库
 
 Bangumi Archive 会把 [Bangumi 官方 Archive 项目](https://github.com/bangumi/Archive) 发布的全站数据快照导入到本地。开启后，程序查番剧、查章节会**优先查询本地数据**，未命中时再回退到 Bangumi 官方 API。
 

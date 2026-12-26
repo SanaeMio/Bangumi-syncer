@@ -796,16 +796,6 @@ onBeforeUnmount(() => {
                 </svg>
               </a>
             </div>
-
-            <p class="bs-hero-whisper bs-hero-anim" style="--delay: 250ms">
-              <span>离线快照</span>
-              <i aria-hidden="true">·</i>
-              <span>断网自动补发</span>
-              <i aria-hidden="true">·</i>
-              <span>AI 总结与记忆</span>
-              <i aria-hidden="true">·</i>
-              <span>MCP 原生接入</span>
-            </p>
           </div>
 
           <!-- 官方透明吉祥物板娘：三层深度阻尼视差 + 六边形轨道光环 + 轻浮呼吸 -->
