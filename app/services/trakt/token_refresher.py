@@ -152,6 +152,12 @@ async def validate_and_save_bearer(user_id: str, refresh_token: str) -> dict:
                 "message": f"凭证验证失败: {err}",
                 "expires_at": None,
             }
+        if data is None:
+            return {
+                "success": False,
+                "message": "凭证验证失败: 刷新响应为空",
+                "expires_at": None,
+            }
 
         new_tokens = _extract_new_tokens(data)
         if new_tokens is None:
@@ -164,10 +170,8 @@ async def validate_and_save_bearer(user_id: str, refresh_token: str) -> dict:
 
         config_dict = database_manager.get_trakt_config(user_id)
         config = (
-            TraktConfig.from_dict(config_dict)
-            if config_dict
-            else TraktConfig(user_id=user_id)
-        )
+            TraktConfig.from_dict(config_dict) if config_dict else None
+        ) or TraktConfig(user_id=user_id)
         config.auth_type = "bearer"
         config.access_token = access
         config.refresh_token = refresh  # 旋转式，落库新值
@@ -244,6 +248,9 @@ async def refresh_user_bearer(user_id: str, force: bool = False) -> str:
             logger.warning(
                 f"用户 {user_id} 的 Trakt Bearer 刷新失败（{err}），保留原状态"
             )
+            return STATUS_FAILED
+        if data is None:
+            logger.warning(f"用户 {user_id} 的 Trakt Bearer 刷新响应为空，保留原状态")
             return STATUS_FAILED
 
         new_tokens = _extract_new_tokens(data)

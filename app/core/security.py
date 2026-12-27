@@ -328,7 +328,10 @@ class SecurityManager:
             return False
 
         hashed_password = self.hash_password(password, auth_config["secret_key"])
-        return hashed_password == auth_config["password"]
+        return hmac.compare_digest(
+            hashed_password.encode("utf-8"),
+            str(auth_config["password"]).encode("utf-8"),
+        )
 
     def authenticate_user(self, username: str, password: str) -> bool:
         """验证用户凭据"""
@@ -356,7 +359,9 @@ class SecurityManager:
             return True
 
         webhook_key = config_manager.get("auth", "webhook_key", "")
-        return key == webhook_key
+        return hmac.compare_digest(
+            str(key).encode("utf-8"), str(webhook_key).encode("utf-8")
+        )
 
     def refresh_webhook_key(self) -> str:
         """刷新 webhook key"""

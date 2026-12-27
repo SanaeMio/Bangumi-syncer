@@ -582,7 +582,7 @@ async def test_notification(
         if explicit_id is not None:
             key = "webhook" if request.webhook_id else "email"
             handler = _CHANNEL_HANDLERS[key]
-            result = await handler.test_fn(explicit_id)
+            result = await handler.test(explicit_id)
             return {
                 "status": "success",
                 "data": {f"{key}-{explicit_id}": result},
@@ -618,7 +618,7 @@ async def test_notification(
         results: dict[str, Any] = {}
         for key, item_id in targets:
             handler = _CHANNEL_HANDLERS[key]
-            result = await handler.test_fn(item_id)
+            result = await handler.test(item_id)
             results[f"{key}-{item_id}"] = result
 
         return {"status": "success", "data": results}
@@ -953,7 +953,7 @@ async def get_notification_types(
     from ..core.notification_registry import (
         CATEGORIES,
         WATCHING_SUMMARY_PREFIX,
-        get_type_meta,
+        get_watching_summary_meta,
         ui_visible_types,
     )
 
@@ -970,7 +970,7 @@ async def get_notification_types(
         for t in ui_visible_types()
     ]
     # 动态附加追番总结任务的 watching_summary_{name} 类型（每个任务一个可勾选项）
-    summary_meta = get_type_meta(WATCHING_SUMMARY_PREFIX)
+    summary_meta = get_watching_summary_meta()
     for job in config_manager.get_summary_configs():
         name = job.get("name")
         if not name:

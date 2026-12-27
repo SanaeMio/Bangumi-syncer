@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from apscheduler.triggers.cron import CronTrigger
@@ -305,7 +306,9 @@ class LlmMatchScheduler(BaseScheduler):
                     failures += 1
                     logger.error(f"处理 run {run.run_id} 异常: {e}")
 
-        tasks = [(self._recover_run, run) for run in stale]
+        tasks: list[
+            tuple[Callable[[AgentRunRecord], Awaitable[None]], AgentRunRecord]
+        ] = [(self._recover_run, run) for run in stale]
         tasks += [(self._process_run, run) for run in pending]
         await asyncio.gather(*(_consume(fn, run) for fn, run in tasks))
         if failures:

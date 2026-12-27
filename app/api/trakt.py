@@ -97,7 +97,7 @@ async def trakt_auth_callback(
 
         state_info = trakt_auth_service.consume_oauth_state(state)
         user_id = state_info.get("account_key") if state_info else None
-        if not user_id:
+        if state_info is None or not user_id:
             # state 无效/过期/已消费：直接拒绝，避免用占位用户写库
             return redirect_public(
                 "/trakt/auth?status=error&message="
@@ -323,7 +323,7 @@ async def update_trakt_config(
             config.sync_filter_enabled = sync_filter_enabled
             updates["sync_filter_enabled"] = sync_filter_enabled
 
-        if auth_type is not None:
+        if auth_type is not None and target_mode is not None:
             config.auth_type = target_mode
             updates["auth_type"] = target_mode
 

@@ -161,6 +161,39 @@ job_timeout = 300
 
 
 @pytest.mark.asyncio
+async def test_apply_config_changes_sync_rebuilds_rate_limiter(tmp_path, monkeypatch):
+    """[sync] 速率/突发变更后重置进程级限速器，新配置对后续请求生效"""
+    from app.utils.bangumi_api import rate_limit as rl
+
+    cm = _make_config_manager(
+        tmp_path, "[sync]\napi_rate_limit = 2\napi_rate_burst = 4\n"
+    )
+    runtime = ConfigRuntime()
+    runtime._snapshot = cm.get_raw_snapshot()
+    runtime._applied_version = cm.get_config_version()
+
+    from app.services import config_runtime as runtime_module
+
+    monkeypatch.setattr(runtime_module, "config_manager", cm)
+    monkeypatch.setattr(rl, "config_manager", cm)
+
+    sentinel = rl.RateLimiter(rate=5, burst=5)
+    rl.reset_bgm_rate_limiter(sentinel)
+    try:
+        with cm.batch():
+            cm.set_config("sync", "api_rate_limit", "3")
+        report = await runtime.apply_config_changes()
+
+        assert "sync" in report.changed_sections
+        rebuilt = rl.get_bgm_rate_limiter()
+        assert rebuilt is not sentinel
+        assert rebuilt.rate == 3.0
+        assert rebuilt.burst == 4
+    finally:
+        rl.reset_bgm_rate_limiter(None)
+
+
+@pytest.mark.asyncio
 async def test_apply_config_changes_explicit_sections_trigger(tmp_path, monkeypatch):
     cm = _make_config_manager(tmp_path, "[llm]\napi_key = key1\n")
     runtime = ConfigRuntime()

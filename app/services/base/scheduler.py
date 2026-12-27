@@ -193,7 +193,9 @@ class BaseScheduler(abc.ABC):
         else:
             await self.stop()
 
-    def _run_sync_with_timeout(self, coro: Coroutine[Any, Any, Any]) -> None:
+    def _run_sync_with_timeout(
+        self, coro: Coroutine[Any, Any, Any]
+    ) -> asyncio.Task[None]:
         """带超时执行同步任务的辅助方法（供子类 _run_sync_job 调用）
 
         用法：

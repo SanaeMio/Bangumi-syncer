@@ -148,8 +148,8 @@ class DatabaseConnection:
                 # rollback 必须在锁内执行，避免与并发写操作的 commit 交织
                 try:
                     conn.rollback()
-                except Exception:
-                    pass
+                except Exception as rollback_err:
+                    logger.warning(f"数据库回滚失败: {rollback_err}")
                 raise
 
     def _ensure_columns(

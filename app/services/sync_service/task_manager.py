@@ -6,7 +6,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...core.logging import logger, sync_log_context
 from ...models.sync import CustomItem, SyncResponse
@@ -14,6 +14,12 @@ from ...models.sync import CustomItem, SyncResponse
 
 class TaskManagerMixin:
     """任务生命周期管理（线程池提交、状态跟踪、旧任务清理、媒体服务器委托）。"""
+
+    if TYPE_CHECKING:
+        # 由宿主 SyncService 提供；此处声明供类型检查解析
+        def sync_custom_item(
+            self, item: CustomItem, source: str = "custom"
+        ) -> SyncResponse: ...
 
     # 实例属性类型声明（实际在 __init__.py 的 SyncService.__init__ 中初始化）
     _executor: ThreadPoolExecutor
@@ -33,7 +39,7 @@ class TaskManagerMixin:
         }
 
     def _update_task_status(
-        self, task_id: str, status: str, result: Any = None, error: str = None
+        self, task_id: str, status: str, result: Any = None, error: str | None = None
     ) -> None:
         """更新任务状态（线程安全）"""
         with self._tasks_lock:

@@ -2,6 +2,8 @@
 更多 API 端点测试
 """
 
+from unittest.mock import patch
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -57,9 +59,16 @@ class TestProxy:
     """测试代理端点"""
 
     def test_get_system_dns(self):
-        """测试获取系统 DNS"""
+        """测试获取系统 DNS（固定平台与解析结果，断言真实地址而非占位串）"""
         from app.api import proxy
 
-        # 测试 get_system_dns_servers 函数
-        dns_servers = proxy.get_system_dns_servers()
-        assert isinstance(dns_servers, list)
+        with (
+            patch.object(proxy.platform, "system", return_value="Windows"),
+            patch.object(
+                proxy, "_get_windows_dns_servers", return_value=["8.8.8.8", "1.1.1.1"]
+            ),
+        ):
+            dns_servers = proxy.get_system_dns_servers()
+
+        assert dns_servers == ["8.8.8.8", "1.1.1.1"]
+        assert "无法获取DNS服务器信息" not in dns_servers

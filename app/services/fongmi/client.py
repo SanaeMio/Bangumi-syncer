@@ -184,13 +184,13 @@ async def _probe_ports(
 ) -> tuple[int, dict] | None:
     """并行探测指定 IP 的多个端口，返回第一个命中的 (port, info)"""
 
-    async def _one(p: int) -> tuple[int, dict | None]:
+    async def _one(p: int) -> tuple[int, dict] | None:
         info, _ = await _probe_device(client, ip, p)
-        return p, info
+        return (p, info) if info else None
 
     tasks = [asyncio.create_task(_one(p)) for p in ports]
     for result in await asyncio.gather(*tasks, return_exceptions=True):
-        if isinstance(result, tuple) and result[1]:
+        if isinstance(result, tuple):
             return result
     return None
 
@@ -241,7 +241,7 @@ async def discover_devices(
         for r in results:
             if isinstance(r, FongmiDevice):
                 found.append(r)
-            elif isinstance(r, Exception):
+            elif isinstance(r, BaseException):
                 failures.append(f"未知异常: {r}")
     finally:
         if own_client:
@@ -469,7 +469,7 @@ async def fetch_completed_records(
         tasks = [fetch_media(d, client) for d in devices]
         media_list = await asyncio.gather(*tasks, return_exceptions=True)
         for device, media in zip(devices, media_list, strict=True):
-            if isinstance(media, Exception) or not media:
+            if isinstance(media, BaseException) or not media:
                 continue
             if not media_is_complete(media, min_percent):
                 continue

@@ -57,7 +57,10 @@ async def get_proxy_suggestions(
         env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         # 获取代理建议
-        suggestions = await asyncio.to_thread(docker_helper.get_proxy_suggestions, port)
+        effective_port = port if port is not None else 7890
+        suggestions = await asyncio.to_thread(
+            docker_helper.get_proxy_suggestions, effective_port
+        )
 
         return {
             "status": "success",

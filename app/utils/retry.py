@@ -28,7 +28,7 @@ RETRY_EXCEPTIONS = (
 
 
 def compute_backoff_delay(
-    attempt: int, *, base: int = 2, cap: int | None = None
+    attempt: int, *, base: int = 2, cap: float | None = None
 ) -> float:
     """计算指数退避延迟
 
