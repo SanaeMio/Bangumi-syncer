@@ -967,11 +967,19 @@ class DatabaseConnection:
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_pending_sync_queue_status ON pending_sync_queue(status)"
         )
-        # 部分唯一索引：同一用户同一集仅保留一条 pending 行（episode_id 为空时退化为按 subject_id 去重）
+        # 迁移：拆分旧的单一去重索引，支持未匹配（subject_id=''）任务独立按剧集去重
+        cursor.execute("DROP INDEX IF EXISTS idx_pending_sync_queue_dedup")
+        # 部分唯一索引（已匹配）：同一用户同一集仅保留一条 pending 行
         cursor.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_sync_queue_dedup "
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_sync_queue_dedup_matched "
             "ON pending_sync_queue(user_name, subject_id, COALESCE(episode_id, ''), source) "
-            "WHERE status = 'pending'"
+            "WHERE status = 'pending' AND subject_id != ''"
+        )
+        # 部分唯一索引（未匹配，待恢复后匹配补发）：按用户+标题+季集+来源+类型去重
+        cursor.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_sync_queue_dedup_unmatched "
+            "ON pending_sync_queue(user_name, title, season, episode, source, media_type) "
+            "WHERE status = 'pending' AND subject_id = ''"
         )
         # sync_record_id 反查索引：加速 mark_synced_by_sync_record_id 与
         # get_pending_candidate_by_sync_record_id（原为全表扫描）

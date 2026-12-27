@@ -517,9 +517,61 @@ class TestReplayPendingBatchWriteback:
         # sync_record_id 为 None，不应调用 update_sync_record_status
         mock_update.assert_not_called()
 
+    def test_abandoned_immediately_when_unrecoverable_failure(self):
+        """should_mark_synced=True 且 success=False 时直接标记 abandoned 并回写 error"""
+        from app.services.sync_service import SyncService
+
+        svc = SyncService()
+        records = [
+            {
+                "id": 9,
+                "user_name": "user1",
+                "subject_id": "",
+                "episode_id": None,
+                "payload_json": '{"title": "测试", "season": 1, "episode": 1, '
+                '"user_name": "user1", "source": "emby", "media_type": "episode"}',
+                "source": "emby",
+                "attempts": 0,
+                "sync_record_id": 300,
+            }
+        ]
+
+        with (
+            patch("app.services.sync_service.config_manager.get", return_value=50),
+            patch(
+                "app.services.sync_service.database_manager.fetch_pending_sync",
+                return_value=records,
+            ),
+            patch.object(svc, "replay_pending_item") as mock_item,
+            patch(
+                "app.services.sync_service.database_manager.increment_pending_sync_attempts"
+            ) as mock_inc,
+            patch(
+                "app.services.sync_service.database_manager.mark_pending_sync_abandoned"
+            ) as mock_abandon,
+            patch(
+                "app.services.sync_service.database_manager.update_sync_record_status"
+            ) as mock_update,
+        ):
+            mock_item.return_value = {
+                "success": False,
+                "message": "未找到匹配的番剧",
+                "should_mark_synced": True,
+                "sync_record_id": 300,
+            }
+
+            stats = svc.replay_pending_batch(limit=10)
+
+        assert stats["failed"] == 1
+        mock_inc.assert_not_called()
+        mock_abandon.assert_called_once_with(9, reason="未找到匹配的番剧")
+        mock_update.assert_called_once()
+        assert mock_update.call_args.args[0] == 300
+        assert mock_update.call_args.args[1] == "error"
+
 
 class TestFindMatchingSubjectQuickDegrade:
-    """API 不可达 + 补发开启时 _find_matching_subject 直接跳过本轮匹配"""
+    """API 不可达 + 补发开启时 _find_matching_subject 入队暂存待恢复后匹配补发"""
 
     @staticmethod
     def _make_item() -> CustomItem:
@@ -533,8 +585,8 @@ class TestFindMatchingSubjectQuickDegrade:
             media_type="episode",
         )
 
-    def test_skips_matching_when_api_unreachable_and_replay_enabled(self):
-        """不可达 + 补发开启 → ignored + 不进入匹配链路 + 唤醒探测"""
+    def test_enqueues_unmatched_when_api_unreachable_and_replay_enabled(self):
+        """不可达 + 补发开启 → queued + 落库同步记录 + 入未匹配待同步队列 + 唤醒探测"""
         svc = SyncService()
         bgm = MagicMock()
         bgm.is_api_unreachable.return_value = True
@@ -543,10 +595,14 @@ class TestFindMatchingSubjectQuickDegrade:
             patch.object(svc, "_get_bangumi_api_for_user", return_value=bgm),
             patch.object(svc, "_find_subject_id") as mock_find,
             patch("app.services.sync_service.is_replay_enabled", return_value=True),
+            patch("app.services.sync_service.database_manager") as mock_db,
+            patch("app.core.database.database_manager") as mock_core_db,
+            patch("app.services.sync_service.notification_service") as mock_notify,
             patch(
                 "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
+            mock_db.log_sync_record.return_value = 77
             subject_id, is_season, err_resp, trace = svc._find_matching_subject(
                 self._make_item(), actual_source="plex"
             )
@@ -554,11 +610,58 @@ class TestFindMatchingSubjectQuickDegrade:
         assert subject_id is None
         assert is_season is False
         assert err_resp is not None
-        assert err_resp.status == "ignored"
+        assert err_resp.status == "queued"
         assert "不可达" in err_resp.message
         mock_find.assert_not_called()
+        mock_db.log_sync_record.assert_called_once()
+        assert mock_db.log_sync_record.call_args.kwargs["status"] == "queued"
+        assert mock_db.log_sync_record.call_args.kwargs["subject_id"] is None
+        mock_core_db.enqueue_pending_sync.assert_called_once()
+        enqueue_kw = mock_core_db.enqueue_pending_sync.call_args.kwargs
+        assert enqueue_kw["subject_id"] == ""
+        assert enqueue_kw["episode_id"] is None
+        assert enqueue_kw["reason"] == "api_unreachable_unmatched"
+        assert enqueue_kw["sync_record_id"] == 77
+        assert enqueue_kw["payload"]["title"] == "测试番剧"
         mock_sched.trigger_immediate_run.assert_called_once()
-        assert trace.final_match_method == "failed"
+        mock_notify.notify.assert_called_once()
+        assert trace.final_status == "queued"
+
+    def test_movie_watching_sets_sync_action_in_queued_payload(self):
+        """剧场版在看请求在不可达期入队时，payload 应补齐 sync_action=mark_watching"""
+        svc = SyncService()
+        bgm = MagicMock()
+        bgm.is_api_unreachable.return_value = True
+        movie = CustomItem(
+            title="剧场版测试",
+            release_date="2024-01-01",
+            season=1,
+            episode=1,
+            user_name="user1",
+            source="emby",
+            media_type="movie",
+        )
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=bgm),
+            patch.object(svc, "_find_subject_id") as mock_find,
+            patch("app.services.sync_service.is_replay_enabled", return_value=True),
+            patch("app.services.sync_service.database_manager") as mock_db,
+            patch("app.core.database.database_manager") as mock_core_db,
+            patch("app.services.sync_service.notification_service"),
+            patch("app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"),
+        ):
+            mock_db.log_sync_record.return_value = 88
+            subject_id, _, err_resp, _ = svc._find_matching_subject(
+                movie, actual_source="emby", is_movie_watching=True
+            )
+
+        assert subject_id is None
+        assert err_resp is not None
+        assert err_resp.status == "queued"
+        mock_find.assert_not_called()
+        enqueue_kw = mock_core_db.enqueue_pending_sync.call_args.kwargs
+        assert enqueue_kw["payload"]["sync_action"] == "mark_watching"
 
     def test_does_not_skip_when_api_reachable(self):
         """API 可达时走正常匹配链路"""
@@ -615,7 +718,7 @@ class TestFindMatchingSubjectQuickDegrade:
         mock_find.assert_called_once()
 
     def test_trigger_failure_does_not_raise(self):
-        """唤醒探测失败时仍返回 ignored，不影响跳过流程"""
+        """唤醒探测失败时仍返回 queued，不影响入队流程"""
         svc = SyncService()
         bgm = MagicMock()
         bgm.is_api_unreachable.return_value = True
@@ -624,10 +727,14 @@ class TestFindMatchingSubjectQuickDegrade:
             patch.object(svc, "_get_bangumi_api_for_user", return_value=bgm),
             patch.object(svc, "_find_subject_id") as mock_find,
             patch("app.services.sync_service.is_replay_enabled", return_value=True),
+            patch("app.services.sync_service.database_manager") as mock_db,
+            patch("app.core.database.database_manager"),
+            patch("app.services.sync_service.notification_service"),
             patch(
                 "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
+            mock_db.log_sync_record.return_value = 99
             mock_sched.trigger_immediate_run.side_effect = RuntimeError("boom")
             subject_id, _, err_resp, _ = svc._find_matching_subject(
                 self._make_item(), actual_source="plex"
@@ -635,8 +742,143 @@ class TestFindMatchingSubjectQuickDegrade:
 
         assert subject_id is None
         assert err_resp is not None
-        assert err_resp.status == "ignored"
+        assert err_resp.status == "queued"
         mock_find.assert_not_called()
+
+
+class TestReplayUnmatchedPendingItem:
+    """未匹配待同步任务（subject_id=''）在 API 恢复后的补发行为"""
+
+    @staticmethod
+    def _make_record(sync_record_id: int | None = 55) -> dict[str, Any]:
+        return {
+            "id": 12,
+            "user_name": "user1",
+            "subject_id": "",
+            "episode_id": None,
+            "payload_json": '{"title": "恋爱游戏世界对路人角色很不友好", "season": 2, '
+            '"episode": 5, "release_date": "2026-08-05", "user_name": "user1", '
+            '"source": "emby", "media_type": "episode"}',
+            "source": "emby",
+            "sync_record_id": sync_record_id,
+        }
+
+    def test_replay_unmatched_success_calls_sync_custom_item(self):
+        from app.models.sync import SyncResponse
+
+        svc = SyncService()
+        mock_bgm = MagicMock()
+        mock_bgm.is_api_unreachable.return_value = False
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=mock_bgm),
+            patch.object(
+                svc,
+                "sync_custom_item",
+                return_value=SyncResponse(status="success", message="已标记为看过"),
+            ) as mock_sync,
+        ):
+            result = svc.replay_pending_item(self._make_record())
+
+        mock_bgm.mark_api_reachable.assert_called_once()
+        mock_sync.assert_called_once()
+        assert result["success"] is True
+        assert result["should_mark_synced"] is True
+        assert result["sync_record_id"] == 55
+
+    def test_replay_unmatched_ignored_marks_synced(self):
+        from app.models.sync import SyncResponse
+
+        svc = SyncService()
+        mock_bgm = MagicMock()
+        mock_bgm.is_api_unreachable.return_value = False
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=mock_bgm),
+            patch.object(
+                svc,
+                "sync_custom_item",
+                return_value=SyncResponse(status="ignored", message="幂等跳过"),
+            ),
+        ):
+            result = svc.replay_pending_item(self._make_record())
+
+        assert result["success"] is True
+        assert result["should_mark_synced"] is True
+
+    def test_replay_unmatched_queued_with_subject_supersedes_old_row(self):
+        """补发期间完成了匹配但写入再次遇不可达 → 清理旧未匹配行并返回仍不可达"""
+        from app.models.sync import SyncResponse
+
+        svc = SyncService()
+        mock_bgm = MagicMock()
+        mock_bgm.is_api_unreachable.return_value = True
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=mock_bgm),
+            patch.object(
+                svc,
+                "sync_custom_item",
+                return_value=SyncResponse(
+                    status="queued",
+                    message="API 不可达已入队",
+                    data={"subject_id": "412144", "episode_id": "1702375"},
+                ),
+            ),
+            patch(
+                "app.services.sync_service.database_manager.mark_pending_sync_synced"
+            ) as mock_mark,
+        ):
+            result = svc.replay_pending_item(self._make_record())
+
+        mock_mark.assert_called_once_with(12)
+        assert result["success"] is False
+        assert "不可达" in result["message"]
+        assert result["should_mark_synced"] is False
+
+    def test_replay_unmatched_error_while_api_unreachable_keeps_pending(self):
+        """补发期间 API 再次不可达导致 error → 返回仍不可达，保留队列等待下次补发"""
+        from app.models.sync import SyncResponse
+
+        svc = SyncService()
+        mock_bgm = MagicMock()
+        mock_bgm.is_api_unreachable.return_value = True
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=mock_bgm),
+            patch.object(
+                svc,
+                "sync_custom_item",
+                return_value=SyncResponse(status="error", message="未找到匹配的番剧"),
+            ),
+        ):
+            result = svc.replay_pending_item(self._make_record())
+
+        assert result["success"] is False
+        assert "不可达" in result["message"]
+        assert result["should_mark_synced"] is False
+
+    def test_replay_unmatched_error_while_api_reachable_marks_unrecoverable(self):
+        """API 可达但匹配失败（已写入 error/候选）→ should_mark_synced=True 避免反复刷屏"""
+        from app.models.sync import SyncResponse
+
+        svc = SyncService()
+        mock_bgm = MagicMock()
+        mock_bgm.is_api_unreachable.return_value = False
+
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=mock_bgm),
+            patch.object(
+                svc,
+                "sync_custom_item",
+                return_value=SyncResponse(status="error", message="未找到匹配的番剧"),
+            ),
+        ):
+            result = svc.replay_pending_item(self._make_record())
+
+        assert result["success"] is False
+        assert result["should_mark_synced"] is True
+        assert result["message"] == "未找到匹配的番剧"
 
 
 class TestResetAllApiUnreachableFlags:

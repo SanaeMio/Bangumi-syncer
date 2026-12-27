@@ -216,6 +216,28 @@ class TestTryDirectConnection:
             result = api._try_direct_connection("GET", "https://example.com")
             assert result is None
 
+    def test_404_status_returns_response(self):
+        """直连返回 404（如条目未收藏）应原样返回响应，而非误判为直连失败"""
+        api = BangumiApi()
+        mock_resp = self._mock_resp(404)
+        with patch("app.utils.bangumi_api.httpx.Client") as MockSession:
+            mock_session = MagicMock()
+            mock_session.request.return_value = mock_resp
+            MockSession.return_value = mock_session
+            result = api._try_direct_connection("GET", "https://example.com")
+            assert result is mock_resp
+
+    def test_401_status_returns_response(self):
+        """直连返回 401 应原样返回响应，交由 _check_auth_error 触发认证失败通知"""
+        api = BangumiApi()
+        mock_resp = self._mock_resp(401)
+        with patch("app.utils.bangumi_api.httpx.Client") as MockSession:
+            mock_session = MagicMock()
+            mock_session.request.return_value = mock_resp
+            MockSession.return_value = mock_session
+            result = api._try_direct_connection("GET", "https://example.com")
+            assert result is mock_resp
+
     def test_exception_reraises(self):
         api = BangumiApi()
         with patch("app.utils.bangumi_api.httpx.Client") as MockSession:
@@ -390,6 +412,90 @@ class TestRequestWithRetry:
             pytest.raises(ConnectionError),
         ):
             api._request_with_retry("GET", mock_session, "https://example.com")
+
+    def test_proxy_already_failed_direct_404_does_not_mark_unreachable(self):
+        """_proxy_failed=True 时直连收到 404 应直接返回响应且不触发熔断"""
+        api = BangumiApi(http_proxy="http://proxy:8080")
+        api._proxy_failed = True
+        mock_session = self._mock_session()
+        mock_direct = MagicMock()
+        mock_direct.status_code = 404
+        with (
+            patch.object(api, "_try_direct_connection", return_value=mock_direct),
+            patch.object(api, "mark_api_unreachable") as mock_mark,
+        ):
+            result = api._request_with_retry("GET", mock_session, "https://example.com")
+        assert result is mock_direct
+        mock_mark.assert_not_called()
+        assert api._proxy_failed is True
+
+    def test_proxy_already_failed_direct_429_raises_without_marking_unreachable(self):
+        """_proxy_failed=True 时直连收到 429 应快速失败且不触发 300s 熔断"""
+        api = BangumiApi(http_proxy="http://proxy:8080")
+        api._proxy_failed = True
+        mock_session = self._mock_session()
+        mock_direct = httpx.Response(
+            429, request=httpx.Request("GET", "https://example.com")
+        )
+        with (
+            patch.object(api, "_try_direct_connection", return_value=mock_direct),
+            patch.object(api, "mark_api_unreachable") as mock_mark,
+            patch("app.services.notification_service.notification_service") as mock_ntf,
+            pytest.raises(httpx.HTTPStatusError),
+        ):
+            api._request_with_retry("GET", mock_session, "https://example.com")
+        mock_mark.assert_not_called()
+        mock_ntf.notify.assert_called_once()
+
+    def test_proxy_already_failed_direct_5xx_resets_proxy_flag_and_marks_unreachable(
+        self,
+    ):
+        """_proxy_failed=True 时直连返回 None(5xx) 应复位 _proxy_failed 并标记不可达"""
+        api = BangumiApi(http_proxy="http://proxy:8080")
+        api._proxy_failed = True
+        mock_session = self._mock_session()
+        with (
+            patch.object(api, "_try_direct_connection", return_value=None),
+            patch.object(api, "mark_api_unreachable") as mock_mark,
+            pytest.raises(httpx.HTTPError),
+        ):
+            api._request_with_retry("GET", mock_session, "https://example.com")
+        assert api._proxy_failed is False
+        mock_mark.assert_called_once()
+
+    def test_proxy_already_failed_direct_connect_error_resets_proxy_flag(self):
+        """_proxy_failed=True 时直连抛连接异常应复位 _proxy_failed 并标记不可达"""
+        api = BangumiApi(http_proxy="http://proxy:8080")
+        api._proxy_failed = True
+        mock_session = self._mock_session()
+        with (
+            patch.object(
+                api,
+                "_try_direct_connection",
+                side_effect=httpx.ConnectError("direct fail"),
+            ),
+            patch.object(api, "mark_api_unreachable") as mock_mark,
+            pytest.raises(httpx.ConnectError),
+        ):
+            api._request_with_retry("GET", mock_session, "https://example.com")
+        assert api._proxy_failed is False
+        mock_mark.assert_called_once()
+
+    def test_proxy_fallback_to_direct_404_succeeds(self):
+        """代理失败后直连收到 404 视为直连可用，切换 _proxy_failed 并返回 404"""
+        api = BangumiApi(http_proxy="http://proxy:8080")
+        mock_session = self._mock_session()
+        mock_session.request.side_effect = httpx.ConnectError("proxy fail")
+        mock_direct = MagicMock()
+        mock_direct.status_code = 404
+        with (
+            patch.object(api, "_try_direct_connection", return_value=mock_direct),
+            patch.object(api, "mark_api_unreachable") as mock_mark,
+        ):
+            result = api._request_with_retry("GET", mock_session, "https://example.com")
+        assert result is mock_direct
+        assert api._proxy_failed is True
+        mock_mark.assert_not_called()
 
     def test_dns_error_triggers_diagnosis(self):
         """DNS 解析异常触发网络诊断"""
