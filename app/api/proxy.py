@@ -2,7 +2,9 @@
 代理配置API
 """
 
+import ipaddress
 import platform
+import re
 import socket
 import subprocess
 import time
@@ -15,6 +17,7 @@ from pydantic import BaseModel
 
 from ..core.config import config_manager
 from ..core.logging import logger
+from ..utils.console_output import decode_console_bytes
 from ..utils.docker_helper import docker_helper
 from ..utils.http_base import SyncHttpClient
 from .deps import get_current_user_flexible
@@ -133,42 +136,88 @@ def _detect_docker_environment() -> bool:
     return False
 
 
+_NSLOOKUP_SERVER_RE = re.compile(r"^(?:Server|服务器)\s*[:：]\s*(.+)$", re.IGNORECASE)
+
+
+def _normalize_dns_server(value: str) -> str | None:
+    """校验并规范化单个 DNS 服务器地址（仅接受 IPv4/IPv6 字面量，去掉作用域后缀）"""
+    candidate = value.strip()
+    if not candidate:
+        return None
+    candidate = candidate.split("%", 1)[0].strip()
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+    return candidate
+
+
+def _collect_dns_server(servers: list[str], value: str) -> None:
+    server = _normalize_dns_server(value)
+    if server and server not in servers:
+        servers.append(server)
+
+
+def _parse_windows_ipconfig_output(output: str) -> list[str]:
+    """解析 ``ipconfig /all`` 输出中的 DNS 服务器列表
+
+    中文/英文 Windows 均把值放在标签行冒号之后；存在多个服务器时，其余地址
+    以无标签的缩进续行给出（IPv4 续行只有地址本身）。
+    """
+    servers: list[str] = []
+    in_dns_block = False
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            in_dns_block = False
+            continue
+        is_header = "DNS Servers" in line or (
+            "DNS" in line and "服务器" in line and "后缀" not in line
+        )
+        if is_header:
+            in_dns_block = True
+            _, sep, value = line.partition(":")
+            if not sep:
+                _, sep, value = line.partition("：")
+            if sep:
+                _collect_dns_server(servers, value)
+            continue
+        if in_dns_block:
+            if _normalize_dns_server(line) is not None:
+                _collect_dns_server(servers, line)
+                continue
+            in_dns_block = False
+    return servers
+
+
+def _parse_windows_nslookup_output(output: str) -> list[str]:
+    """解析 ``nslookup`` 输出中的服务器行（英文 ``Server:`` / 中文 ``服务器:``）"""
+    servers: list[str] = []
+    for raw_line in output.splitlines():
+        match = _NSLOOKUP_SERVER_RE.match(raw_line.strip())
+        if match:
+            _collect_dns_server(servers, match.group(1))
+    return servers
+
+
 def _get_windows_dns_servers() -> list[str]:
-    """Windows 系统：通过 ipconfig /all 或 nslookup 获取 DNS"""
+    """Windows 系统：通过 ipconfig /all 或 nslookup 获取 DNS
+
+    控制台工具输出按字节读取后经 ``decode_console_bytes`` 解码，不依赖
+    ``text=True`` 的默认编码。
+    """
     dns_servers: list[str] = []
     try:
         result = subprocess.run(
             ["ipconfig", "/all"],
             capture_output=True,
-            text=True,
             timeout=10,
-            encoding="gbk",  # Windows中文系统使用gbk编码
         )
-        output = result.stdout
-        lines = output.split("\n")
-        for i, line in enumerate(lines):
-            if "DNS" in line and "服务器" in line:  # 中文系统
-                if i + 1 < len(lines):
-                    next_line = lines[i + 1].strip()
-                    if next_line and ":" in next_line:
-                        dns_server = next_line.split(":")[-1].strip()
-                        if dns_server and "." in dns_server:
-                            dns_servers.append(dns_server)
-            elif "DNS Servers" in line:  # 英文系统
-                dns_server = line.split(":")[-1].strip()
-                if dns_server and "." in dns_server:
-                    dns_servers.append(dns_server)
-    except UnicodeDecodeError:
-        try:
-            result = subprocess.run(
-                ["ipconfig", "/all"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                encoding="utf-8",
-            )
-        except (OSError, subprocess.SubprocessError):
-            pass
+        dns_servers = _parse_windows_ipconfig_output(
+            decode_console_bytes(result.stdout)
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
 
     # 如果ipconfig没有获取到，尝试使用nslookup作为备用方案
     if not dns_servers:
@@ -176,15 +225,11 @@ def _get_windows_dns_servers() -> list[str]:
             result = subprocess.run(
                 ["nslookup", "www.baidu.com"],
                 capture_output=True,
-                text=True,
                 timeout=10,
             )
-            output = result.stdout
-            for line in output.split("\n"):
-                if "Server:" in line:
-                    dns_server = line.split("Server:")[-1].strip()
-                    if dns_server and dns_server != "localhost" and "." in dns_server:
-                        dns_servers.append(dns_server)
+            dns_servers = _parse_windows_nslookup_output(
+                decode_console_bytes(result.stdout)
+            )
         except (OSError, subprocess.SubprocessError):
             pass
 

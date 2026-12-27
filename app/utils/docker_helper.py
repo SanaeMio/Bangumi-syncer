@@ -4,12 +4,25 @@ Docker环境检测和代理配置助手
 
 import os
 import subprocess
+import sys
 from typing import Any
 
 import httpx
 
 from ..core.logging import logger
+from .console_output import decode_console_bytes
 from .http_base import SyncHttpClient
+
+
+def _build_ping_command(host: str, timeout: int) -> list[str]:
+    """构造单次 ping 命令
+
+    Windows 使用 ``-n``（次数）/``-w``（毫秒超时），类 Unix 使用
+    ``-c``（次数）/``-W``（秒超时）。
+    """
+    if sys.platform == "win32":
+        return ["ping", "-n", "1", "-w", str(max(1, int(timeout * 1000))), host]
+    return ["ping", "-c", "1", "-W", str(timeout), host]
 
 
 class DockerProxyHelper:
@@ -474,20 +487,21 @@ class DockerProxyHelper:
             # 尝试ping测试（可能需要特权）
             try:
                 ping_result = subprocess.run(
-                    ["ping", "-c", "1", "-W", str(timeout), host],
+                    _build_ping_command(host, timeout),
                     capture_output=True,
-                    text=True,
                     timeout=timeout + 2,
                 )
+                ping_stdout = decode_console_bytes(ping_result.stdout)
+                ping_stderr = decode_console_bytes(ping_result.stderr)
                 if ping_result.returncode == 0:
                     result["details"]["ping_test"] = {
                         "success": True,
-                        "output": ping_result.stdout,
+                        "output": ping_stdout,
                     }
                 else:
                     result["details"]["ping_test"] = {
                         "success": False,
-                        "error": ping_result.stderr,
+                        "error": ping_stderr,
                     }
             except (OSError, ValueError, subprocess.SubprocessError):
                 result["details"]["ping_test"] = {
