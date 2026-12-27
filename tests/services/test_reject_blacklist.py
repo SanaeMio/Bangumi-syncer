@@ -528,3 +528,38 @@ class TestVetoRemoved:
             assert detail == ""
         finally:
             database_manager.remove_blocked_keyword(title)
+
+
+class TestRejectRuleExactMatch:
+    """回归：source='reject' 走完整标题精确匹配，避免短标题子串误伤其他番剧"""
+
+    def teardown_method(self):
+        _clear()
+
+    def test_reject_matches_exact_title_case_and_whitespace_insensitive(self):
+        database_manager.add_blocked_keyword("ZZ-Reject-Cat", source="reject")
+        try:
+            assert sync_service._is_title_blocked("ZZ-Reject-Cat") is True
+            assert sync_service._is_title_blocked("  zz-reject-cat  ") is True
+            assert sync_service._is_title_blocked("其他标题", "zz-reject-cat") is True
+        finally:
+            database_manager.remove_blocked_keyword("ZZ-Reject-Cat")
+
+    def test_reject_does_not_substring_match_other_titles(self):
+        database_manager.add_blocked_keyword("ZZ-猫", source="reject")
+        try:
+            assert sync_service._is_title_blocked("ZZ-猫") is True
+            assert sync_service._is_title_blocked("ZZ-猫与龙") is False
+            assert sync_service._is_title_blocked("某番剧", "ZZ-猫与龙") is False
+        finally:
+            database_manager.remove_blocked_keyword("ZZ-猫")
+
+    def test_manual_rule_keeps_substring_match_alongside_reject(self):
+        database_manager.add_blocked_keyword("ZZ-短名", source="reject")
+        database_manager.add_blocked_keyword("ZZ-手动屏蔽词", source="manual")
+        try:
+            assert sync_service._is_title_blocked("ZZ-短名 续篇") is False
+            assert sync_service._is_title_blocked("某番剧 ZZ-手动屏蔽词 特别篇") is True
+        finally:
+            database_manager.remove_blocked_keyword("ZZ-短名")
+            database_manager.remove_blocked_keyword("ZZ-手动屏蔽词")
