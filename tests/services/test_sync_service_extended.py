@@ -1735,3 +1735,183 @@ class TestMultiAccountSyncFanOut:
                     self._item(), "emby", "123", "456", "T", outcomes
                 )
             mock_notify.notify.assert_not_called()
+
+    def test_update_sync_record_run_id_delegates_to_database_manager(self):
+        """SyncService.update_sync_record_run_id 委托给 database_manager，供重试回写 run_id。"""
+        from unittest.mock import MagicMock, patch
+
+        from app.api.sync import _finalize_retry
+        from app.services.sync_service import SyncService
+
+        svc = SyncService()
+        with patch("app.services.sync_service.database_manager") as mock_db:
+            mock_db.update_sync_record_run_id.return_value = True
+            assert svc.update_sync_record_run_id(42, "retry_42_12345") is True
+            mock_db.update_sync_record_run_id.assert_called_once_with(
+                42, "retry_42_12345"
+            )
+
+        # 验证 _finalize_retry 在 success / ignored 分支调用真实 sync_service 包装方法不抛 AttributeError
+        result = MagicMock(status="success", message="已标记为看过", data=None)
+        with (
+            patch("app.api.sync.sync_service", svc),
+            patch("app.services.sync_service.database_manager") as mock_db,
+        ):
+            mock_db.update_sync_record_status.return_value = True
+            mock_db.update_sync_record_run_id.return_value = True
+            _finalize_retry(42, "error", result, run_id="retry_42_12345")
+            mock_db.update_sync_record_run_id.assert_called_once_with(
+                42, "retry_42_12345"
+            )
+
+    def test_get_or_create_bangumi_api_concurrent_cold_cache_creates_single_instance(
+        self,
+    ):
+        """冷缓存并发调用 _get_or_create_bangumi_api 只构造一次实例且全部线程共享同一对象。"""
+        import threading
+        import time
+        from unittest.mock import patch
+
+        from app.services.sync_service import SyncService
+
+        svc = SyncService()
+        created: list[object] = []
+
+        class _FakeBangumiApi:
+            def __init__(self, **kwargs):
+                time.sleep(0.02)
+                self.username = kwargs["username"]
+                created.append(self)
+
+        bangumi_cfg = {
+            "username": "keado",
+            "access_token": "tok-1",
+            "private": False,
+        }
+        dev_snapshot = {
+            "script_proxy": "",
+            "ssl_verify": True,
+            "bgm_api_proxy": "",
+            "bgm_next_proxy": "",
+            "ech_mode": "off",
+        }
+        barrier = threading.Barrier(6)
+        results: list[object] = []
+
+        def worker():
+            barrier.wait()
+            results.append(svc._get_or_create_bangumi_api("u:admin", bangumi_cfg))
+
+        with (
+            patch("app.services.sync_service.BangumiApi", _FakeBangumiApi),
+            patch(
+                "app.services.sync_service.config_manager.get_dev_http_snapshot",
+                return_value=dev_snapshot,
+            ),
+        ):
+            threads = [threading.Thread(target=worker) for _ in range(6)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        assert len(created) == 1
+        assert len(results) == 6
+        assert all(r is created[0] for r in results)
+
+    def test_other_accounts_skips_primary_even_after_instance_rebuild(
+        self, monkeypatch
+    ):
+        """首选账号中途因令牌刷新重建新实例时，不误判为其余账号重复标记。"""
+        from unittest.mock import MagicMock
+
+        from app.services.sync_service import SyncService
+
+        svc = SyncService()
+        primary_old, primary_refreshed, secondary = (
+            MagicMock(),
+            MagicMock(),
+            MagicMock(),
+        )
+        primary_old.username = "keado"
+        primary_refreshed.username = "keado"
+        secondary.username = "alt-account"
+        secondary.ensure_subject_watching.return_value = 1
+
+        # 单账号场景：缓存里已是刷新后的新实例，应完全跳过
+        monkeypatch.setattr(
+            svc,
+            "_get_bangumi_account_targets_for_user",
+            lambda user_name: [("bangumi-747877", primary_refreshed)],
+        )
+        marked: list[object] = []
+        monkeypatch.setattr(
+            svc,
+            "_retry_mark_episode",
+            lambda bgm, subject_id, ep_id, **kwargs: marked.append(bgm) or 1,
+        )
+        monkeypatch.setattr(
+            svc, "_mark_subject_completed_if_needed", lambda *a, **k: None
+        )
+
+        assert (
+            svc._mark_episode_for_other_accounts(
+                self._item(), primary_old, "123", "456", "T"
+            )
+            == []
+        )
+        assert marked == []
+
+        # 多账号场景：跳过刷新后的同用户名首选实例，仅补标记真正的其余账号
+        monkeypatch.setattr(
+            svc,
+            "_get_bangumi_account_targets_for_user",
+            lambda user_name: [
+                ("bangumi-747877", primary_refreshed),
+                ("bangumi-2", secondary),
+            ],
+        )
+        ep_results = svc._mark_episode_for_other_accounts(
+            self._item(), primary_old, "123", "456", "T"
+        )
+        assert marked == [secondary]
+        assert [r["username"] for r in ep_results] == ["alt-account"]
+
+        movie_results = svc._mark_movie_watching_for_other_accounts(
+            self._item(media_type="movie"), primary_old, "123"
+        )
+        assert [r["username"] for r in movie_results] == ["alt-account"]
+
+    def test_build_account_outcomes_resolves_primary_section_after_instance_rebuild(
+        self, monkeypatch
+    ):
+        """首选账号重建实例后，_build_account_outcomes 仍能正确回填首选 section。"""
+        from unittest.mock import MagicMock
+
+        from app.services.sync_service import SyncService
+
+        svc = SyncService()
+        primary_old, primary_refreshed = MagicMock(), MagicMock()
+        primary_old.username = "keado"
+        primary_refreshed.username = "keado"
+
+        monkeypatch.setattr(
+            svc,
+            "_get_bangumi_account_targets_for_user",
+            lambda user_name: [("bangumi-747877", primary_refreshed)],
+        )
+
+        outcomes = svc._build_account_outcomes(
+            self._item(), primary_old, [], "success", "已看过，不再重复标记", 0
+        )
+
+        assert outcomes == [
+            {
+                "section": "bangumi-747877",
+                "username": "keado",
+                "status": "success",
+                "message": "已看过，不再重复标记",
+                "primary": True,
+                "mark_status": 0,
+            }
+        ]

@@ -145,6 +145,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         # BangumiApi 实例缓存：user_name → (实例, 配置快照)
         # 配置快照变更时自动失效重建，避免每次同步都重新构造 httpx.Client
         self._bangumi_api_cache: dict[str, tuple[BangumiApi, dict]] = {}
+        self._bangumi_api_cache_lock = threading.RLock()
         # 线程池大小从配置读取
         try:
             scheduler_cfg = config_manager.get_scheduler_config()
@@ -805,6 +806,10 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         """更新同步记录的状态"""
         return database_manager.update_sync_record_status(record_id, status, message)
 
+    def update_sync_record_run_id(self, record_id: int, run_id: str) -> bool:
+        """回写同步记录的 run_id，便于重试后详情页跳转对应日志。"""
+        return database_manager.update_sync_record_run_id(record_id, run_id)
+
     def update_sync_record_match_fields(
         self,
         record_id: int,
@@ -1451,6 +1456,25 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                     f"TV番剧自动归档为「看过」失败（单集已处理）: subject_id={bgm_se_id} {e}"
                 )
 
+    @staticmethod
+    def _is_primary_account_target(api: BangumiApi, primary_bgm: BangumiApi) -> bool:
+        """判断目标账号实例是否与主流程的首选账号为同一 Bangumi 账号。
+
+        优先按对象身份匹配；当同步中途因 OAuth 令牌刷新等原因重建了首选账号的
+        缓存实例时，退化为按非空 ``username`` 字符串比对，避免把同一账号误判为
+        「其余账号」而重复标记或触发误报通知。
+        """
+        if api is primary_bgm:
+            return True
+        api_user = getattr(api, "username", None)
+        primary_user = getattr(primary_bgm, "username", None)
+        return (
+            isinstance(api_user, str)
+            and isinstance(primary_user, str)
+            and bool(api_user)
+            and api_user == primary_user
+        )
+
     def _mark_episode_for_other_accounts(
         self,
         item: CustomItem,
@@ -1477,7 +1501,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         """
         results: list[dict] = []
         for section, bgm in self._get_bangumi_account_targets_for_user(item.user_name):
-            if bgm is primary_bgm:
+            if self._is_primary_account_target(bgm, primary_bgm):
                 continue
             username = str(getattr(bgm, "username", "") or "")
             try:
@@ -1531,7 +1555,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         """
         primary_section = ""
         for section, api in self._get_bangumi_account_targets_for_user(item.user_name):
-            if api is primary_bgm:
+            if self._is_primary_account_target(api, primary_bgm):
                 primary_section = section
                 break
         primary_outcome = {
@@ -1565,7 +1589,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         """
         results: list[dict] = []
         for section, bgm in self._get_bangumi_account_targets_for_user(item.user_name):
-            if bgm is primary_bgm:
+            if self._is_primary_account_target(bgm, primary_bgm):
                 continue
             username = str(getattr(bgm, "username", "") or "")
             try:
@@ -2054,8 +2078,9 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         缓存键由调用方加命名空间前缀：按用户名取用 ``u:`` 前缀、按配置段取用
         ``s:`` 前缀，避免两个命名空间共用同一扁平 dict 键时互相覆盖。
 
-        线程安全说明：dict get/set 在 GIL 下原子，最坏情况是两个线程
-        同时 miss 各创建一个实例，最终 dict 被覆盖，可接受（比加锁性能好）。
+        线程安全：通过 ``_bangumi_api_cache_lock`` 串行化缓存查询与实例重建，
+        防止并发同步在冷缓存或令牌刷新时各自构造不同实例互相覆盖，进而导致
+        下游按对象身份识别首选账号时误判。
         """
         # 组装配置快照：bangumi section + dev section 中影响 API 行为的字段
         dev_snapshot = config_manager.get_dev_http_snapshot()
@@ -2070,24 +2095,25 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             "ech_mode": dev_snapshot["ech_mode"],
         }
 
-        # 缓存命中：实例存在且配置快照未变化
-        cached = self._bangumi_api_cache.get(cache_key)
-        if cached is not None and cached[1] == config_snapshot:
-            return cached[0]
+        with self._bangumi_api_cache_lock:
+            # 缓存命中：实例存在且配置快照未变化
+            cached = self._bangumi_api_cache.get(cache_key)
+            if cached is not None and cached[1] == config_snapshot:
+                return cached[0]
 
-        # 未命中或配置变更：创建新实例
-        api = BangumiApi(
-            username=config_snapshot["username"],
-            access_token=config_snapshot["access_token"],
-            private=config_snapshot["private"],
-            http_proxy=config_snapshot["http_proxy"],
-            ssl_verify=config_snapshot["ssl_verify"],
-            bgm_api_proxy=config_snapshot["bgm_api_proxy"],
-            bgm_next_proxy=config_snapshot["bgm_next_proxy"],
-            ech_mode=config_snapshot["ech_mode"],
-        )
-        self._bangumi_api_cache[cache_key] = (api, config_snapshot)
-        return api
+            # 未命中或配置变更：创建新实例
+            api = BangumiApi(
+                username=config_snapshot["username"],
+                access_token=config_snapshot["access_token"],
+                private=config_snapshot["private"],
+                http_proxy=config_snapshot["http_proxy"],
+                ssl_verify=config_snapshot["ssl_verify"],
+                bgm_api_proxy=config_snapshot["bgm_api_proxy"],
+                bgm_next_proxy=config_snapshot["bgm_next_proxy"],
+                ech_mode=config_snapshot["ech_mode"],
+            )
+            self._bangumi_api_cache[cache_key] = (api, config_snapshot)
+            return api
 
     def _get_bangumi_api_by_section(self, section_name: str) -> BangumiApi | None:
         """根据配置段名获取对应的BangumiApi实例
@@ -2189,11 +2215,9 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         维持不可达状态。
         """
         count = 0
-        # 快照遍历：_get_bangumi_api_for_user / _get_bangumi_api_by_section
-        # （sync worker 线程）会并发写入 _bangumi_api_cache，直接遍历 dict
-        # 在写入时触发 "dictionary changed size during iteration"。GIL 下
-        # list() 原子拷贝引用，与既有"不加锁、接受偶发覆盖"的设计一致。
-        for _cache_key, (api, _snapshot) in list(self._bangumi_api_cache.items()):
+        with self._bangumi_api_cache_lock:
+            cached_items = list(self._bangumi_api_cache.items())
+        for _cache_key, (api, _snapshot) in cached_items:
             if api.is_api_unreachable():
                 api.mark_api_reachable()
                 count += 1
