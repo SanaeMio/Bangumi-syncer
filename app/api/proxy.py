@@ -2,6 +2,7 @@
 代理配置API
 """
 
+import asyncio
 import ipaddress
 import platform
 import re
@@ -25,6 +26,21 @@ from .deps import get_current_user_flexible
 router = APIRouter(prefix="/api")
 
 
+def _getaddrinfo(
+    host: str,
+    port: int,
+    family: int = socket.AF_UNSPEC,
+    socktype: int = socket.SOCK_STREAM,
+):
+    """主机名解析入口（独立封装，避免测试替换标准库 socket 属性）"""
+    return socket.getaddrinfo(host, port, family, socktype)
+
+
+def _open_tcp_socket() -> socket.socket:
+    """创建 IPv4 TCP socket 入口（独立封装，便于替换与统一关闭）"""
+    return socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+
 class ProxyTestRequest(BaseModel):
     proxy_url: str
 
@@ -38,10 +54,10 @@ async def get_proxy_suggestions(
     """获取代理配置建议"""
     try:
         # 获取环境信息
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         # 获取代理建议
-        suggestions = docker_helper.get_proxy_suggestions(port)
+        suggestions = await asyncio.to_thread(docker_helper.get_proxy_suggestions, port)
 
         return {
             "status": "success",
@@ -59,7 +75,9 @@ async def test_proxy_connectivity(
     """测试代理连通性"""
     try:
         # 测试代理连通性
-        result = docker_helper.test_proxy_connectivity(request.proxy_url)
+        result = await asyncio.to_thread(
+            docker_helper.test_proxy_connectivity, request.proxy_url
+        )
 
         return {"status": "success", "data": result}
     except Exception as e:
@@ -73,7 +91,7 @@ async def get_environment_info(
 ):
     """获取环境信息"""
     try:
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         return {"status": "success", "data": env_info}
     except Exception as e:
@@ -295,7 +313,7 @@ def _get_linux_dns_servers(is_docker: bool) -> list[str]:
 def _get_fallback_dns_servers() -> list[str]:
     """通过 socket 解析域名来检测 DNS 是否可用"""
     try:
-        socket.getaddrinfo("google.com", 80)
+        _getaddrinfo("google.com", 80)
         return ["系统默认DNS（无法直接获取地址）"]
     except (OSError, subprocess.SubprocessError):
         return []
@@ -308,8 +326,11 @@ async def test_host_connectivity(
 ):
     """测试到指定主机的连通性"""
     try:
-        result = docker_helper.test_host_connectivity(
-            request.host, request.port, request.timeout
+        result = await asyncio.to_thread(
+            docker_helper.test_host_connectivity,
+            request.host,
+            request.port,
+            request.timeout,
         )
         return {"status": "success", "data": result}
     except Exception as e:
@@ -333,18 +354,20 @@ async def diagnose_network(
         hostname = parsed.hostname
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
 
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         proxy_config = config_manager.get("dev", "script_proxy", fallback="")
         proxies = None
         if proxy_config:
             proxies = {"http": proxy_config, "https": proxy_config}
 
+        dns_servers = await asyncio.to_thread(get_system_dns_servers)
+
         result = {
             "url": target_url,
             "hostname": hostname,
             "port": port,
-            "dns_servers": get_system_dns_servers(),
+            "dns_servers": dns_servers,
             "proxy_config": proxy_config or "未配置代理",
             "bgm_api_proxy": bgm_api_proxy or None,
             "environment": {
@@ -357,15 +380,23 @@ async def diagnose_network(
         }
 
         # DNS解析测试
-        ips = _diagnose_dns_resolution(hostname, port, result)
+        ips = await asyncio.to_thread(_diagnose_dns_resolution, hostname, port, result)
         if not ips:
             return {"status": "success", "data": result}
 
         # TCP连接测试（直连）
-        _diagnose_tcp_connection(ips, port, result)
+        await asyncio.to_thread(_diagnose_tcp_connection, ips, port, result)
 
         # HTTP连接测试（使用配置的代理）
-        _diagnose_http_connection(parsed, hostname, port, proxies, proxy_config, result)
+        await asyncio.to_thread(
+            _diagnose_http_connection,
+            parsed,
+            hostname,
+            port,
+            proxies,
+            proxy_config,
+            result,
+        )
 
         return {"status": "success", "data": result}
 
@@ -377,9 +408,7 @@ async def diagnose_network(
 def _diagnose_dns_resolution(hostname: str, port: int, result: dict) -> list[str]:
     """DNS解析测试，返回 IP 列表（空列表表示失败）"""
     try:
-        ip_list = socket.getaddrinfo(
-            hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM
-        )
+        ip_list = _getaddrinfo(hostname, port)
         ips = [ip[4][0] for ip in ip_list]
         result["diagnosis"].append(
             {
@@ -414,10 +443,12 @@ def _diagnose_dns_resolution(hostname: str, port: int, result: dict) -> list[str
 def _diagnose_tcp_connection(ips: list[str], port: int, result: dict) -> None:
     """TCP直连测试"""
     try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock = _open_tcp_socket()
         sock.settimeout(10)
-        conn_result = sock.connect_ex((ips[0], port))
-        sock.close()
+        try:
+            conn_result = sock.connect_ex((ips[0], port))
+        finally:
+            sock.close()
 
         if conn_result == 0:
             result["diagnosis"].append(

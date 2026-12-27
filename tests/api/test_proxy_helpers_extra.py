@@ -151,9 +151,9 @@ class TestLinuxDnsParsing:
 
 class TestFallbackAndSystemDns:
     def test_fallback_dns_success_and_failure(self):
-        with patch.object(px.socket, "getaddrinfo", return_value=[]):
+        with patch.object(px, "_getaddrinfo", return_value=[]):
             assert px._get_fallback_dns_servers() == ["系统默认DNS（无法直接获取地址）"]
-        with patch.object(px.socket, "getaddrinfo", side_effect=OSError("dns fail")):
+        with patch.object(px, "_getaddrinfo", side_effect=OSError("dns fail")):
             assert px._get_fallback_dns_servers() == []
 
     def test_get_system_dns_windows_linux_other_and_exception(self):
