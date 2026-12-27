@@ -455,7 +455,11 @@ SECTIONS: dict[str, SectionMeta] = {
         visible_in_ui=False,
         hidden_reason="在配置页「AI 追番总结」卡片中管理（经 /api/summary/jobs）",
         # summary 调度器为 instance 类型，配置联动由 summary_jobs API 直调
-        fields=(FieldMeta(name="thinking_level", default="off"),),
+        fields=(
+            FieldMeta(name="thinking_level", default="off"),
+            FieldMeta(name="report_period", default=""),
+            FieldMeta(name="llm_fallback", default=False),
+        ),
     ),
     "llm": SectionMeta(
         name="llm",

@@ -19,6 +19,11 @@ from ..llm.models import StreamAggregator, StreamChunk, Usage
 from ..memory.service import MemoryService
 from ..notification_service import notification_service
 from .models import SummaryJobConfig, SummaryRecord, SummaryResult
+from .report_fields import (
+    build_local_fallback_summary,
+    build_report_fields,
+    resolve_calendar_bounds,
+)
 
 # 内部常量 —— 用户可自定义的 prompt 结构，不暴露到 config.ini
 _USER_PROMPT_TEMPLATE = (
@@ -135,21 +140,24 @@ class SummaryService:
         incremental=False）时回退 lookback_days。
         """
         now = datetime.now()
-        date_to = now.strftime("%Y-%m-%d")
-
-        date_from = (now - timedelta(days=job_config.lookback_days)).strftime(
-            "%Y-%m-%d"
-        )
-        # 增量窗口：记忆开启 + 有历史 → 起点 = 上次总结点（created_at 日期）
-        if incremental and job_config.memory_limit > 0:
-            task_id = f"summary-{job_config.name}"
-            last = self.memory.recent("summary", task_id, limit=1)
-            if last and last[0].created_at:
-                # created_at 是 SQLite 的 UTC 时间，须转本地日期后再与本地
-                # timestamp/date_to 对齐；转换失败（None）保持 lookback 默认
-                last_date = _utc_to_local_date(last[0].created_at)
-                if last_date:
-                    date_from = last_date
+        calendar_window = resolve_calendar_bounds(job_config.report_period, now=now)
+        if calendar_window is not None:
+            date_from, date_to = calendar_window
+        else:
+            date_to = now.strftime("%Y-%m-%d")
+            date_from = (now - timedelta(days=job_config.lookback_days)).strftime(
+                "%Y-%m-%d"
+            )
+            # 增量窗口：记忆开启 + 有历史 → 起点 = 上次总结点（created_at 日期）
+            if incremental and job_config.memory_limit > 0:
+                task_id = f"summary-{job_config.name}"
+                last = self.memory.recent("summary", task_id, limit=1)
+                if last and last[0].created_at:
+                    # created_at 是 SQLite 的 UTC 时间，须转本地日期后再与本地
+                    # timestamp/date_to 对齐；转换失败（None）保持 lookback 默认
+                    last_date = _utc_to_local_date(last[0].created_at)
+                    if last_date:
+                        date_from = last_date
 
         # 防御：时钟回拨等异常导致记忆 created_at 落在未来时，增量起点会晚于终点；
         # 夹紧为单日窗口，避免倒置区间静默返回空结果
@@ -181,6 +189,8 @@ class SummaryService:
                 source=r["source"],
                 status=r["status"],
                 consumed_run_ids=r.get("consumed_run_ids") or set(),
+                subject_id=str(r.get("subject_id") or ""),
+                episode_id=str(r.get("episode_id") or ""),
             )
             for r in records
         ]
@@ -419,10 +429,37 @@ class SummaryService:
 
             # 2. 调 LLM 生成总结（流式唯一形态：collect(stream_chat)）
             stage = _STAGE_CHAT
-            response = await self._call_llm(messages, job_config)
+            used_fallback = False
+            try:
+                response = await self._call_llm(messages, job_config)
+            except Exception as llm_err:
+                if not job_config.llm_fallback:
+                    raise
+                logger.warning(
+                    f"追番总结任务 '{job_config.name}' LLM 调用失败，已启用本地记录降级: {llm_err}"
+                )
+                response = ChatResponse(
+                    content=build_local_fallback_summary(
+                        records, date_from, date_to, job_config.name
+                    ),
+                    model="local-fallback",
+                )
+                used_fallback = True
 
-            # 3. 提取记忆（读写同开关：memory_limit=0 不注入也不写入）
-            if memory_enabled:
+            if not response.content and job_config.llm_fallback:
+                logger.warning(
+                    f"追番总结任务 '{job_config.name}' LLM 返回空内容，已启用本地记录降级"
+                )
+                response = ChatResponse(
+                    content=build_local_fallback_summary(
+                        records, date_from, date_to, job_config.name
+                    ),
+                    model="local-fallback",
+                )
+                used_fallback = True
+
+            # 3. 提取记忆（读写同开关：memory_limit=0 或 LLM 降级时不提取写入）
+            if memory_enabled and not used_fallback:
                 stage = _STAGE_STORE
                 run_id = str(uuid4())  # 单次执行的唯一标识（记忆写入与消费标记共用）
                 await self.memory.extract_and_store(
@@ -502,6 +539,18 @@ class SummaryService:
             )
             return
 
+        try:
+            report_fields = build_report_fields(
+                records,
+                date_from,
+                date_to,
+                job_config.name,
+                resolve_covers=True,
+            )
+        except Exception as e:
+            logger.warning(f"构建追番报告扩展统计字段失败（可忽略）: {e}")
+            report_fields = {}
+
         result = SummaryResult(
             summary_text=response.content,
             model=response.model,
@@ -510,6 +559,7 @@ class SummaryService:
             record_count=len(records),
             date_from=date_from,
             date_to=date_to,
+            report_fields=report_fields,
         )
         self._send_success_notification(job_config, result)
 
@@ -536,6 +586,7 @@ class SummaryService:
             lookback_days=job_config.lookback_days,
             model=result.model,
             tokens_used=usage.total_tokens if usage else 0,
+            **(result.report_fields or {}),
         )
 
     def _send_failure_notification(

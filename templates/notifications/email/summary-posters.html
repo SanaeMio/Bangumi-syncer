@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{payload_title}</title>
+    </head>
+    <body style="margin:0;
+                 padding:16px;
+                 background-color:#f4f2f7;
+                 font-family:-apple-system,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;
+                 color:#2b2333">
+        <table role="presentation"
+               width="100%"
+               cellpadding="0"
+               cellspacing="0"
+               style="max-width:640px;
+                      margin:0 auto;
+                      background-color:#ffffff;
+                      border-radius:12px;
+                      overflow:hidden;
+                      border:1px solid #e6dfee">
+            <tr>
+                <td style="padding:24px 24px 20px;
+                           background:linear-gradient(135deg,#6f42c1 0%,#4e2a84 100%);
+                           color:#ffffff">
+                    <div style="font-size:12px;opacity:0.85;letter-spacing:0.5px;">BANGUMI-SYNCER 追番回顾</div>
+                    <h1 style="margin:6px 0 8px;
+                               font-size:20px;
+                               line-height:1.35;
+                               font-weight:700">{payload_title}</h1>
+                    <div style="font-size:13px;opacity:0.9;">统计周期：{date_range}</div>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:20px 24px 12px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td width="33%"
+                                style="padding:12px 8px;
+                                       background-color:#faf8fc;
+                                       border:1px solid #ede7f4;
+                                       border-radius:8px;
+                                       text-align:center">
+                                <div style="font-size:22px;font-weight:700;color:#6f42c1;">{report_works}</div>
+                                <div style="font-size:12px;color:#6c5f78;margin-top:4px;">观看作品数</div>
+                            </td>
+                            <td width="8"></td>
+                            <td width="33%"
+                                style="padding:12px 8px;
+                                       background-color:#faf8fc;
+                                       border:1px solid #ede7f4;
+                                       border-radius:8px;
+                                       text-align:center">
+                                <div style="font-size:22px;font-weight:700;color:#6f42c1;">{report_unique}</div>
+                                <div style="font-size:12px;color:#6c5f78;margin-top:4px;">去重观看集数</div>
+                            </td>
+                            <td width="8"></td>
+                            <td width="33%"
+                                style="padding:12px 8px;
+                                       background-color:#faf8fc;
+                                       border:1px solid #ede7f4;
+                                       border-radius:8px;
+                                       text-align:center">
+                                <div style="font-size:22px;font-weight:700;color:#6f42c1;">{report_active}</div>
+                                <div style="font-size:12px;color:#6c5f78;margin-top:4px;">活跃天数</div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:8px 24px 16px;">
+                    <div style="font-size:14px;
+                                font-weight:700;
+                                color:#3d2c52;
+                                margin-bottom:10px">本期海报墙</div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_1_display};
+                                       padding:4px;
+                                       text-align:center">
+                                <a href="{poster_1_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_1_url}"
+                                         alt="{poster_1_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_1_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_1_count} 集</div>
+                                </a>
+                            </td>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_2_display};
+                                       padding:4px;
+                                       text-align:center">
+                                <a href="{poster_2_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_2_url}"
+                                         alt="{poster_2_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_2_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_2_count} 集</div>
+                                </a>
+                            </td>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_3_display};
+                                       padding:4px;
+                                       text-align:center">
+                                <a href="{poster_3_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_3_url}"
+                                         alt="{poster_3_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_3_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_3_count} 集</div>
+                                </a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_4_display};
+                                       padding:8px 4px 4px;
+                                       text-align:center">
+                                <a href="{poster_4_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_4_url}"
+                                         alt="{poster_4_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_4_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_4_count} 集</div>
+                                </a>
+                            </td>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_5_display};
+                                       padding:8px 4px 4px;
+                                       text-align:center">
+                                <a href="{poster_5_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_5_url}"
+                                         alt="{poster_5_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_5_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_5_count} 集</div>
+                                </a>
+                            </td>
+                            <td width="33%"
+                                valign="top"
+                                style="display:{poster_6_display};
+                                       padding:8px 4px 4px;
+                                       text-align:center">
+                                <a href="{poster_6_link}"
+                                   style="text-decoration:none;
+                                          color:#2b2333;
+                                          display:block">
+                                    <img src="{poster_6_url}"
+                                         alt="{poster_6_title}"
+                                         width="170"
+                                         height="240"
+                                         style="width:100%;
+                                                max-width:170px;
+                                                height:auto;
+                                                border-radius:8px;
+                                                display:block;
+                                                margin:0 auto;
+                                                border:1px solid #ebe4f2">
+                                    <div style="font-size:12px;
+                                                font-weight:600;
+                                                margin-top:6px;
+                                                line-height:1.3">{poster_6_title}</div>
+                                    <div style="font-size:11px;color:#7c6d8a;">{poster_6_count} 集</div>
+                                </a>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="display:{report_no_posters_display};
+                                padding:12px;
+                                background-color:#faf8fc;
+                                border-radius:8px;
+                                font-size:12px;
+                                color:#7c6d8a;
+                                text-align:center">本周期暂无可展示的作品封面</div>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:4px 24px 16px;">
+                    <div style="font-size:14px;
+                                font-weight:700;
+                                color:#3d2c52;
+                                margin-bottom:8px">追番回顾</div>
+                    <div style="white-space:pre-wrap;
+                                font-size:14px;
+                                line-height:1.75;
+                                color:#2b2333;
+                                padding:14px 16px;
+                                background-color:#faf8fc;
+                                border-left:3px solid #6f42c1;
+                                border-radius:6px">{summary_text}</div>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:4px 24px 20px;">
+                    <div style="font-size:14px;
+                                font-weight:700;
+                                color:#3d2c52;
+                                margin-bottom:8px">常看排行</div>
+                    <table role="presentation"
+                           width="100%"
+                           cellpadding="0"
+                           cellspacing="0"
+                           style="border-collapse:collapse;
+                                  font-size:13px">
+                        <tr style="display:{rank_1_display};border-bottom:1px solid #f0eaf6;">
+                            <td style="padding:8px 6px;font-weight:600;">1. {rank_1_title}</td>
+                            <td style="padding:8px 6px;color:#6c5f78;text-align:right;">{rank_1_count} 集 · {rank_1_progress}</td>
+                        </tr>
+                        <tr style="display:{rank_2_display};border-bottom:1px solid #f0eaf6;">
+                            <td style="padding:8px 6px;font-weight:600;">2. {rank_2_title}</td>
+                            <td style="padding:8px 6px;color:#6c5f78;text-align:right;">{rank_2_count} 集 · {rank_2_progress}</td>
+                        </tr>
+                        <tr style="display:{rank_3_display};">
+                            <td style="padding:8px 6px;font-weight:600;">3. {rank_3_title}</td>
+                            <td style="padding:8px 6px;color:#6c5f78;text-align:right;">{rank_3_count} 集 · {rank_3_progress}</td>
+                        </tr>
+                    </table>
+                    <div style="margin-top:12px;font-size:12px;color:#7c6d8a;">
+                        来源分布：{report_sources} · 单日峰值：{report_peak}（{report_peak_count} 条）
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:14px 24px;
+                           background-color:#faf8fc;
+                           border-top:1px solid #ede7f4;
+                           text-align:center;
+                           font-size:11px;
+                           color:#7c6d8a">
+                    本邮件由 <strong>Bangumi-Syncer</strong> 自动生成 · {timestamp}
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>

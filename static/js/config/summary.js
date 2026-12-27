@@ -13,6 +13,12 @@ async function loadSummaryJobs() {
   }
 }
 
+function formatSummaryPeriodLabel(job) {
+  if (job.report_period === 'previous_week') return '周期: 上个自然周'
+  if (job.report_period === 'previous_month') return '周期: 上个自然月'
+  return `回溯: ${job.lookback_days}天`
+}
+
 function renderSummaryJobs(jobs) {
   const list = document.getElementById('summary-jobs-list')
   const empty = document.getElementById('summary-jobs-empty')
@@ -39,7 +45,7 @@ function renderSummaryJobs(jobs) {
                       </div>
                   </div>
                   <p class="card-text small text-muted mb-2">
-                      <i class="bi bi-clock me-1"></i>${escapeHtml(job.cron)} | 回溯: ${job.lookback_days}天 | 上限: ${job.max_records}条${job.user_name ? ' | <i class="bi bi-person me-1"></i>' + escapeHtml(job.user_name) : ''}
+                      <i class="bi bi-clock me-1"></i>${escapeHtml(job.cron)} | ${formatSummaryPeriodLabel(job)} | 上限: ${job.max_records}条${job.llm_fallback ? ' | 降级兜底' : ''}${job.user_name ? ' | <i class="bi bi-person me-1"></i>' + escapeHtml(job.user_name) : ''}
                   </p>
                   <div class="d-flex gap-2">
                       <button type="button" class="btn btn-sm btn-outline-primary" onclick="editSummaryJob('${escapeHtml(job.name).replace(/'/g, "\\'")}')"><i class="bi bi-pencil me-1"></i>编辑</button>
@@ -78,6 +84,8 @@ function showSummaryJobModal() {
   document.getElementById('summary-job-memory-limit').value = '0'
   document.getElementById('summary-job-related-limit').value = '0'
   document.getElementById('summary-thinking-level').value = 'off'
+  document.getElementById('summary-report-period').value = ''
+  document.getElementById('summary-llm-fallback').checked = false
   document.getElementById('summary-job-clear-memory-btn').disabled = true
   document.getElementById('summary-job-prompt').value =
     '你是一个轻松有趣的追番助手。用户会给你一段指定时间范围内的观影记录，请你用亲切自然的中文生成追番总结。\n\n' +
@@ -145,6 +153,11 @@ async function editSummaryJob(name) {
       job.related_limit || 0
     document.getElementById('summary-thinking-level').value =
       job.thinking_level || 'off'
+    document.getElementById('summary-report-period').value =
+      job.report_period || ''
+    document.getElementById('summary-llm-fallback').checked = Boolean(
+      job.llm_fallback,
+    )
     document.getElementById('summary-job-clear-memory-btn').disabled = false
     document.getElementById('summary-job-prompt').value =
       job.system_prompt || ''
@@ -180,6 +193,8 @@ async function saveSummaryJob() {
       10,
     ) || 0,
     thinking_level: document.getElementById('summary-thinking-level').value,
+    report_period: document.getElementById('summary-report-period').value,
+    llm_fallback: document.getElementById('summary-llm-fallback').checked,
     system_prompt: document.getElementById('summary-job-prompt').value,
   }
   // 前端校验：名称不能含逗号，不能与已有任务重名

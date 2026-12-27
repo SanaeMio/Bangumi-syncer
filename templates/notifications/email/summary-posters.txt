@@ -1,0 +1,8 @@
+{payload_title}
+统计周期：{date_range}
+作品数：{report_works} 部 | 去重集数：{report_unique} 集 | 活跃天数：{report_active} 天
+来源分布：{report_sources}
+
+{summary_text}
+
+由 Bangumi-Syncer 自动发送 · {timestamp}

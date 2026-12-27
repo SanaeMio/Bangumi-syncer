@@ -32,6 +32,10 @@ class SummaryJobConfig:
     memory_limit: int = 0  # 0=关；1–1000=注入最近 N 条摘要（对齐 prune 上限）
     related_limit: int = 0  # 0=关；1–1000=同剧关联最近 N 条（日期倒序）
     thinking_level: str = "off"  # off | low | medium | high
+    # 统计周期：空串=按 lookback_days 滚动；previous_week=上个自然周；previous_month=上个自然月
+    report_period: str = ""
+    # LLM 不可用或返回空内容时，改用本地同步记录统计生成降级总结继续发送
+    llm_fallback: bool = False
 
     @classmethod
     def from_config_dict(cls, data: dict) -> SummaryJobConfig:
@@ -57,11 +61,21 @@ class SummaryJobConfig:
             value = str(data.get(key, "off")).strip().lower()
             return value if value in valid else "off"
 
+        def _report_period(key: str) -> str:
+            """校验 report_period 取值，非法回落空串（按 lookback_days 滚动）。"""
+            valid = ("", "previous_week", "previous_month")
+            value = str(data.get(key, "") or "").strip().lower()
+            return value if value in valid else ""
+
+        def _bool(key: str, default: bool) -> bool:
+            raw = data.get(key, default)
+            if isinstance(raw, bool):
+                return raw
+            return str(raw or "").strip().lower() in ("true", "1", "yes")
+
         return cls(
             name=str(data.get("name", "")),
-            enabled=data.get("enabled", True)
-            if isinstance(data.get("enabled"), bool)
-            else str(data.get("enabled", "true")).lower() in ("true", "1"),
+            enabled=_bool("enabled", True),
             cron=str(data.get("cron", "0 21 * * *")),
             lookback_days=_int("lookback_days", 1),
             user_name=str(data.get("user_name", "")),
@@ -70,6 +84,8 @@ class SummaryJobConfig:
             memory_limit=_limit("memory_limit"),
             related_limit=_limit("related_limit"),
             thinking_level=_thinking_level("thinking_level"),
+            report_period=_report_period("report_period"),
+            llm_fallback=_bool("llm_fallback", False),
         )
 
 
@@ -90,6 +106,8 @@ class SummaryRecord:
     consumed_run_ids: set[str] = field(
         default_factory=set
     )  # 消费标记（多对多，空集=未消费）
+    subject_id: str = ""
+    episode_id: str = ""
 
 
 @dataclass
@@ -107,3 +125,4 @@ class SummaryResult:
     record_count: int = 0
     date_from: str = ""
     date_to: str = ""
+    report_fields: dict = field(default_factory=dict)
