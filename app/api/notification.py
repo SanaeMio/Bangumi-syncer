@@ -49,6 +49,7 @@ class WebhookConfigCreate(BaseModel):
     method: str = "POST"
     headers: str = ""
     template: str = ""
+    upload_photo: bool = False
     types: str = "all"
 
 
@@ -60,6 +61,7 @@ class WebhookConfigUpdate(BaseModel):
     method: str | None = None
     headers: str | None = None
     template: str | None = None
+    upload_photo: bool | None = None
     types: str | None = None
 
 
@@ -72,6 +74,7 @@ class EmailConfigCreate(BaseModel):
     smtp_username: str
     smtp_password: str
     smtp_use_tls: bool = True
+    smtp_proxy: str = ""
     email_from: str = ""
     email_to: str
     email_subject: str = ""
@@ -88,6 +91,7 @@ class EmailConfigUpdate(BaseModel):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_use_tls: bool | None = None
+    smtp_proxy: str | None = None
     email_from: str | None = None
     email_to: str | None = None
     email_subject: str | None = None
@@ -469,6 +473,7 @@ _WEBHOOK_FIELDS = [
     ChannelField("method", default="POST"),
     ChannelField("headers"),
     ChannelField("template"),
+    ChannelField("upload_photo", kind="bool", default=False),
     ChannelField("types", default="all"),
 ]
 
@@ -479,6 +484,7 @@ _EMAIL_FIELDS = [
     ChannelField("smtp_username"),
     ChannelField("smtp_password", sensitive=True),
     ChannelField("smtp_use_tls", kind="bool", default=True),
+    ChannelField("smtp_proxy"),
     ChannelField("email_from"),
     ChannelField("email_to"),
     ChannelField("email_subject"),
