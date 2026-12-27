@@ -2100,6 +2100,21 @@ class TestReloadConfigGranularInvalidation:
         assert data._data_cache is None
         assert data._force_redownload is True
 
+    def test_invalid_config_types_keep_previous_state(self):
+        """重读到非字符串配置值时不覆写已有的数据源与缓存配置"""
+        data = _make_data()
+        old_url = data.data_url
+        old_cache_path = data.local_cache_path
+        old_use_cache = data.use_cache
+        data._data_cache = [{"title": "x"}]
+        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+            mock_cm.get.return_value = 0
+            data.reload_config()
+        assert data.data_url == old_url
+        assert data.local_cache_path == old_cache_path
+        assert data.use_cache == old_use_cache
+        assert data._data_cache == [{"title": "x"}]
+
 
 class TestForceRedownloadOnUrlChange:
     """数据源 URL 变更后 _ensure_fresh_data 应强制重下（mtime+TTL 无法感知）"""
