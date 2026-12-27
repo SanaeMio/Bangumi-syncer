@@ -224,7 +224,7 @@ async def test_auth_status_not_authenticated():
 
 
 def test_get_client_ip_forwarded():
-    """测试从 X-Forwarded-For 获取 IP"""
+    """内网代理转发时取 X-Forwarded-For 最右一个合法 IP"""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -235,10 +235,10 @@ def test_get_client_ip_forwarded():
     async def test_ip(request: auth.Request):
         return {"ip": auth.get_client_ip(request)}
 
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 50000))
 
     response = client.get(
-        "/test-ip", headers={"X-Forwarded-For": "192.168.1.1, 10.0.0.1"}
+        "/test-ip", headers={"X-Forwarded-For": "6.6.6.6, 192.168.1.1"}
     )
 
     assert response.status_code == 200
@@ -246,7 +246,7 @@ def test_get_client_ip_forwarded():
 
 
 def test_get_client_ip_real_ip():
-    """测试从 X-Real-IP 获取 IP"""
+    """内网代理转发时优先采信 X-Real-IP"""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -256,12 +256,54 @@ def test_get_client_ip_real_ip():
     async def test_ip(request: auth.Request):
         return {"ip": auth.get_client_ip(request)}
 
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 50000))
 
     response = client.get("/test-ip", headers={"X-Real-IP": "192.168.1.100"})
 
     assert response.status_code == 200
     assert response.json()["ip"] == "192.168.1.100"
+
+
+def test_get_client_ip_ignores_forwarded_from_public_peer():
+    """公网直连请求自带的转发头被忽略，不能伪造客户端 IP"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+
+    @app.get("/test-ip")
+    async def test_ip(request: auth.Request):
+        return {"ip": auth.get_client_ip(request)}
+
+    client = TestClient(app, client=("8.8.8.8", 50000))
+
+    response = client.get(
+        "/test-ip", headers={"X-Forwarded-For": "1.2.3.4", "X-Real-IP": "1.2.3.5"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "8.8.8.8"
+
+
+def test_get_client_ip_invalid_forwarded_falls_back_to_peer():
+    """转发的非 IP 字面量被忽略，回退直连地址"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+
+    @app.get("/test-ip")
+    async def test_ip(request: auth.Request):
+        return {"ip": auth.get_client_ip(request)}
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get(
+        "/test-ip", headers={"X-Forwarded-For": "not-an-ip", "X-Real-IP": "bad"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "127.0.0.1"
 
 
 def test_get_client_ip_direct():

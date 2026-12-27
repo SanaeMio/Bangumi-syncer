@@ -136,14 +136,21 @@ class BaseScheduler(abc.ABC):
                 f"{self.DRIVER_NAME} Cron 无效，使用默认 {self.DEFAULT_CRON}: {cron_expression}"
             )
             return self._default_cron_trigger()
-        return CronTrigger(
-            minute=parts[0],
-            hour=parts[1],
-            day=parts[2],
-            month=parts[3],
-            day_of_week=parts[4],
-            timezone=self._get_timezone(),
-        )
+        try:
+            return CronTrigger(
+                minute=parts[0],
+                hour=parts[1],
+                day=parts[2],
+                month=parts[3],
+                day_of_week=parts[4],
+                timezone=self._get_timezone(),
+            )
+        except ValueError as e:
+            logger.warning(
+                f"{self.DRIVER_NAME} Cron 无效，使用默认 {self.DEFAULT_CRON}: "
+                f"{cron_expression}（{e}）"
+            )
+            return self._default_cron_trigger()
 
     def _schedule_or_refresh_job(self) -> None:
         """从配置读取 cron 并注册/刷新定时任务"""

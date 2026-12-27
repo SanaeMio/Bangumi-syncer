@@ -60,11 +60,9 @@ class DockerProxyHelper:
 
         try:
             # 检查网络接口
-            result = subprocess.run(
-                ["ip", "route"], capture_output=True, text=True, timeout=5
-            )
+            result = subprocess.run(["ip", "route"], capture_output=True, timeout=5)
             if result.returncode == 0:
-                output = result.stdout
+                output = decode_console_bytes(result.stdout)
                 if "172.17.0.1" in output:
                     return "bridge"
                 elif "host" in output or "127.0.0.1" in output:
@@ -198,11 +196,10 @@ class DockerProxyHelper:
             result = subprocess.run(
                 ["ip", "route", "show", "default"],
                 capture_output=True,
-                text=True,
                 timeout=5,
             )
             if result.returncode == 0:
-                lines = result.stdout.strip().split("\n")
+                lines = decode_console_bytes(result.stdout).strip().split("\n")
                 for line in lines:
                     if "default via" in line:
                         parts = line.split()
@@ -239,11 +236,9 @@ class DockerProxyHelper:
             # 如果获取到的是容器IP，尝试推断宿主机IP
             if local_ip.startswith("172.17."):
                 # 尝试通过网络接口获取宿主机网段
-                result = subprocess.run(
-                    ["ip", "route"], capture_output=True, text=True, timeout=5
-                )
+                result = subprocess.run(["ip", "route"], capture_output=True, timeout=5)
                 if result.returncode == 0:
-                    for line in result.stdout.split("\n"):
+                    for line in decode_console_bytes(result.stdout).split("\n"):
                         # 查找非Docker网段的路由
                         if ("192.168." in line or "10." in line) and "dev" in line:
                             import re
@@ -401,12 +396,10 @@ class DockerProxyHelper:
 
         try:
             # 获取路由信息
-            result = subprocess.run(
-                ["ip", "route"], capture_output=True, text=True, timeout=5
-            )
+            result = subprocess.run(["ip", "route"], capture_output=True, timeout=5)
             if result.returncode == 0:
                 routes = []
-                for line in result.stdout.strip().split("\n"):
+                for line in decode_console_bytes(result.stdout).strip().split("\n"):
                     if line.strip():
                         routes.append(line.strip())
                         if "default via" in line:
@@ -419,23 +412,24 @@ class DockerProxyHelper:
 
         try:
             # 获取DNS服务器
-            with open("/etc/resolv.conf") as f:
+            with open("/etc/resolv.conf", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     if line.startswith("nameserver"):
-                        dns_server = line.split()[1]
-                        diagnosis["dns_servers"].append(dns_server)
+                        parts = line.split()
+                        if len(parts) >= 2 and parts[1]:
+                            diagnosis["dns_servers"].append(parts[1])
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
 
         try:
             # 获取网络接口
             result = subprocess.run(
-                ["ip", "addr", "show"], capture_output=True, text=True, timeout=5
+                ["ip", "addr", "show"], capture_output=True, timeout=5
             )
             if result.returncode == 0:
                 interfaces = []
                 current_interface = None
-                for line in result.stdout.split("\n"):
+                for line in decode_console_bytes(result.stdout).split("\n"):
                     if ": " in line and "inet" not in line:
                         # 接口名称行
                         parts = line.split(": ")

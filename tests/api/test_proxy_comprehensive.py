@@ -713,3 +713,14 @@ async def test_host_connectivity_offloads_blocking_probe(app_with_auth):
 
     assert r.status_code == 200
     assert seen["thread"] != loop_thread
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_url", ["not-a-url", "ftp://example.com", "http://"])
+async def test_network_diagnose_rejects_invalid_url(app_with_auth, bad_url):
+    """缺主机名或非 http/https 的 url 在请求校验阶段被拒绝"""
+    transport = ASGITransport(app=app_with_auth)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        r = await ac.post("/api/network/diagnose", json={"url": bad_url})
+
+    assert r.status_code == 422
