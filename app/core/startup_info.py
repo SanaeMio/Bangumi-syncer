@@ -12,6 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from ..utils.console_output import decode_console_bytes
 from .app_version import get_version, get_version_name
 
 _stream_checked = False
@@ -92,10 +93,10 @@ class StartupInfo:
                 result = subprocess.run(
                     ["powershell", "-Command", "$Host.Name"],
                     capture_output=True,
-                    text=True,
                     timeout=2,
                 )
-                if "PowerShell" in result.stdout:
+                output = decode_console_bytes(result.stdout)
+                if "PowerShell" in output:
                     return True
                 # 检查是否在Windows Terminal中
                 if "WT_SESSION" in os.environ:
@@ -105,7 +106,7 @@ class StartupInfo:
                     return True
                 # 默认CMD不支持，返回False
                 return False
-            except (OSError, ValueError):
+            except (OSError, ValueError, subprocess.SubprocessError):
                 return False
 
         # Unix/Linux/macOS 通常支持

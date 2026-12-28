@@ -102,29 +102,43 @@ class BangumiData(CacheMixin, MatchingMixin, IndexMixin):
         old_use_cache = self.use_cache
         old_cache_ttl_days = self.cache_ttl_days
         try:
-            self.data_url = config_manager.get(
+            new_data_url = config_manager.get(
                 "bangumi-data",
                 "data_url",
                 fallback="https://unpkg.com/bangumi-data@0.3/dist/data.json",
             )
-            self.local_cache_path = config_manager.get(
+            new_local_cache_path = config_manager.get(
                 "bangumi-data",
                 "local_cache_path",
                 fallback="./bangumi_data_cache.json",
             )
-            self.http_proxy = config_manager.get(
+            new_http_proxy = config_manager.get(
                 "bangumi-data",
                 "http_proxy",
                 fallback=config_manager.get("dev", "script_proxy", fallback=""),
             )
-            self.ssl_verify = config_manager.get("dev", "ssl_verify", fallback=True)
-            self.use_cache = config_manager.get(
+            new_ssl_verify = config_manager.get("dev", "ssl_verify", fallback=True)
+            new_use_cache = config_manager.get(
                 "bangumi-data", "use_cache", fallback=True
             )
-            self.cache_ttl_days = config_manager.get(
+            new_cache_ttl_days = config_manager.get(
                 "bangumi-data", "cache_ttl_days", fallback=7
             )
-            self.verbose_logging = config_manager.get("dev", "debug", fallback=False)
+            new_verbose_logging = config_manager.get("dev", "debug", fallback=False)
+            if not isinstance(new_data_url, str) or not isinstance(
+                new_local_cache_path, str
+            ):
+                raise ValueError(
+                    "data_url/local_cache_path 配置类型无效: "
+                    f"{type(new_data_url).__name__}/{type(new_local_cache_path).__name__}"
+                )
+            self.data_url = new_data_url
+            self.local_cache_path = new_local_cache_path
+            self.http_proxy = new_http_proxy
+            self.ssl_verify = new_ssl_verify
+            self.use_cache = new_use_cache
+            self.cache_ttl_days = new_cache_ttl_days
+            self.verbose_logging = new_verbose_logging
         except Exception as e:
             logger.warning(f"bangumi-data 配置重读失败（保留旧值）: {e}")
         data_cfg_changed = (

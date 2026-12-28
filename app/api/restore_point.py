@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import NoReturn
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -20,7 +21,7 @@ class RestorePointExportRequest(BaseModel):
     browser_preferences: dict[str, str] = Field(default_factory=dict)
 
 
-def _raise_http(exc: rp.RestorePointError) -> None:
+def _raise_http(exc: rp.RestorePointError) -> NoReturn:
     raise HTTPException(status_code=exc.status_code, detail=str(exc))
 
 

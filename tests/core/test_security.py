@@ -195,6 +195,64 @@ class TestSecurityManager:
         assert "192.168.1.1" not in manager.login_attempts
         assert "192.168.1.2" in manager.login_attempts
 
+    def test_cleanup_expired_lockouts_prunes_stale_attempts(self):
+        """未锁定的失败记录超过保留时长后清理，近期记录与有效锁定保留"""
+        manager = _make_manager()
+        now = time.time()
+        manager.login_attempts["192.168.1.1"] = {
+            "attempts": 2,
+            "last_failure": now - 7200,
+        }
+        manager.login_attempts["192.168.1.2"] = {
+            "attempts": 2,
+            "last_failure": now - 60,
+        }
+        manager.login_attempts["192.168.1.3"] = {
+            "attempts": 5,
+            "last_failure": now - 7200,
+            "locked_until": now + 900,
+        }
+        manager.cleanup_expired_lockouts()
+        assert "192.168.1.1" not in manager.login_attempts
+        assert "192.168.1.2" in manager.login_attempts
+        assert "192.168.1.3" in manager.login_attempts
+
+    def test_record_login_failure_updates_last_failure(self):
+        """失败记录带有时间戳，供过期清理判断"""
+        manager = _make_manager()
+        with patch.object(
+            manager,
+            "get_auth_config",
+            return_value={"max_login_attempts": 5, "lockout_duration": 900},
+        ):
+            manager.record_login_failure("192.168.1.9")
+        assert "last_failure" in manager.login_attempts["192.168.1.9"]
+
+    def test_record_login_failure_caps_tracked_entries(self):
+        """条目数达到上限后淘汰最早的非锁定记录，锁定中的条目保留"""
+        manager = _make_manager()
+        now = time.time()
+        manager.login_attempts["10.0.0.1"] = {"attempts": 1, "last_failure": now - 10}
+        manager.login_attempts["10.0.0.2"] = {"attempts": 1, "last_failure": now - 5}
+        manager.login_attempts["10.0.0.3"] = {
+            "attempts": 5,
+            "last_failure": now - 1,
+            "locked_until": now + 900,
+        }
+        with (
+            patch("app.core.security.MAX_LOGIN_ATTEMPT_ENTRIES", 3),
+            patch.object(
+                manager,
+                "get_auth_config",
+                return_value={"max_login_attempts": 5, "lockout_duration": 900},
+            ),
+        ):
+            manager.record_login_failure("10.0.0.4")
+        assert len(manager.login_attempts) == 3
+        assert "10.0.0.4" in manager.login_attempts
+        assert "10.0.0.3" in manager.login_attempts
+        assert "10.0.0.1" not in manager.login_attempts
+
     def test_get_login_attempts(self):
         """测试获取登录尝试信息"""
         manager = _make_manager()

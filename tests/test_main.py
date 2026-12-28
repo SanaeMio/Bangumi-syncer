@@ -209,9 +209,17 @@ def test_main_shutdown_stop_all_failure_logged():
 
 def test_main_startup_retention_defaults_to_no_cleanup():
     """缺省 sync_records_retention_days 为 0，启动时不清理历史记录。"""
+    from app.core.config import config_manager
     from app.main import app
 
-    mock_get_config = MagicMock(return_value=0)
+    real_get_config = config_manager.get_config
+
+    def fake_get_config(section: str, key: str, fallback: Any = None) -> Any:
+        if section == "dev" and key == "sync_records_retention_days":
+            return 0
+        return real_get_config(section, key, fallback)
+
+    mock_get_config = MagicMock(side_effect=fake_get_config)
     mock_cleanup = MagicMock(return_value=0)
 
     with _main_lifespan_mocks(

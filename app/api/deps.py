@@ -44,7 +44,7 @@ def get_current_user(
     return session
 
 
-def get_current_user_from_cookie(request: Request) -> dict[str, Any]:
+def get_current_user_from_cookie(request: Request) -> dict[str, Any] | None:
     """从Cookie获取当前用户（用于Web页面）"""
     auth_config = security_manager.get_auth_config()
 

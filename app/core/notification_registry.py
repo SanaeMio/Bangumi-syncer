@@ -512,6 +512,11 @@ def get_type_meta(type_id: str) -> NotificationTypeMeta | None:
     return _TYPES.get(type_id)
 
 
+def get_watching_summary_meta() -> NotificationTypeMeta:
+    """追番总结通配元数据（watching_summary_{name} 共用）"""
+    return _WATCHING_SUMMARY_META
+
+
 def all_types() -> list[NotificationTypeMeta]:
     """所有已注册类型（含 watching_summary 通配）"""
     return list(_TYPES.values()) + [_WATCHING_SUMMARY_META]

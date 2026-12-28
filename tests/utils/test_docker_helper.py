@@ -352,6 +352,49 @@ class TestDockerProxyHelperHostConnectivity:
             assert result["success"] is True
             assert result["response_time"] is not None
 
+    def test_ping_command_uses_platform_flags(self):
+        """Windows 用 -n/-w（毫秒），类 Unix 用 -c/-W（秒）"""
+        from app.utils.docker_helper import _build_ping_command
+
+        with patch("app.utils.docker_helper.sys.platform", "win32"):
+            assert _build_ping_command("example.com", 3) == [
+                "ping",
+                "-n",
+                "1",
+                "-w",
+                "3000",
+                "example.com",
+            ]
+        with patch("app.utils.docker_helper.sys.platform", "linux"):
+            assert _build_ping_command("example.com", 3) == [
+                "ping",
+                "-c",
+                "1",
+                "-W",
+                "3",
+                "example.com",
+            ]
+
+    def test_host_connectivity_ping_gbk_bytes_decoded(self):
+        """ping 输出为 GBK 字节时按文本解码而非报错"""
+        from app.utils.docker_helper import DockerProxyHelper
+
+        helper = DockerProxyHelper()
+        stdout = "来自 127.0.0.1 的回复: 字节=32 时间<1ms TTL=128".encode("gbk")
+        with (
+            patch.object(
+                helper,
+                "_test_tcp_connection",
+                return_value={"success": True, "error": None, "host": "127.0.0.1"},
+            ),
+            patch("app.utils.docker_helper.subprocess.run") as mock_run,
+        ):
+            mock_run.return_value = MagicMock(returncode=0, stdout=stdout, stderr=b"")
+            result = helper.test_host_connectivity("127.0.0.1", 80)
+        ping_test = result["details"]["ping_test"]
+        assert ping_test["success"] is True
+        assert "127.0.0.1" in ping_test["output"]
+
     def test_test_host_connectivity_tcp_fail(self):
         """测试TCP连接失败"""
         from app.utils.docker_helper import DockerProxyHelper

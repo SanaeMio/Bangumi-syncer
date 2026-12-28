@@ -59,6 +59,12 @@ class TestBaseSchedulerCronParsing:
         trigger = s._parse_cron("*/5 * * * * *")
         assert trigger is not None
 
+    def test_parse_out_of_range_field_falls_back_to_default(self):
+        """字段超出取值范围（CronTrigger 抛 ValueError）时降级到默认表达式"""
+        s = _FakeScheduler()
+        trigger = s._parse_cron("99 * * * *")
+        assert str(trigger) == str(s._parse_cron(s.DEFAULT_CRON))
+
     def test_parse_empty_fallback(self):
         s = _FakeScheduler()
         trigger = s._parse_cron("")

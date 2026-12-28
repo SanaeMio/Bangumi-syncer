@@ -948,8 +948,8 @@ class SyncOrchestrator:
                 episode_id=str(bgm_ep_id) if bgm_ep_id else "",
                 bgm_title=bgm_title,
             )
-        except Exception:
-            pass
+        except Exception as notify_err:
+            logger.warning(f"入队通知发送失败（不影响入队）: {notify_err}")
         status_holder[0] = "queued"
         return SyncResponse(
             status="queued",

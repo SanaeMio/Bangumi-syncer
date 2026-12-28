@@ -27,6 +27,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from ..core.background_tasks import register_background_task
 from ..core.config import config_manager
+from ..core.logging import logger
 from ..utils.bangumi_archive import bangumi_archive
 from .deps import get_current_user_flexible
 
@@ -219,8 +220,8 @@ async def import_local_zip(
     async def _run() -> None:
         try:
             await bangumi_archive.import_local_zip(tmp_path)
-        except Exception:
-            pass
+        except Exception as import_err:
+            logger.error(f"本地压缩包导入失败: {import_err}")
         finally:
             _cleanup_tmp()
 

@@ -28,6 +28,7 @@ from ..core.background_tasks import register_background_task
 from ..core.config import config_manager
 from ..core.database import database_manager
 from ..core.logging import logger
+from ..utils.console_output import decode_console_bytes
 from ..utils.docker_helper import docker_helper
 from ..utils.github_mirror import (
     get_github_mirror,
@@ -748,11 +749,10 @@ class UpgradeService:
             result = subprocess.run(
                 cmd,
                 capture_output=True,
-                text=True,
                 timeout=600,
             )
             if result.returncode != 0:
-                stderr_tail = result.stderr[-500:]
+                stderr_tail = decode_console_bytes(result.stderr)[-500:]
                 logger.error(f"pip 安装失败 (exit={result.returncode}):\n{stderr_tail}")
                 raise RuntimeError(f"依赖安装失败:\n{stderr_tail}")
             logger.info("pip install 执行成功")
