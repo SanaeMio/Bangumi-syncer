@@ -224,7 +224,7 @@ async def test_auth_status_not_authenticated():
 
 
 def test_get_client_ip_forwarded():
-    """内网代理转发时取 X-Forwarded-For 最右一个合法 IP"""
+    """内网代理转发时跳过私网/环回跳，取第一个公网 IP"""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -242,7 +242,50 @@ def test_get_client_ip_forwarded():
     )
 
     assert response.status_code == 200
-    assert response.json()["ip"] == "192.168.1.1"
+    assert response.json()["ip"] == "6.6.6.6"
+
+
+def test_get_client_ip_forwarded_skips_multiple_private_proxy_hops():
+    """多层内网反代链从右向左跳过私网代理 IP，命中真实公网客户端"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+
+    @app.get("/test-ip")
+    async def test_ip(request: auth.Request):
+        return {"ip": auth.get_client_ip(request)}
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get(
+        "/test-ip",
+        headers={"X-Forwarded-For": "6.6.6.6, 10.0.0.2, 172.16.0.5"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "6.6.6.6"
+
+
+def test_get_client_ip_forwarded_all_private_uses_leftmost():
+    """转发链全部为私网地址时回退最左一个合法地址"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+
+    @app.get("/test-ip")
+    async def test_ip(request: auth.Request):
+        return {"ip": auth.get_client_ip(request)}
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+
+    response = client.get(
+        "/test-ip", headers={"X-Forwarded-For": "192.168.1.50, 10.0.0.2"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ip"] == "192.168.1.50"
 
 
 def test_get_client_ip_real_ip():

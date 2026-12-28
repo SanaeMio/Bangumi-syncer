@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -46,6 +47,19 @@ class TestResolveDevices:
                 }
             )
         assert devices == [d]
+
+    @pytest.mark.asyncio
+    async def test_manual_entries_cancelled_error_propagates(self):
+        with (
+            patch(
+                "app.services.fongmi.sync_service.parse_device_entry",
+                new=AsyncMock(side_effect=[asyncio.CancelledError()]),
+            ),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await fongmi_sync_service._resolve_devices(
+                {"devices": "192.168.1.10", "auto_scan": False, "subnet": ""}
+            )
 
     @pytest.mark.asyncio
     async def test_auto_scan_merges_without_duplicate_ips(self):

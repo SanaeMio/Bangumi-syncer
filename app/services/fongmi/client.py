@@ -190,6 +190,10 @@ async def _probe_ports(
 
     tasks = [asyncio.create_task(_one(p)) for p in ports]
     for result in await asyncio.gather(*tasks, return_exceptions=True):
+        if isinstance(result, BaseException):
+            if not isinstance(result, Exception):
+                raise result
+            continue
         if isinstance(result, tuple):
             return result
     return None
@@ -242,6 +246,8 @@ async def discover_devices(
             if isinstance(r, FongmiDevice):
                 found.append(r)
             elif isinstance(r, BaseException):
+                if not isinstance(r, Exception):
+                    raise r
                 failures.append(f"未知异常: {r}")
     finally:
         if own_client:
@@ -469,7 +475,11 @@ async def fetch_completed_records(
         tasks = [fetch_media(d, client) for d in devices]
         media_list = await asyncio.gather(*tasks, return_exceptions=True)
         for device, media in zip(devices, media_list, strict=True):
-            if isinstance(media, BaseException) or not media:
+            if isinstance(media, BaseException):
+                if not isinstance(media, Exception):
+                    raise media
+                continue
+            if not media:
                 continue
             if not media_is_complete(media, min_percent):
                 continue
@@ -486,6 +496,9 @@ async def fetch_all_media_status(devices: list[FongmiDevice]) -> list[dict]:
     async with AsyncHttpClient(label="Fongmi", max_retries=0).prefix("📡") as client:
         tasks = [fetch_media(d, client) for d in devices]
         media_list = await asyncio.gather(*tasks, return_exceptions=True)
+    for media in media_list:
+        if isinstance(media, BaseException) and not isinstance(media, Exception):
+            raise media
     return [
         media_to_debug_dict(d, m if isinstance(m, dict) else None)
         for d, m in zip(devices, media_list, strict=True)

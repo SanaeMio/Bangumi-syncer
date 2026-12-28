@@ -253,6 +253,24 @@ class TestDiscoverDevices:
         # 254 个任务会记录失败汇总
         assert log_debug.call_count >= 1
 
+    @pytest.mark.asyncio
+    async def test_scan_cancelled_error_propagates(self):
+        async def handler(url):
+            raise asyncio.CancelledError()
+
+        fake = _FakeClient(handler)
+        with pytest.raises(asyncio.CancelledError):
+            await fc.discover_devices("10.0.7", base_client=fake)
+
+    @pytest.mark.asyncio
+    async def test_probe_ports_cancelled_error_propagates(self):
+        client = _FakeClient()
+        with (
+            patch.object(fc, "_probe_device", side_effect=asyncio.CancelledError()),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await fc._probe_ports(client, "10.0.0.2", [9978])
+
 
 class TestParseDeviceEntry:
     @pytest.mark.asyncio
@@ -450,6 +468,17 @@ class TestFetchMediaAndRecords:
         assert records[0].episode == 1
 
     @pytest.mark.asyncio
+    async def test_fetch_completed_records_cancelled_error_propagates(self):
+        devices = [_device("10.0.0.1", name="d1")]
+        fake_client = _FakeClient()
+        with (
+            patch.object(fc, "AsyncHttpClient", return_value=fake_client),
+            patch.object(fc, "fetch_media", side_effect=asyncio.CancelledError()),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await fc.fetch_completed_records(devices, 90)
+
+    @pytest.mark.asyncio
     async def test_fetch_all_media_status(self):
         assert await fc.fetch_all_media_status([]) == []
         devices = [_device("10.0.0.1", name="d1"), _device("10.0.0.2", name="d2")]
@@ -479,3 +508,14 @@ class TestFetchMediaAndRecords:
         assert len(rows) == 2
         assert rows[0]["media"]["percent"] == 50.0
         assert rows[1]["media"] is None
+
+    @pytest.mark.asyncio
+    async def test_fetch_all_media_status_cancelled_error_propagates(self):
+        devices = [_device("10.0.0.1", name="d1")]
+        fake_client = _FakeClient()
+        with (
+            patch.object(fc, "AsyncHttpClient", return_value=fake_client),
+            patch.object(fc, "fetch_media", side_effect=asyncio.CancelledError()),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await fc.fetch_all_media_status(devices)

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -159,6 +160,15 @@ class TestDetailBackfill:
                 [("474180", "movie", 474180)], client, False, {}, {}, []
             )
 
+    @pytest.mark.asyncio
+    async def test_cancelled_error_propagates(self):
+        client = MagicMock()
+        client.get_movie_info = AsyncMock(side_effect=asyncio.CancelledError())
+        with pytest.raises(asyncio.CancelledError):
+            await TraktSyncService()._fetch_details_batch(
+                [("474180", "movie", 474180)], client, False, {}, {}, []
+            )
+
 
 class TestMovieConversion:
     """转换层：日期与三种标题按优先级取用。"""
@@ -221,3 +231,14 @@ class TestMovieConversion:
         assert tasks == []
         assert out.title == "本地条目名"
         assert out.ori_title is None
+
+    @pytest.mark.asyncio
+    async def test_translations_batch_cancelled_error_propagates(self):
+        item = _movie_item(title="英文名")
+        client = MagicMock()
+        client.get_translations = AsyncMock(side_effect=asyncio.CancelledError())
+        svc = TraktSyncService()
+        with pytest.raises(asyncio.CancelledError):
+            await svc._fetch_translations_batch(
+                [("movies", "474180", 474180)], client, [item]
+            )

@@ -84,6 +84,8 @@ class FongmiSyncService:
             )
             for entry, res in zip(entries, results, strict=True):
                 if isinstance(res, BaseException):
+                    if not isinstance(res, Exception):
+                        raise res
                     device_logs.append(f"  ✗ {entry} 连接异常: {res}")
                 elif res:
                     devices.append(res)

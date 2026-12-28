@@ -395,6 +395,8 @@ class TraktSyncService:
         )
         for result in results:
             if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result
@@ -632,6 +634,8 @@ class TraktSyncService:
         )
         for result in results:
             if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result
@@ -730,6 +734,8 @@ class TraktSyncService:
         air_dates: dict[tuple[str, int, int], str] = {}
         for result in results:
             if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result

@@ -48,7 +48,8 @@ def get_client_ip(request: Request) -> str:
     仅当直连对端是环回/私网地址时采信转发头，公网客户端自带的
     X-Forwarded-For / X-Real-IP 被忽略，避免伪造 IP 绕过登录失败锁定：
     - X-Real-IP 为合法 IP 时优先；
-    - 否则取 X-Forwarded-For 最右一个合法 IP（代理追加的最近一跳）；
+    - 否则在 X-Forwarded-For 中从右向左跳过私网/环回代理跳，取第一个公网 IP；
+      全部为私网地址时回退最左一个合法地址；
     - 转发头缺失或非法时回退直连地址。
     """
     peer_host = request.client.host if request.client else None
@@ -58,10 +59,16 @@ def get_client_ip(request: Request) -> str:
             return str(real_ip)
         forwarded = request.headers.get("X-Forwarded-For")
         if forwarded:
-            for part in reversed(forwarded.split(",")):
+            parsed: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+            for part in forwarded.split(","):
                 addr = _parse_ip(part)
                 if addr is not None:
+                    parsed.append(addr)
+            for addr in reversed(parsed):
+                if not (addr.is_loopback or addr.is_private):
                     return str(addr)
+            if parsed:
+                return str(parsed[0])
     return peer_host or "unknown"
 
 
