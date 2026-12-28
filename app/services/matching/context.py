@@ -73,5 +73,10 @@ class MatchContext:
     start_date_str: str = "无日期"
     end_date_str: str = "无日期"
 
+    # 请求级覆盖：是否允许搜索三次元（多账号聚合后的并集，None 回退全局配置）
+    enable_real_action: bool | None = None
+    # 命中条目的轻量地区元数据投影（供同步编排层做制作地区过滤，避免重复 GET /subjects/{id}）
+    matched_subject_info: dict[str, Any] | None = None
+
     # 失败信息
     failure_detail: str = ""

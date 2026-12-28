@@ -1,0 +1,111 @@
+<!-- 制作地区人工纠正管理弹窗 -->
+<div class="modal fade"
+     id="regionOverridesModal"
+     tabindex="-1"
+     aria-labelledby="regionOverridesModalTitle"
+     aria-modal="true"
+     aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title d-flex align-items-center gap-2"
+                    id="regionOverridesModalTitle">
+                    <i class="bi bi-geo-alt text-primary" aria-hidden="true"></i>
+                    <span>制作地区人工纠正</span>
+                </h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">手工纠正的条目优先级最高，会覆盖自动识别结果；修改或删除后立即对后续同步生效。</p>
+                <div class="region-overrides-add border rounded p-3 mb-3">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-3">
+                            <label for="region-override-subject-id" class="form-label small mb-1">Bangumi 条目 ID</label>
+                            <input type="text"
+                                   class="form-control form-control-sm"
+                                   id="region-override-subject-id"
+                                   inputmode="numeric"
+                                   placeholder="例如 424786"
+                                   autocomplete="off">
+                        </div>
+                        <div class="col-12 col-sm-3">
+                            <label for="region-override-region" class="form-label small mb-1">制作地区</label>
+                            <select class="form-select form-select-sm"
+                                    id="region-override-region"
+                                    autocomplete="off">
+                                <option value="jp">日本</option>
+                                <option value="cn">中国/华语</option>
+                                <option value="western">欧美</option>
+                                <option value="kr">韩国</option>
+                                <option value="other">其他</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="region-override-title" class="form-label small mb-1">条目备注（可选）</label>
+                            <input type="text"
+                                   class="form-control form-control-sm"
+                                   id="region-override-title"
+                                   placeholder="便于日后核对"
+                                   autocomplete="off">
+                        </div>
+                        <div class="col-12 col-sm-2 d-grid">
+                            <button type="button"
+                                    class="btn btn-sm btn-primary"
+                                    id="region-override-add-btn"
+                                    onclick="saveRegionOverrideFromModal()">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加/更新
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="region-overrides-error"
+                     class="alert alert-danger py-2 small d-none"
+                     role="alert"></div>
+                <div id="region-overrides-loading"
+                     class="text-center py-4 text-muted d-none">
+                    <div class="spinner-border spinner-border-sm me-2"
+                         role="status"
+                         aria-hidden="true"></div>
+                    正在加载已纠正条目...
+                </div>
+                <div id="region-overrides-empty"
+                     class="text-center py-4 text-muted small d-none">
+                    <i class="bi bi-inbox fs-4 d-block mb-2 opacity-50" aria-hidden="true"></i>
+                    暂无人工纠正条目。可以在上方直接添加，或在同步记录详情中点击「纠正地区」。
+                </div>
+                <div class="table-responsive d-none" id="region-overrides-table-wrap">
+                    <table class="table table-sm align-middle mb-0 region-overrides-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">条目</th>
+                                <th scope="col" class="region-overrides-col-region">制作地区</th>
+                                <th scope="col" class="region-overrides-col-time">更新时间</th>
+                                <th scope="col" class="text-end region-overrides-col-action">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="region-overrides-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <span class="text-muted small" id="region-overrides-footer-count">共 0 条</span>
+                <div class="d-flex gap-2">
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger"
+                            id="region-overrides-clear-btn"
+                            onclick="clearAllRegionOverrides()"
+                            disabled>
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>清空全部
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm btn-secondary"
+                            data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

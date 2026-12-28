@@ -71,6 +71,62 @@
                         </div>
                     </div>
                 </div>
+                <div class="region-filter-row mt-3 pt-3 border-top">
+                    <input type="hidden"
+                           id="sync-allowed-regions"
+                           name="sync.allowed_regions"
+                           value="">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="form-label mb-0 fw-semibold">
+                                制作地区过滤
+                                <i class="bi bi-question-circle ms-1 text-muted"
+                                   data-bs-toggle="tooltip"
+                                   title="仅同步所选制作地区的条目；不选或全选表示不限地区。联合制作只要命中任一允许地区即放行，无法识别时默认放行，自定义映射豁免过滤。"
+                                   aria-hidden="true"></i>
+                            </span>
+                            <span id="sync-allowed-regions-summary" class="text-muted small">全部地区（不过滤）</span>
+                        </div>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                id="open-region-overrides-btn"
+                                onclick="openRegionOverridesModal()">
+                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>地区纠正管理
+                            <span id="region-overrides-count-badge"
+                                  class="badge bg-secondary ms-1 d-none">0</span>
+                        </button>
+                    </div>
+                    <div class="region-picker d-flex flex-wrap gap-2"
+                         data-region-picker="sync-allowed-regions"
+                         data-region-summary="sync-allowed-regions-summary"
+                         role="group"
+                         aria-label="允许同步的制作地区">
+                        <button type="button"
+                                class="btn btn-sm btn-primary region-picker__btn"
+                                data-region=""
+                                aria-pressed="true">全部地区</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary region-picker__btn"
+                                data-region="jp"
+                                aria-pressed="false">日本</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary region-picker__btn"
+                                data-region="cn"
+                                aria-pressed="false">中国/华语</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary region-picker__btn"
+                                data-region="western"
+                                aria-pressed="false">欧美</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary region-picker__btn"
+                                data-region="kr"
+                                aria-pressed="false">韩国</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary region-picker__btn"
+                                data-region="other"
+                                aria-pressed="false">其他</button>
+                    </div>
+                </div>
                 <div class="config-reveal config-reveal--advanced-item">
                     <div class="config-reveal__inner">
                         <div class="config-subsection config-advanced-option config-advanced-item">

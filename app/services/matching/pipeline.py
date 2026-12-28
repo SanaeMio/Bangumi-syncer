@@ -96,4 +96,5 @@ class MatchPipeline:
             is_ambiguous=ctx.is_ambiguous,
             mapping_is_explicit=ctx.mapping_is_explicit,
             mapping_target_episode=ctx.mapping_target_episode,
+            matched_subject_info=ctx.matched_subject_info,
         )

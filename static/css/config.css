@@ -3249,3 +3249,33 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
     width: 100%;
   }
 }
+
+/* 制作地区过滤 & 账号独立同步偏好 */
+.region-picker__btn {
+  min-width: 4.25rem;
+}
+
+.account-prefs-box {
+  border-top: 1px dashed var(--bs-border-color);
+}
+
+.account-prefs-panel {
+  background: var(--bs-tertiary-bg);
+}
+
+.region-overrides-add {
+  background: var(--bs-tertiary-bg);
+}
+
+.region-overrides-col-region {
+  width: 9rem;
+}
+
+.region-overrides-col-time {
+  width: 11rem;
+}
+
+.region-overrides-col-action {
+  width: 8rem;
+}
+

@@ -10,12 +10,236 @@ Bangumi 账号统一访问层（全列表化重构的核心）。
 """
 
 import threading
+from dataclasses import dataclass
 from typing import Any
 
+from ..utils.region_detector import VALID_REGIONS, parse_allowed_regions
 from .config import config_manager, parse_media_server_username_value, to_bool
 from .database import database_manager
 
 _BANGUMI_SECTION = "bangumi"
+
+ACCOUNT_SYNC_PREFERENCE_KEYS: tuple[str, ...] = (
+    "movie_playback_start_mark_watching",
+    "movie_mark_subject_completed",
+    "anime_mark_subject_completed",
+    "enable_real_action",
+    "allowed_regions",
+)
+_BOOL_PREF_KEYS: frozenset[str] = frozenset(
+    {
+        "movie_playback_start_mark_watching",
+        "movie_mark_subject_completed",
+        "anime_mark_subject_completed",
+        "enable_real_action",
+    }
+)
+
+
+@dataclass(frozen=True)
+class AccountSyncPreferences:
+    """单个账号合并后的生效同步偏好。"""
+
+    movie_playback_start_mark_watching: bool
+    movie_mark_subject_completed: bool
+    anime_mark_subject_completed: bool
+    enable_real_action: bool
+    allowed_regions: tuple[str, ...] = ()
+    overrides: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class ResolvedUserSyncPreferences:
+    """某个媒体服务器用户名下全部启用账号的聚合同步偏好快照。"""
+
+    global_prefs: AccountSyncPreferences
+    per_section: dict[str, AccountSyncPreferences]
+    any_enable_real_action: bool
+    any_movie_playback_start: bool
+    union_allowed_regions: tuple[str, ...]
+    needs_subject_filter: bool
+
+
+def normalize_account_sync_preferences(raw: Any) -> dict[str, Any]:
+    """规整账号级 sync_preferences 覆写字典。
+
+    - 忽略未知键和 ``None`` 值（表示沿用全局设置）；
+    - 布尔键统一经 ``to_bool`` 归一；
+    - ``allowed_regions`` 保留显式空列表 ``[]``（表达「覆写为不限地区」），
+      全选 5 类同样归一为 ``[]``。
+    """
+    if not isinstance(raw, dict):
+        return {}
+    result: dict[str, Any] = {}
+    for key in ACCOUNT_SYNC_PREFERENCE_KEYS:
+        if key not in raw or raw[key] is None:
+            continue
+        if key in _BOOL_PREF_KEYS:
+            result[key] = to_bool(raw[key])
+        elif key == "allowed_regions":
+            result[key] = parse_allowed_regions(raw[key])
+    return result
+
+
+def get_global_sync_preferences(cfg_manager: Any = None) -> AccountSyncPreferences:
+    """从全局 [sync] 配置读取默认同步偏好。"""
+    cm = cfg_manager if cfg_manager is not None else config_manager
+    return AccountSyncPreferences(
+        movie_playback_start_mark_watching=to_bool(
+            cm.get("sync", "movie_playback_start_mark_watching", fallback=True)
+        ),
+        movie_mark_subject_completed=to_bool(
+            cm.get("sync", "movie_mark_subject_completed", fallback=True)
+        ),
+        anime_mark_subject_completed=to_bool(
+            cm.get("sync", "anime_mark_subject_completed", fallback=False)
+        ),
+        enable_real_action=to_bool(
+            cm.get("sync", "enable_real_action", fallback=False)
+        ),
+        allowed_regions=tuple(
+            parse_allowed_regions(cm.get("sync", "allowed_regions", fallback=""))
+        ),
+        overrides=frozenset(),
+    )
+
+
+def resolve_account_sync_preferences(
+    account: dict[str, Any] | None,
+    global_prefs: AccountSyncPreferences | None = None,
+) -> AccountSyncPreferences:
+    """合并全局默认与单账号 ``sync_preferences`` 覆写。"""
+    base = global_prefs if global_prefs is not None else get_global_sync_preferences()
+    raw_overrides = (account or {}).get("sync_preferences")
+    overrides = normalize_account_sync_preferences(raw_overrides)
+    if not overrides:
+        return base
+    return AccountSyncPreferences(
+        movie_playback_start_mark_watching=overrides.get(
+            "movie_playback_start_mark_watching",
+            base.movie_playback_start_mark_watching,
+        ),
+        movie_mark_subject_completed=overrides.get(
+            "movie_mark_subject_completed",
+            base.movie_mark_subject_completed,
+        ),
+        anime_mark_subject_completed=overrides.get(
+            "anime_mark_subject_completed",
+            base.anime_mark_subject_completed,
+        ),
+        enable_real_action=overrides.get(
+            "enable_real_action",
+            base.enable_real_action,
+        ),
+        allowed_regions=tuple(
+            overrides["allowed_regions"]
+            if "allowed_regions" in overrides
+            else base.allowed_regions
+        ),
+        overrides=frozenset(overrides.keys()),
+    )
+
+
+def _match_sections_for_user_from_rows(
+    rows: list[dict[str, Any]], user_name: str
+) -> list[dict[str, Any]]:
+    """根据轻读账号行计算某个媒体服务器用户名命中的启用账号列表（按登记顺序）。"""
+    if not rows:
+        return []
+    if not user_name:
+        if len(rows) > 1:
+            return []
+        primary = next((r for r in rows if r.get("is_primary")), rows[0])
+        return [primary] if primary.get("enabled", True) else []
+
+    matched: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        section = row.get("section_name")
+        if not section or section in seen:
+            continue
+        names = row.get("media_server_usernames") or []
+        if user_name in names:
+            seen.add(section)
+            if row.get("enabled", True):
+                matched.append(row)
+    return matched
+
+
+def resolve_user_sync_preferences(
+    user_name: str,
+    *,
+    cfg_manager: Any = None,
+) -> ResolvedUserSyncPreferences:
+    """一次性免解密解析某媒体服务器用户名下所有启用账号的偏好快照。
+
+    兼容仅 mock 了全局 ``config_manager`` 或无 DB 账号的单测环境：
+    当轻读列表为空或不可用时安全回退到 ``global_prefs``。
+    """
+    global_prefs = get_global_sync_preferences(cfg_manager=cfg_manager)
+    raw_rows: Any = None
+    try:
+        raw_rows = database_manager.list_bangumi_account_sync_prefs()
+    except Exception:
+        raw_rows = None
+
+    rows = (
+        [r for r in raw_rows if isinstance(r, dict)]
+        if isinstance(raw_rows, list)
+        else []
+    )
+    matched_rows = _match_sections_for_user_from_rows(rows, user_name)
+
+    if not matched_rows:
+        return ResolvedUserSyncPreferences(
+            global_prefs=global_prefs,
+            per_section={},
+            any_enable_real_action=global_prefs.enable_real_action,
+            any_movie_playback_start=global_prefs.movie_playback_start_mark_watching,
+            union_allowed_regions=global_prefs.allowed_regions,
+            needs_subject_filter=bool(global_prefs.allowed_regions),
+        )
+
+    per_section: dict[str, AccountSyncPreferences] = {}
+    for row in matched_rows:
+        section = str(row.get("section_name") or "")
+        if section:
+            per_section[section] = resolve_account_sync_preferences(row, global_prefs)
+
+    prefs_list = list(per_section.values())
+    any_real = any(p.enable_real_action for p in prefs_list)
+    any_movie_start = any(p.movie_playback_start_mark_watching for p in prefs_list)
+
+    # 地区允许集合并集：只要有任一账号不限地区，则并集为空（Trakt 不前置丢弃）
+    if any(not p.allowed_regions for p in prefs_list):
+        union_regions: tuple[str, ...] = ()
+    else:
+        combined: set[str] = set()
+        for p in prefs_list:
+            combined.update(p.allowed_regions)
+        union_regions = (
+            ()
+            if len(combined) == len(VALID_REGIONS)
+            else tuple(r for r in VALID_REGIONS if r in combined)
+        )
+
+    has_real_diff = len({p.enable_real_action for p in prefs_list}) > 1
+    has_any_region_filter = any(bool(p.allowed_regions) for p in prefs_list)
+    has_explicit_real_override = any(
+        "enable_real_action" in p.overrides for p in prefs_list
+    )
+
+    return ResolvedUserSyncPreferences(
+        global_prefs=global_prefs,
+        per_section=per_section,
+        any_enable_real_action=any_real,
+        any_movie_playback_start=any_movie_start,
+        union_allowed_regions=union_regions,
+        needs_subject_filter=(
+            has_any_region_filter or has_real_diff or has_explicit_real_override
+        ),
+    )
+
 
 # 账号整行写入（配置页保存 / OAuth 持久化 / profile 缓存落库）共用串行锁，
 # 避免不同路径基于旧快照互相覆盖 token、绑定或资料字段。
@@ -117,6 +341,9 @@ def _cfg_to_account(section_name: str, cfg: dict) -> dict:
         "nickname": _to_str(cfg.get("nickname")),
         "avatar": _to_str(cfg.get("avatar")),
         "private": to_bool(cfg.get("private")),
+        "sync_preferences": normalize_account_sync_preferences(
+            cfg.get("sync_preferences")
+        ),
         "is_primary": False,
         # enabled 与 is_primary 职责分离：enabled 控制是否参与任务同步，
         # 有效账户默认为启用，可手动停用（停用后不被同步枚举命中）
@@ -266,6 +493,9 @@ def _account_to_cfg(account: dict | None) -> dict[str, Any] | None:
         "nickname": account.get("nickname", ""),
         "avatar": account.get("avatar", ""),
         "private": to_bool(account.get("private")),
+        "sync_preferences": normalize_account_sync_preferences(
+            account.get("sync_preferences")
+        ),
     }
 
 

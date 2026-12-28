@@ -10,6 +10,7 @@ from typing import Any
 from app.utils.bangumi_data import bangumi_data
 from app.utils.bangumi_data.index import TmdbEpisodeMatch
 
+from ...core import accounts
 from ...core.background_tasks import register_background_task
 from ...core.config import config_manager
 from ...core.database import database_manager
@@ -20,6 +21,11 @@ from ...services.mapping_service import mapping_service
 from ...services.notification_service import notification_service
 from ...services.sync_service import sync_service
 from ...utils.media_type_detector import normalize_source_media_type
+from ...utils.region_detector import (
+    detect_subject_regions,
+    evaluate_region_filter,
+    format_region_names,
+)
 from .auth import trakt_auth_service
 from .client import TraktAuthError, TraktClient, TraktClientFactory
 from .models import TraktHistoryItem, TraktSyncResult
@@ -291,18 +297,21 @@ class TraktSyncService:
         show_original_titles: dict[str, str],
         show_genres: dict[str, list[str]],
         collect_genres: bool = False,
+        collect_region: bool = False,
+        show_languages: dict[str, str] | None = None,
     ) -> list[tuple[str, str, int]]:
-        """第一阶段：TMDB 过滤 + 收集需要 API 请求的 tid。
+        """第一阶段：TMDB 过滤 + 按 (type, tid) 去重收集需要 API 请求的 tid。
 
         返回 fetch_tasks 列表 (tid, item_type, trakt_id_int)。
         命中 bangumi_data TMDB ID 的条目会直接写入 show_genres；
         collect_genres 表示调用方需要 genres 证据（类型过滤或三次元
-        媒体类型判定），与 sync_filter_enabled 独立传入。
+        媒体类型判定），collect_region 表示调用方需要国家/语言证据做地区预过滤。
         """
         fetch_tasks: list[tuple[str, str, int]] = []  # (tid, item_type, trakt_id_int)
+        seen_tasks: set[tuple[str, str]] = set()
         for item in pending_items:
             trakt_id = None
-            need_details = sync_filter_enabled or collect_genres
+            need_details = sync_filter_enabled or collect_genres or collect_region
             if item.type == "episode" and item.show:
                 show = item.show
                 trakt_id = show.get("ids", {}).get("trakt")
@@ -318,30 +327,55 @@ class TraktSyncService:
                 continue
             tid = str(trakt_id)
             if need_details and tid not in show_original_titles:
-                # bangumi_data 仅收录动画条目，TMDB 命中则确认为动画，跳过 Trakt 详情请求
-                if collect_genres:
+                task_key = (item.type, tid)
+                if task_key in seen_tasks:
+                    continue
+                # bangumi_data 仅收录动画条目，TMDB 命中则确认为动画；
+                # 启用地区过滤时，仅当本地语言索引能确定地区才跳过 Trakt 详情请求
+                if collect_genres or collect_region:
+                    tmdb_key = ""
+                    tmdb_season = None
                     if item.type == "episode" and item.show:
-                        show = item.show
-                        tmdb_id = show.get("ids", {}).get("tmdb")
-                        ep_data = item.episode or {}
-                        if tmdb_id and bangumi_data.get_title_by_tmdb_id(
-                            f"tv/{tmdb_id}", season=ep_data.get("season")
-                        ):
-                            logger.debug(
-                                f"命中 bangumi_data 中 TMDB ID，跳过 Trakt 详情请求: tv/{tmdb_id}"
-                            )
-                            show_genres[tid] = ["anime"]
-                            continue
+                        tmdb_id = item.show.get("ids", {}).get("tmdb")
+                        if tmdb_id:
+                            tmdb_key = f"tv/{tmdb_id}"
+                            tmdb_season = (item.episode or {}).get("season")
                     elif item.type == "movie" and item.movie:
                         tmdb_id = item.movie.get("ids", {}).get("tmdb")
-                        if tmdb_id and bangumi_data.get_title_by_tmdb_id(
-                            f"movie/{tmdb_id}"
-                        ):
-                            logger.debug(
-                                f"命中 bangumi_data 中 TMDB ID，跳过 Trakt 详情请求: movie/{tmdb_id}"
-                            )
+                        if tmdb_id:
+                            tmdb_key = f"movie/{tmdb_id}"
+                    if tmdb_key and bangumi_data.get_title_by_tmdb_id(
+                        tmdb_key, season=tmdb_season
+                    ):
+                        if collect_genres:
                             show_genres[tid] = ["anime"]
+                        can_skip_for_region = True
+                        if collect_region:
+                            raw_lang = bangumi_data.get_lang_by_tmdb_id(
+                                tmdb_key, season=tmdb_season
+                            )
+                            lang = (
+                                raw_lang.strip().lower()
+                                if isinstance(raw_lang, str)
+                                else ""
+                            )
+                            if (
+                                lang
+                                and detect_subject_regions(
+                                    None, bangumi_data_lang=lang
+                                ).regions
+                            ):
+                                if show_languages is not None:
+                                    show_languages[tid] = lang
+                            else:
+                                can_skip_for_region = False
+                        if can_skip_for_region:
+                            logger.debug(
+                                f"命中 bangumi_data 中 TMDB ID，跳过 Trakt 详情请求: {tmdb_key}"
+                            )
+                            seen_tasks.add(task_key)
                             continue
+                seen_tasks.add(task_key)
                 fetch_tasks.append((tid, item.type, trakt_id))
         return fetch_tasks
 
@@ -354,13 +388,13 @@ class TraktSyncService:
         show_genres: dict[str, list[str]],
         pending_items: list[TraktHistoryItem] | None = None,
         collect_genres: bool = False,
+        show_countries: dict[str, str] | None = None,
+        show_languages: dict[str, str] | None = None,
     ) -> None:
         """第二阶段：并发获取详情（Semaphore 控制并发避免触发速率限制）。
 
-        将结果写入 show_original_titles 与 show_genres；电影详情里的
-        released 回填到观看记录，供转换层作为 release_date 使用。
-        genres 的写入由 collect_genres 决定（类型过滤或三次元媒体类型
-        判定需要证据），与 sync_filter_enabled 独立。
+        将结果写入 show_original_titles、show_genres、show_countries 与 show_languages；
+        电影详情里的 released 与 country/language 回填到观看记录。
         """
         if not fetch_tasks:
             return
@@ -407,16 +441,102 @@ class TraktSyncService:
                     show_original_titles[tid] = ot
                 if collect_genres:
                     show_genres[tid] = resp.get("genres", [])
+                country = str(resp.get("country") or "").strip().lower()
+                language = str(resp.get("language") or "").strip().lower()
+                if country and show_countries is not None:
+                    show_countries[tid] = country
+                if language and show_languages is not None:
+                    show_languages[tid] = language
                 if item_type == "movie":
                     for movie in movie_payloads.get(tid, []):
                         if resp.get("released") and not movie.get("released"):
                             movie["released"] = str(resp["released"])[:10]
-                        if resp.get("language") and not movie.get("language"):
-                            movie["language"] = str(resp["language"])
+                        if language and not movie.get("language"):
+                            movie["language"] = language
+                        if country and not movie.get("country"):
+                            movie["country"] = country
                 elif item_type == "episode":
                     for show in show_payloads.get(tid, []):
-                        if resp.get("language") and not show.get("language"):
-                            show["language"] = str(resp["language"])
+                        if language and not show.get("language"):
+                            show["language"] = language
+                        if country and not show.get("country"):
+                            show["country"] = country
+
+    def _apply_region_filter(
+        self,
+        item: TraktHistoryItem,
+        allowed_regions: list[str] | tuple[str, ...],
+        show_countries: dict[str, str],
+        show_languages: dict[str, str],
+        show_original_titles: dict[str, str],
+        custom_mappings: dict,
+    ) -> bool:
+        """制作地区预过滤：返回 True 表示应提前跳过该条目。"""
+        if self._is_region_filtered_out(
+            item,
+            allowed_regions,
+            show_countries,
+            show_languages,
+            show_original_titles,
+            custom_mappings,
+        ):
+            payload = (
+                (item.show or {}) if item.type == "episode" else (item.movie or {})
+            )
+            title = payload.get("title", "")
+            tid = str((payload.get("ids") or {}).get("trakt") or "")
+            country = show_countries.get(tid) or payload.get("country") or ""
+            language = show_languages.get(tid) or payload.get("language") or ""
+            allowed_text = format_region_names(allowed_regions)
+            logger.debug(
+                f"Trakt 地区过滤——跳过条目: {title} "
+                f"(country={country}, language={language}, 允许={allowed_text})"
+            )
+            return True
+        return False
+
+    @staticmethod
+    def _is_region_filtered_out(
+        item: TraktHistoryItem,
+        allowed_regions: list[str] | tuple[str, ...],
+        show_countries: dict[str, str],
+        show_languages: dict[str, str],
+        show_original_titles: dict[str, str],
+        custom_mappings: dict,
+    ) -> bool:
+        """制作地区过滤判定（纯判定，无副作用；自定义映射豁免）。"""
+        if not allowed_regions:
+            return False
+        payload = (item.show or {}) if item.type == "episode" else (item.movie or {})
+        item_title = payload.get("title", "")
+        trakt_id = (payload.get("ids") or {}).get("trakt")
+        tid = str(trakt_id) if trakt_id else ""
+        ori_title = (
+            (show_original_titles.get(tid, "") if tid else "")
+            or payload.get("original_title")
+            or payload.get("originalTitle")
+            or ""
+        )
+        zh_title = payload.get("zh_title") or ""
+        if (
+            (item_title and item_title in custom_mappings)
+            or (ori_title and ori_title in custom_mappings)
+            or (zh_title and zh_title in custom_mappings)
+        ):
+            return False
+        country = (show_countries.get(tid, "") if tid else "") or str(
+            payload.get("country") or ""
+        ).strip().lower()
+        language = (show_languages.get(tid, "") if tid else "") or str(
+            payload.get("language") or ""
+        ).strip().lower()
+        detected = detect_subject_regions(
+            None,
+            source_country=country or None,
+            source_language=language or None,
+        )
+        decision = evaluate_region_filter(allowed_regions, detected)
+        return not decision.allowed
 
     def _apply_genre_filter(
         self,
@@ -763,6 +883,8 @@ class TraktSyncService:
         show_original_titles: dict[str, str],
         custom_mappings: dict,
         enable_real_action: bool = False,
+        show_countries: dict[str, str] | None = None,
+        show_languages: dict[str, str] | None = None,
     ) -> tuple[int, int, int, list[dict]]:
         """转换为 CustomItem 并同步。
 
@@ -793,6 +915,8 @@ class TraktSyncService:
                     show_original_titles,
                     show_genres,
                     enable_real_action,
+                    show_countries=show_countries,
+                    show_languages=show_languages,
                 )
 
                 if not custom_item:
@@ -912,27 +1036,36 @@ class TraktSyncService:
 
             # 预先收集 sync/history 不包含 original_title 的节目，
             # 通过 /shows/:id?extended=full 获取日语原名；
-            # 同时收集 genre：类型过滤与三次元媒体类型判定共用该证据
+            # 同时收集 genre / country / language 供类型过滤、三次元判定与地区预过滤
             show_original_titles: dict[str, str] = {}
             show_genres: dict[str, list[str]] = {}
+            show_countries: dict[str, str] = {}
+            show_languages: dict[str, str] = {}
             sync_filter_enabled = getattr(config, "sync_filter_enabled", True)
-            enable_real_action = bool(
-                config_manager.get("sync", "enable_real_action", fallback=False)
+            user_prefs = await asyncio.to_thread(
+                accounts.resolve_user_sync_preferences,
+                user_id,
+                cfg_manager=config_manager,
             )
+            enable_real_action = bool(user_prefs.any_enable_real_action)
+            allowed_regions = list(user_prefs.union_allowed_regions)
             collect_genres = sync_filter_enabled or enable_real_action
+            collect_region = bool(allowed_regions)
             custom_mappings = (
                 await asyncio.to_thread(mapping_service.load_custom_mappings)
-                if sync_filter_enabled
+                if (sync_filter_enabled or collect_region)
                 else {}
             )
 
-            # 第一阶段：TMDB 过滤 + 收集需要 API 请求的 tid
+            # 第一阶段：TMDB 过滤 + 去重收集需要 API 请求的 tid
             fetch_tasks = self._collect_detail_fetch_tasks(
                 pending_items,
                 sync_filter_enabled,
                 show_original_titles,
                 show_genres,
                 collect_genres,
+                collect_region=collect_region,
+                show_languages=show_languages,
             )
 
             # 第二阶段：并发获取详情（Semaphore 控制并发避免触发速率限制）
@@ -944,7 +1077,26 @@ class TraktSyncService:
                 show_genres,
                 pending_items,
                 collect_genres,
+                show_countries=show_countries,
+                show_languages=show_languages,
             )
+
+            # 制作地区预过滤：放在翻译与整季播出日期请求之前，直接减少无关 Trakt 请求
+            if allowed_regions:
+                filtered_pending: list[TraktHistoryItem] = []
+                for pending_item in pending_items:
+                    if self._apply_region_filter(
+                        pending_item,
+                        allowed_regions,
+                        show_countries,
+                        show_languages,
+                        show_original_titles,
+                        custom_mappings,
+                    ):
+                        skipped_count += 1
+                        continue
+                    filtered_pending.append(pending_item)
+                pending_items = filtered_pending
 
             # 翻译标题：观看记录只有英文标题时按 Bangumi 原名与中文译名补齐
             translation_tasks = self._collect_translation_tasks(pending_items)
@@ -979,6 +1131,8 @@ class TraktSyncService:
                 show_original_titles,
                 custom_mappings,
                 enable_real_action,
+                show_countries=show_countries,
+                show_languages=show_languages,
             )
             skipped_count += sync_skipped
             error_count += sync_error
@@ -1120,12 +1274,19 @@ class TraktSyncService:
         show_original_titles: dict[str, str] | None = None,
         show_genres: dict[str, list[str]] | None = None,
         enable_real_action: bool = False,
+        show_countries: dict[str, str] | None = None,
+        show_languages: dict[str, str] | None = None,
     ) -> CustomItem | None:
         """将 Trakt 观看历史转换为 CustomItem"""
         try:
             if item.type == "movie":
                 return self._trakt_movie_history_to_custom_item(
-                    user_id, item, show_genres, enable_real_action
+                    user_id,
+                    item,
+                    show_genres,
+                    enable_real_action,
+                    show_countries=show_countries,
+                    show_languages=show_languages,
                 )
 
             if item.type != "episode" or not item.episode or not item.show:
@@ -1204,11 +1365,18 @@ class TraktSyncService:
             # Trakt history kind=episode —— 直接采信（不再用标题关键词细化）
             # 非动画剧集在启用三次元支持时按 real_action 同步，使匹配阶段
             # 只检索日剧/电影条目
+            trakt_tid = str((show.get("ids") or {}).get("trakt") or "")
             detected = TraktSyncService._resolve_media_type(
                 "episode",
                 show_genres or {},
                 (show.get("ids") or {}).get("trakt"),
                 enable_real_action,
+            )
+            origin_country = (
+                (show_countries or {}).get(trakt_tid) or show.get("country") or None
+            )
+            origin_language = (
+                (show_languages or {}).get(trakt_tid) or show.get("language") or None
             )
 
             # 构建 CustomItem
@@ -1222,6 +1390,8 @@ class TraktSyncService:
                 user_name=user_id,  # 使用 user_id 作为 user_name
                 source="trakt",
                 tmdb_id=(f"tv/{show_tmdb}" if show_tmdb is not None else None),
+                origin_country=origin_country,
+                origin_language=origin_language,
                 raw_payload={
                     "source": "trakt",
                     "history_kind": "episode",
@@ -1250,6 +1420,8 @@ class TraktSyncService:
         item: TraktHistoryItem,
         show_genres: dict[str, list[str]] | None = None,
         enable_real_action: bool = False,
+        show_countries: dict[str, str] | None = None,
+        show_languages: dict[str, str] | None = None,
     ) -> CustomItem | None:
         """将 Trakt 电影观看历史转为 CustomItem（剧场版 / 独立电影打格子）"""
         if not item.movie:
@@ -1303,11 +1475,18 @@ class TraktSyncService:
         # Trakt history kind=movie —— 直接采信
         # 非动画电影在启用三次元支持时按 real_action 同步，使匹配阶段只检索
         # 三次元电影条目
+        trakt_tid = str(ids.get("trakt") or "")
         detected = TraktSyncService._resolve_media_type(
             "movie",
             show_genres or {},
             ids.get("trakt"),
             enable_real_action,
+        )
+        origin_country = (
+            (show_countries or {}).get(trakt_tid) or movie.get("country") or None
+        )
+        origin_language = (
+            (show_languages or {}).get(trakt_tid) or movie.get("language") or None
         )
 
         return CustomItem(
@@ -1319,6 +1498,8 @@ class TraktSyncService:
             release_date=release_date,
             user_name=user_id,
             source="trakt",
+            origin_country=origin_country,
+            origin_language=origin_language,
             raw_payload={
                 "source": "trakt",
                 "history_kind": "movie",

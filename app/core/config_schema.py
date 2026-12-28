@@ -178,6 +178,8 @@ SECTIONS: dict[str, SectionMeta] = {
             FieldMeta(name="movie_mark_subject_completed", default_true=True),
             # TV 系列：正片格子看完后是否自动把条目标为「看过」（默认关闭）
             FieldMeta(name="anime_mark_subject_completed"),
+            # 允许同步的制作地区（逗号分隔；空串表示全部地区不过滤）
+            FieldMeta(name="allowed_regions", default=""),
             # 模糊匹配置信度阈值（0~1）：低于该相似度的 Bangumi API 匹配
             # 不会自动采用，而是沉淀到待审队列由用户在 Web 界面人工确认。
             FieldMeta(

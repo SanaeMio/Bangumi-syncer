@@ -24,6 +24,7 @@ from ..core.accounts import (
     get_bangumi_account,
     get_primary_bangumi_account,
     list_bangumi_accounts,
+    normalize_account_sync_preferences,
     save_bangumi_account,
     set_enabled_bangumi_account,
     set_primary_bangumi_account,
@@ -63,6 +64,9 @@ class AccountInfo(BaseModel):
         None, description="访问令牌过期时间戳（OAuth 账号，手动账号为 null）"
     )
     private: bool = Field(default=False, description="观看记录仅自己可见")
+    sync_preferences: dict[str, Any] = Field(
+        default_factory=dict, description="账号级同步偏好覆写（空表示全部沿用全局设置）"
+    )
     is_primary: bool = Field(default=False, description="是否为当前首选账号")
     enabled: bool = Field(
         default=True, description="是否参与任务同步（停用后不参与同步）"
@@ -101,6 +105,10 @@ class AccountUpsertRequest(BaseModel):
         default_factory=list, description="媒体服务器用户名列表"
     )
     private: bool = Field(default=False, description="观看记录仅自己可见")
+    sync_preferences: Optional[dict[str, Any]] = Field(
+        None,
+        description="账号级同步偏好覆写（None 表示保持现有值，{} 表示清除覆写并全部沿用全局）",
+    )
 
 
 class AccountActionResponse(BaseModel):
@@ -166,6 +174,9 @@ def _account_to_info(acc: dict[str, Any]) -> AccountInfo:
         bangumi_user_id=acc.get("bangumi_user_id", ""),
         expires_at=acc.get("expires_at"),
         private=bool(acc.get("private")),
+        sync_preferences=normalize_account_sync_preferences(
+            acc.get("sync_preferences")
+        ),
         is_primary=bool(acc.get("is_primary")),
         enabled=bool(acc.get("enabled", True)),
         has_token=bool(acc.get("access_token")),
@@ -212,6 +223,14 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
     token_replaced = bool(access_token) and access_token != existing.get(
         "access_token", ""
     )
+    existing_prefs = normalize_account_sync_preferences(
+        existing.get("sync_preferences")
+    )
+    next_prefs = (
+        existing_prefs
+        if request.sync_preferences is None
+        else normalize_account_sync_preferences(request.sync_preferences)
+    )
     account = {
         "section_name": section,
         "username": username,
@@ -227,6 +246,7 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
         "nickname": "" if username_changed else existing.get("nickname", ""),
         "avatar": "" if username_changed else existing.get("avatar", ""),
         "private": request.private,
+        "sync_preferences": next_prefs,
         "is_primary": existing.get("is_primary", False),
         "enabled": existing.get("enabled", True),
     }
@@ -236,6 +256,7 @@ def _apply_account_upsert(request: AccountUpsertRequest) -> tuple[str, bool, boo
         or bool(request.private) != bool(existing.get("private"))
         or media_usernames != list(existing.get("media_server_usernames") or [])
         or (access_token != "" and access_token != existing.get("access_token", ""))
+        or next_prefs != existing_prefs
     )
     if not changed:
         return section, False, False

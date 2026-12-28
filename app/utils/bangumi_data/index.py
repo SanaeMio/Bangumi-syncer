@@ -75,21 +75,44 @@ class IndexMixin:
         # 哪条路径进入，都从干净状态全量构建
         self._cache_tmdb_mapping.clear()
         self._cache_tmdb_begin.clear()
+        if not hasattr(self, "_cache_tmdb_lang"):
+            self._cache_tmdb_lang = {}
+        else:
+            self._cache_tmdb_lang.clear()
+        if not hasattr(self, "_cache_bangumi_id_lang"):
+            self._cache_bangumi_id_lang = {}
+        else:
+            self._cache_bangumi_id_lang.clear()
         self._cache_tmdb_episode_ranges.clear()
 
         candidates: dict[str, list[dict[str, Any]]] = {}
         ranges: dict[tuple[str, int], list[_TmdbEpisodeRange]] = {}
         for item in self._parse_data():
-            # 提取 TMDB id
+            lang = str(item.get("lang") or "").strip()
+            tmdb_id_found = None
+            bangumi_id_found = None
             for site in item.get("sites", []):
-                if site.get("site") == "tmdb":
-                    tmdb_id = site.get("id")
-                    title = item.get("title", "")
-                    if not title.strip():
-                        break
-                    candidates.setdefault(tmdb_id, []).append(item)
-                    self._collect_episode_range(tmdb_id, item, ranges)
+                site_name = site.get("site")
+                if site_name == "tmdb" and tmdb_id_found is None:
+                    tmdb_id_found = site.get("id")
+                elif site_name == "bangumi" and bangumi_id_found is None:
+                    site_id = site.get("id")
+                    if site_id:
+                        bangumi_id_found = str(site_id)
+                if tmdb_id_found is not None and bangumi_id_found is not None:
                     break
+
+            if lang and bangumi_id_found:
+                self._cache_bangumi_id_lang[bangumi_id_found] = lang
+
+            # 提取 TMDB id
+            if tmdb_id_found is not None:
+                title = item.get("title", "")
+                if title.strip():
+                    candidates.setdefault(tmdb_id_found, []).append(item)
+                    self._collect_episode_range(tmdb_id_found, item, ranges)
+                if lang:
+                    self._cache_tmdb_lang.setdefault(tmdb_id_found, lang)
 
         selected_count = 0
         multi_count = 0
@@ -98,17 +121,23 @@ class IndexMixin:
                 item = entries[0]
                 self._cache_tmdb_mapping[tmdb_id] = item.get("title", "")
                 self._cache_tmdb_begin[tmdb_id] = item.get("begin", "") or ""
+                entry_lang = str(item.get("lang") or "").strip()
+                if entry_lang:
+                    self._cache_tmdb_lang[tmdb_id] = entry_lang
                 selected_count += 1
             else:
                 multi_count += 1
                 self._cache_tmdb_mapping[tmdb_id] = self._pick_best_tmdb_title(
                     entries, strip_suffix=True
                 )
-                # begin 取选中条目的日期
+                # begin 与 lang 取选中条目的值
                 no_season = [e for e in entries if not self._has_season_indicator(e)]
                 picks = no_season if no_season else entries
                 picks.sort(key=lambda e: self._parse_begin(e.get("begin", "") or ""))
                 self._cache_tmdb_begin[tmdb_id] = picks[0].get("begin", "") or ""
+                pick_lang = str(picks[0].get("lang") or "").strip()
+                if pick_lang:
+                    self._cache_tmdb_lang[tmdb_id] = pick_lang
 
         for key in ranges:
             ranges[key].sort(key=lambda r: r.start_episode)
@@ -262,6 +291,29 @@ class IndexMixin:
             if begin:
                 return begin
         return self._cache_tmdb_begin.get(tmdb_id, "")
+
+    def get_lang_by_tmdb_id(self, tmdb_id: str, season: int | None = None) -> str:
+        """根据 TMDB id 获取条目的原语言代码（如 ja / zh-Hans / en）。"""
+        self._ensure_tmdb_mapping()
+        cache = getattr(self, "_cache_tmdb_lang", None)
+        if not cache:
+            return ""
+        if season is not None:
+            lang = cache.get(f"{tmdb_id}/season/{season}", "")
+            if lang:
+                return lang
+        return cache.get(tmdb_id, "")
+
+    def get_lang_by_bangumi_id(self, subject_id: str | int) -> str:
+        """根据 Bangumi subject_id 获取条目的原语言代码（零网络开销）。"""
+        sid = str(subject_id or "").strip()
+        if not sid:
+            return ""
+        self._ensure_tmdb_mapping()
+        cache = getattr(self, "_cache_bangumi_id_lang", None)
+        if not cache:
+            return ""
+        return cache.get(sid, "")
 
     def resolve_tmdb_episode(
         self, tmdb_id: str, season: int, episode: int

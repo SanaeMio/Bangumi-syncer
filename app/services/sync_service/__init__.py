@@ -848,14 +848,14 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         self, item: CustomItem, source: str = "custom"
     ) -> SyncResponse:
         """剧场版：仅将 Bangumi 条目收藏标为「在看」，不解析章节、不点单集。"""
+        trace: MatchTrace | None = None
         try:
             actual_source = item.source if item.source else source
             logger.info(f"接收到剧场版在看请求：{item}")
             notification_service.notify("request_received", item, actual_source)
 
-            if not config_manager.get(
-                "sync", "movie_playback_start_mark_watching", fallback=True
-            ):
+            user_prefs = self._resolve_user_sync_preferences(item.user_name)
+            if not user_prefs.any_movie_playback_start:
                 return SyncResponse(
                     status="ignored",
                     message="已在配置中关闭剧场版播放开始标记在看",
@@ -882,8 +882,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                     status="ignored", message="番剧标题包含屏蔽关键词，跳过同步"
                 )
 
+            matched_subject_info: dict[str, Any] = {}
             subject_id, _, error_response, trace = self._find_matching_subject(
-                item, actual_source, is_movie_watching=True
+                item,
+                actual_source,
+                is_movie_watching=True,
+                enable_real_action=user_prefs.any_enable_real_action,
+                subject_info_out=matched_subject_info,
             )
             if not subject_id:
                 return error_response or SyncResponse(
@@ -895,12 +900,40 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 logger.error(f"无法为用户 {item.user_name} 创建bangumi API实例")
                 return SyncResponse(status="error", message="bangumi配置错误")
 
+            eligible_targets, skipped_outcomes, filter_summary = (
+                self._orchestrator._evaluate_subject_targets(
+                    item,
+                    str(subject_id),
+                    trace,
+                    user_prefs,
+                    matched_subject_info or None,
+                    bgm,
+                    is_movie_watching=True,
+                )
+            )
+            if filter_summary.get("filter_applied") and not eligible_targets:
+                status_holder = ["ignored"]
+                return self._orchestrator._handle_filtered_ignored(
+                    item,
+                    actual_source,
+                    trace,
+                    str(subject_id),
+                    skipped_outcomes,
+                    filter_summary,
+                    status_holder,
+                )
+
+            lead_section: str | None = None
+            lead_bgm = bgm
+            if eligible_targets:
+                lead_section, lead_bgm, _lead_prefs = eligible_targets[0]
+
             notification_service.notify(
                 "bangumi_id_found", item, actual_source, subject_id=str(subject_id)
             )
 
             try:
-                mark_st = bgm.ensure_subject_watching(str(subject_id))
+                mark_st = lead_bgm.ensure_subject_watching(str(subject_id))
             except _PendingSyncQueued as e:
                 # API 不可达：与剧集降级路径对称，入待同步队列而非报错
                 if not is_replay_enabled():
@@ -977,17 +1010,37 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 raise ve
 
             # 其余 Bangumi 账号共享本次匹配结果，不再重复解析条目
-            other_results = self._mark_movie_watching_for_other_accounts(
-                item, bgm, str(subject_id)
-            )
+            if filter_summary.get("filter_applied"):
+                other_results = self._mark_movie_watching_for_other_accounts(
+                    item,
+                    lead_bgm,
+                    str(subject_id),
+                    target_accounts=eligible_targets[1:],
+                )
+            else:
+                other_results = self._mark_movie_watching_for_other_accounts(
+                    item, lead_bgm, str(subject_id)
+                )
 
             if mark_st == 0:
                 result_message = "条目已在看或已看过，无需变更"
             else:
                 result_message = "播放开始：条目标记为在看"
-            account_outcomes = self._build_account_outcomes(
-                item, bgm, other_results, "success", result_message
-            )
+            if filter_summary.get("filter_applied") or skipped_outcomes:
+                account_outcomes = self._build_account_outcomes(
+                    item,
+                    lead_bgm,
+                    other_results,
+                    "success",
+                    result_message,
+                    lead_section=lead_section,
+                    extra_outcomes=skipped_outcomes,
+                    section_order=filter_summary.get("section_order"),
+                )
+            else:
+                account_outcomes = self._build_account_outcomes(
+                    item, lead_bgm, other_results, "success", result_message
+                )
 
             logger.debug(
                 f"bgm: {item.title} {result_message} https://bgm.tv/subject/{subject_id}"
@@ -1108,10 +1161,16 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         actual_source: str,
         *,
         is_movie_watching: bool = False,
+        enable_real_action: bool | None = None,
+        subject_info_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, bool, SyncResponse | None, MatchTrace]:
         """委托给编排器的匹配阶段"""
         return self._orchestrator._match_subject(
-            item, actual_source, is_movie_watching=is_movie_watching
+            item,
+            actual_source,
+            is_movie_watching=is_movie_watching,
+            enable_real_action=enable_real_action,
+            subject_info_out=subject_info_out,
         )
 
     @staticmethod
@@ -1368,6 +1427,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         for outcome in account_results or []:
             if outcome.get("primary"):
                 continue
+            if outcome.get("status") == "ignored":
+                continue
             if outcome.get("status") == "success":
                 notification_type = (
                     "mark_skipped"
@@ -1395,11 +1456,24 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         bgm: BangumiApi,
         bgm_se_id: str,
         bgm_title: str,
+        prefs: Any = None,
     ) -> None:
         """根据配置在单集标记后尝试将条目归档为「看过」（仅副作用，无返回值）。"""
-        if item.media_type == "movie" and config_manager.get(
-            "sync", "movie_mark_subject_completed", fallback=True
-        ):
+        movie_mark_completed = (
+            bool(prefs.movie_mark_subject_completed)
+            if prefs is not None
+            else config_manager.get(
+                "sync", "movie_mark_subject_completed", fallback=True
+            )
+        )
+        anime_mark_completed = (
+            bool(prefs.anime_mark_subject_completed)
+            if prefs is not None
+            else config_manager.get(
+                "sync", "anime_mark_subject_completed", fallback=False
+            )
+        )
+        if item.media_type == "movie" and movie_mark_completed:
             try:
                 coll = bgm.get_subject_collection(str(bgm_se_id))
                 if coll.get("type") == COLLECTION_TYPE_DONE:
@@ -1416,9 +1490,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                     f"剧场版条目标记为看过失败（单集已处理）: subject_id={bgm_se_id} {e}"
                 )
 
-        if item.media_type != "movie" and config_manager.get(
-            "sync", "anime_mark_subject_completed", fallback=False
-        ):
+        if item.media_type != "movie" and anime_mark_completed:
             try:
                 coll = bgm.get_subject_collection(str(bgm_se_id))
                 if coll.get("type") == COLLECTION_TYPE_DONE:
@@ -1488,6 +1560,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         bgm_se_id: str,
         bgm_ep_id: str,
         bgm_title: str,
+        *,
+        target_accounts: list[tuple[str, BangumiApi, Any]] | None = None,
     ) -> list[dict]:
         """把已解析的单集标记到首选账号之外的其余 Bangumi 账号
 
@@ -1506,7 +1580,17 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             失败原因），供同步记录详情按账号展示。
         """
         results: list[dict] = []
-        for section, bgm in self._get_bangumi_account_targets_for_user(item.user_name):
+        if target_accounts is not None:
+            iter_targets: list[tuple[str, BangumiApi, Any]] = list(target_accounts)
+        else:
+            user_prefs = self._resolve_user_sync_preferences(item.user_name)
+            iter_targets = [
+                (sec, api, user_prefs.per_section.get(sec))
+                for sec, api in self._get_bangumi_account_targets_for_user(
+                    item.user_name
+                )
+            ]
+        for section, bgm, acct_prefs in iter_targets:
             if self._is_primary_account_target(bgm, primary_bgm):
                 continue
             username = str(getattr(bgm, "username", "") or "")
@@ -1514,7 +1598,14 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 mark_status = self._retry_mark_episode(
                     bgm, str(bgm_se_id), str(bgm_ep_id)
                 )
-                self._mark_subject_completed_if_needed(item, bgm, bgm_se_id, bgm_title)
+                if acct_prefs is not None and getattr(acct_prefs, "overrides", None):
+                    self._mark_subject_completed_if_needed(
+                        item, bgm, bgm_se_id, bgm_title, prefs=acct_prefs
+                    )
+                else:
+                    self._mark_subject_completed_if_needed(
+                        item, bgm, bgm_se_id, bgm_title
+                    )
             except Exception as e:
                 logger.warning(
                     f"其余 Bangumi 账号标记或归档失败（首选账号已标记）: "
@@ -1548,6 +1639,10 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         status: str,
         primary_message: str = "",
         primary_mark_status: int | None = None,
+        *,
+        lead_section: str | None = None,
+        extra_outcomes: list[dict] | None = None,
+        section_order: list[str] | None = None,
     ) -> list[dict]:
         """组装本次同步各 Bangumi 账号的结果，按登记顺序、首选在前。
 
@@ -1559,11 +1654,16 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         首选账号也携带 ``mark_status``（剧集链路），与其余账号结构对齐，
         便于前端在「同步动作/同步结果」中按账号统一展示标记状态。
         """
-        primary_section = ""
-        for section, api in self._get_bangumi_account_targets_for_user(item.user_name):
-            if self._is_primary_account_target(api, primary_bgm):
-                primary_section = section
-                break
+        if lead_section is not None:
+            primary_section = lead_section
+        else:
+            primary_section = ""
+            for section, api in self._get_bangumi_account_targets_for_user(
+                item.user_name
+            ):
+                if self._is_primary_account_target(api, primary_bgm):
+                    primary_section = section
+                    break
         primary_outcome = {
             "section": primary_section,
             "username": str(getattr(primary_bgm, "username", "") or ""),
@@ -1573,16 +1673,25 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         }
         if primary_mark_status is not None:
             primary_outcome["mark_status"] = primary_mark_status
-        return [
+        combined = [
             primary_outcome,
             *({**r, "primary": False} for r in other_results),
+            *({**r, "primary": False} for r in (extra_outcomes or [])),
         ]
+        if section_order:
+            order_map = {sec: idx for idx, sec in enumerate(section_order)}
+            combined.sort(
+                key=lambda r: order_map.get(r.get("section", ""), len(order_map))
+            )
+        return combined
 
     def _mark_movie_watching_for_other_accounts(
         self,
         item: CustomItem,
         primary_bgm: BangumiApi,
         subject_id: str,
+        *,
+        target_accounts: list[tuple[str, BangumiApi, Any]] | None = None,
     ) -> list[dict]:
         """把已匹配的剧场版条目置为「在看」到首选账号之外的其余 Bangumi 账号
 
@@ -1594,7 +1703,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             失败原因），供同步记录详情按账号展示。
         """
         results: list[dict] = []
-        for section, bgm in self._get_bangumi_account_targets_for_user(item.user_name):
+        iter_targets = (
+            [(sec, api) for sec, api, _ in target_accounts]
+            if target_accounts is not None
+            else self._get_bangumi_account_targets_for_user(item.user_name)
+        )
+        for section, bgm in iter_targets:
             if self._is_primary_account_target(bgm, primary_bgm):
                 continue
             username = str(getattr(bgm, "username", "") or "")
@@ -1785,11 +1899,37 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             return DEFAULT_MATCH_CONFIDENCE_THRESHOLD
 
     # ------------------------------------------------------------------
+    # 账号偏好与匹配缓存管理
+    # ------------------------------------------------------------------
+
+    def invalidate_match_cache(self) -> None:
+        """清空匹配缓存（如人工纠正条目制作地区后立即生效）。"""
+        self._match_cache.clear()
+
+    def _resolve_user_sync_preferences(self, user_name: str):
+        """一次性免解密解析某媒体服务器用户名下全部启用账号的偏好快照。"""
+        from app.core import accounts as _accounts
+
+        return _accounts.resolve_user_sync_preferences(
+            user_name, cfg_manager=config_manager
+        )
+
+    def _is_real_action_enabled_for_user(self, user_name: str) -> bool:
+        """该用户下是否至少有一个启用账号开启了三次元同步。"""
+        return bool(
+            self._resolve_user_sync_preferences(user_name).any_enable_real_action
+        )
+
+    # ------------------------------------------------------------------
     # 匹配结果记忆化
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _match_cache_key(item: CustomItem, wildcard_episode: bool = False) -> tuple:
+    def _match_cache_key(
+        item: CustomItem,
+        wildcard_episode: bool = False,
+        enable_real_action: bool | None = None,
+    ) -> tuple:
         """匹配缓存键：覆盖所有会改变匹配结果的输入
 
         - config_version：配置重载后自增，旧键自然不再命中，无需订阅回调
@@ -1804,6 +1944,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
           ``mapping_target_episode``。因此额外维护一个 episode 置零的
           「集无关键」，只在换算结果为 None 时写入——这样同标题不同集
           能共享条目级结果，而按集换算过的结果绝不会被跨集复用。
+        - enable_real_action：多账号聚合后的三次元开关（不同账号差异影响召回集合）。
         """
         return (
             config_manager.get_config_version(),
@@ -1815,10 +1956,15 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             getattr(item, "media_type", None) or "",
             (getattr(item, "release_date", None) or "")[:10],
             getattr(item, "user_name", None) or "",
+            bool(enable_real_action) if enable_real_action is not None else None,
         )
 
     def _load_cached_match(
-        self, key: tuple, wildcard_key: tuple, trace: MatchTrace | None
+        self,
+        key: tuple,
+        wildcard_key: tuple,
+        trace: MatchTrace | None,
+        subject_info_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, bool, str] | None:
         """命中则回填 trace 并返回结果三元组；未命中或已过期返回 None
 
@@ -1841,19 +1987,27 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             trace.steps.extend(copy.deepcopy(snapshot["steps"]))
             for name, value in snapshot["fields"].items():
                 setattr(trace, name, value)
+        if subject_info_out is not None and snapshot.get("subject_meta"):
+            subject_info_out.update(copy.deepcopy(snapshot["subject_meta"]))
         return result
 
     def _store_cached_match(
-        self, keys: tuple[tuple, ...], result: tuple, trace: MatchTrace
+        self,
+        keys: tuple[tuple, ...],
+        result: tuple,
+        trace: MatchTrace,
+        subject_meta: dict[str, Any] | None = None,
     ) -> None:
         """写入缓存（FIFO 淘汰）。调用方保证只传成功结果。
 
         多个键共享同一份 snapshot：读取侧先 deepcopy 再消费，共享安全，
         避免为「精确键 + 集无关键」重复复制 trace。
+        仅存储精简后的 subject_meta（不含 manual_override，人工纠正始终实时查 Layer 0）。
         """
         snapshot = {
             "steps": copy.deepcopy(trace.steps),
             "fields": {name: getattr(trace, name) for name in _CACHED_TRACE_FIELDS},
+            "subject_meta": copy.deepcopy(subject_meta) if subject_meta else None,
         }
         stored_at = time.monotonic()
         for key in dict.fromkeys(keys):
@@ -1862,7 +2016,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             self._match_cache[key] = (result, snapshot, stored_at)
 
     def _find_subject_id(
-        self, item: CustomItem, trace: MatchTrace | None = None
+        self,
+        item: CustomItem,
+        trace: MatchTrace | None = None,
+        *,
+        enable_real_action: bool | None = None,
+        subject_info_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, bool, str]:
         """根据标题和日期查找番剧ID。
 
@@ -1874,9 +2033,13 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         通过 MatchPipeline 编排 4 个 step（Normalize/CustomMapping/
         BangumiData/APISearch），trace 填充收敛到 _record_trace 单一入口。
         """
-        cache_key = self._match_cache_key(item)
-        wildcard_key = self._match_cache_key(item, wildcard_episode=True)
-        cached = self._load_cached_match(cache_key, wildcard_key, trace)
+        cache_key = self._match_cache_key(item, enable_real_action=enable_real_action)
+        wildcard_key = self._match_cache_key(
+            item, wildcard_episode=True, enable_real_action=enable_real_action
+        )
+        cached = self._load_cached_match(
+            cache_key, wildcard_key, trace, subject_info_out=subject_info_out
+        )
         if cached is not None:
             return cached
 
@@ -1897,6 +2060,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             bgm=None,  # ArchiveShortcutStep/APISearchStep 内部通过 service 获取
             trace=actual_trace,
             service=self,
+            enable_real_action=enable_real_action,
         )
 
         # 构建管道：Normalize → CustomMapping → BangumiData → ArchiveShortcut → APISearch
@@ -1921,6 +2085,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         # _find_subject_id 的 3 元组返回值被大量调用方依赖，不扩签名。
         actual_trace.mapping_is_explicit = ctx.mapping_is_explicit
         actual_trace.mapping_target_episode = ctx.mapping_target_episode
+        if subject_info_out is not None and result.matched_subject_info:
+            subject_info_out.update(copy.deepcopy(result.matched_subject_info))
 
         # 注：此处原有一个「负样本黑名单 veto」——匹配命中后按 subject_id 比对
         # title_blacklist，命中则清空 result.subject_id 转为漏标。
@@ -1945,7 +2111,12 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             cache_keys = [cache_key]
             if actual_trace.mapping_target_episode is None:
                 cache_keys.append(wildcard_key)
-            self._store_cached_match(cache_keys, final_result, actual_trace)
+            self._store_cached_match(
+                cache_keys,
+                final_result,
+                actual_trace,
+                subject_meta=result.matched_subject_info,
+            )
         return final_result
 
     # 入口幂等窗口（秒）。只挡「刚刚成功过又被重推」的请求：

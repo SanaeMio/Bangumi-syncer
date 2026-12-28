@@ -83,9 +83,12 @@ class ArchiveShortcutStep(MatchStepBase):
         # subject_types（与 APISearchStep 一致）
         from app.services.sync_service import config_manager
 
-        enable_real_action = config_manager.get(
-            "sync", "enable_real_action", fallback=False
-        )
+        if ctx.enable_real_action is not None:
+            enable_real_action = bool(ctx.enable_real_action)
+        else:
+            enable_real_action = config_manager.get(
+                "sync", "enable_real_action", fallback=False
+            )
         if item.media_type == "real_action":
             subject_types = [SUBJECT_TYPE_REAL]
         elif enable_real_action:

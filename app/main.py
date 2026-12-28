@@ -35,6 +35,7 @@ from .api.mappings import router as mappings_router
 from .api.notification import router as notification_router
 from .api.pages import router as pages_router
 from .api.proxy import router as proxy_router
+from .api.region_overrides import router as region_overrides_router
 from .api.restore_point import router as restore_point_router
 from .api.summary_jobs import router as summary_jobs_router
 from .api.sync import root_router, router as sync_router
@@ -283,6 +284,7 @@ app.include_router(bangumi_oauth_router)
 app.include_router(bangumi_replay_router)
 app.include_router(agent_runs_router)
 app.include_router(airing_calendar_router)
+app.include_router(region_overrides_router)
 
 
 # ─────────────────────────────────────────────────────────────────────────
