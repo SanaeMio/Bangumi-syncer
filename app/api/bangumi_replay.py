@@ -211,11 +211,32 @@ async def replay_single(
         elif not result["success"]:
             msg = (result.get("message") or "").lower()
             if "不可达" not in msg and "unreachable" not in msg:
-                # 手动补发不累加 attempts，仅记录错误信息
-                # 避免用户手动重试几次后被自动补发标记为 abandoned
-                database_manager.update_pending_sync_error_message(
-                    record_id, result.get("message", ""), **_filter_kwargs(user_name)
-                )
+                if result.get("should_mark_synced"):
+                    database_manager.mark_pending_sync_abandoned(
+                        record_id,
+                        reason=result.get("message", "") or "unrecoverable error",
+                        **_filter_kwargs(user_name),
+                    )
+                    if sync_record_id:
+                        try:
+                            database_manager.update_sync_record_status(
+                                sync_record_id,
+                                "error",
+                                f"手动补发失败：{result.get('message', '')}",
+                            )
+                        except Exception as e:
+                            logger.warning(
+                                f"回写 sync_records 状态失败 "
+                                f"sync_record_id={sync_record_id}: {e}"
+                            )
+                else:
+                    # 手动补发不累加 attempts，仅记录错误信息
+                    # 避免用户手动重试几次后被自动补发标记为 abandoned
+                    database_manager.update_pending_sync_error_message(
+                        record_id,
+                        result.get("message", ""),
+                        **_filter_kwargs(user_name),
+                    )
 
         return ReplayBatchResponse(status="success", data=result)
     except HTTPException:

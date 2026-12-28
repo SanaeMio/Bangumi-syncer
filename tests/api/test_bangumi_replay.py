@@ -253,6 +253,31 @@ class TestReplaySingleEndpoint:
         # sync_record_id 为 None，不应调用 update_sync_record_status
         mock_database.update_sync_record_status.assert_not_called()
 
+    @pytest.mark.asyncio
+    async def test_marks_abandoned_on_unrecoverable_failure(
+        self, app_with_auth, mock_scheduler, mock_database, mock_sync_service
+    ):
+        """不可恢复失败（should_mark_synced=True 且 success=False）应标记 abandoned 并回写 error"""
+        mock_sync_service.replay_pending_item.return_value = {
+            "success": False,
+            "message": "未找到匹配的番剧",
+            "should_mark_synced": True,
+            "sync_record_id": 88,
+        }
+        async with AsyncClient(
+            transport=ASGITransport(app=app_with_auth),
+            base_url="http://test",
+        ) as client:
+            resp = await client.post("/api/bangumi_replay/replay/1")
+
+        assert resp.status_code == 200
+        mock_database.mark_pending_sync_abandoned.assert_called_once_with(
+            1, reason="未找到匹配的番剧"
+        )
+        mock_database.update_sync_record_status.assert_called_once()
+        assert mock_database.update_sync_record_status.call_args.args[0] == 88
+        assert mock_database.update_sync_record_status.call_args.args[1] == "error"
+
 
 class TestResolveUserFilterIsolation:
     """多用户模式下 _resolve_user_filter 的越权隔离。"""

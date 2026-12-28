@@ -883,7 +883,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 )
 
             subject_id, _, error_response, trace = self._find_matching_subject(
-                item, actual_source
+                item, actual_source, is_movie_watching=True
             )
             if not subject_id:
                 return error_response or SyncResponse(
@@ -1103,10 +1103,16 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
     # （请求处理 → 匹配 → 集数解析 → 标记 → 持久化 统一编排）
     # 保留委托方法供 sync_movie_watching 和测试调用
     def _find_matching_subject(
-        self, item: CustomItem, actual_source: str
+        self,
+        item: CustomItem,
+        actual_source: str,
+        *,
+        is_movie_watching: bool = False,
     ) -> tuple[str | None, bool, SyncResponse | None, MatchTrace]:
         """委托给编排器的匹配阶段"""
-        return self._orchestrator._match_subject(item, actual_source)
+        return self._orchestrator._match_subject(
+            item, actual_source, is_movie_watching=is_movie_watching
+        )
 
     @staticmethod
     def _extract_matched_platform(trace: MatchTrace, subject_id: str | None) -> str:
@@ -2294,6 +2300,17 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         # 强制清除标记，避免 mark_episode_watched/ensure_subject_watching 第一步就被短路返回 _PendingSyncQueued。
         bgm.mark_api_reachable()
 
+        # 未匹配条目（API 不可达熔断窗口内入队）：走完整同步链路完成匹配与标记
+        if not subject_id.strip():
+            replay_source = record.get("source", "") or item.source or "replay"
+            return self._replay_unmatched_pending_item(
+                record_id=record_id,
+                item=item,
+                bgm=bgm,
+                replay_source=replay_source,
+                sync_record_id=sync_record_id,
+            )
+
         # 优先按队列里存的 subject_id + episode_id 直接标记
         # （比走完整匹配链路快且避免重复消耗 API 调用）
         try:
@@ -2381,6 +2398,71 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             "sync_record_id": sync_record_id,
         }
 
+    def _replay_unmatched_pending_item(
+        self,
+        *,
+        record_id: int,
+        item: CustomItem,
+        bgm: BangumiApi,
+        replay_source: str,
+        sync_record_id: int | None,
+    ) -> dict[str, Any]:
+        """补发未匹配（subject_id 为空）的待同步任务：执行完整匹配+同步流程。"""
+        try:
+            resp = self.sync_custom_item(item, source=replay_source)
+        except Exception as e:
+            logger.error(f"未匹配任务补发异常 record_id={record_id}: {e}")
+            return {
+                "success": False,
+                "message": f"补发失败: {e}",
+                "should_mark_synced": False,
+                "sync_record_id": sync_record_id,
+            }
+
+        if resp.status == "success":
+            return {
+                "success": True,
+                "message": f"补发成功（{resp.message}）",
+                "should_mark_synced": True,
+                "sync_record_id": sync_record_id,
+            }
+        if resp.status == "ignored":
+            return {
+                "success": True,
+                "message": f"补发跳过（{resp.message}）",
+                "should_mark_synced": True,
+                "sync_record_id": sync_record_id,
+            }
+        if resp.status == "queued":
+            # 若本轮已完成匹配并生成了新的已匹配待同步行，则标记当前旧的未匹配行完成，
+            # 避免队列中残留重复任务。
+            matched_sid = str((resp.data or {}).get("subject_id") or "").strip()
+            if matched_sid and record_id:
+                database_manager.mark_pending_sync_synced(record_id)
+            return {
+                "success": False,
+                "message": "API 仍不可达，等待下次补发",
+                "should_mark_synced": False,
+                "sync_record_id": sync_record_id,
+            }
+
+        # resp.status == "error"：若因执行期间 API 再次不可达导致失败，保留在队列待下次补发
+        if bgm.is_api_unreachable():
+            return {
+                "success": False,
+                "message": "API 仍不可达，等待下次补发",
+                "should_mark_synced": False,
+                "sync_record_id": sync_record_id,
+            }
+        # API 可达但匹配/执行失败：sync_custom_item 已写入 error 记录与候选，
+        # 标记本条队列任务终结（abandoned）以避免反复重试刷屏
+        return {
+            "success": False,
+            "message": resp.message or "未匹配任务补发失败",
+            "should_mark_synced": True,
+            "sync_record_id": sync_record_id,
+        }
+
     def replay_pending_batch(
         self, limit: int = 20, user_name: str | None = None
     ) -> dict[str, Any]:
@@ -2451,6 +2533,26 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 else:
                     failed += 1
                     consecutive_unreachable = 0
+                    # 不可恢复错误（如 payload 损坏、或未匹配任务已移交 error/候选）：
+                    # 直接标记 abandoned，避免反复重试刷屏
+                    if result.get("should_mark_synced"):
+                        database_manager.mark_pending_sync_abandoned(
+                            record_id,
+                            reason=result.get("message", "") or "unrecoverable error",
+                        )
+                        if sync_record_id:
+                            try:
+                                database_manager.update_sync_record_status(
+                                    sync_record_id,
+                                    "error",
+                                    f"补发失败：{result.get('message', '')}",
+                                )
+                            except Exception as e:
+                                logger.warning(
+                                    f"回写 sync_records 状态失败 "
+                                    f"sync_record_id={sync_record_id}: {e}"
+                                )
+                        continue
                     database_manager.increment_pending_sync_attempts(
                         record_id, result.get("message", "")
                     )

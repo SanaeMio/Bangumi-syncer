@@ -47,18 +47,38 @@ class PendingSyncQueueRepository(BaseRepository):
         def _write(conn):
             local_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             payload_json = json.dumps(payload, ensure_ascii=False)
+            subject_id_str = str(subject_id) if subject_id is not None else ""
 
-            # 先查是否已有 pending 行（按 user+subject+episode+source 去重，
-            # episode_id 为空时按 NULL 处理，等价于按 subject_id 去重）
-            cursor = conn.execute(
-                """
-                SELECT id FROM pending_sync_queue
-                WHERE user_name = ? AND subject_id = ?
-                  AND COALESCE(episode_id, '') = COALESCE(?, '')
-                  AND source = ? AND status = 'pending'
-                """,
-                (user_name, str(subject_id), episode_id or "", source),
-            )
+            # 先查是否已有 pending 行：
+            # - 已匹配（subject_id 非空）：按 (user, subject, episode_id, source) 去重
+            # - 未匹配（subject_id 为空，待 API 恢复后匹配）：按 (user, title, season, episode, source, media_type) 去重
+            if subject_id_str:
+                cursor = conn.execute(
+                    """
+                    SELECT id FROM pending_sync_queue
+                    WHERE user_name = ? AND subject_id = ?
+                      AND COALESCE(episode_id, '') = COALESCE(?, '')
+                      AND source = ? AND status = 'pending'
+                    """,
+                    (user_name, subject_id_str, episode_id or "", source),
+                )
+            else:
+                cursor = conn.execute(
+                    """
+                    SELECT id FROM pending_sync_queue
+                    WHERE user_name = ? AND subject_id = ''
+                      AND title = ? AND season = ? AND episode = ?
+                      AND source = ? AND media_type = ? AND status = 'pending'
+                    """,
+                    (
+                        user_name,
+                        title,
+                        int(season),
+                        int(episode),
+                        source,
+                        media_type,
+                    ),
+                )
             row = cursor.fetchone()
 
             if row:
@@ -101,7 +121,7 @@ class PendingSyncQueueRepository(BaseRepository):
                     title,
                     int(season),
                     int(episode),
-                    str(subject_id),
+                    subject_id_str,
                     episode_id,
                     source,
                     media_type,

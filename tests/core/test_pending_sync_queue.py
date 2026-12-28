@@ -697,3 +697,153 @@ class TestPendingSyncQueueMarkSyncedBySyncRecordId:
             assert dbm.count_pending_sync() == 1
         finally:
             _db_conn(dbm).close()
+
+
+class TestPendingSyncQueueUnmatchedDedup:
+    """未匹配任务（subject_id=''，熔断窗口入队）独立按剧集去重"""
+
+    def test_different_unmatched_episodes_coexist(self, tmp_path):
+        """不同剧集的未匹配任务均可独立入队，不触发唯一索引冲突"""
+        dbm = _make_db(tmp_path)
+        try:
+            id1 = dbm.enqueue_pending_sync(
+                user_name="user1",
+                title="番剧A",
+                season=2,
+                episode=5,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("番剧A", episode=5),
+                reason="api_unreachable_unmatched",
+            )
+            id2 = dbm.enqueue_pending_sync(
+                user_name="user1",
+                title="番剧A",
+                season=2,
+                episode=6,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("番剧A", episode=6),
+                reason="api_unreachable_unmatched",
+            )
+            id3 = dbm.enqueue_pending_sync(
+                user_name="user1",
+                title="番剧B",
+                season=1,
+                episode=6,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("番剧B", episode=6),
+                reason="api_unreachable_unmatched",
+            )
+            assert len({id1, id2, id3}) == 3
+            assert dbm.count_pending_sync() == 3
+        finally:
+            _db_conn(dbm).close()
+
+    def test_duplicate_unmatched_episode_upserts(self, tmp_path):
+        """同一未匹配剧集重复入队时更新原行，不产生重复行"""
+        dbm = _make_db(tmp_path)
+        try:
+            id1 = dbm.enqueue_pending_sync(
+                user_name="user1",
+                title="番剧A",
+                season=2,
+                episode=5,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("番剧A", episode=5),
+                reason="api_unreachable_unmatched",
+                sync_record_id=10,
+            )
+            id2 = dbm.enqueue_pending_sync(
+                user_name="user1",
+                title="番剧A",
+                season=2,
+                episode=5,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("番剧A", episode=5),
+                reason="api_unreachable_unmatched",
+                sync_record_id=11,
+            )
+            assert id1 == id2
+            assert dbm.count_pending_sync() == 1
+            rec = _record(dbm, id1)
+            assert rec["sync_record_id"] == 11
+            assert rec["subject_id"] == ""
+        finally:
+            _db_conn(dbm).close()
+
+    def test_legacy_dedup_index_is_migrated(self, tmp_path):
+        """旧库存在 idx_pending_sync_queue_dedup 时重新初始化应迁移为拆分索引"""
+        db_path = tmp_path / "legacy.db"
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(
+            """
+            CREATE TABLE pending_sync_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                user_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                season INTEGER DEFAULT 1,
+                episode INTEGER DEFAULT 0,
+                subject_id TEXT NOT NULL,
+                episode_id TEXT,
+                source TEXT DEFAULT '',
+                media_type TEXT DEFAULT 'episode',
+                payload_json TEXT NOT NULL,
+                status TEXT DEFAULT 'pending',
+                attempts INTEGER DEFAULT 0,
+                last_attempt_at DATETIME,
+                last_error TEXT,
+                sync_record_id INTEGER
+            )
+            """
+        )
+        conn.execute(
+            "CREATE UNIQUE INDEX idx_pending_sync_queue_dedup "
+            "ON pending_sync_queue(user_name, subject_id, COALESCE(episode_id, ''), source) "
+            "WHERE status = 'pending'"
+        )
+        conn.commit()
+        conn.close()
+
+        dbm = DatabaseManager(str(db_path))
+        try:
+            id1 = dbm.enqueue_pending_sync(
+                user_name="u",
+                title="A",
+                season=1,
+                episode=1,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("A", episode=1),
+            )
+            id2 = dbm.enqueue_pending_sync(
+                user_name="u",
+                title="B",
+                season=1,
+                episode=2,
+                subject_id="",
+                episode_id=None,
+                source="emby",
+                media_type="episode",
+                payload=_make_payload("B", episode=2),
+            )
+            assert id1 is not None and id2 is not None and id1 != id2
+            assert dbm.count_pending_sync() == 2
+        finally:
+            _db_conn(dbm).close()

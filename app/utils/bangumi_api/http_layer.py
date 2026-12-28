@@ -168,7 +168,10 @@ class HttpLayerMixin:
 
             # 检查响应状态
             self._apply_rate_limit_notification(res)
-            if res.status_code < 400:
+            # 2xx/3xx 与 4xx（含 404 未收藏、401 认证失败、429 限流）均说明直连链路已通，
+            # 原样交回调用方处理，避免将正常业务 404 误判为 API 不可达。
+            # 仅 5xx 服务端错误按直连失败（None）返回。
+            if res.status_code < 500:
                 return res
             else:
                 logger.warning(f"直连请求返回错误状态码: {res.status_code}")
@@ -229,6 +232,26 @@ class HttpLayerMixin:
         except OSError as e:
             logger.error(f"TCP连接测试异常: {e}")
 
+    def _handle_rate_limit_response(
+        self, method: str, url: str, res: httpx.Response, attempt: int = 0
+    ) -> None:
+        """统一处理 HTTP 429 快速失败（仅冻结令牌桶，不标记 300s 不可达）。"""
+        from ...services.notification_service import notification_service
+
+        notification_service.notify(
+            "api_retry_failed",
+            status_code=429,
+            url=url,
+            method=method,
+            error_message="HTTP 429 触发限流冷却（快速失败，不重试）",
+            retry_count=attempt,
+        )
+        raise httpx.HTTPStatusError(
+            "HTTP 429 错误，令牌桶已进入冷却（快速失败）",
+            request=res.request,
+            response=res,
+        )
+
     def _request_with_retry(
         self,
         method: str,
@@ -252,15 +275,24 @@ class HttpLayerMixin:
         # 如果之前代理已经失败过，直接使用直连（直连内部已 acquire + notify）
         if self.http_proxy and self._proxy_failed:
             logger.debug("检测到代理之前已失败，本次请求直接使用直连")
-            direct_result = self._try_direct_connection(method, url, **kwargs)
+            try:
+                direct_result = self._try_direct_connection(method, url, **kwargs)
+            except RETRY_EXCEPTIONS as e:
+                # 直连也失败时复位 _proxy_failed，避免代理恢复后仍被永久锁死在直连分支
+                self._proxy_failed = False
+                if should_mark_unreachable(e):
+                    self.mark_api_unreachable()
+                raise
             if direct_result is None:
-                # _try_direct_connection 仅在直连返回 >=400 时返回 None；
-                # 与下方"直连回退也失败"路径保持一致：标记不可达并抛出，
-                # 避免向调用方返回 None（会让 _validate_response 抛 AttributeError）。
+                # _try_direct_connection 仅在直连返回 5xx 时返回 None；
+                # 复位 _proxy_failed 并标记不可达，避免向调用方返回 None。
+                self._proxy_failed = False
                 self.mark_api_unreachable()
                 raise httpx.HTTPError(
-                    f"代理不可用且直连返回错误状态码: {method.upper()} {url}"
+                    f"代理不可用且直连返回服务端错误状态码: {method.upper()} {url}"
                 )
+            if direct_result.status_code == 429:
+                self._handle_rate_limit_response(method, url, direct_result, attempt=0)
             return direct_result
 
         for attempt in range(BGM_REQUEST_MAX_ATTEMPTS):
@@ -279,8 +311,12 @@ class HttpLayerMixin:
                         direct_result = self._try_direct_connection(
                             method, url, **kwargs
                         )
-                        if direct_result:
+                        if direct_result is not None:
                             self._proxy_failed = True
+                            if direct_result.status_code == 429:
+                                self._handle_rate_limit_response(
+                                    method, url, direct_result, attempt=attempt
+                                )
                             logger.debug("直连成功！已成功绕过代理问题")
                             return direct_result
                     except (httpx.HTTPError, ValueError) as direct_error:
@@ -312,21 +348,7 @@ class HttpLayerMixin:
             # 不调用 mark_api_unreachable：否则 300s TTL 会把 search 短路，
             # 60s 冷却与 Retry-After 都无法生效。
             if res.status_code == 429:
-                from ...services.notification_service import notification_service
-
-                notification_service.notify(
-                    "api_retry_failed",
-                    status_code=429,
-                    url=url,
-                    method=method,
-                    error_message="HTTP 429 触发限流冷却（快速失败，不重试）",
-                    retry_count=attempt,
-                )
-                raise httpx.HTTPStatusError(
-                    "HTTP 429 错误，令牌桶已进入冷却（快速失败）",
-                    request=res.request,
-                    response=res,
-                )
+                self._handle_rate_limit_response(method, url, res, attempt=attempt)
 
             if (
                 res.status_code in RETRY_STATUS_CODES

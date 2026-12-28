@@ -281,13 +281,15 @@ class SyncOrchestrator:
         self,
         item: CustomItem,
         actual_source: str,
+        *,
+        is_movie_watching: bool = False,
     ) -> tuple[str | None, bool, SyncResponse | None, MatchTrace]:
         """运行匹配管道并处理失败。
 
         返回 (subject_id, is_season_matched_id, error_response, trace)：
         - 成功：(id, flag, None, trace)
         - 失败：(None, False, 应立即返回的 SyncResponse, trace)
-        - API 不可达：(None, False, SyncResponse(ignored), trace)
+        - API 不可达：(None, False, SyncResponse(queued), trace)
 
         trace 始终非 None，包含匹配过程。
         """
@@ -305,9 +307,15 @@ class SyncOrchestrator:
         )
         self._record_receive_step(trace, item, actual_source)
 
-        # API 不可达短路（补发模式开启时跳过本轮匹配）
+        # API 不可达短路（补发模式开启时先入待同步队列，待恢复后重新匹配补发）
         bgm = self._sync._get_bangumi_api_for_user(item.user_name)
-        unreachable_resp = self._check_api_unreachable(item, bgm, trace)
+        unreachable_resp = self._check_api_unreachable(
+            item,
+            actual_source,
+            bgm,
+            trace,
+            is_movie_watching=is_movie_watching,
+        )
         if unreachable_resp is not None:
             return None, False, unreachable_resp, trace
 
@@ -359,31 +367,86 @@ class SyncOrchestrator:
     def _check_api_unreachable(
         self,
         item: CustomItem,
+        actual_source: str,
         bgm: Any,
         trace: MatchTrace,
+        *,
+        is_movie_watching: bool = False,
     ) -> SyncResponse | None:
-        """API 不可达（TTL 内）时跳过本轮匹配，等待补发调度器恢复。
+        """API 不可达（TTL 内）时暂存到待同步队列，等待补发调度器恢复后重新匹配补发。
 
         仅补发模式（bangumi-replay enabled）开启时生效，关闭时保持原行为。
+        相比直接返回 ignored 丢弃，入队可避免 Webhook 推送源（Emby/Plex/Jellyfin）
+        在熔断窗口内永久漏集。
         """
-        from . import is_replay_enabled
+        from . import is_replay_enabled, notification_service
 
         if not (is_replay_enabled() and bgm and bgm.is_api_unreachable()):
             return None
-        logger.warning(
-            f"Bangumi API 不可达，本轮跳过匹配: {item.title} "
-            f"S{item.season:02d}E{item.episode:02d}（等待批量探测复位）"
-        )
-        trace.finish()
-        try:
-            from ..bangumi_replay_scheduler import bangumi_replay_scheduler
 
-            bangumi_replay_scheduler.trigger_immediate_run()
-        except Exception as e:
-            logger.debug(f"触发补发探测失败: {e}")
+        ep_label = (
+            f" S{item.season:02d}E{item.episode:02d}"
+            if item.media_type not in ("movie", "real_action")
+            else ""
+        )
+        queued_message = (
+            f"Bangumi API 不可达，已入待同步队列（待恢复后匹配补发）："
+            f"{item.title}{ep_label}"
+        )
+        logger.warning(queued_message)
+
+        trace.final_action = "queued"
+        trace.final_status = "queued"
+        trace.final_message = "API 不可达，已入待同步队列（待恢复后匹配补发）"
+        trace.finish()
+
+        queued_record_id = self._persist_sync_record(
+            trace,
+            item,
+            actual_source,
+            status="queued",
+            subject_id=None,
+            episode_id=None,
+            message=queued_message,
+        )
+
+        queue_payload = item.model_dump()
+        if not queue_payload.get("source"):
+            queue_payload["source"] = actual_source
+        if is_movie_watching and not (queue_payload.get("sync_action") or "").strip():
+            queue_payload["sync_action"] = "mark_watching"
+
+        self._sync._enqueue_pending_sync(
+            subject_id="",
+            ep_id=None,
+            reason="api_unreachable_unmatched",
+            last_error="Bangumi API 不可达，等待恢复后匹配补发",
+            payload=queue_payload,
+            sync_record_id=queued_record_id,
+        )
+
+        try:
+            notification_service.notify(
+                "sync_queued",
+                item,
+                actual_source,
+                subject_id="",
+                episode_id="",
+                bgm_title="",
+            )
+        except Exception:
+            pass
+
         return SyncResponse(
-            status="ignored",
-            message="Bangumi API 不可达：跳过本轮匹配，等待恢复后由补发调度器补发",
+            status="queued",
+            message=queued_message,
+            data={
+                "title": item.title,
+                "season": item.season,
+                "episode": item.episode,
+                "subject_id": "",
+                "episode_id": "",
+            },
         )
 
     # ------------------------------------------------------------------
