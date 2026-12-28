@@ -16,11 +16,10 @@
 
 合并为**单一 DB 表**，全部按**关键词**判定，全部在**匹配前**生效：
 
-- 用户手填的关键词（原 ``blocked_keywords``）→ ``source='manual'``
-- 用户拒绝待确认候选时，把该候选的**标题**记入 → ``source='reject'``
+- 用户手填的关键词（原 ``blocked_keywords``）→ ``source='manual'``（大小写不敏感子串匹配）
+- 用户拒绝待确认候选时，把该候选的**标题**记入 → ``source='reject'``（大小写不敏感完整标题精确匹配，避免短标题误杀其他正常番剧）
 
-判定方式与原来的 ``blocked_keywords`` 完全一致（大小写不敏感的子串匹配），
-因此生效时机自然提前到匹配前，且配置集中到 WebUI。
+生效时机统一提前到匹配前，且配置集中到 WebUI。
 
 ## 取舍说明（重要）
 
@@ -196,11 +195,23 @@ class BlockedRuleRepository(BaseRepository):
         return result if isinstance(result, list) else []
 
     def list_keywords(self) -> list[str]:
-        """只取关键词列表（判定热路径用，避免构造 dict 开销）"""
+        """只取关键词列表（兼容旧调用方）"""
 
         def _read(conn):
             cursor = conn.execute(f"SELECT keyword FROM {self._TABLE} ORDER BY id")
             return [row[0] for row in cursor.fetchall()]
+
+        result = self._run_read(_read, error_msg="读取屏蔽关键词失败", default=[])
+        return result if isinstance(result, list) else []
+
+    def list_match_rules(self) -> list[tuple[str, str]]:
+        """取 ``(keyword, source)`` 列表（判定热路径用，避免构造 dict 开销）"""
+
+        def _read(conn):
+            cursor = conn.execute(
+                f"SELECT keyword, source FROM {self._TABLE} ORDER BY id"
+            )
+            return [(row[0], row[1]) for row in cursor.fetchall()]
 
         result = self._run_read(_read, error_msg="读取屏蔽关键词失败", default=[])
         return result if isinstance(result, list) else []
@@ -221,21 +232,34 @@ class BlockedRuleRepository(BaseRepository):
     def match_title(self, *titles: str) -> str:
         """返回第一个命中标题的关键词（无命中返回空串）
 
-        判定语义与历史 ``blocked_keywords`` 完全一致：**大小写不敏感的子串匹配**。
+        按规则来源区分匹配语义（均大小写不敏感、忽略首尾空白）：
+        - ``source == 'reject'``（用户拒绝待确认候选自动记入的完整标题）：
+          走**完整标题精确匹配**，防止短标题按子串误伤其他包含相同字词的正常番剧。
+        - 其余来源（如 ``source == 'manual'`` 手填关键词）：
+          保持**子串匹配**，与历史 ``blocked_keywords`` 语义一致。
+
         传入多个标题（如 title / ori_title）时任一命中即算命中。
 
         热路径：关键词数量通常很小（个位数），直接遍历即可；
         若将来数量增长，可改为 Aho-Corasick 或建 FTS 索引。
         """
-        keywords = self.list_keywords()
-        if not keywords:
+        rules = self.list_match_rules()
+        if not rules:
             return ""
         for title in titles:
             if not title:
                 continue
-            low = str(title).lower()
-            for kw in keywords:
-                if kw and kw.lower() in low:
+            normalized_title = self.keyword_key(str(title))
+            if not normalized_title:
+                continue
+            for kw, source in rules:
+                normalized_kw = self.keyword_key(kw)
+                if not normalized_kw:
+                    continue
+                if source == "reject":
+                    if normalized_title == normalized_kw:
+                        return kw
+                elif normalized_kw in normalized_title:
                     return kw
         return ""
 
