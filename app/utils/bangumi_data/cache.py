@@ -178,6 +178,7 @@ class CacheMixin:
         self._cache_tmdb_begin.clear()
         self._cache_tmdb_lang.clear()
         self._cache_bangumi_id_lang.clear()
+        self._cache_tmdb_bangumi_id.clear()
         self._cache_tmdb_episode_ranges.clear()
         self._build_tmdb_mapping()
 
@@ -231,6 +232,7 @@ class CacheMixin:
             self._cache_tmdb_begin.clear()
             self._cache_tmdb_lang.clear()
             self._cache_bangumi_id_lang.clear()
+            self._cache_tmdb_bangumi_id.clear()
             self._cache_tmdb_episode_ranges.clear()
         return success
 

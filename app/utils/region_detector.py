@@ -257,6 +257,11 @@ _JP_PRODUCTION_HINTS = (
     "NHK",
     "MBS",
     "TBS",
+    "ABC Animation",
+    "ABCアニメーション",
+    "朝日放送",
+    "NBCUniversal",
+    "NBCユニバーサル",
 )
 _CN_PRODUCTION_HINTS = (
     "哔哩哔哩",
@@ -276,13 +281,49 @@ _WESTERN_PRODUCTION_HINTS = (
     "Cartoon Network",
     "HBO",
     "BBC",
-    "NBC",
-    "CBS",
-    "ABC",
     "Nickelodeon",
     "Comedy Central",
 )
 _KR_PRODUCTION_HINTS = ("KBS", "MBC", "SBS", "tvN", "JTBC", "OCN")
+
+
+def _compile_hint_pattern(
+    hint: str, *, case_insensitive: bool = False
+) -> re.Pattern[str] | None:
+    if hint.isascii() and len(hint) <= 4:
+        flags = re.IGNORECASE if case_insensitive else 0
+        return re.compile(rf"(?<![A-Za-z]){re.escape(hint)}(?![A-Za-z])", flags)
+    return None
+
+
+_HINT_REGEX_CACHE: dict[tuple[str, bool], re.Pattern[str] | None] = {
+    (hint, False): _compile_hint_pattern(hint, case_insensitive=False)
+    for hint in (
+        *_JP_PRODUCTION_HINTS,
+        *_WESTERN_PRODUCTION_HINTS,
+        *_KR_PRODUCTION_HINTS,
+    )
+} | {
+    (hint, True): _compile_hint_pattern(hint, case_insensitive=True)
+    for hint in _CN_PRODUCTION_HINTS
+}
+
+
+def _matches_hint(
+    text: str,
+    hint: str,
+    *,
+    case_insensitive: bool = False,
+    text_lower: str | None = None,
+) -> bool:
+    """匹配制作/播出线索；短 ASCII 缩写按字母边界匹配以避免子串误伤。"""
+    pattern = _HINT_REGEX_CACHE.get((hint, case_insensitive))
+    if pattern is not None:
+        return bool(pattern.search(text))
+    if case_insensitive:
+        haystack = text_lower if text_lower is not None else text.lower()
+        return hint.lower() in haystack
+    return hint in text
 
 
 @dataclass(frozen=True)
@@ -568,17 +609,24 @@ def _detect_from_infobox_clues(
                     regions.add(region)
                     evidence.append(f"{key}:{token}")
         else:
-            if _KANA_RE.search(val) or any(h in val for h in _JP_PRODUCTION_HINTS):
+            if _KANA_RE.search(val) or any(
+                _matches_hint(val, h) for h in _JP_PRODUCTION_HINTS
+            ):
                 regions.add("jp")
                 evidence.append(f"{key}:jp_hint")
-            if _HANGUL_RE.search(val) or any(h in val for h in _KR_PRODUCTION_HINTS):
+            if _HANGUL_RE.search(val) or any(
+                _matches_hint(val, h) for h in _KR_PRODUCTION_HINTS
+            ):
                 regions.add("kr")
                 evidence.append(f"{key}:kr_hint")
             val_lower = val.lower()
-            if any(h.lower() in val_lower for h in _CN_PRODUCTION_HINTS):
+            if any(
+                _matches_hint(val, h, case_insensitive=True, text_lower=val_lower)
+                for h in _CN_PRODUCTION_HINTS
+            ):
                 regions.add("cn")
                 evidence.append(f"{key}:cn_hint")
-            if any(h in val for h in _WESTERN_PRODUCTION_HINTS):
+            if any(_matches_hint(val, h) for h in _WESTERN_PRODUCTION_HINTS):
                 regions.add("western")
                 evidence.append(f"{key}:western_hint")
 

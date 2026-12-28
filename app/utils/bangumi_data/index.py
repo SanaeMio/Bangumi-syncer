@@ -83,6 +83,10 @@ class IndexMixin:
             self._cache_bangumi_id_lang = {}
         else:
             self._cache_bangumi_id_lang.clear()
+        if not hasattr(self, "_cache_tmdb_bangumi_id"):
+            self._cache_tmdb_bangumi_id = {}
+        else:
+            self._cache_tmdb_bangumi_id.clear()
         self._cache_tmdb_episode_ranges.clear()
 
         candidates: dict[str, list[dict[str, Any]]] = {}
@@ -113,6 +117,10 @@ class IndexMixin:
                     self._collect_episode_range(tmdb_id_found, item, ranges)
                 if lang:
                     self._cache_tmdb_lang.setdefault(tmdb_id_found, lang)
+                if bangumi_id_found:
+                    self._cache_tmdb_bangumi_id.setdefault(
+                        tmdb_id_found, bangumi_id_found
+                    )
 
         selected_count = 0
         multi_count = 0
@@ -124,13 +132,16 @@ class IndexMixin:
                 entry_lang = str(item.get("lang") or "").strip()
                 if entry_lang:
                     self._cache_tmdb_lang[tmdb_id] = entry_lang
+                entry_bgm_id = self._extract_bangumi_id(item)
+                if entry_bgm_id:
+                    self._cache_tmdb_bangumi_id[tmdb_id] = entry_bgm_id
                 selected_count += 1
             else:
                 multi_count += 1
                 self._cache_tmdb_mapping[tmdb_id] = self._pick_best_tmdb_title(
                     entries, strip_suffix=True
                 )
-                # begin 与 lang 取选中条目的值
+                # begin 与 lang / bangumi_id 取选中条目的值
                 no_season = [e for e in entries if not self._has_season_indicator(e)]
                 picks = no_season if no_season else entries
                 picks.sort(key=lambda e: self._parse_begin(e.get("begin", "") or ""))
@@ -138,6 +149,9 @@ class IndexMixin:
                 pick_lang = str(picks[0].get("lang") or "").strip()
                 if pick_lang:
                     self._cache_tmdb_lang[tmdb_id] = pick_lang
+                pick_bgm_id = self._extract_bangumi_id(picks[0])
+                if pick_bgm_id:
+                    self._cache_tmdb_bangumi_id[tmdb_id] = pick_bgm_id
 
         for key in ranges:
             ranges[key].sort(key=lambda r: r.start_episode)
@@ -314,6 +328,25 @@ class IndexMixin:
         if not cache:
             return ""
         return cache.get(sid, "")
+
+    @staticmethod
+    def _extract_bangumi_id(item: dict[str, Any]) -> str:
+        for site in item.get("sites", []):
+            if site.get("site") == "bangumi" and site.get("id"):
+                return str(site["id"]).strip()
+        return ""
+
+    def get_bangumi_id_by_tmdb_id(self, tmdb_id: str, season: int | None = None) -> str:
+        """根据 TMDB id 获取对应的 Bangumi subject_id（零网络开销）。"""
+        self._ensure_tmdb_mapping()
+        cache = getattr(self, "_cache_tmdb_bangumi_id", None)
+        if not cache:
+            return ""
+        if season is not None:
+            bgm_id = cache.get(f"{tmdb_id}/season/{season}", "")
+            if bgm_id:
+                return bgm_id
+        return cache.get(tmdb_id, "")
 
     def resolve_tmdb_episode(
         self, tmdb_id: str, season: int, episode: int

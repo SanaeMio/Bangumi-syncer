@@ -524,6 +524,45 @@ class TraktSyncService:
             or (zh_title and zh_title in custom_mappings)
         ):
             return False
+        manual_override: str | None = None
+        tmdb_id = (payload.get("ids") or {}).get("tmdb")
+        if tmdb_id:
+            if item.type == "episode":
+                tmdb_key = f"tv/{tmdb_id}"
+                ep_info = item.episode or {}
+                tmdb_season = ep_info.get("season")
+                ep_num = ep_info.get("number")
+            else:
+                tmdb_key = f"movie/{tmdb_id}"
+                tmdb_season = None
+                ep_num = None
+            bgm_id = ""
+            if (
+                item.type == "episode"
+                and isinstance(tmdb_season, int)
+                and isinstance(ep_num, int)
+            ):
+                ep_match = bangumi_data.resolve_tmdb_episode(
+                    tmdb_key, tmdb_season, ep_num
+                )
+                if isinstance(ep_match, TmdbEpisodeMatch) and isinstance(
+                    ep_match.subject_id, str
+                ):
+                    bgm_id = ep_match.subject_id.strip()
+            if not bgm_id:
+                raw_bgm_id = bangumi_data.get_bangumi_id_by_tmdb_id(
+                    tmdb_key, season=tmdb_season
+                )
+                if isinstance(raw_bgm_id, str):
+                    bgm_id = raw_bgm_id.strip()
+            if bgm_id:
+                try:
+                    raw_override = database_manager.get_subject_region_override(bgm_id)
+                    if isinstance(raw_override, str) and raw_override.strip():
+                        manual_override = raw_override.strip().lower()
+                except Exception as e:
+                    logger.warning(f"Trakt 预过滤读取制作地区人工纠正失败: {e}")
+
         country = (show_countries.get(tid, "") if tid else "") or str(
             payload.get("country") or ""
         ).strip().lower()
@@ -532,6 +571,7 @@ class TraktSyncService:
         ).strip().lower()
         detected = detect_subject_regions(
             None,
+            manual_override=manual_override,
             source_country=country or None,
             source_language=language or None,
         )

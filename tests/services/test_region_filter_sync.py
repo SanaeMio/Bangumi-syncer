@@ -376,3 +376,89 @@ class TestMultiAccountRoutingAndNotifications:
             ("bangumi-a", "ignored"),
             ("bangumi-b", "success"),
         ]
+
+    def test_archive_hit_projects_subject_info_and_skips_get_subject(self):
+        from app.services.matching.context import MatchContext
+        from app.services.matching.pipeline import MatchPipeline
+        from app.services.matching.steps.api_search_main import APISearchStep
+        from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
+        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+
+        svc = SyncService()
+        bgm = _mock_bgm("alice")
+        archive_subject = {
+            "id": 999,
+            "type": 2,
+            "platform": "TV",
+            "name": "Test CN",
+            "name_cn": "测试国漫",
+            "summary": "长简介" * 20,
+            "meta_tags": ["中国"],
+            "tags": [{"name": "中国", "count": 10}],
+            "infobox": [],
+        }
+        bgm._archive.enabled = True
+        bgm._archive.try_search.return_value = ShortcutResult(
+            True, [archive_subject], "archive_hit", "exact"
+        )
+        bgm.title_diff_ratio.return_value = 1.0
+
+        item = _make_item(title="测试国漫", ori_title="Test CN")
+        trace = MatchTrace()
+        ctx = MatchContext(
+            item=item,
+            bgm=bgm,
+            trace=trace,
+            service=svc,
+            enable_real_action=False,
+        )
+        with (
+            patch.object(svc, "_get_bangumi_api_for_user", return_value=bgm),
+            patch.object(svc, "_get_match_confidence_threshold", return_value=0.6),
+            patch(
+                "app.services.matching.arbiter.policy_from_config",
+                return_value=MagicMock(enabled=False),
+            ),
+        ):
+            match_result = MatchPipeline([ArchiveShortcutStep(), APISearchStep()]).run(
+                ctx
+            )
+
+        assert match_result.subject_id == "999"
+        assert match_result.matched_subject_info is not None
+        assert match_result.matched_subject_info["meta_tags"] == ["中国"]
+        assert "summary" not in match_result.matched_subject_info
+
+        prefs_a = _prefs(
+            allowed_regions=("jp",), overrides=frozenset({"allowed_regions"})
+        )
+        user_prefs = ResolvedUserSyncPreferences(
+            global_prefs=prefs_a,
+            per_section={"bangumi-a": prefs_a},
+            any_enable_real_action=False,
+            any_movie_playback_start=True,
+            union_allowed_regions=("jp",),
+            needs_subject_filter=True,
+        )
+        with (
+            patch.object(
+                svc,
+                "_get_bangumi_account_targets_for_user",
+                return_value=[("bangumi-a", bgm)],
+            ),
+            patch("app.services.sync_service.database_manager") as mock_db,
+        ):
+            mock_db.get_subject_region_override.return_value = None
+            eligible, skipped, _summary = svc._orchestrator._evaluate_subject_targets(
+                item,
+                "999",
+                trace,
+                user_prefs,
+                match_result.matched_subject_info,
+                bgm,
+            )
+
+        assert eligible == []
+        assert len(skipped) == 1
+        assert skipped[0]["status"] == "ignored"
+        bgm.get_subject.assert_not_called()

@@ -164,3 +164,58 @@ class TestTraktDetailDedupAndRegionPrefilter:
         assert by_title["JP Show"].origin_language == "ja"
         assert by_title["Mapped US Show"].origin_country == "us"
         assert by_title["Mapped US Show"].origin_language == "en"
+
+    def test_prefilter_respects_layer0_override_via_bangumi_data(self):
+        us_like = _episode(10, 5001, "Mislabeled Anime")
+        with (
+            patch("app.services.trakt.sync_service.bangumi_data") as mock_bd,
+            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+        ):
+            mock_bd.resolve_tmdb_episode.return_value = None
+            mock_bd.get_bangumi_id_by_tmdb_id.return_value = "424786"
+            mock_db.get_subject_region_override.return_value = "jp"
+            filtered = TraktSyncService._is_region_filtered_out(
+                us_like,
+                ["jp"],
+                {"10": "us"},
+                {"10": "en"},
+                {},
+                {},
+            )
+        assert filtered is False
+        mock_bd.get_bangumi_id_by_tmdb_id.assert_called_once_with("tv/5001", season=1)
+        mock_db.get_subject_region_override.assert_called_once_with("424786")
+
+    def test_index_mixin_get_bangumi_id_by_tmdb_id(self):
+        from app.utils.bangumi_data.index import IndexMixin
+
+        idx = IndexMixin()
+        idx._build_lock = __import__("threading").Lock()
+        idx._cache_tmdb_mapping = {}
+        idx._cache_tmdb_begin = {}
+        idx._cache_tmdb_episode_ranges = {}
+        idx._data_cache = [
+            {
+                "title": "Sample Anime",
+                "lang": "ja",
+                "begin": "2024-01-01T00:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/9001"},
+                    {"site": "bangumi", "id": "123456"},
+                ],
+            },
+            {
+                "title": "Sample Anime Season 2",
+                "lang": "ja",
+                "begin": "2025-01-01T00:00:00.000Z",
+                "sites": [
+                    {"site": "tmdb", "id": "tv/9001/season/2"},
+                    {"site": "bangumi", "id": "654321"},
+                ],
+            },
+        ]
+        idx._parse_data = lambda: iter(idx._data_cache)
+        idx._build_tmdb_mapping()
+        assert idx.get_bangumi_id_by_tmdb_id("tv/9001") == "123456"
+        assert idx.get_bangumi_id_by_tmdb_id("tv/9001", season=2) == "654321"
+        assert idx.get_bangumi_id_by_tmdb_id("tv/9999") == ""

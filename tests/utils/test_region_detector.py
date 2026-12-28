@@ -123,6 +123,36 @@ class TestLayeredRegionDetection:
         assert res_clue.source == "infobox_clues"
         assert res_clue.regions == frozenset({"cn"})
 
+        # ABC Animation / ABCアニメーション / NBCUniversal 不得误判为欧美
+        for hint_val in ("ABC Animation", "ABCアニメーション", "NBCUniversal"):
+            res_jp = detect_subject_regions(
+                {
+                    "name": "Mystery Title",
+                    "infobox": [{"key": "制作", "value": hint_val}],
+                }
+            )
+            assert res_jp.regions == frozenset({"jp"}), hint_val
+            assert res_jp.source == "infobox_clues"
+
+        # CBS/Sony 等不含欧美强特征的条目不得误标为 western（落入 unknown Fail-Open）
+        res_cbs = detect_subject_regions(
+            {
+                "name": "Mystery Title",
+                "infobox": [{"key": "制作", "value": "CBS/Sony"}],
+            }
+        )
+        assert "western" not in res_cbs.regions
+        assert res_cbs.source == "unknown"
+
+        res_west = detect_subject_regions(
+            {
+                "name": "Mystery Title",
+                "infobox": [{"key": "播放平台", "value": "Adult Swim"}],
+            }
+        )
+        assert res_west.regions == frozenset({"western"})
+        assert res_west.source == "infobox_clues"
+
     @pytest.mark.parametrize(
         "jp_title",
         [

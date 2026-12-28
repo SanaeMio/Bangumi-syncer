@@ -117,11 +117,23 @@ class BangumiAccountRepository(BaseRepository):
         if not section:
             return False
 
+        has_sync_prefs = (
+            "sync_preferences" in account and account["sync_preferences"] is not None
+        )
+        sync_prefs_json = (
+            _to_json_dict(account.get("sync_preferences")) if has_sync_prefs else "{}"
+        )
+        sync_prefs_update_clause = (
+            "                    sync_preferences = excluded.sync_preferences,\n"
+            if has_sync_prefs
+            else ""
+        )
+
         def _write(conn):
             cursor = conn.cursor()
             now = _now()
             cursor.execute(
-                """
+                f"""
                 INSERT INTO bangumi_accounts
                 (section_name, username, media_server_usernames, auth_method,
                  access_token, refresh_token, token_type, expires_at,
@@ -142,8 +154,7 @@ class BangumiAccountRepository(BaseRepository):
                     private = excluded.private,
                     is_primary = excluded.is_primary,
                     enabled = excluded.enabled,
-                    sync_preferences = excluded.sync_preferences,
-                    updated_at = excluded.updated_at
+{sync_prefs_update_clause}                    updated_at = excluded.updated_at
                 """,
                 (
                     section,
@@ -161,7 +172,7 @@ class BangumiAccountRepository(BaseRepository):
                     1 if account.get("is_primary") else 0,
                     # 缺省为启用：调用方未显式指定时不改变「已配置账号均参与同步」的行为
                     1 if account.get("enabled", True) else 0,
-                    _to_json_dict(account.get("sync_preferences")),
+                    sync_prefs_json,
                     now,
                     now,
                 ),

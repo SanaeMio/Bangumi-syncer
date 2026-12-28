@@ -140,17 +140,28 @@ def resolve_account_sync_preferences(
     )
 
 
+def _is_syncable_pref_row(row: dict[str, Any]) -> bool:
+    """判断轻读账号行是否实际可参与同步（对齐 _account_to_cfg 与 enabled 过滤）。"""
+    if not row.get("enabled", True):
+        return False
+    if not row.get("has_token", True):
+        return False
+    if "username" in row and not str(row.get("username") or "").strip():
+        return False
+    return True
+
+
 def _match_sections_for_user_from_rows(
     rows: list[dict[str, Any]], user_name: str
 ) -> list[dict[str, Any]]:
-    """根据轻读账号行计算某个媒体服务器用户名命中的启用账号列表（按登记顺序）。"""
+    """根据轻读账号行计算某个媒体服务器用户名命中的可同步账号列表（按登记顺序）。"""
     if not rows:
         return []
     if not user_name:
         if len(rows) > 1:
             return []
         primary = next((r for r in rows if r.get("is_primary")), rows[0])
-        return [primary] if primary.get("enabled", True) else []
+        return [primary] if _is_syncable_pref_row(primary) else []
 
     matched: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -161,7 +172,7 @@ def _match_sections_for_user_from_rows(
         names = row.get("media_server_usernames") or []
         if user_name in names:
             seen.add(section)
-            if row.get("enabled", True):
+            if _is_syncable_pref_row(row):
                 matched.append(row)
     return matched
 
@@ -225,8 +236,9 @@ def resolve_user_sync_preferences(
 
     has_real_diff = len({p.enable_real_action for p in prefs_list}) > 1
     has_any_region_filter = any(bool(p.allowed_regions) for p in prefs_list)
-    has_explicit_real_override = any(
-        "enable_real_action" in p.overrides for p in prefs_list
+    has_explicit_real_disable = any(
+        (not p.enable_real_action) and "enable_real_action" in p.overrides
+        for p in prefs_list
     )
 
     return ResolvedUserSyncPreferences(
@@ -236,7 +248,7 @@ def resolve_user_sync_preferences(
         any_movie_playback_start=any_movie_start,
         union_allowed_regions=union_regions,
         needs_subject_filter=(
-            has_any_region_filter or has_real_diff or has_explicit_real_override
+            has_any_region_filter or has_real_diff or has_explicit_real_disable
         ),
     )
 

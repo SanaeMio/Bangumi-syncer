@@ -174,6 +174,193 @@ class TestPreferencesNormalizationAndResolution:
             {"allowed_regions", "movie_mark_subject_completed"}
         )
 
+    def test_save_account_preserves_sync_prefs_when_omitted_or_none_and_clears_on_empty_dict(
+        self, isolated_db
+    ):
+        assert isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-keep",
+                "username": "keep_user",
+                "media_server_usernames": ["u1"],
+                "access_token": "tok-1",
+                "sync_preferences": {"allowed_regions": ["jp"]},
+            }
+        )
+        # 缺省 sync_preferences 字段时保留原值
+        assert isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-keep",
+                "username": "keep_user",
+                "media_server_usernames": ["u1"],
+                "access_token": "tok-2",
+            }
+        )
+        got = isolated_db.get_bangumi_account("bangumi-keep")
+        assert got is not None
+        assert got["access_token"] == "tok-2"
+        assert got["sync_preferences"] == {"allowed_regions": ["jp"]}
+
+        # 显式传 None 时也保留原值
+        assert isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-keep",
+                "username": "keep_user",
+                "media_server_usernames": ["u1"],
+                "access_token": "tok-3",
+                "sync_preferences": None,
+            }
+        )
+        got = isolated_db.get_bangumi_account("bangumi-keep")
+        assert got is not None
+        assert got["access_token"] == "tok-3"
+        assert got["sync_preferences"] == {"allowed_regions": ["jp"]}
+
+        # 显式传空字典 {} 时清空偏好
+        assert isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-keep",
+                "username": "keep_user",
+                "media_server_usernames": ["u1"],
+                "access_token": "tok-4",
+                "sync_preferences": {},
+            }
+        )
+        got = isolated_db.get_bangumi_account("bangumi-keep")
+        assert got is not None
+        assert got["access_token"] == "tok-4"
+        assert got["sync_preferences"] == {}
+
+    def test_oauth_persist_token_preserves_sync_preferences(self, isolated_db):
+        from app.services.bangumi.auth import BangumiAuthService
+
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-42",
+                "username": "alice",
+                "bangumi_user_id": "42",
+                "media_server_usernames": ["plex-alice"],
+                "auth_method": "oauth",
+                "access_token": "old-access",
+                "refresh_token": "old-refresh",
+                "sync_preferences": {
+                    "allowed_regions": ["jp"],
+                    "enable_real_action": True,
+                },
+            }
+        )
+        svc = BangumiAuthService()
+        with (
+            patch.object(accounts_mod, "database_manager", isolated_db),
+            patch.object(
+                svc,
+                "_fetch_me_info",
+                return_value={"id": 42, "username": "alice", "nickname": "Alice"},
+            ),
+        ):
+            svc._persist_token(
+                {
+                    "user_id": 42,
+                    "access_token": "new-access",
+                    "refresh_token": "new-refresh",
+                    "expires_in": 3600,
+                },
+                section="bangumi-42",
+            )
+        got = isolated_db.get_bangumi_account("bangumi-42")
+        assert got is not None
+        assert got["access_token"] == "new-access"
+        assert got["sync_preferences"] == {
+            "allowed_regions": ["jp"],
+            "enable_real_action": True,
+        }
+
+    def test_resolve_user_prefs_skips_tokenless_and_narrows_real_override(
+        self, isolated_db
+    ):
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-jp",
+                "username": "jp_user",
+                "media_server_usernames": ["shared"],
+                "access_token": "valid-tok",
+                "enabled": True,
+                "sync_preferences": {
+                    "allowed_regions": ["jp"],
+                    "enable_real_action": True,
+                },
+            }
+        )
+        # 无令牌或空用户名账号即使启用也不应拉宽 union_allowed_regions
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-notok",
+                "username": "notok_user",
+                "media_server_usernames": ["shared"],
+                "access_token": "",
+                "enabled": True,
+                "sync_preferences": {"allowed_regions": []},
+            }
+        )
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-noname",
+                "username": "",
+                "media_server_usernames": ["shared"],
+                "access_token": "some-tok",
+                "enabled": True,
+                "sync_preferences": {"allowed_regions": []},
+            }
+        )
+        with patch.object(accounts_mod, "database_manager", isolated_db):
+            resolved = accounts_mod.resolve_user_sync_preferences("shared")
+        assert list(resolved.per_section.keys()) == ["bangumi-jp"]
+        assert resolved.union_allowed_regions == ("jp",)
+
+        # 仅覆写 enable_real_action=True（无地区限制）不应触发慢路径
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-jp",
+                "username": "jp_user",
+                "media_server_usernames": ["shared"],
+                "access_token": "valid-tok",
+                "enabled": True,
+                "sync_preferences": {"enable_real_action": True},
+            }
+        )
+        with patch.object(accounts_mod, "database_manager", isolated_db):
+            resolved_true = accounts_mod.resolve_user_sync_preferences("shared")
+        assert resolved_true.needs_subject_filter is False
+
+        # 显式覆写 enable_real_action=False 仍需进入过滤判定
+        isolated_db.save_bangumi_account(
+            {
+                "section_name": "bangumi-jp",
+                "username": "jp_user",
+                "media_server_usernames": ["shared"],
+                "access_token": "valid-tok",
+                "enabled": True,
+                "sync_preferences": {"enable_real_action": False},
+            }
+        )
+        with patch.object(accounts_mod, "database_manager", isolated_db):
+            resolved_false = accounts_mod.resolve_user_sync_preferences("shared")
+        assert resolved_false.needs_subject_filter is True
+
+    def test_region_override_cache_consistent_after_invalidate(self, isolated_db):
+        repo = isolated_db._region_overrides
+        repo.invalidate_cache()
+        saved = repo.set_override("555", "cn", "国漫")
+        assert saved["region"] == "cn"
+        assert repo.get_region("555") == "cn"
+
+        repo.invalidate_cache()
+        assert repo.get_region("555") == "cn"
+
+        assert repo.delete_override("555") is True
+        assert repo.get_region("555") is None
+        repo.invalidate_cache()
+        assert repo.get_region("555") is None
+
 
 class TestAccountsAndOverridesAPI:
     def test_bulk_upsert_and_preserve_when_none(self, api_client):

@@ -951,7 +951,7 @@ class SyncOrchestrator:
             if isinstance(raw_targets, list):
                 targets = raw_targets
         except Exception as e:
-            logger.debug(f"获取用户目标账号列表失败，回退主账号: {e}")
+            logger.warning(f"获取用户目标账号列表失败，回退主账号: {e}")
 
         if not targets:
             targets = [("", primary_bgm)]
@@ -988,7 +988,7 @@ class SyncOrchestrator:
                 if isinstance(raw_override, str) and raw_override.strip():
                     override_region = raw_override.strip().lower()
             except Exception as e:
-                logger.debug(f"读取制作地区人工纠正失败: {e}")
+                logger.warning(f"读取制作地区人工纠正失败: {e}")
 
             if not override_region and not bgm_data_lang:
                 try:
@@ -998,7 +998,7 @@ class SyncOrchestrator:
                     if isinstance(raw_lang, str) and raw_lang.strip():
                         bgm_data_lang = raw_lang.strip().lower()
                 except Exception as e:
-                    logger.debug(f"读取 bangumi-data 语言索引失败: {e}")
+                    logger.warning(f"读取 bangumi-data 语言索引失败: {e}")
 
         def _fetch_detail_once() -> None:
             nonlocal fetched_detail, subject_info
@@ -1015,7 +1015,7 @@ class SyncOrchestrator:
                             merged[k] = v
                     subject_info = merged
             except Exception as e:
-                logger.debug(f"获取条目详情补齐地区信息失败: {subject_id} ({e})")
+                logger.warning(f"获取条目详情补齐地区信息失败: {subject_id} ({e})")
 
         detected = None
         if need_region or override_region:

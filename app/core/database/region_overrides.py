@@ -117,15 +117,15 @@ class SubjectRegionOverrideRepository(BaseRepository):
             )
             return cursor.fetchone()
 
-        row = self._run_write(
-            _write,
-            error_msg="保存条目地区纠正失败",
-            default=None,
-        )
-        if row is None:
-            raise RuntimeError("保存条目地区纠正失败")
-
         with self._cache_lock:
+            row = self._run_write(
+                _write,
+                error_msg="保存条目地区纠正失败",
+                default=None,
+            )
+            if row is None:
+                raise RuntimeError("保存条目地区纠正失败")
+
             if self._cache is not None:
                 self._cache[sid] = norm_region
 
@@ -149,12 +149,12 @@ class SubjectRegionOverrideRepository(BaseRepository):
             )
             return cursor.rowcount
 
-        affected = self._run_write(
-            _write,
-            error_msg="删除条目地区纠正失败",
-            default=0,
-        )
         with self._cache_lock:
+            affected = self._run_write(
+                _write,
+                error_msg="删除条目地区纠正失败",
+                default=0,
+            )
             if self._cache is not None:
                 self._cache.pop(sid, None)
         return affected > 0
@@ -166,12 +166,12 @@ class SubjectRegionOverrideRepository(BaseRepository):
             cursor = conn.execute(f"DELETE FROM {self._TABLE}")
             return cursor.rowcount
 
-        affected = self._run_write(
-            _write,
-            error_msg="清空条目地区纠正失败",
-            default=0,
-        )
         with self._cache_lock:
+            affected = self._run_write(
+                _write,
+                error_msg="清空条目地区纠正失败",
+                default=0,
+            )
             self._cache = {}
         return int(affected or 0)
 

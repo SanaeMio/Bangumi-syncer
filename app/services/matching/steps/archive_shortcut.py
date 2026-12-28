@@ -189,7 +189,10 @@ class ArchiveShortcutStep(MatchStepBase):
                     )
                     data = extra + data
 
-        # archive 命中：设置 ctx，不终止（让 APISearchStep 做候选排序 + post_search 改选）
+        # archive 命中：设置 ctx，不终止（让 APISearchStep 做候选排序 + post_search 改选）。
+        # matched_subject_info 统一委托下游 APISearchStep 在改选完成后对 bgm_data[0]
+        # 调用 project_subject_for_region，避免重复投影或缓存改选前的旧条目
+        # （archive_store.get_subject 已含 meta_tags / infobox / tags / platform / type）。
         ctx.archive_hit = True
         ctx.bgm_data = data
         ctx.match_stage = "archive"
