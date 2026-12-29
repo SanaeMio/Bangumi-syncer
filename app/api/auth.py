@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import ipaddress
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -18,20 +19,57 @@ from .deps import get_current_user_flexible
 router = APIRouter(prefix="/api", tags=["auth"])
 
 
+def _parse_ip(
+    value: str | None,
+) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """解析 IP 字面量，非法值返回 None"""
+    if not value:
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    try:
+        return ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+
+
+def _is_trusted_proxy(host: str | None) -> bool:
+    """直连对端为环回/私网地址时视为同机或内网反向代理"""
+    addr = _parse_ip(host)
+    if addr is None:
+        return False
+    return addr.is_loopback or addr.is_private
+
+
 def get_client_ip(request: Request) -> str:
-    """获取客户端IP地址"""
-    # 尝试从X-Forwarded-For获取（代理环境）
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """获取客户端IP地址
 
-    # 尝试从X-Real-IP获取
-    real_ip = request.headers.get("X-Real-IP")
-    if real_ip:
-        return real_ip
-
-    # 使用直接连接的IP
-    return request.client.host if request.client else "unknown"
+    仅当直连对端是环回/私网地址时采信转发头，公网客户端自带的
+    X-Forwarded-For / X-Real-IP 被忽略，避免伪造 IP 绕过登录失败锁定：
+    - X-Real-IP 为合法 IP 时优先；
+    - 否则在 X-Forwarded-For 中从右向左跳过私网/环回代理跳，取第一个公网 IP；
+      全部为私网地址时回退最左一个合法地址；
+    - 转发头缺失或非法时回退直连地址。
+    """
+    peer_host = request.client.host if request.client else None
+    if _is_trusted_proxy(peer_host):
+        real_ip = _parse_ip(request.headers.get("X-Real-IP"))
+        if real_ip is not None:
+            return str(real_ip)
+        forwarded = request.headers.get("X-Forwarded-For")
+        if forwarded:
+            parsed: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+            for part in forwarded.split(","):
+                addr = _parse_ip(part)
+                if addr is not None:
+                    parsed.append(addr)
+            for addr in reversed(parsed):
+                if not (addr.is_loopback or addr.is_private):
+                    return str(addr)
+            if parsed:
+                return str(parsed[0])
+    return peer_host or "unknown"
 
 
 @router.post("/login")

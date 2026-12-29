@@ -37,43 +37,70 @@ class TestDockerDetection:
 
 class TestWindowsDnsParsing:
     def test_english_dns_servers_parsed(self):
-        stdout = "   DNS Servers . . . . . . . . . . . : 8.8.8.8\n"
+        stdout = (
+            "   DNS Servers . . . . . . . . . . . : 8.8.8.8\n"
+            "                                       8.8.4.4\n"
+        )
         with patch.object(
             px.subprocess,
             "run",
             return_value=subprocess.CompletedProcess([], 0, stdout, ""),
         ):
-            assert px._get_windows_dns_servers() == ["8.8.8.8"]
+            assert px._get_windows_dns_servers() == ["8.8.8.8", "8.8.4.4"]
 
-    def test_chinese_block_and_nslookup_fallback(self):
+    def test_chinese_dns_servers_same_line_and_continuation(self):
+        stdout = (
+            "   DNS 服务器  . . . . . . . . . . . : fe80::a6a9:30ff:fecc:d2d0%28\n"
+            "                                       192.168.1.3\n"
+            "   连接特定的 DNS 后缀 . . . . . . . : lan\n"
+        )
+        with patch.object(
+            px.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, stdout, ""),
+        ) as run:
+            servers = px._get_windows_dns_servers()
+        assert servers == ["fe80::a6a9:30ff:fecc:d2d0", "192.168.1.3"]
+        assert run.call_count == 1
+
+    def test_chinese_dns_value_on_next_line(self):
+        stdout = "   DNS 服务器  . . . . . . . . . . . :\n        10.0.0.1\n"
+        with patch.object(
+            px.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, stdout, ""),
+        ):
+            assert px._get_windows_dns_servers() == ["10.0.0.1"]
+
+    def test_gbk_bytes_output_decoded(self):
+        stdout = "   DNS 服务器  . . . : 192.168.1.1\n".encode("gbk")
+        with patch.object(
+            px.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, stdout, b""),
+        ):
+            assert px._get_windows_dns_servers() == ["192.168.1.1"]
+
+    def test_nslookup_fallback_accepts_chinese_and_english_labels(self):
         outputs = [
-            subprocess.CompletedProcess(
-                [], 0, "DNS 服务器 . . . . . . :\n   1.1.1.1\n", ""
-            ),
+            subprocess.CompletedProcess([], 0, "", ""),
             subprocess.CompletedProcess(
                 [],
                 0,
-                "Server: 8.8.4.4\nServer: localhost\nServer: bad\n",
+                "服务器:  8.8.4.4\nServer: 8.8.8.8\nServer: localhost\nServer: bad\n",
                 "",
             ),
         ]
         with patch.object(px.subprocess, "run", side_effect=outputs):
-            servers = px._get_windows_dns_servers()
-        # 中文 ipconfig 行下一行无冒号未解析；nslookup 过滤 localhost/无点
-        assert servers == ["8.8.4.4"]
+            assert px._get_windows_dns_servers() == ["8.8.4.4", "8.8.8.8"]
 
-    def test_unicode_decode_error_retries_utf8(self):
-        ok = subprocess.CompletedProcess([], 0, "   DNS Servers . . . : 9.9.9.9\n", "")
-        nslookup = subprocess.CompletedProcess([], 0, "Server: 8.8.4.4\n", "")
-        with patch.object(
-            px.subprocess,
-            "run",
-            side_effect=[UnicodeDecodeError("gbk", b"x", 0, 1, "bad"), ok, nslookup],
-        ) as run:
-            # 第二次 utf-8 重试仅重跑命令，后续仍走 nslookup 兜底解析
-            assert px._get_windows_dns_servers() == ["8.8.4.4"]
-        assert run.call_count == 3
-        assert run.call_args_list[1].kwargs["encoding"] == "utf-8"
+    def test_stdout_none_falls_back_to_nslookup(self):
+        outputs = [
+            subprocess.CompletedProcess([], 0, None, None),
+            subprocess.CompletedProcess([], 0, "Server: 9.9.9.9\n", ""),
+        ]
+        with patch.object(px.subprocess, "run", side_effect=outputs):
+            assert px._get_windows_dns_servers() == ["9.9.9.9"]
 
     def test_subprocess_errors_return_empty(self):
         empty = subprocess.CompletedProcess([], 0, "", "")
@@ -124,9 +151,9 @@ class TestLinuxDnsParsing:
 
 class TestFallbackAndSystemDns:
     def test_fallback_dns_success_and_failure(self):
-        with patch.object(px.socket, "getaddrinfo", return_value=[]):
+        with patch.object(px, "_getaddrinfo", return_value=[]):
             assert px._get_fallback_dns_servers() == ["系统默认DNS（无法直接获取地址）"]
-        with patch.object(px.socket, "getaddrinfo", side_effect=OSError("dns fail")):
+        with patch.object(px, "_getaddrinfo", side_effect=OSError("dns fail")):
             assert px._get_fallback_dns_servers() == []
 
     def test_get_system_dns_windows_linux_other_and_exception(self):

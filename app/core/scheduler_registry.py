@@ -320,7 +320,7 @@ class SchedulerRegistry:
                 spec.pre_reload_hook()
             await spec.runner.apply_config_after_save()
         except Exception as e:
-            logger.debug("%s 调度器随配置更新: %s", scheduler_id, e)
+            logger.warning("%s 调度器随配置更新失败: %s", scheduler_id, e)
 
 
 # 模块级单例

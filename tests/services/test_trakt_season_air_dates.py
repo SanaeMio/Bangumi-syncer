@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
@@ -286,6 +287,17 @@ class TestFetchSeasonAirDatesBatch:
         client = MagicMock()
         client.get_season_episodes = AsyncMock(side_effect=TraktAuthError("401"))
         with pytest.raises(TraktAuthError):
+            await TraktSyncService()._fetch_season_air_dates_batch(
+                [("1657", 6)], client, [item]
+            )
+
+    @pytest.mark.asyncio
+    async def test_cancelled_error_propagates(self):
+        """取消信号向上传播，不被当作普通取数失败吞掉。"""
+        item = _episode_item()
+        client = MagicMock()
+        client.get_season_episodes = AsyncMock(side_effect=asyncio.CancelledError())
+        with pytest.raises(asyncio.CancelledError):
             await TraktSyncService()._fetch_season_air_dates_batch(
                 [("1657", 6)], client, [item]
             )

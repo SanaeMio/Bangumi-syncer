@@ -428,7 +428,9 @@ class TraktSyncService:
             return_exceptions=True,
         )
         for result in results:
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result
@@ -678,7 +680,11 @@ class TraktSyncService:
         集级起点（``tv/{id}/season/{s}/episode/{start}``）命中时给出该条目
         的 begin，否则回落到季级 key 与基 key 的 begin。
         """
-        match = bangumi_data.resolve_tmdb_episode(tmdb_key, season, episode_num)
+        match = (
+            bangumi_data.resolve_tmdb_episode(tmdb_key, season, episode_num)
+            if season is not None
+            else None
+        )
         if isinstance(match, TmdbEpisodeMatch) and isinstance(match.begin, str):
             if match.begin:
                 return match.begin[:10]
@@ -787,7 +793,9 @@ class TraktSyncService:
             return_exceptions=True,
         )
         for result in results:
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result
@@ -844,7 +852,7 @@ class TraktSyncService:
             tmdb_id = (show.get("ids") or {}).get("tmdb")
             if tmdb_id is not None:
                 local_date = self._bangumi_data_release_date(
-                    f"tv/{tmdb_id}", episode.get("season"), episode.get("number")
+                    f"tv/{tmdb_id}", key[1], key[2]
                 )
                 if local_date:
                     continue
@@ -885,7 +893,9 @@ class TraktSyncService:
         )
         air_dates: dict[tuple[str, int, int], str] = {}
         for result in results:
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 if isinstance(result, TraktAuthError):
                     # 401：token 失效，向上传播触发整体刷新重试
                     raise result

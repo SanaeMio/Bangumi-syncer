@@ -306,6 +306,17 @@ class ConfigRuntime:
                 logger.warning(msg)
                 report.errors.append(msg)
 
+        # 8. Bangumi API 限速器随 [sync] 速率/突发配置重建
+        if "sync" in categories:
+            try:
+                from ..utils.bangumi_api.rate_limit import reset_bgm_rate_limiter
+
+                reset_bgm_rate_limiter()
+            except Exception as e:  # noqa: BLE001
+                msg = f"Bangumi API 限速器重载失败: {e}"
+                logger.warning(msg)
+                report.errors.append(msg)
+
     # ------------------------------------------------------------------
     # 全量重载（还原点导入等）
     # ------------------------------------------------------------------
@@ -380,6 +391,13 @@ class ConfigRuntime:
                 scheduler_registry.refresh_scheduler_configs()
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"调度器配置刷新失败: {e}")
+
+            try:
+                from ..utils.bangumi_api.rate_limit import reset_bgm_rate_limiter
+
+                reset_bgm_rate_limiter()
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"Bangumi API 限速器重置失败: {e}")
 
             self._snapshot = config_manager.get_raw_snapshot()
             self._applied_version = config_manager.get_config_version()

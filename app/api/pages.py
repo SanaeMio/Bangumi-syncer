@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ..core.app_version import get_display_version
@@ -67,7 +67,7 @@ router = APIRouter(tags=["pages"])
 
 
 @router.get("/", response_class=HTMLResponse)
-async def root(request: Request) -> HTMLResponse:
+async def root(request: Request) -> Response:
     """根路径重定向到仪表板"""
     return redirect_public("/dashboard")
 
@@ -98,7 +98,7 @@ async def dashboard(request: Request):
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request) -> HTMLResponse:
+async def login_page(request: Request) -> Response:
     """登录页面"""
     # 只有真实登录用户才回仪表板：认证关闭时 get_current_user_from_cookie 恒返回
     # auth_disabled 的伪用户，若也重定向会让 /login 永远看不到、登出后立即闪回

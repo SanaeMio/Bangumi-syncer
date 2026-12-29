@@ -1072,6 +1072,26 @@ class TestInstallDeps:
             with pytest.raises(RuntimeError, match="依赖安装失败"):
                 upgrade_service._install_deps()
 
+    def test_install_deps_failure_decodes_gbk_stderr(
+        self, upgrade_service, tmp_path, monkeypatch
+    ):
+        """GBK 字节 stderr 在错误信息中正确解码，不因编码异常丢失原因"""
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "requirements.txt").write_text("fastapi")
+
+        with (
+            patch("app.services.upgrade_service.subprocess.run") as mock_run,
+            patch("app.services.upgrade_service.config_manager") as mock_config,
+        ):
+            mock_run.return_value = MagicMock(
+                returncode=1,
+                stderr="错误: 找不到包".encode("gbk"),
+            )
+            mock_config.get.return_value = ""
+
+            with pytest.raises(RuntimeError, match="找不到包"):
+                upgrade_service._install_deps()
+
     def test_install_deps_timeout(self, upgrade_service, tmp_path, monkeypatch):
         """依赖安装超时应抛出异常"""
         monkeypatch.chdir(tmp_path)

@@ -992,8 +992,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                         subject_id=str(subject_id),
                         episode_id="",
                     )
-                except Exception:
-                    pass
+                except Exception as notify_err:
+                    logger.warning(f"入队通知发送失败（不影响入队）: {notify_err}")
                 return SyncResponse(
                     status="queued",
                     message=queued_message,
@@ -1829,7 +1829,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
     def _is_title_blocked(
         self,
         title: str,
-        ori_title: str = None,
+        ori_title: str | None = None,
         season: int = 1,
         episode: int = 0,
     ) -> bool:
@@ -2112,7 +2112,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             if actual_trace.mapping_target_episode is None:
                 cache_keys.append(wildcard_key)
             self._store_cached_match(
-                cache_keys,
+                tuple(cache_keys),
                 final_result,
                 actual_trace,
                 subject_meta=result.matched_subject_info,
@@ -2558,8 +2558,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
                 episode_id=bgm_ep_id,
                 mark_status=mark_status,
             )
-        except Exception:
-            pass
+        except Exception as notify_err:
+            logger.warning(f"补发通知发送失败（不影响补发结果）: {notify_err}")
 
         return {
             "success": True,

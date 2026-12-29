@@ -15,6 +15,11 @@ from .config_secret_crypto import (
 )
 from .logging import logger
 
+# 未触发锁定的失败记录保留时长（秒）；超过后由 cleanup_expired_lockouts 回收
+LOGIN_ATTEMPT_RETENTION_SECONDS = 3600
+# login_attempts 跟踪条目上限，防止大量来源地址撑大内存
+MAX_LOGIN_ATTEMPT_ENTRIES = 10000
+
 
 class SecurityManager:
     """安全管理器"""
@@ -217,7 +222,10 @@ class SecurityManager:
                 "locked_until" in attempt_info
                 and current_time >= attempt_info["locked_until"]
             ):
-                self.login_attempts[ip] = {"attempts": 0}
+                self.login_attempts[ip] = {
+                    "attempts": 0,
+                    "last_failure": current_time,
+                }
 
         return True
 
@@ -226,19 +234,37 @@ class SecurityManager:
         auth_config = self.get_auth_config()
         current_time = time.time()
 
-        if ip not in self.login_attempts:
-            self.login_attempts[ip] = {"attempts": 0}
+        if (
+            ip not in self.login_attempts
+            and len(self.login_attempts) >= MAX_LOGIN_ATTEMPT_ENTRIES
+        ):
+            self.cleanup_expired_lockouts()
+            if len(self.login_attempts) >= MAX_LOGIN_ATTEMPT_ENTRIES:
+                self._evict_oldest_attempt(current_time)
 
-        self.login_attempts[ip]["attempts"] += 1
+        entry = self.login_attempts.setdefault(ip, {"attempts": 0})
+        entry["attempts"] += 1
+        entry["last_failure"] = current_time
 
         # 如果超过最大尝试次数，锁定IP
-        if self.login_attempts[ip]["attempts"] >= auth_config["max_login_attempts"]:
+        if entry["attempts"] >= auth_config["max_login_attempts"]:
             lockout_until = current_time + auth_config["lockout_duration"]
-            self.login_attempts[ip]["locked_until"] = lockout_until
+            entry["locked_until"] = lockout_until
             lockout_time_str = time.strftime(
                 "%Y-%m-%d %H:%M:%S", time.localtime(lockout_until)
             )
             logger.warning(f"IP {ip} 因登录失败次数过多被锁定至 {lockout_time_str}")
+
+    def _evict_oldest_attempt(self, current_time: float) -> None:
+        """条目数到上限时淘汰最早失败且未处于锁定期的记录"""
+        candidates = [
+            (float(info.get("last_failure") or 0), ip)
+            for ip, info in self.login_attempts.items()
+            if not (info.get("locked_until") and current_time < info["locked_until"])
+        ]
+        if candidates:
+            _, oldest_ip = min(candidates)
+            self.login_attempts.pop(oldest_ip, None)
 
     def reset_login_attempts(self, ip: str) -> None:
         """重置登录尝试次数"""
@@ -246,14 +272,20 @@ class SecurityManager:
             del self.login_attempts[ip]
 
     def cleanup_expired_lockouts(self) -> None:
-        """清理过期的IP锁定"""
+        """清理过期的IP锁定与长期未再失败的记录"""
         current_time = time.time()
         expired_ips = []
 
         for ip, attempt_info in self.login_attempts.items():
+            locked_until = attempt_info.get("locked_until")
+            if locked_until is not None:
+                if current_time >= locked_until:
+                    expired_ips.append(ip)
+                continue
+            last_failure = attempt_info.get("last_failure")
             if (
-                "locked_until" in attempt_info
-                and current_time >= attempt_info["locked_until"]
+                last_failure is None
+                or current_time - float(last_failure) >= LOGIN_ATTEMPT_RETENTION_SECONDS
             ):
                 expired_ips.append(ip)
 
@@ -296,7 +328,10 @@ class SecurityManager:
             return False
 
         hashed_password = self.hash_password(password, auth_config["secret_key"])
-        return hashed_password == auth_config["password"]
+        return hmac.compare_digest(
+            hashed_password.encode("utf-8"),
+            str(auth_config["password"]).encode("utf-8"),
+        )
 
     def authenticate_user(self, username: str, password: str) -> bool:
         """验证用户凭据"""
@@ -324,7 +359,9 @@ class SecurityManager:
             return True
 
         webhook_key = config_manager.get("auth", "webhook_key", "")
-        return key == webhook_key
+        return hmac.compare_digest(
+            str(key).encode("utf-8"), str(webhook_key).encode("utf-8")
+        )
 
     def refresh_webhook_key(self) -> str:
         """刷新 webhook key"""

@@ -312,10 +312,8 @@ async def _persist_tokens(user_id: str, tokens: dict) -> int | None:
     async with lock:
         config_dict = database_manager.get_trakt_config(user_id)
         config = (
-            TraktConfig.from_dict(config_dict)
-            if config_dict
-            else TraktConfig(user_id=user_id)
-        )
+            TraktConfig.from_dict(config_dict) if config_dict else None
+        ) or TraktConfig(user_id=user_id)
         config.auth_type = "bearer"
         config.access_token = access
         config.refresh_token = refresh  # 旋转式，落库新值

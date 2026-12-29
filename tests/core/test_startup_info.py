@@ -2,6 +2,7 @@
 StartupInfo tests - Simplified version
 """
 
+import subprocess
 from unittest.mock import patch
 
 from app.core.startup_info import _can_encode
@@ -262,3 +263,18 @@ class TestStartupInfoSimple:
                 from app.core.startup_info import StartupInfo
 
                 assert StartupInfo().supports_color is False
+
+    def test_check_color_windows_subprocess_timeout_expired(self, monkeypatch):
+        """powershell 探测超时按不支持颜色处理，不向导入路径抛异常"""
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        monkeypatch.delenv("TERM", raising=False)
+        with (
+            patch("app.core.startup_info.platform.system", return_value="Windows"),
+            patch(
+                "app.core.startup_info.subprocess.run",
+                side_effect=subprocess.TimeoutExpired("powershell", 2),
+            ),
+        ):
+            from app.core.startup_info import StartupInfo
+
+            assert StartupInfo().supports_color is False

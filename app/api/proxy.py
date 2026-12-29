@@ -2,7 +2,10 @@
 代理配置API
 """
 
+import asyncio
+import ipaddress
 import platform
+import re
 import socket
 import subprocess
 import time
@@ -11,15 +14,31 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from ..core.config import config_manager
 from ..core.logging import logger
+from ..utils.console_output import decode_console_bytes
 from ..utils.docker_helper import docker_helper
 from ..utils.http_base import SyncHttpClient
 from .deps import get_current_user_flexible
 
 router = APIRouter(prefix="/api")
+
+
+def _getaddrinfo(
+    host: str,
+    port: int,
+    family: int = socket.AF_UNSPEC,
+    socktype: int = socket.SOCK_STREAM,
+):
+    """主机名解析入口（独立封装，避免测试替换标准库 socket 属性）"""
+    return socket.getaddrinfo(host, port, family, socktype)
+
+
+def _open_tcp_socket() -> socket.socket:
+    """创建 IPv4 TCP socket 入口（独立封装，便于替换与统一关闭）"""
+    return socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
 
 class ProxyTestRequest(BaseModel):
@@ -35,10 +54,13 @@ async def get_proxy_suggestions(
     """获取代理配置建议"""
     try:
         # 获取环境信息
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         # 获取代理建议
-        suggestions = docker_helper.get_proxy_suggestions(port)
+        effective_port = port if port is not None else 7890
+        suggestions = await asyncio.to_thread(
+            docker_helper.get_proxy_suggestions, effective_port
+        )
 
         return {
             "status": "success",
@@ -56,7 +78,9 @@ async def test_proxy_connectivity(
     """测试代理连通性"""
     try:
         # 测试代理连通性
-        result = docker_helper.test_proxy_connectivity(request.proxy_url)
+        result = await asyncio.to_thread(
+            docker_helper.test_proxy_connectivity, request.proxy_url
+        )
 
         return {"status": "success", "data": result}
     except Exception as e:
@@ -70,7 +94,7 @@ async def get_environment_info(
 ):
     """获取环境信息"""
     try:
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         return {"status": "success", "data": env_info}
     except Exception as e:
@@ -86,6 +110,20 @@ class HostConnectivityRequest(BaseModel):
 
 class NetworkDiagnosisRequest(BaseModel):
     url: str
+
+    @field_validator("url")
+    @classmethod
+    def _validate_url(cls, value: str) -> str:
+        """要求 http/https 且含合法主机名与端口，畸形输入直接 422"""
+        candidate = value.strip()
+        parsed = urlparse(candidate)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError("url 需为 http/https 地址且包含主机名")
+        try:
+            _ = parsed.port
+        except ValueError as e:
+            raise ValueError("url 端口无效") from e
+        return candidate
 
 
 def get_system_dns_servers() -> list[str]:
@@ -133,42 +171,88 @@ def _detect_docker_environment() -> bool:
     return False
 
 
+_NSLOOKUP_SERVER_RE = re.compile(r"^(?:Server|服务器)\s*[:：]\s*(.+)$", re.IGNORECASE)
+
+
+def _normalize_dns_server(value: str) -> str | None:
+    """校验并规范化单个 DNS 服务器地址（仅接受 IPv4/IPv6 字面量，去掉作用域后缀）"""
+    candidate = value.strip()
+    if not candidate:
+        return None
+    candidate = candidate.split("%", 1)[0].strip()
+    try:
+        ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+    return candidate
+
+
+def _collect_dns_server(servers: list[str], value: str) -> None:
+    server = _normalize_dns_server(value)
+    if server and server not in servers:
+        servers.append(server)
+
+
+def _parse_windows_ipconfig_output(output: str) -> list[str]:
+    """解析 ``ipconfig /all`` 输出中的 DNS 服务器列表
+
+    中文/英文 Windows 均把值放在标签行冒号之后；存在多个服务器时，其余地址
+    以无标签的缩进续行给出（IPv4 续行只有地址本身）。
+    """
+    servers: list[str] = []
+    in_dns_block = False
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            in_dns_block = False
+            continue
+        is_header = "DNS Servers" in line or (
+            "DNS" in line and "服务器" in line and "后缀" not in line
+        )
+        if is_header:
+            in_dns_block = True
+            _, sep, value = line.partition(":")
+            if not sep:
+                _, sep, value = line.partition("：")
+            if sep:
+                _collect_dns_server(servers, value)
+            continue
+        if in_dns_block:
+            if _normalize_dns_server(line) is not None:
+                _collect_dns_server(servers, line)
+                continue
+            in_dns_block = False
+    return servers
+
+
+def _parse_windows_nslookup_output(output: str) -> list[str]:
+    """解析 ``nslookup`` 输出中的服务器行（英文 ``Server:`` / 中文 ``服务器:``）"""
+    servers: list[str] = []
+    for raw_line in output.splitlines():
+        match = _NSLOOKUP_SERVER_RE.match(raw_line.strip())
+        if match:
+            _collect_dns_server(servers, match.group(1))
+    return servers
+
+
 def _get_windows_dns_servers() -> list[str]:
-    """Windows 系统：通过 ipconfig /all 或 nslookup 获取 DNS"""
+    """Windows 系统：通过 ipconfig /all 或 nslookup 获取 DNS
+
+    控制台工具输出按字节读取后经 ``decode_console_bytes`` 解码，不依赖
+    ``text=True`` 的默认编码。
+    """
     dns_servers: list[str] = []
     try:
         result = subprocess.run(
             ["ipconfig", "/all"],
             capture_output=True,
-            text=True,
             timeout=10,
-            encoding="gbk",  # Windows中文系统使用gbk编码
         )
-        output = result.stdout
-        lines = output.split("\n")
-        for i, line in enumerate(lines):
-            if "DNS" in line and "服务器" in line:  # 中文系统
-                if i + 1 < len(lines):
-                    next_line = lines[i + 1].strip()
-                    if next_line and ":" in next_line:
-                        dns_server = next_line.split(":")[-1].strip()
-                        if dns_server and "." in dns_server:
-                            dns_servers.append(dns_server)
-            elif "DNS Servers" in line:  # 英文系统
-                dns_server = line.split(":")[-1].strip()
-                if dns_server and "." in dns_server:
-                    dns_servers.append(dns_server)
-    except UnicodeDecodeError:
-        try:
-            result = subprocess.run(
-                ["ipconfig", "/all"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                encoding="utf-8",
-            )
-        except (OSError, subprocess.SubprocessError):
-            pass
+        dns_servers = _parse_windows_ipconfig_output(
+            decode_console_bytes(result.stdout)
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
 
     # 如果ipconfig没有获取到，尝试使用nslookup作为备用方案
     if not dns_servers:
@@ -176,15 +260,11 @@ def _get_windows_dns_servers() -> list[str]:
             result = subprocess.run(
                 ["nslookup", "www.baidu.com"],
                 capture_output=True,
-                text=True,
                 timeout=10,
             )
-            output = result.stdout
-            for line in output.split("\n"):
-                if "Server:" in line:
-                    dns_server = line.split("Server:")[-1].strip()
-                    if dns_server and dns_server != "localhost" and "." in dns_server:
-                        dns_servers.append(dns_server)
+            dns_servers = _parse_windows_nslookup_output(
+                decode_console_bytes(result.stdout)
+            )
         except (OSError, subprocess.SubprocessError):
             pass
 
@@ -195,19 +275,19 @@ def _get_linux_dns_servers(is_docker: bool) -> list[str]:
     """Linux 系统：读取 /etc/resolv.conf 或 systemd-resolve 获取 DNS"""
     dns_servers: list[str] = []
     try:
-        with open("/etc/resolv.conf") as f:
+        with open("/etc/resolv.conf", encoding="utf-8", errors="replace") as f:
             resolv_content = f.read()
             for line in resolv_content.split("\n"):
                 line = line.strip()
                 if line.startswith("nameserver"):
-                    dns_server = line.split()[1]
-                    if dns_server:
-                        dns_servers.append(dns_server)
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1]:
+                        dns_servers.append(parts[1])
 
         if is_docker:
             dns_servers.append("(Docker容器)")
             try:
-                with open("/etc/resolv.conf") as f:
+                with open("/etc/resolv.conf", encoding="utf-8", errors="replace") as f:
                     content = f.read()
                     if "# Generated by Docker" in content or "127.0.0.11" in content:
                         dns_servers.append("Docker内置DNS: 127.0.0.11")
@@ -217,10 +297,9 @@ def _get_linux_dns_servers(is_docker: bool) -> list[str]:
                 result = subprocess.run(
                     ["cat", "/etc/resolv.conf"],
                     capture_output=True,
-                    text=True,
                     timeout=5,
                 )
-                if "127.0.0.11" in result.stdout:
+                if "127.0.0.11" in decode_console_bytes(result.stdout):
                     dns_servers.append("注意: Docker使用内置DNS转发")
             except (OSError, subprocess.SubprocessError):
                 pass
@@ -233,15 +312,14 @@ def _get_linux_dns_servers(is_docker: bool) -> list[str]:
             result = subprocess.run(
                 ["systemd-resolve", "--status"],
                 capture_output=True,
-                text=True,
                 timeout=10,
             )
-            for line in result.stdout.split("\n"):
+            for line in decode_console_bytes(result.stdout).split("\n"):
                 if "DNS Servers:" in line:
                     dns_server = line.split("DNS Servers:")[-1].strip()
                     if dns_server and dns_server not in dns_servers:
                         dns_servers.append(dns_server)
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.SubprocessError):
             pass
 
     return dns_servers
@@ -250,7 +328,7 @@ def _get_linux_dns_servers(is_docker: bool) -> list[str]:
 def _get_fallback_dns_servers() -> list[str]:
     """通过 socket 解析域名来检测 DNS 是否可用"""
     try:
-        socket.getaddrinfo("google.com", 80)
+        _getaddrinfo("google.com", 80)
         return ["系统默认DNS（无法直接获取地址）"]
     except (OSError, subprocess.SubprocessError):
         return []
@@ -263,8 +341,11 @@ async def test_host_connectivity(
 ):
     """测试到指定主机的连通性"""
     try:
-        result = docker_helper.test_host_connectivity(
-            request.host, request.port, request.timeout
+        result = await asyncio.to_thread(
+            docker_helper.test_host_connectivity,
+            request.host,
+            request.port,
+            request.timeout,
         )
         return {"status": "success", "data": result}
     except Exception as e:
@@ -286,20 +367,24 @@ async def diagnose_network(
 
         parsed = urlparse(target_url)
         hostname = parsed.hostname
+        if not hostname:
+            raise ValueError("url 缺少主机名")
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
 
-        env_info = docker_helper.get_environment_info()
+        env_info = await asyncio.to_thread(docker_helper.get_environment_info)
 
         proxy_config = config_manager.get("dev", "script_proxy", fallback="")
         proxies = None
         if proxy_config:
             proxies = {"http": proxy_config, "https": proxy_config}
 
+        dns_servers = await asyncio.to_thread(get_system_dns_servers)
+
         result = {
             "url": target_url,
             "hostname": hostname,
             "port": port,
-            "dns_servers": get_system_dns_servers(),
+            "dns_servers": dns_servers,
             "proxy_config": proxy_config or "未配置代理",
             "bgm_api_proxy": bgm_api_proxy or None,
             "environment": {
@@ -312,15 +397,23 @@ async def diagnose_network(
         }
 
         # DNS解析测试
-        ips = _diagnose_dns_resolution(hostname, port, result)
+        ips = await asyncio.to_thread(_diagnose_dns_resolution, hostname, port, result)
         if not ips:
             return {"status": "success", "data": result}
 
         # TCP连接测试（直连）
-        _diagnose_tcp_connection(ips, port, result)
+        await asyncio.to_thread(_diagnose_tcp_connection, ips, port, result)
 
         # HTTP连接测试（使用配置的代理）
-        _diagnose_http_connection(parsed, hostname, port, proxies, proxy_config, result)
+        await asyncio.to_thread(
+            _diagnose_http_connection,
+            parsed,
+            hostname,
+            port,
+            proxies,
+            proxy_config,
+            result,
+        )
 
         return {"status": "success", "data": result}
 
@@ -332,9 +425,7 @@ async def diagnose_network(
 def _diagnose_dns_resolution(hostname: str, port: int, result: dict) -> list[str]:
     """DNS解析测试，返回 IP 列表（空列表表示失败）"""
     try:
-        ip_list = socket.getaddrinfo(
-            hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM
-        )
+        ip_list = _getaddrinfo(hostname, port)
         ips = [ip[4][0] for ip in ip_list]
         result["diagnosis"].append(
             {
@@ -369,10 +460,12 @@ def _diagnose_dns_resolution(hostname: str, port: int, result: dict) -> list[str
 def _diagnose_tcp_connection(ips: list[str], port: int, result: dict) -> None:
     """TCP直连测试"""
     try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock = _open_tcp_socket()
         sock.settimeout(10)
-        conn_result = sock.connect_ex((ips[0], port))
-        sock.close()
+        try:
+            conn_result = sock.connect_ex((ips[0], port))
+        finally:
+            sock.close()
 
         if conn_result == 0:
             result["diagnosis"].append(

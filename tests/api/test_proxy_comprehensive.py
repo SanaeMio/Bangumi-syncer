@@ -3,6 +3,7 @@
 """
 
 import socket
+import threading
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -207,7 +208,7 @@ async def test_diagnose_network_success_dns_fail(app_with_auth):
             mock_cm.get.return_value = ""
 
             with patch(
-                "app.api.proxy.socket.getaddrinfo",
+                "app.api.proxy._getaddrinfo",
                 side_effect=socket.gaierror("DNS error"),
             ):
                 async with AsyncClient(
@@ -234,13 +235,13 @@ async def test_diagnose_network_tcp_fail(app_with_auth):
             mock_cm.get.return_value = ""
 
             # Mock socket.getaddrinfo to return a valid IP
-            with patch("app.api.proxy.socket.getaddrinfo") as mock_getaddrinfo:
+            with patch("app.api.proxy._getaddrinfo") as mock_getaddrinfo:
                 mock_getaddrinfo.return_value = [
                     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))
                 ]
 
                 # Mock connect_ex to return non-zero (connection failed)
-                with patch("app.api.proxy.socket.socket") as mock_socket:
+                with patch("app.api.proxy._open_tcp_socket") as mock_socket:
                     mock_sock_instance = MagicMock()
                     mock_sock_instance.connect_ex.return_value = 1  # Connection refused
                     mock_socket.return_value = mock_sock_instance
@@ -267,12 +268,12 @@ async def test_diagnose_network_tcp_success(app_with_auth):
         with patch("app.api.proxy.config_manager") as mock_cm:
             mock_cm.get.return_value = ""
 
-            with patch("app.api.proxy.socket.getaddrinfo") as mock_getaddrinfo:
+            with patch("app.api.proxy._getaddrinfo") as mock_getaddrinfo:
                 mock_getaddrinfo.return_value = [
                     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))
                 ]
 
-                with patch("app.api.proxy.socket.socket") as mock_socket:
+                with patch("app.api.proxy._open_tcp_socket") as mock_socket:
                     mock_sock_instance = MagicMock()
                     mock_sock_instance.connect_ex.return_value = 0  # Success
                     mock_socket.return_value = mock_sock_instance
@@ -308,12 +309,12 @@ async def test_diagnose_network_with_proxy(app_with_auth):
                 "http://proxy:7890" if args[1] == "script_proxy" else True
             )
 
-            with patch("app.api.proxy.socket.getaddrinfo") as mock_getaddrinfo:
+            with patch("app.api.proxy._getaddrinfo") as mock_getaddrinfo:
                 mock_getaddrinfo.return_value = [
                     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))
                 ]
 
-                with patch("app.api.proxy.socket.socket") as mock_socket:
+                with patch("app.api.proxy._open_tcp_socket") as mock_socket:
                     mock_sock_instance = MagicMock()
                     mock_sock_instance.connect_ex.return_value = 0
                     mock_socket.return_value = mock_sock_instance
@@ -364,7 +365,7 @@ async def test_diagnose_network_exception(app_with_auth):
 async def test_get_system_dns_servers_default(app_with_auth):
     """测试获取系统 DNS 服务器使用默认值"""
     # Test when socket.getaddrinfo fails
-    with patch("app.api.proxy.socket.getaddrinfo", side_effect=Exception("DNS error")):
+    with patch("app.api.proxy._getaddrinfo", side_effect=Exception("DNS error")):
         with patch("app.api.proxy.platform.system", return_value="unknown"):
             result = proxy.get_system_dns_servers()
             assert "无法获取DNS服务器信息" in result
@@ -422,7 +423,7 @@ async def test_proxy_test_host(app_with_auth):
 @pytest.mark.asyncio
 async def test_network_diagnose_dns_failure(app_with_auth):
     with patch(
-        "app.api.proxy.socket.getaddrinfo",
+        "app.api.proxy._getaddrinfo",
         side_effect=socket.gaierror("Name or service not known"),
     ):
         transport = ASGITransport(app=app_with_auth)
@@ -440,7 +441,7 @@ async def test_network_diagnose_dns_failure(app_with_auth):
 @pytest.mark.asyncio
 async def test_network_diagnose_dns_non_gaierror(app_with_auth):
     with patch(
-        "app.api.proxy.socket.getaddrinfo",
+        "app.api.proxy._getaddrinfo",
         side_effect=RuntimeError("resolver boom"),
     ):
         with patch(
@@ -479,12 +480,12 @@ async def test_network_diagnose_tcp_and_http_success(app_with_auth):
         return fallback
 
     with patch(
-        "app.api.proxy.socket.getaddrinfo",
+        "app.api.proxy._getaddrinfo",
         return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 443)),
         ],
     ):
-        with patch("app.api.proxy.socket.socket", return_value=mock_sock):
+        with patch("app.api.proxy._open_tcp_socket", return_value=mock_sock):
             with patch("httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.request.return_value = mock_resp
                 with patch(
@@ -524,7 +525,7 @@ async def test_network_diagnose_tcp_connect_ex_failed(app_with_auth):
 
     p_gai, p_docker, p_cfg = _patch_network_diagnose_dns_ok_no_proxy()
     with p_gai, p_docker, p_cfg:
-        with patch("app.api.proxy.socket.socket", return_value=mock_sock):
+        with patch("app.api.proxy._open_tcp_socket", return_value=mock_sock):
             with patch("httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.request.return_value = mock_resp
                 transport = ASGITransport(app=app_with_auth)
@@ -552,7 +553,7 @@ async def test_network_diagnose_tcp_socket_raises(app_with_auth):
     p_gai, p_docker, p_cfg = _patch_network_diagnose_dns_ok_no_proxy()
     with p_gai, p_docker, p_cfg:
         with patch(
-            "app.api.proxy.socket.socket",
+            "app.api.proxy._open_tcp_socket",
             side_effect=OSError("socket factory"),
         ):
             with patch("httpx.Client") as mock_client_cls:
@@ -586,7 +587,7 @@ async def test_network_diagnose_http_request_exception(app_with_auth):
     p_gai, p_docker, _ = _patch_network_diagnose_dns_ok_no_proxy()
     with p_gai, p_docker:
         with patch("app.core.config.config_manager.get", side_effect=fake_get):
-            with patch("app.api.proxy.socket.socket", return_value=mock_sock):
+            with patch("app.api.proxy._open_tcp_socket", return_value=mock_sock):
                 with patch("httpx.Client") as mock_client_cls:
                     mock_client_cls.return_value.request.side_effect = (
                         httpx.ConnectError("refused")
@@ -620,7 +621,7 @@ async def test_network_diagnose_http_non_request_exception(app_with_auth):
     p_gai, p_docker, _ = _patch_network_diagnose_dns_ok_no_proxy()
     with p_gai, p_docker:
         with patch("app.core.config.config_manager.get", side_effect=fake_get):
-            with patch("app.api.proxy.socket.socket", return_value=mock_sock):
+            with patch("app.api.proxy._open_tcp_socket", return_value=mock_sock):
                 with patch("httpx.Client") as mock_client_cls:
                     mock_client_cls.return_value.request.side_effect = ValueError(
                         "unexpected"
@@ -643,7 +644,7 @@ def _patch_network_diagnose_dns_ok_no_proxy():
     """单次调用返回一组 patch：DNS 成功、docker 环境、无 script_proxy。"""
     return (
         patch(
-            "app.api.proxy.socket.getaddrinfo",
+            "app.api.proxy._getaddrinfo",
             return_value=[
                 (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 443)),
             ],
@@ -654,3 +655,72 @@ def _patch_network_diagnose_dns_ok_no_proxy():
         ),
         patch("app.core.config.config_manager.get", return_value=""),
     )
+
+
+@pytest.mark.asyncio
+async def test_diagnose_network_offloads_blocking_helpers(app_with_auth):
+    """阻塞的环境探测与 DNS 获取在事件循环线程之外执行"""
+    loop_thread = threading.get_ident()
+    threads = {}
+
+    def fake_env():
+        threads["env"] = threading.get_ident()
+        return {"is_docker": False}
+
+    def fake_dns():
+        threads["dns"] = threading.get_ident()
+        return ["8.8.8.8"]
+
+    with (
+        patch("app.api.proxy.docker_helper") as mock_dh,
+        patch("app.api.proxy.config_manager") as mock_cm,
+        patch("app.api.proxy.get_system_dns_servers", side_effect=fake_dns),
+        patch("app.api.proxy._getaddrinfo", side_effect=socket.gaierror("dns fail")),
+    ):
+        mock_dh.get_environment_info.side_effect = fake_env
+        mock_cm.get.return_value = ""
+        transport = ASGITransport(app=app_with_auth)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            r = await ac.post(
+                "/api/network/diagnose", json={"url": "https://example.com"}
+            )
+
+    assert r.status_code == 200
+    assert threads["env"] != loop_thread
+    assert threads["dns"] != loop_thread
+
+
+@pytest.mark.asyncio
+async def test_host_connectivity_offloads_blocking_probe(app_with_auth):
+    """主机连通性探测（socket/ping）在事件循环线程之外执行"""
+    loop_thread = threading.get_ident()
+    seen = {}
+
+    def fake_probe(host, port, timeout):
+        seen["thread"] = threading.get_ident()
+        return {"success": True}
+
+    with patch(
+        "app.api.proxy.docker_helper.test_host_connectivity",
+        side_effect=fake_probe,
+    ):
+        transport = ASGITransport(app=app_with_auth)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            r = await ac.post(
+                "/api/proxy/test-host",
+                json={"host": "127.0.0.1", "port": 65534, "timeout": 1},
+            )
+
+    assert r.status_code == 200
+    assert seen["thread"] != loop_thread
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_url", ["not-a-url", "ftp://example.com", "http://"])
+async def test_network_diagnose_rejects_invalid_url(app_with_auth, bad_url):
+    """缺主机名或非 http/https 的 url 在请求校验阶段被拒绝"""
+    transport = ASGITransport(app=app_with_auth)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        r = await ac.post("/api/network/diagnose", json={"url": bad_url})
+
+    assert r.status_code == 422

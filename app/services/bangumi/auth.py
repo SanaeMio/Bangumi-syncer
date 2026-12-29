@@ -281,6 +281,9 @@ class BangumiAuthService:
             # 无 user_id 也无 section：回退到首选账号（兼容边界场景）
             section = self._primary_section_name() or "bangumi"
             existing = get_bangumi_account(section) or {}
+        if not section:
+            # 既有账号记录缺 section_name 等异常数据时兜底，保证落库键非空
+            section = self._primary_section_name() or "bangumi"
 
         # ── 补全用户信息（username/nickname/avatar）────────────
         # Bangumi OAuth 令牌响应不携带 username/nickname/avatar，

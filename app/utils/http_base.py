@@ -27,7 +27,7 @@ import asyncio
 import json as _json
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import parse_qsl, urlparse, urlunparse
 
 import httpx
@@ -62,6 +62,9 @@ def _is_sensitive_key(name: str) -> bool:
     return low in _SENSITIVE_EXACT_KEYS or any(
         part in low for part in _SENSITIVE_KEY_PARTS
     )
+
+
+_HttpClientT = TypeVar("_HttpClientT", bound="HttpClientBase")
 
 
 class HttpClientBase:
@@ -108,37 +111,41 @@ class HttpClientBase:
 
     # ===== 链式配置方法 =====
 
-    def prefix(self, text: str) -> HttpClientBase:
+    def prefix(self: _HttpClientT, text: str) -> _HttpClientT:
         """日志前缀（emoji 或短标签）"""
         self._prefix = f"{text} " if text else ""
         return self
 
-    def success_tpl(self, tpl: str) -> HttpClientBase:
+    def success_tpl(self: _HttpClientT, tpl: str) -> _HttpClientT:
         """成功日志模板，支持纯文本或带变量: {url} {status_code} {elapsed}"""
         self._success_tpl = tpl
         return self
 
-    def failure_tpl(self, tpl: str) -> HttpClientBase:
+    def failure_tpl(self: _HttpClientT, tpl: str) -> _HttpClientT:
         """失败日志模板，支持纯文本或带变量: {url} {error} {error_type}"""
         self._failure_tpl = tpl
         return self
 
-    def on_success(self, fn: Callable[[httpx.Response, str], str]) -> HttpClientBase:
+    def on_success(
+        self: _HttpClientT, fn: Callable[[httpx.Response, str], str]
+    ) -> _HttpClientT:
         """回调模式：fn(response, url) -> str，完全控制成功日志内容"""
         self._success_msg = fn
         return self
 
-    def on_failure(self, fn: Callable[[Exception, str], str]) -> HttpClientBase:
+    def on_failure(
+        self: _HttpClientT, fn: Callable[[Exception, str], str]
+    ) -> _HttpClientT:
         """回调模式：fn(error, url) -> str，完全控制失败日志内容"""
         self._failure_msg = fn
         return self
 
-    def silent_failure(self, enabled: bool = True) -> HttpClientBase:
+    def silent_failure(self: _HttpClientT, enabled: bool = True) -> _HttpClientT:
         """静默失败日志（用于批量探测/扫描场景，由调用方统一记录汇总日志）"""
         self._silent_failure = enabled
         return self
 
-    def silent_request(self, enabled: bool = True) -> HttpClientBase:
+    def silent_request(self: _HttpClientT, enabled: bool = True) -> _HttpClientT:
         """静默请求/成功日志（用于批量探测/扫描场景，避免 N 个 IP 各打一行请求日志）"""
         self._silent_request = enabled
         return self
