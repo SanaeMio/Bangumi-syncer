@@ -64,6 +64,11 @@ class BangumiData(CacheMixin, MatchingMixin, IndexMixin):
         self._cache_tmdb_mapping: dict[str, str] = {}
         # TMDB id → begin 日期，供 trakt 同步取 release_date
         self._cache_tmdb_begin: dict[str, str] = {}
+        # TMDB id / bangumi subject_id → lang，供制作地区识别零 IO 复用
+        self._cache_tmdb_lang: dict[str, str] = {}
+        self._cache_bangumi_id_lang: dict[str, str] = {}
+        # TMDB id → bangumi subject_id，供 Trakt 预过滤查询 Layer 0 人工纠正
+        self._cache_tmdb_bangumi_id: dict[str, str] = {}
         # (基 TMDB id, 季) → 按 start_episode 升序的集边界
         self._cache_tmdb_episode_ranges: dict[
             tuple[str, int], list[_TmdbEpisodeRange]
@@ -152,6 +157,9 @@ class BangumiData(CacheMixin, MatchingMixin, IndexMixin):
             self.clear_cache()
             self._cache_tmdb_mapping.clear()
             self._cache_tmdb_begin.clear()
+            self._cache_tmdb_lang.clear()
+            self._cache_bangumi_id_lang.clear()
+            self._cache_tmdb_bangumi_id.clear()
             self._cache_tmdb_episode_ranges.clear()
             if self.data_url != old_data_url:
                 # 缓存文件有效性检查只看 mtime+TTL，改数据源 URL 需强制重下

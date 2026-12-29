@@ -359,6 +359,7 @@ class BangumiAuthService:
                 "nickname": nickname,
                 "avatar": avatar_url,
                 "private": bool(existing.get("private") or False),
+                "sync_preferences": existing.get("sync_preferences"),
                 "is_primary": is_new_account or was_primary,
                 "enabled": was_enabled,
             }

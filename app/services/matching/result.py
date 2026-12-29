@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from app.services.sync_service.match_trace import MatchTrace
 
@@ -26,3 +27,5 @@ class MatchResult:
     mapping_is_explicit: bool = False
     # 换算后的目标集号（自定义映射 segments / 集级起点；非 None 时执行阶段直接采用）
     mapping_target_episode: int | None = None
+    # 命中条目的轻量地区元数据投影
+    matched_subject_info: dict[str, Any] | None = None

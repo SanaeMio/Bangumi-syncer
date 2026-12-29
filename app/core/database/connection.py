@@ -366,6 +366,15 @@ class DatabaseConnection:
             message="bangumi_accounts 已迁移：增加 enabled 列",
         )
 
+    def _ensure_bangumi_accounts_sync_preferences(self, cursor) -> None:
+        """旧库迁移：为 bangumi_accounts 增加 sync_preferences（账号独立同步偏好 JSON）。"""
+        self._ensure_columns(
+            cursor,
+            "bangumi_accounts",
+            [("sync_preferences", "TEXT NOT NULL DEFAULT '{}'")],
+            message="bangumi_accounts 已迁移：增加 sync_preferences 列",
+        )
+
     def _ensure_bangumi_accounts_primary(self, cursor) -> None:
         """将首选账号标志从 is_active 列迁移至 is_primary 列。
 
@@ -885,6 +894,7 @@ class DatabaseConnection:
                 private BOOLEAN NOT NULL DEFAULT 0,
                 is_primary BOOLEAN NOT NULL DEFAULT 0,
                 enabled BOOLEAN NOT NULL DEFAULT 1,
+                sync_preferences TEXT NOT NULL DEFAULT '{}',
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )
@@ -892,6 +902,7 @@ class DatabaseConnection:
         self._ensure_bangumi_accounts_private(cursor)
         self._ensure_bangumi_accounts_enabled(cursor)
         self._ensure_bangumi_accounts_primary(cursor)
+        self._ensure_bangumi_accounts_sync_preferences(cursor)
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_bangumi_accounts_section "
             "ON bangumi_accounts(section_name)"

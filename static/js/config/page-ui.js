@@ -530,6 +530,17 @@
     ).trim()
     const parts = []
     if (media) parts.push('媒体库用户名：' + media)
+    const customToggle = card.querySelector('.bangumi-account-custom-prefs')
+    if (customToggle && customToggle.checked) {
+      const regionsVal = (
+        card.querySelector('.bangumi-account-allowed-regions')?.value || ''
+      ).trim()
+      if (regionsVal && typeof formatAllowedRegionsSummary === 'function') {
+        parts.push('独立偏好（' + formatAllowedRegionsSummary(regionsVal, true) + '）')
+      } else {
+        parts.push('独立偏好')
+      }
+    }
     if (card.dataset.isNew === '1') parts.push('未保存')
     if (!username && !media && card.dataset.isNew !== '1') {
       parts.push('未填写用户名')

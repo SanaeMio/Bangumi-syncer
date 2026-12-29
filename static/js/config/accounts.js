@@ -180,6 +180,30 @@ function sameBangumiStringList(a, b) {
   return left.length === right.length && left.every((v, i) => v === right[i])
 }
 
+function normalizeAccountSyncPrefsClient(raw) {
+  if (!raw || typeof raw !== 'object') return {}
+  const keys = [
+    'movie_playback_start_mark_watching',
+    'movie_mark_subject_completed',
+    'anime_mark_subject_completed',
+    'enable_real_action',
+    'allowed_regions',
+  ]
+  const out = {}
+  keys.forEach((key) => {
+    if (!(key in raw) || raw[key] === null || raw[key] === undefined) return
+    if (key === 'allowed_regions') {
+      out[key] =
+        typeof parseAllowedRegionsList === 'function'
+          ? parseAllowedRegionsList(raw[key])
+          : []
+    } else {
+      out[key] = Boolean(raw[key])
+    }
+  })
+  return out
+}
+
 // 表单差异指纹：忽略服务端标识（section_name），供失败后判断用户是否又改过账号
 function bangumiAccountFormFingerprint(accounts) {
   return JSON.stringify(
@@ -188,6 +212,7 @@ function bangumiAccountFormFingerprint(accounts) {
       token: acc.access_token,
       media: (acc.media_server_usernames || []).map((s) => String(s).trim()).sort(),
       private: !!acc.private,
+      sync_preferences: normalizeAccountSyncPrefsClient(acc.sync_preferences),
     })),
   )
 }
@@ -197,6 +222,12 @@ function bangumiAccountMatchesPayload(account, payload) {
   if (Boolean(account.private) !== Boolean(payload.private)) return false
   if (!sameBangumiStringList(account.media_server_usernames, payload.media_server_usernames))
     return false
+  if (
+    JSON.stringify(normalizeAccountSyncPrefsClient(account.sync_preferences)) !==
+    JSON.stringify(normalizeAccountSyncPrefsClient(payload.sync_preferences))
+  ) {
+    return false
+  }
   // 已有账号留空令牌表示保留原令牌；此时服务端 has_token 为真
   if (payload.access_token && account.has_token === false) return false
   return true
@@ -315,6 +346,52 @@ function addBangumiAccountRow(accountData = null) {
            <i class="bi bi-play-circle"></i> 启用
          </button>`
 
+  const rawPrefs =
+    acc.sync_preferences && typeof acc.sync_preferences === 'object'
+      ? acc.sync_preferences
+      : {}
+  const hasCustomPrefs = Object.keys(rawPrefs).length > 0
+  const globalMovieWatching = Boolean(
+    document.getElementById('movie-playback-start-mark-watching')?.checked ?? true,
+  )
+  const globalMovieCompleted = Boolean(
+    document.getElementById('movie-mark-subject-completed')?.checked ?? true,
+  )
+  const globalAnimeCompleted = Boolean(
+    document.getElementById('anime-mark-subject-completed')?.checked ?? false,
+  )
+  const globalRealAction = Boolean(
+    document.getElementById('enable-real-action')?.checked ?? false,
+  )
+  const globalRegionsVal = String(
+    document.getElementById('sync-allowed-regions')?.value || '',
+  )
+  const prefMovieWatching =
+    'movie_playback_start_mark_watching' in rawPrefs
+      ? Boolean(rawPrefs.movie_playback_start_mark_watching)
+      : globalMovieWatching
+  const prefMovieCompleted =
+    'movie_mark_subject_completed' in rawPrefs
+      ? Boolean(rawPrefs.movie_mark_subject_completed)
+      : globalMovieCompleted
+  const prefAnimeCompleted =
+    'anime_mark_subject_completed' in rawPrefs
+      ? Boolean(rawPrefs.anime_mark_subject_completed)
+      : globalAnimeCompleted
+  const prefRealAction =
+    'enable_real_action' in rawPrefs
+      ? Boolean(rawPrefs.enable_real_action)
+      : globalRealAction
+  const prefRegionsVal =
+    'allowed_regions' in rawPrefs
+      ? (typeof parseAllowedRegionsList === 'function'
+          ? parseAllowedRegionsList(rawPrefs.allowed_regions).join(',')
+          : '')
+      : globalRegionsVal
+  const regionInputId = `bangumi-account-allowed-regions-${id}`
+  const regionSummaryId = `bangumi-account-regions-summary-${id}`
+  accountDiv.dataset.prefsSeeded = hasCustomPrefs ? '1' : '0'
+
   accountDiv.innerHTML = `
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 bangumi-account-head">
           <div class="bangumi-account-identity d-flex align-items-center gap-2">
@@ -376,13 +453,100 @@ function addBangumiAccountRow(accountData = null) {
                       </div>
                   </div>
               </div>
+              <div class="account-prefs-box mt-3 pt-2">
+                  <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                      <input class="form-check-input bangumi-account-custom-prefs" type="checkbox" id="bangumi-account-custom-prefs-${id}" ${hasCustomPrefs ? 'checked' : ''}>
+                      <label class="form-check-label small fw-semibold" for="bangumi-account-custom-prefs-${id}">为本账号独立配置同步偏好</label>
+                      <span class="text-muted small">关闭时沿用全局「同步配置」</span>
+                  </div>
+                  <div class="account-prefs-panel rounded p-3 mt-2${hasCustomPrefs ? '' : ' d-none'}">
+                      <div class="row g-2 mb-2">
+                          <div class="col-12 col-md-6 col-xl-3">
+                              <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input bangumi-account-pref-movie-watching" type="checkbox" id="bangumi-account-pref-mw-${id}" ${prefMovieWatching ? 'checked' : ''}>
+                                  <label class="form-check-label small" for="bangumi-account-pref-mw-${id}">剧场版开始播放标在看</label>
+                              </div>
+                          </div>
+                          <div class="col-12 col-md-6 col-xl-3">
+                              <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input bangumi-account-pref-movie-completed" type="checkbox" id="bangumi-account-pref-mc-${id}" ${prefMovieCompleted ? 'checked' : ''}>
+                                  <label class="form-check-label small" for="bangumi-account-pref-mc-${id}">剧场版同步后标看过</label>
+                              </div>
+                          </div>
+                          <div class="col-12 col-md-6 col-xl-3">
+                              <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input bangumi-account-pref-anime-completed" type="checkbox" id="bangumi-account-pref-ac-${id}" ${prefAnimeCompleted ? 'checked' : ''}>
+                                  <label class="form-check-label small" for="bangumi-account-pref-ac-${id}">TV 系列看完标看过</label>
+                              </div>
+                          </div>
+                          <div class="col-12 col-md-6 col-xl-3">
+                              <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input bangumi-account-pref-real-action" type="checkbox" id="bangumi-account-pref-ra-${id}" ${prefRealAction ? 'checked' : ''}>
+                                  <label class="form-check-label small" for="bangumi-account-pref-ra-${id}">启用三次元支持</label>
+                              </div>
+                          </div>
+                      </div>
+                      <input type="hidden" class="bangumi-account-allowed-regions" id="${regionInputId}" value="${escapeHtml(prefRegionsVal)}">
+                      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                          <span class="small fw-semibold">允许的制作地区</span>
+                          <span class="small text-muted" id="${regionSummaryId}">全部地区（不过滤）</span>
+                      </div>
+                      <div class="region-picker d-flex flex-wrap gap-1" data-region-picker="${regionInputId}" data-region-summary="${regionSummaryId}" role="group" aria-label="账号允许同步的制作地区">
+                          <button type="button" class="btn btn-sm btn-primary region-picker__btn" data-region="" aria-pressed="true">全部地区</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary region-picker__btn" data-region="jp" aria-pressed="false">日本</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary region-picker__btn" data-region="cn" aria-pressed="false">中国/华语</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary region-picker__btn" data-region="western" aria-pressed="false">欧美</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary region-picker__btn" data-region="kr" aria-pressed="false">韩国</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary region-picker__btn" data-region="other" aria-pressed="false">其他</button>
+                      </div>
+                  </div>
+              </div>
           </div>
       </div>
   `
 
   accountDiv.id = `bangumi-account-${id}`
   container.appendChild(accountDiv)
+  if (typeof syncRegionPickerFromInput === 'function') {
+    syncRegionPickerFromInput(accountDiv.querySelector('.bangumi-account-allowed-regions'))
+  }
   scheduleBangumiAccountProfileFetch(accountDiv)
+}
+
+function seedBangumiAccountPrefsFromGlobal(card) {
+  if (!card) return
+  const mw = card.querySelector('.bangumi-account-pref-movie-watching')
+  const mc = card.querySelector('.bangumi-account-pref-movie-completed')
+  const ac = card.querySelector('.bangumi-account-pref-anime-completed')
+  const ra = card.querySelector('.bangumi-account-pref-real-action')
+  const reg = card.querySelector('.bangumi-account-allowed-regions')
+  if (mw) mw.checked = Boolean(document.getElementById('movie-playback-start-mark-watching')?.checked ?? true)
+  if (mc) mc.checked = Boolean(document.getElementById('movie-mark-subject-completed')?.checked ?? true)
+  if (ac) ac.checked = Boolean(document.getElementById('anime-mark-subject-completed')?.checked ?? false)
+  if (ra) ra.checked = Boolean(document.getElementById('enable-real-action')?.checked ?? false)
+  if (reg) {
+    reg.value = String(document.getElementById('sync-allowed-regions')?.value || '')
+    if (typeof syncRegionPickerFromInput === 'function') {
+      syncRegionPickerFromInput(reg)
+    }
+    reg.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  card.dataset.prefsSeeded = '1'
+}
+
+if (!window._bangumiAccountPrefsDelegated) {
+  window._bangumiAccountPrefsDelegated = true
+  document.addEventListener('change', function (event) {
+    const toggle = event.target?.closest?.('.bangumi-account-custom-prefs')
+    if (!toggle) return
+    const card = toggle.closest('.bangumi-account-card')
+    if (!card) return
+    const panel = card.querySelector('.account-prefs-panel')
+    if (panel) panel.classList.toggle('d-none', !toggle.checked)
+    if (toggle.checked && card.dataset.prefsSeeded !== '1') {
+      seedBangumiAccountPrefsFromGlobal(card)
+    }
+  })
 }
 
 function toggleTokenVisibility(btn) {
@@ -433,6 +597,32 @@ function collectBangumiAccounts() {
         `Bangumi 账号 ${index + 1} 的访问令牌格式不对（可能被浏览器自动填成了密码），请粘贴 Bangumi 生成的令牌`,
       )
     }
+    const customPrefsOn = Boolean(
+      card.querySelector('.bangumi-account-custom-prefs')?.checked,
+    )
+    let syncPreferences = {}
+    if (customPrefsOn) {
+      const regionsVal =
+        card.querySelector('.bangumi-account-allowed-regions')?.value || ''
+      syncPreferences = {
+        movie_playback_start_mark_watching: Boolean(
+          card.querySelector('.bangumi-account-pref-movie-watching')?.checked,
+        ),
+        movie_mark_subject_completed: Boolean(
+          card.querySelector('.bangumi-account-pref-movie-completed')?.checked,
+        ),
+        anime_mark_subject_completed: Boolean(
+          card.querySelector('.bangumi-account-pref-anime-completed')?.checked,
+        ),
+        enable_real_action: Boolean(
+          card.querySelector('.bangumi-account-pref-real-action')?.checked,
+        ),
+        allowed_regions:
+          typeof parseAllowedRegionsList === 'function'
+            ? parseAllowedRegionsList(regionsVal)
+            : [],
+      }
+    }
     accounts.push({
       section_name: isNew ? null : card.dataset.sectionName || null,
       username: username,
@@ -444,6 +634,7 @@ function collectBangumiAccounts() {
             .filter(Boolean)
         : [],
       private: card.querySelector('.bangumi-account-private').checked,
+      sync_preferences: syncPreferences,
     })
   })
   return accounts

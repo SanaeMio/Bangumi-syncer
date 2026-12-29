@@ -59,6 +59,14 @@ class CustomItem(BaseModel):
         description="剧集在 TMDB 的基 id（形如 tv/278043）。由携带该 id 的驱动填入，"
         "供 bangumi-data 集级起点解析条目归属与条目内集号",
     )
+    origin_country: str | None = Field(
+        None,
+        description="可选：来源给出的制作国家/地区代码（如 jp/cn/us）",
+    )
+    origin_language: str | None = Field(
+        None,
+        description="可选：来源给出的原始语言代码（如 ja/zh/en/ko）",
+    )
 
     @field_validator("ori_title", "source", "sync_action", "tmdb_id", mode="before")
     @classmethod
@@ -72,6 +80,17 @@ class CustomItem(BaseModel):
         """
         if isinstance(v, str) and not v.strip():
             return None
+        return v
+
+    @field_validator("origin_country", "origin_language", mode="before")
+    @classmethod
+    def _normalize_origin_code(cls, v: Any) -> Any:
+        """国家/语言代码去空白并转小写，空白串转为 None。"""
+        if v is None:
+            return None
+        if isinstance(v, str):
+            cleaned = v.strip().lower()
+            return cleaned or None
         return v
 
     @field_validator("title", mode="before")

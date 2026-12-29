@@ -176,6 +176,9 @@ class CacheMixin:
         # 随数据解析一并恢复（与标题索引生命周期一致，避免首查询重建风暴）
         self._cache_tmdb_mapping.clear()
         self._cache_tmdb_begin.clear()
+        self._cache_tmdb_lang.clear()
+        self._cache_bangumi_id_lang.clear()
+        self._cache_tmdb_bangumi_id.clear()
         self._cache_tmdb_episode_ranges.clear()
         self._build_tmdb_mapping()
 
@@ -227,6 +230,9 @@ class CacheMixin:
             # 数据已换新，TMDB 映射一并失效，随下次解析对称重建
             self._cache_tmdb_mapping.clear()
             self._cache_tmdb_begin.clear()
+            self._cache_tmdb_lang.clear()
+            self._cache_bangumi_id_lang.clear()
+            self._cache_tmdb_bangumi_id.clear()
             self._cache_tmdb_episode_ranges.clear()
         return success
 

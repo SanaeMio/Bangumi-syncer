@@ -23,6 +23,13 @@ from typing import TYPE_CHECKING, Any
 from ...core.config import to_bool
 from ...core.logging import get_sync_run_id, logger, sync_log_context
 from ...models.sync import CustomItem, SyncResponse
+from ...utils.bangumi_constants import SUBJECT_TYPE_REAL
+from ...utils.region_detector import (
+    detect_subject_regions,
+    evaluate_region_filter,
+    format_region_names,
+    project_subject_for_region,
+)
 from ..matching.contracts import STATUS_ERROR, STATUS_MISS
 from .context import ExecutionContext
 from .errors import PendingCandidateContractError, PendingCandidatePersistError
@@ -118,9 +125,18 @@ class SyncOrchestrator:
                 status_holder[0] = idempotent_response.status
                 return idempotent_response
 
+            # 2.8 一次性免解密解析该用户下全部启用账号的同步偏好
+            user_prefs = self._sync._resolve_user_sync_preferences(item.user_name)
+
             # 3-6. 匹配（构建 trace + receive step + API 不可达短路 + 管道 + 失败处理）
+            matched_subject_info: dict[str, Any] = {}
             subject_id, is_season_matched_id, error_response, trace = (
-                self._match_subject(item, actual_source)
+                self._match_subject(
+                    item,
+                    actual_source,
+                    enable_real_action=user_prefs.any_enable_real_action,
+                    subject_info_out=matched_subject_info,
+                )
             )
             if error_response is not None:
                 status_holder[0] = error_response.status
@@ -137,12 +153,53 @@ class SyncOrchestrator:
                 status_holder[0] = "error"
                 return SyncResponse(status="error", message="bangumi配置错误")
 
+            # 7.5 制作地区过滤与按账号偏好路由（无过滤且无三次元差异时直接跳过）
+            eligible_targets, skipped_outcomes, filter_summary = (
+                self._evaluate_subject_targets(
+                    item,
+                    subject_id,
+                    trace,
+                    user_prefs,
+                    matched_subject_info or None,
+                    bgm,
+                )
+            )
+            if filter_summary.get("filter_applied") and not eligible_targets:
+                return self._handle_filtered_ignored(
+                    item,
+                    actual_source,
+                    trace,
+                    subject_id,
+                    skipped_outcomes,
+                    filter_summary,
+                    status_holder,
+                )
+
+            lead_section: str | None = None
+            lead_bgm = bgm
+            lead_prefs = None
+            if eligible_targets:
+                lead_section, lead_bgm, lead_prefs = eligible_targets[0]
+            elif user_prefs.per_section:
+                if len(user_prefs.per_section) == 1:
+                    lead_prefs = next(iter(user_prefs.per_section.values()))
+                else:
+                    try:
+                        primary_sec = self._sync._resolve_bangumi_section_for_user(
+                            item.user_name
+                        )
+                        lead_prefs = user_prefs.per_section.get(primary_sec)
+                    except Exception:
+                        lead_prefs = None
+            if lead_prefs is not None and not getattr(lead_prefs, "overrides", None):
+                lead_prefs = None
+
             # 8. 匹配歧义通知（trace.is_ambiguous 由 APISearchStep 设置，编排器据此发通知）
             self._sync._maybe_notify_match_ambiguous(trace, item, actual_source)
 
             # 9. 集数解析 → 跨季回退 → 标记 → 结果结算（执行阶段管线）
             exec_ctx = self._run_execution_pipeline(
-                bgm, item, actual_source, subject_id, is_season_matched_id, trace
+                lead_bgm, item, actual_source, subject_id, is_season_matched_id, trace
             )
 
             # 10. 终态分支（error / miss 短路；queued / success 继续收尾）
@@ -195,7 +252,7 @@ class SyncOrchestrator:
             bgm_ep_id = str(exec_ctx.current_outputs.get("episode_id") or "")
             bgm_title = exec_ctx.current_outputs.get(
                 "bgm_title"
-            ) or self._fetch_bgm_title(bgm, str(bgm_se_id))
+            ) or self._fetch_bgm_title(lead_bgm, str(bgm_se_id))
             notification_service.notify(
                 "bangumi_id_found",
                 item,
@@ -231,33 +288,66 @@ class SyncOrchestrator:
             # 13. 其余 Bangumi 账号补标记（同一媒体服务器用户名绑定多个账号）
             # 剧场版正片无单集：走「在看」补标，与首选账号语义一致 ——
             # 按空 ep_id 点单集在其余账号上必然失败。
+            filter_applied = bool(filter_summary.get("filter_applied"))
             if bgm_ep_id:
-                other_results = self._sync._mark_episode_for_other_accounts(
-                    item, bgm, bgm_se_id, bgm_ep_id, bgm_title
+                if filter_applied:
+                    other_results = self._sync._mark_episode_for_other_accounts(
+                        item,
+                        lead_bgm,
+                        bgm_se_id,
+                        bgm_ep_id,
+                        bgm_title,
+                        target_accounts=eligible_targets[1:],
+                    )
+                else:
+                    other_results = self._sync._mark_episode_for_other_accounts(
+                        item, lead_bgm, bgm_se_id, bgm_ep_id, bgm_title
+                    )
+            else:
+                if filter_applied:
+                    other_results = self._sync._mark_movie_watching_for_other_accounts(
+                        item,
+                        lead_bgm,
+                        bgm_se_id,
+                        target_accounts=eligible_targets[1:],
+                    )
+                else:
+                    other_results = self._sync._mark_movie_watching_for_other_accounts(
+                        item, lead_bgm, bgm_se_id
+                    )
+            # 无单集（剧场版正片）时 mark_status 是「在看」语义，文案随之切换
+            primary_msg = (
+                self._sync._format_mark_status_message(mark_status)
+                if bgm_ep_id
+                else self._sync._format_watching_status_message(mark_status)
+            )
+            if filter_applied or skipped_outcomes:
+                account_outcomes = self._sync._build_account_outcomes(
+                    item,
+                    lead_bgm,
+                    other_results,
+                    "success",
+                    primary_msg,
+                    primary_mark_status=mark_status,
+                    lead_section=lead_section,
+                    extra_outcomes=skipped_outcomes,
+                    section_order=filter_summary.get("section_order"),
                 )
             else:
-                other_results = self._sync._mark_movie_watching_for_other_accounts(
-                    item, bgm, bgm_se_id
+                account_outcomes = self._sync._build_account_outcomes(
+                    item,
+                    lead_bgm,
+                    other_results,
+                    "success",
+                    primary_msg,
+                    primary_mark_status=mark_status,
                 )
-            # 无单集（剧场版正片）时 mark_status 是「在看」语义，文案随之切换
-            account_outcomes = self._sync._build_account_outcomes(
-                item,
-                bgm,
-                other_results,
-                "success",
-                (
-                    self._sync._format_mark_status_message(mark_status)
-                    if bgm_ep_id
-                    else self._sync._format_watching_status_message(mark_status)
-                ),
-                primary_mark_status=mark_status,
-            )
 
             # 14. 标记成功收尾：通知 + 收藏归档 + 持久化
             return self._finalize_success(
                 item,
                 actual_source,
-                bgm,
+                lead_bgm,
                 bgm_se_id,
                 bgm_ep_id,
                 bgm_title,
@@ -266,6 +356,7 @@ class SyncOrchestrator:
                 trace,
                 status_holder,
                 account_results=account_outcomes,
+                lead_prefs=lead_prefs,
             )
         except Exception as e:
             logger.error(f"自定义同步处理出错: {e}")
@@ -283,6 +374,8 @@ class SyncOrchestrator:
         actual_source: str,
         *,
         is_movie_watching: bool = False,
+        enable_real_action: bool | None = None,
+        subject_info_out: dict[str, Any] | None = None,
     ) -> tuple[str | None, bool, SyncResponse | None, MatchTrace]:
         """运行匹配管道并处理失败。
 
@@ -321,7 +414,12 @@ class SyncOrchestrator:
 
         # 运行匹配管道（Normalize → CustomMapping → BangumiData → APISearch）
         subject_id, is_season_matched_id, subject_find_error = (
-            self._sync._find_subject_id(item, trace=trace)
+            self._sync._find_subject_id(
+                item,
+                trace=trace,
+                enable_real_action=enable_real_action,
+                subject_info_out=subject_info_out,
+            )
         )
 
         if subject_id:
@@ -814,6 +912,321 @@ class SyncOrchestrator:
         return SyncResponse(status="error", message=message)
 
     # ------------------------------------------------------------------
+    # 条目级过滤（制作地区 + 多账号偏好路由）
+    # ------------------------------------------------------------------
+
+    def _evaluate_subject_targets(
+        self,
+        item: CustomItem,
+        subject_id: str,
+        trace: MatchTrace,
+        user_prefs: Any,
+        matched_subject_info: dict[str, Any] | None,
+        primary_bgm: Any,
+        *,
+        is_movie_watching: bool = False,
+    ) -> tuple[list[tuple[str, Any, Any]], list[dict[str, Any]], dict[str, Any]]:
+        """按账号逐个评估三次元、剧场版在看开关与制作地区过滤。
+
+        无地区过滤且各账号三次元/在看开关无差异时直接走快路径，不做地区识别或额外查询。
+        """
+        needs_movie_start_filter = bool(
+            is_movie_watching
+            and user_prefs.per_section
+            and any(
+                not p.movie_playback_start_mark_watching
+                for p in user_prefs.per_section.values()
+            )
+        )
+        if not user_prefs.needs_subject_filter and not needs_movie_start_filter:
+            return [], [], {"filter_applied": False}
+
+        from . import database_manager
+
+        targets: list[tuple[str, Any]] = []
+        try:
+            raw_targets = self._sync._get_bangumi_account_targets_for_user(
+                item.user_name
+            )
+            if isinstance(raw_targets, list):
+                targets = raw_targets
+        except Exception as e:
+            logger.warning(f"获取用户目标账号列表失败，回退主账号: {e}")
+
+        if not targets:
+            targets = [("", primary_bgm)]
+
+        target_prefs: list[tuple[str, Any, Any]] = []
+        for section, api in targets:
+            prefs = user_prefs.per_section.get(section, user_prefs.global_prefs)
+            target_prefs.append((section, api, prefs))
+
+        is_custom_mapping = trace.final_match_method == "custom_mapping"
+        need_region = (
+            any(bool(p.allowed_regions) for _, _, p in target_prefs)
+            and not is_custom_mapping
+        )
+        need_type = any(
+            (not p.enable_real_action)
+            and (
+                user_prefs.any_enable_real_action or "enable_real_action" in p.overrides
+            )
+            for _, _, p in target_prefs
+        )
+
+        # 若只需在看开关过滤，直接完成分发，不查地区或条目详情
+        subject_info = (
+            dict(matched_subject_info) if isinstance(matched_subject_info, dict) else {}
+        )
+        override_region: str | None = None
+        bgm_data_lang = str(subject_info.get("bangumi_data_lang") or "").strip().lower()
+        fetched_detail = False
+
+        if need_region:
+            try:
+                raw_override = database_manager.get_subject_region_override(subject_id)
+                if isinstance(raw_override, str) and raw_override.strip():
+                    override_region = raw_override.strip().lower()
+            except Exception as e:
+                logger.warning(f"读取制作地区人工纠正失败: {e}")
+
+            if not override_region and not bgm_data_lang:
+                try:
+                    from ...utils.bangumi_data import bangumi_data
+
+                    raw_lang = bangumi_data.get_lang_by_bangumi_id(subject_id)
+                    if isinstance(raw_lang, str) and raw_lang.strip():
+                        bgm_data_lang = raw_lang.strip().lower()
+                except Exception as e:
+                    logger.warning(f"读取 bangumi-data 语言索引失败: {e}")
+
+        def _fetch_detail_once() -> None:
+            nonlocal fetched_detail, subject_info
+            if fetched_detail or primary_bgm is None:
+                return
+            fetched_detail = True
+            try:
+                detail = primary_bgm.get_subject(str(subject_id))
+                if isinstance(detail, dict) and detail:
+                    projected = project_subject_for_region(detail)
+                    merged = dict(projected)
+                    for k, v in subject_info.items():
+                        if k not in merged or merged[k] in (None, "", []):
+                            merged[k] = v
+                    subject_info = merged
+            except Exception as e:
+                logger.warning(f"获取条目详情补齐地区信息失败: {subject_id} ({e})")
+
+        detected = None
+        if need_region or override_region:
+            detected = detect_subject_regions(
+                subject_info,
+                manual_override=override_region,
+                source_country=item.origin_country,
+                source_language=item.origin_language,
+                bangumi_data_lang=bgm_data_lang,
+            )
+            if (
+                need_region
+                and not override_region
+                and detected.source == "unknown"
+                and not subject_info.get("meta_tags")
+                and not subject_info.get("infobox")
+                and not subject_info.get("tags")
+            ):
+                _fetch_detail_once()
+                detected = detect_subject_regions(
+                    subject_info,
+                    manual_override=override_region,
+                    source_country=item.origin_country,
+                    source_language=item.origin_language,
+                    bangumi_data_lang=bgm_data_lang,
+                )
+
+        if need_type and subject_info.get("type") is None:
+            _fetch_detail_once()
+
+        subject_type = subject_info.get("type")
+        is_real_subject = False
+        try:
+            is_real_subject = (
+                subject_type is not None and int(subject_type) == SUBJECT_TYPE_REAL
+            )
+        except (TypeError, ValueError):
+            is_real_subject = False
+
+        bgm_title = str(
+            subject_info.get("name_cn") or subject_info.get("name") or ""
+        ).strip()
+
+        eligible_targets: list[tuple[str, Any, Any]] = []
+        skipped_outcomes: list[dict[str, Any]] = []
+        section_order = [section for section, _, _ in target_prefs]
+
+        for section, api, prefs in target_prefs:
+            username = str(getattr(api, "username", "") or "")
+            skip_reason = ""
+            if is_movie_watching and not prefs.movie_playback_start_mark_watching:
+                skip_reason = "当前账号已关闭剧场版播放开始标记在看，跳过同步"
+            elif is_real_subject and not prefs.enable_real_action:
+                skip_reason = "当前账号未开启三次元同步，跳过同步"
+            elif prefs.allowed_regions:
+                if detected is None:
+                    detected = detect_subject_regions(
+                        subject_info,
+                        manual_override=override_region,
+                        source_country=item.origin_country,
+                        source_language=item.origin_language,
+                        bangumi_data_lang=bgm_data_lang,
+                    )
+                decision = evaluate_region_filter(
+                    prefs.allowed_regions,
+                    detected,
+                    custom_mapping_exempt=is_custom_mapping,
+                )
+                if not decision.allowed:
+                    skip_reason = decision.reason
+
+            if skip_reason:
+                skipped_outcomes.append(
+                    {
+                        "section": section,
+                        "username": username,
+                        "status": "ignored",
+                        "message": skip_reason,
+                        "primary": False,
+                    }
+                )
+            else:
+                eligible_targets.append((section, api, prefs))
+
+        # 汇总 trace 步骤
+        detected_regions = (
+            list(detected.to_dict()["regions"]) if detected and detected.regions else []
+        )
+        detected_region_labels = (
+            format_region_names(detected_regions) if detected_regions else ""
+        )
+        if not eligible_targets:
+            filter_reason = (
+                skipped_outcomes[0]["message"]
+                if skipped_outcomes
+                else "全部账号已跳过同步"
+            )
+        elif skipped_outcomes:
+            filter_reason = (
+                f"已放行 {len(eligible_targets)} 个账号，"
+                f"跳过 {len(skipped_outcomes)} 个账号"
+            )
+        elif is_custom_mapping and any(
+            bool(p.allowed_regions) for _, _, p in target_prefs
+        ):
+            filter_reason = "命中自定义映射，豁免制作地区过滤"
+        elif detected and detected.regions:
+            filter_reason = f"制作地区（{detected_region_labels}）符合要求，已放行"
+        elif detected is not None:
+            filter_reason = "无法识别制作地区，默认放行"
+        else:
+            filter_reason = "条目符合账号偏好，已放行"
+
+        sf_step = trace.start_step("subject_filter")
+        sf_step.status = "hit" if eligible_targets else "skipped"
+        sf_step.subject_id = str(subject_id)
+        sf_step.reason = filter_reason
+        sf_step.inputs = {
+            "subject_id": str(subject_id),
+            "subject_type": subject_type,
+            "detected_regions": detected_regions,
+            "detected_region_labels": detected_region_labels,
+            "detection_source": detected.source if detected else "",
+            "detection_evidence": list(detected.evidence) if detected else [],
+            "custom_mapping_exempt": is_custom_mapping,
+        }
+        sf_step.outputs = {
+            "eligible_count": len(eligible_targets),
+            "skipped_count": len(skipped_outcomes),
+            "skipped_accounts": [
+                {
+                    "section": o.get("section", ""),
+                    "username": o.get("username", ""),
+                    "reason": o.get("message", ""),
+                }
+                for o in skipped_outcomes
+            ],
+        }
+        trace._finish_current_step()
+
+        summary = {
+            "filter_applied": True,
+            "reason": filter_reason,
+            "bgm_title": bgm_title,
+            "detected_regions": detected_regions,
+            "detected_region_labels": detected_region_labels,
+            "detection_source": detected.source if detected else "",
+            "section_order": section_order,
+        }
+        return eligible_targets, skipped_outcomes, summary
+
+    def _handle_filtered_ignored(
+        self,
+        item: CustomItem,
+        actual_source: str,
+        trace: MatchTrace,
+        subject_id: str,
+        skipped_outcomes: list[dict[str, Any]],
+        filter_summary: dict[str, Any],
+        status_holder: list[str],
+    ) -> SyncResponse:
+        """全部账号被过滤跳过：写入 ignored 同步记录，不发通知。"""
+        message = str(filter_summary.get("reason") or "条目不符合过滤条件，跳过同步")
+        bgm_title = str(filter_summary.get("bgm_title") or "")
+        result_step = trace.start_step("result")
+        result_step.status = "skipped"
+        result_step.subject_id = str(subject_id)
+        result_step.reason = message
+        result_step.processed_payload = {
+            "status": "ignored",
+            "episode": f"S{item.season:02d}E{item.episode:02d}",
+            "subject_id": str(subject_id),
+            "episode_id": "",
+            "subject_url": f"https://bgm.tv/subject/{subject_id}",
+            "episode_url": "",
+            "bgm_title": bgm_title,
+            "message": message,
+        }
+        trace._finish_current_step()
+        trace.final_subject_id = str(subject_id)
+        trace.final_status = "ignored"
+        trace.final_action = "ignored"
+        trace.final_message = message
+        trace.finish()
+
+        self._persist_sync_record(
+            trace,
+            item,
+            actual_source,
+            status="ignored",
+            subject_id=str(subject_id),
+            episode_id=None,
+            message=message,
+            bgm_title=bgm_title,
+            account_results=skipped_outcomes or None,
+        )
+        status_holder[0] = "ignored"
+        return SyncResponse(
+            status="ignored",
+            message=message,
+            data={
+                "title": item.title,
+                "bgm_title": bgm_title,
+                "season": item.season,
+                "episode": item.episode,
+                "subject_id": str(subject_id),
+                "account_results": skipped_outcomes,
+            },
+        )
+
+    # ------------------------------------------------------------------
     # 标记成功收尾（ResultStep 已结算 final_*，此处只做副作用与持久化）
     # ------------------------------------------------------------------
 
@@ -830,6 +1243,7 @@ class SyncOrchestrator:
         trace: MatchTrace,
         status_holder: list[str],
         account_results: list[dict] | None = None,
+        lead_prefs: Any = None,
     ) -> SyncResponse:
         """标记成功：通知 + 收藏归档 + 持久化 + 组装 SyncResponse"""
         # 通知 mark_success/mark_skipped（result_message 已由 ResultStep 结算）
@@ -847,7 +1261,14 @@ class SyncOrchestrator:
             item, actual_source, bgm_se_id, bgm_ep_id, bgm_title, account_results
         )
 
-        self._sync._mark_subject_completed_if_needed(item, bgm, bgm_se_id, bgm_title)
+        if lead_prefs is not None:
+            self._sync._mark_subject_completed_if_needed(
+                item, bgm, bgm_se_id, bgm_title, prefs=lead_prefs
+            )
+        else:
+            self._sync._mark_subject_completed_if_needed(
+                item, bgm, bgm_se_id, bgm_title
+            )
 
         trace.finish()
 

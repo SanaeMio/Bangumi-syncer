@@ -37,6 +37,7 @@ _BANGUMI_ACCOUNT_COLUMNS = [
     "private",
     "is_primary",
     "enabled",
+    "sync_preferences",
     "created_at",
     "updated_at",
 ]
@@ -44,6 +45,32 @@ _BANGUMI_ACCOUNT_COLUMNS = [
 
 def _now() -> int:
     return int(time.time())
+
+
+def _to_json_dict(value) -> str:
+    """规范化账号 sync_preferences 为 JSON 对象字符串。"""
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, dict):
+                return json.dumps(parsed, ensure_ascii=False)
+        except (ValueError, TypeError):
+            pass
+    return "{}"
+
+
+def _from_json_dict(value) -> dict:
+    if isinstance(value, dict):
+        return dict(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = json.loads(value)
+            return parsed if isinstance(parsed, dict) else {}
+        except (ValueError, TypeError):
+            return {}
+    return {}
 
 
 def _to_json_list(value) -> str:
@@ -90,17 +117,29 @@ class BangumiAccountRepository(BaseRepository):
         if not section:
             return False
 
+        has_sync_prefs = (
+            "sync_preferences" in account and account["sync_preferences"] is not None
+        )
+        sync_prefs_json = (
+            _to_json_dict(account.get("sync_preferences")) if has_sync_prefs else "{}"
+        )
+        sync_prefs_update_clause = (
+            "                    sync_preferences = excluded.sync_preferences,\n"
+            if has_sync_prefs
+            else ""
+        )
+
         def _write(conn):
             cursor = conn.cursor()
             now = _now()
             cursor.execute(
-                """
+                f"""
                 INSERT INTO bangumi_accounts
                 (section_name, username, media_server_usernames, auth_method,
                  access_token, refresh_token, token_type, expires_at,
                  bangumi_user_id, nickname, avatar, private, is_primary, enabled,
-                 created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 sync_preferences, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(section_name) DO UPDATE SET
                     username = excluded.username,
                     media_server_usernames = excluded.media_server_usernames,
@@ -115,7 +154,7 @@ class BangumiAccountRepository(BaseRepository):
                     private = excluded.private,
                     is_primary = excluded.is_primary,
                     enabled = excluded.enabled,
-                    updated_at = excluded.updated_at
+{sync_prefs_update_clause}                    updated_at = excluded.updated_at
                 """,
                 (
                     section,
@@ -133,6 +172,7 @@ class BangumiAccountRepository(BaseRepository):
                     1 if account.get("is_primary") else 0,
                     # 缺省为启用：调用方未显式指定时不改变「已配置账号均参与同步」的行为
                     1 if account.get("enabled", True) else 0,
+                    sync_prefs_json,
                     now,
                     now,
                 ),
@@ -287,6 +327,39 @@ class BangumiAccountRepository(BaseRepository):
 
         return self._run_read(_read, error_msg="统计账号失败", default=0)
 
+    def list_account_sync_prefs(self) -> list[dict]:
+        """免解密轻读全部账号的同步偏好与启用/绑定信息。
+
+        不读取 access_token / refresh_token 列，避免同步热路径上反复触发
+        HKDF 密钥派生与 Fernet 解密开销。
+        """
+
+        def _read(conn):
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT section_name, username, media_server_usernames, "
+                "is_primary, enabled, sync_preferences, "
+                "(CASE WHEN access_token IS NOT NULL AND access_token != '' "
+                "THEN 1 ELSE 0 END) AS has_token "
+                "FROM bangumi_accounts ORDER BY id ASC"
+            )
+            result: list[dict] = []
+            for row in cursor.fetchall():
+                result.append(
+                    {
+                        "section_name": row[0],
+                        "username": row[1] or "",
+                        "media_server_usernames": _from_json_list(row[2]),
+                        "is_primary": bool(row[3]),
+                        "enabled": bool(row[4]),
+                        "sync_preferences": _from_json_dict(row[5]),
+                        "has_token": bool(row[6]),
+                    }
+                )
+            return result
+
+        return self._run_read(_read, error_msg="读取账号同步偏好失败", default=[])
+
 
 def _row_to_account(row) -> dict:
     account = dict(zip(_BANGUMI_ACCOUNT_COLUMNS, row, strict=True))
@@ -300,6 +373,7 @@ def _row_to_account(row) -> dict:
     account["private"] = bool(account.get("private"))
     account["is_primary"] = bool(account.get("is_primary"))
     account["enabled"] = bool(account.get("enabled", True))
+    account["sync_preferences"] = _from_json_dict(account.get("sync_preferences"))
     return account
 
 

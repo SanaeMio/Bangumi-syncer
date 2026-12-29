@@ -1569,6 +1569,21 @@ summary.record-detail-step__head:hover .record-detail-step__name {
     transition: opacity 0.18s var(--app-ease-out);
 }
 
+.record-region-override-bar .app-select-host,
+.record-region-override-bar .js-record-region-select {
+    width: auto;
+    min-width: 8.5rem;
+    flex: 0 0 auto;
+}
+
+.record-region-override-bar .app-select {
+    min-height: var(--app-control-h);
+    height: var(--app-control-h);
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    border-radius: var(--app-radius-btn);
+}
+
 @media (max-width: 991.98px) {
     .record-detail-hero__action {
         min-height: 2.75rem;

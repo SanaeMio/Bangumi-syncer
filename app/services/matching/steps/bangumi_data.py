@@ -24,6 +24,7 @@ from app.services.matching.steps.base import (
     skipped_outcome,
 )
 from app.services.sync_service.match_trace import MatchCandidate
+from app.utils.bangumi_constants import SUBJECT_TYPE_ANIME
 from app.utils.bangumi_data.index import TmdbEpisodeMatch
 from app.utils.bangumi_data.matching import MatchingMixin, date_diff_days
 
@@ -160,6 +161,21 @@ class BangumiDataStep(MatchStepBase):
 
             ctx.match_stage = "bangumi_data"
             ctx.is_season_matched_id = is_season_matched_id
+            ctx.matched_subject_info = {
+                "id": str(bangumi_data_id),
+                "type": SUBJECT_TYPE_ANIME,
+                "name": (
+                    str(matched_item.get("title") or "")
+                    if isinstance(matched_item, dict)
+                    else ""
+                ),
+                "name_cn": str(matched_title or ""),
+                "bangumi_data_lang": (
+                    str(matched_item.get("lang") or "").strip().lower()
+                    if isinstance(matched_item, dict)
+                    else ""
+                ),
+            }
             outputs = {
                 "subject_id": str(bangumi_data_id),
                 "matched_title": matched_title,
@@ -242,6 +258,12 @@ class BangumiDataStep(MatchStepBase):
         ctx.match_stage = "bangumi_data"
         ctx.is_season_matched_id = True
         ctx.mapping_target_episode = match.target_episode
+        ctx.matched_subject_info = {
+            "id": str(match.subject_id),
+            "type": SUBJECT_TYPE_ANIME,
+            "name": str(match.title or ""),
+            "name_cn": str(match.title or ""),
+        }
         outputs = {
             "subject_id": match.subject_id,
             "matched_title": match.title,

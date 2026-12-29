@@ -32,6 +32,7 @@ from .inbox import InboxRepository
 from .llm_usage import LLMUsageRepository
 from .pending_candidates import PendingCandidatesRepository
 from .pending_sync_queue import PendingSyncQueueRepository
+from .region_overrides import SubjectRegionOverrideRepository
 from .sync_records import SyncRecordsRepository
 from .trakt import TraktRepository
 
@@ -67,6 +68,8 @@ class DatabaseManager:
         # 屏蔽关键词（统一黑名单入口）：合并了历史 [sync] blocked_keywords
         # 与 title_blacklist 的职责，全部按标题关键词判定、匹配前生效
         self._blocked_rules = BlockedRuleRepository(self._connection)
+        # 条目制作地区手动纠正（Layer 0 覆写，内存缓存 O(1) 读取）
+        self._region_overrides = SubjectRegionOverrideRepository(self._connection)
         # 公开别名（消费标记写/清归 memory 域，业务层经此只读访问同步记录）
         self.sync_records = self._sync
         # 原 ``_init_database`` 末尾的 backfill 调用移到此处：
@@ -102,15 +105,16 @@ class DatabaseManager:
     def replace_database_file(self, source_path) -> None:
         """用给定 SQLite 快照替换当前数据库并重新初始化连接。"""
         self._connection.replace_database_file(source_path)
-        # blocked_rules / llm_usage 的表在 repository 构造时创建，不经过
-        # connection._init_database；替换旧版本快照后需要重新确保表存在。
-        for repo in (self._blocked_rules, self.llm_usage):
+        # blocked_rules / llm_usage / region_overrides 的表在 repository 构造时创建，
+        # 不经过 connection._init_database；替换旧版本快照后需要重新确保表存在。
+        for repo in (self._blocked_rules, self.llm_usage, self._region_overrides):
             ensure = getattr(repo, "_ensure_table", None)
             if callable(ensure):
                 try:
                     ensure()
                 except Exception as e:  # noqa: BLE001
                     logger.warning(f"替换数据库后确保表结构失败（可忽略）: {e}")
+        self._region_overrides.invalidate_cache()
 
     def _get_connection(self) -> sqlite3.Connection:
         """获取持久化数据库连接（线程安全），自动重连"""
@@ -701,6 +705,36 @@ class DatabaseManager:
     def count_bangumi_accounts(self) -> int:
         """账号数量。"""
         return self._bangumi_accounts.count_accounts()
+
+    def list_bangumi_account_sync_prefs(self) -> list[dict]:
+        """免解密轻读全部账号的同步偏好与启用/绑定信息。"""
+        return self._bangumi_accounts.list_account_sync_prefs()
+
+    # ------------------------------------------------------------------
+    # SubjectRegionOverrideRepository 转发（条目制作地区手动纠正）
+    # ------------------------------------------------------------------
+
+    def get_subject_region_override(self, subject_id: str | int) -> str | None:
+        """按 subject_id 获取手动纠正的地区代码（O(1) 内存缓存）。"""
+        return self._region_overrides.get_region(subject_id)
+
+    def set_subject_region_override(
+        self, subject_id: str | int, region: str, bgm_title: str = ""
+    ) -> dict[str, Any]:
+        """新增或更新一条条目地区纠正记录。"""
+        return self._region_overrides.set_override(subject_id, region, bgm_title)
+
+    def delete_subject_region_override(self, subject_id: str | int) -> bool:
+        """删除单条条目地区纠正记录。"""
+        return self._region_overrides.delete_override(subject_id)
+
+    def clear_subject_region_overrides(self) -> int:
+        """清空全部条目地区纠正记录。"""
+        return self._region_overrides.clear_overrides()
+
+    def list_subject_region_overrides(self) -> list[dict[str, Any]]:
+        """列出全部条目地区纠正记录。"""
+        return self._region_overrides.list_overrides()
 
     # ------------------------------------------------------------------
     # OAuthStateRepository 转发（OAuth 授权 CSRF state）

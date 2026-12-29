@@ -40,7 +40,8 @@
     var STAGE_NAMES = {
         custom_mapping: '自定义映射',
         bangumi_data: 'bangumi-data 本地匹配',
-        api_search: 'Bangumi API 搜索'
+        api_search: 'Bangumi API 搜索',
+        subject_filter: '条目过滤'
     };
 
     var STEP_STATUS = {
@@ -401,12 +402,17 @@
         if (!list.length) return '';
         return list.map(function (row) {
             var name = row.username || row.section || '未命名账号';
-            var ok = row.status === 'success';
-            var detail = row.message || (ok ? '已同步' : '同步失败');
+            var status = row.status || '';
+            var isSuccess = status === 'success';
+            var isIgnored = status === 'ignored';
+            var chipCls = isSuccess ? 'is-success' : (isIgnored ? '' : 'is-danger');
+            var chipText = isSuccess ? '成功' : (isIgnored ? '已跳过' : '失败');
+            var detail = row.message || (isSuccess ? '已同步' : (isIgnored ? '已跳过' : '同步失败'));
+            var msgCls = (isSuccess || isIgnored) ? '' : ' is-danger';
             return '<div class="debug-account">'
                 + '<span class="debug-account__name">' + debugEsc(name) + '</span>'
-                + '<span class="debug-chip ' + (ok ? 'is-success' : 'is-danger') + '">' + (ok ? '成功' : '失败') + '</span>'
-                + '<span class="debug-account__message' + (ok ? '' : ' is-danger') + '">' + debugEsc(detail) + '</span>'
+                + '<span class="debug-chip ' + chipCls + '">' + chipText + '</span>'
+                + '<span class="debug-account__message' + msgCls + '">' + debugEsc(detail) + '</span>'
                 + '</div>';
         }).join('');
     }

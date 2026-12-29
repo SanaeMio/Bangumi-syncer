@@ -92,9 +92,12 @@ class APISearchStep(MatchStepBase):
         from app.services.sync_service import config_manager
 
         # 根据配置与媒体类型决定搜索的条目类型
-        enable_real_action = config_manager.get(
-            "sync", "enable_real_action", fallback=False
-        )
+        if ctx.enable_real_action is not None:
+            enable_real_action = bool(ctx.enable_real_action)
+        else:
+            enable_real_action = config_manager.get(
+                "sync", "enable_real_action", fallback=False
+            )
         if item.media_type == "real_action":
             subject_types = [SUBJECT_TYPE_REAL]
         elif enable_real_action:
@@ -349,6 +352,9 @@ class APISearchStep(MatchStepBase):
             # 命中：设置 ctx
             ctx.subject_id = str(bgm_data[0]["id"])
             ctx.is_season_matched_id = is_api_season_matched
+            from app.utils.region_detector import project_subject_for_region
+
+            ctx.matched_subject_info = project_subject_for_region(bgm_data[0])
             # 细粒度匹配方式：
             # - archive 命中：保留 ArchiveShortcutStep 设置的 match_method_detail
             #   （exact/fuzzy/prefix_variant/season_stripped 等，由 try_search 返回）

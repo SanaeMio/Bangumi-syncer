@@ -149,6 +149,9 @@ function populateForm(config) {
     BlockedKeywords.initChips('blocked-keywords-chips')
   }
 
+  // 10. 同步全局制作地区按钮组状态（不派发 input/change 事件，避免污染脏检查基线）
+  syncRegionPickerFromInput(document.getElementById('sync-allowed-regions'))
+
   // 通知页面层：表单已完成填充（用于记录未保存基线）
   if (typeof window.markRestartRequiredFields === 'function') {
     window.markRestartRequiredFields()
@@ -845,3 +848,337 @@ document.addEventListener('DOMContentLoaded', function () {
   // 先加载配置 schema（驱动默认值/布尔语义），再加载配置数据
   loadConfigSchema().then(() => loadConfig(false))
 })
+
+// ========== 制作地区选择按钮组（全局 + 账号独立偏好共用） ==========
+
+const REGION_OPTIONS = [
+  { code: 'jp', label: '日本' },
+  { code: 'cn', label: '中国/华语' },
+  { code: 'western', label: '欧美' },
+  { code: 'kr', label: '韩国' },
+  { code: 'other', label: '其他' },
+]
+const REGION_OPTION_CODES = REGION_OPTIONS.map((item) => item.code)
+const REGION_LABEL_MAP = REGION_OPTIONS.reduce((acc, item) => {
+  acc[item.code] = item.label
+  return acc
+}, {})
+
+function parseAllowedRegionsList(raw) {
+  if (!raw) return []
+  const tokens = Array.isArray(raw)
+    ? raw
+    : String(raw).replace(/，/g, ',').split(',')
+  const selected = new Set()
+  tokens.forEach((token) => {
+    const code = String(token || '').trim().toLowerCase()
+    if (REGION_LABEL_MAP[code]) selected.add(code)
+  })
+  if (selected.size === 0 || selected.size === REGION_OPTION_CODES.length) {
+    return []
+  }
+  return REGION_OPTION_CODES.filter((code) => selected.has(code))
+}
+
+function formatAllowedRegionsSummary(raw, compact = false) {
+  const list = parseAllowedRegionsList(raw)
+  if (!list.length) {
+    return compact ? '全部地区' : '全部地区（不过滤）'
+  }
+  const labels = list.map((code) => REGION_LABEL_MAP[code] || code).join('、')
+  return compact ? '仅' + labels : '仅允许：' + labels
+}
+
+function syncRegionPickerFromInput(inputEl) {
+  if (!inputEl || !inputEl.id) return
+  const list = parseAllowedRegionsList(inputEl.value)
+  const normalized = list.join(',')
+  if (inputEl.value !== normalized) {
+    inputEl.value = normalized
+  }
+  const selected = new Set(list)
+  const isAll = selected.size === 0
+  document
+    .querySelectorAll(`[data-region-picker="${CSS.escape(inputEl.id)}"]`)
+    .forEach((group) => {
+      group.querySelectorAll('[data-region]').forEach((btn) => {
+        const code = String(btn.dataset.region || '')
+        const active = code === '' ? isAll : selected.has(code)
+        btn.classList.toggle('btn-primary', active)
+        btn.classList.toggle('btn-outline-secondary', !active)
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false')
+      })
+      const summaryId = group.dataset.regionSummary
+      if (summaryId) {
+        const summaryEl = document.getElementById(summaryId)
+        if (summaryEl) {
+          summaryEl.textContent = formatAllowedRegionsSummary(normalized, false)
+        }
+      }
+    })
+}
+
+if (!window._regionPickerDelegated) {
+  window._regionPickerDelegated = true
+  document.addEventListener('click', function (event) {
+    const btn = event.target?.closest?.('[data-region-picker] [data-region]')
+    if (!btn) return
+    const group = btn.closest('[data-region-picker]')
+    const inputId = group && group.dataset.regionPicker
+    const inputEl = inputId ? document.getElementById(inputId) : null
+    if (!inputEl) return
+    const clickedCode = String(btn.dataset.region || '').trim().toLowerCase()
+    if (clickedCode === '') {
+      inputEl.value = ''
+    } else {
+      const current = new Set(parseAllowedRegionsList(inputEl.value))
+      if (current.has(clickedCode)) {
+        current.delete(clickedCode)
+      } else {
+        current.add(clickedCode)
+      }
+      inputEl.value = parseAllowedRegionsList(Array.from(current)).join(',')
+    }
+    syncRegionPickerFromInput(inputEl)
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }))
+    inputEl.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+// ========== 制作地区人工纠正管理弹窗（懒加载） ==========
+
+function updateRegionOverridesCountBadge(count) {
+  const badge = document.getElementById('region-overrides-count-badge')
+  const footerCount = document.getElementById('region-overrides-footer-count')
+  const clearBtn = document.getElementById('region-overrides-clear-btn')
+  const safeCount = Math.max(0, Number(count) || 0)
+  if (badge) {
+    badge.textContent = String(safeCount)
+    badge.classList.toggle('d-none', safeCount === 0)
+  }
+  if (footerCount) {
+    footerCount.textContent = `共 ${safeCount} 条`
+  }
+  if (clearBtn) {
+    clearBtn.disabled = safeCount === 0
+  }
+}
+
+function showRegionOverridesError(message) {
+  const el = document.getElementById('region-overrides-error')
+  if (!el) return
+  if (!message) {
+    el.textContent = ''
+    el.classList.add('d-none')
+  } else {
+    el.textContent = message
+    el.classList.remove('d-none')
+  }
+}
+
+function formatRegionOverrideTime(raw) {
+  if (raw === null || raw === undefined) return '-'
+  const text = String(raw).trim()
+  if (!text) return '-'
+  let date
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    date = new Date(raw < 1e12 ? raw * 1000 : raw)
+  } else if (/^\d+$/.test(text)) {
+    const num = Number(text)
+    date = new Date(num < 1e12 ? num * 1000 : num)
+  } else {
+    date = new Date(text)
+  }
+  if (Number.isNaN(date.getTime())) return text
+  return date.toLocaleString()
+}
+
+function renderRegionOverridesRows(items) {
+  const tbody = document.getElementById('region-overrides-tbody')
+  const emptyEl = document.getElementById('region-overrides-empty')
+  const tableWrap = document.getElementById('region-overrides-table-wrap')
+  const list = Array.isArray(items) ? items : []
+  updateRegionOverridesCountBadge(list.length)
+  if (!tbody || !emptyEl || !tableWrap) return
+  if (!list.length) {
+    tbody.innerHTML = ''
+    tableWrap.classList.add('d-none')
+    emptyEl.classList.remove('d-none')
+    return
+  }
+  emptyEl.classList.add('d-none')
+  tableWrap.classList.remove('d-none')
+  tbody.innerHTML = list
+    .map((item) => {
+      const sid = String(item.subject_id || '')
+      const title = String(item.bgm_title || '')
+      const region = String(item.region || '')
+      const updated = formatRegionOverrideTime(item.updated_at)
+      const optionsHtml = REGION_OPTIONS.map((opt) => {
+        const selected = opt.code === region ? ' selected' : ''
+        return `<option value="${opt.code}"${selected}>${opt.label}</option>`
+      }).join('')
+      return `
+        <tr data-subject-id="${escapeHtml(sid)}" data-bgm-title="${escapeHtml(title)}">
+          <td>
+            <div class="d-flex flex-column">
+              <a href="https://bgm.tv/subject/${encodeURIComponent(sid)}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">#${escapeHtml(sid)}</a>
+              ${title ? `<span class="small text-muted">${escapeHtml(title)}</span>` : ''}
+            </div>
+          </td>
+          <td>
+            <select class="form-select form-select-sm js-override-region-select" aria-label="修改条目 ${escapeHtml(sid)} 的制作地区">
+              ${optionsHtml}
+            </select>
+          </td>
+          <td class="small text-muted">${escapeHtml(updated)}</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-secondary js-override-delete-btn">恢复自动识别</button>
+          </td>
+        </tr>`
+    })
+    .join('')
+}
+
+async function loadRegionOverrides() {
+  const loadingEl = document.getElementById('region-overrides-loading')
+  const emptyEl = document.getElementById('region-overrides-empty')
+  const tableWrap = document.getElementById('region-overrides-table-wrap')
+  showRegionOverridesError('')
+  if (loadingEl) loadingEl.classList.remove('d-none')
+  if (emptyEl) emptyEl.classList.add('d-none')
+  if (tableWrap) tableWrap.classList.add('d-none')
+  try {
+    const res = await apiFetch('/api/region-overrides')
+    renderRegionOverridesRows((res && res.data) || [])
+  } catch (e) {
+    showRegionOverridesError('加载失败：' + (e.message || '未知错误'))
+    updateRegionOverridesCountBadge(0)
+  } finally {
+    if (loadingEl) loadingEl.classList.add('d-none')
+  }
+}
+
+function openRegionOverridesModal() {
+  const modalEl = document.getElementById('regionOverridesModal')
+  if (!modalEl) return
+  if (window.bootstrap && window.bootstrap.Modal) {
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show()
+  }
+  loadRegionOverrides()
+}
+
+async function saveRegionOverrideFromModal() {
+  const sidInput = document.getElementById('region-override-subject-id')
+  const regionSelect = document.getElementById('region-override-region')
+  const titleInput = document.getElementById('region-override-title')
+  const addBtn = document.getElementById('region-override-add-btn')
+  const sid = String(sidInput?.value || '').trim()
+  if (!/^\d+$/.test(sid)) {
+    showRegionOverridesError('请输入有效的 Bangumi 条目 ID（纯数字）')
+    return
+  }
+  showRegionOverridesError('')
+  if (addBtn) addBtn.disabled = true
+  try {
+    const res = await apiFetch('/api/region-overrides/' + encodeURIComponent(sid), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        region: regionSelect?.value || 'jp',
+        bgm_title: String(titleInput?.value || '').trim(),
+      }),
+    })
+    if (sidInput) sidInput.value = ''
+    if (titleInput) titleInput.value = ''
+    if (typeof showAlert === 'function') {
+      showAlert((res && res.message) || '已保存制作地区纠正', 'success')
+    }
+    await loadRegionOverrides()
+  } catch (e) {
+    showRegionOverridesError('保存失败：' + (e.message || '未知错误'))
+  } finally {
+    if (addBtn) addBtn.disabled = false
+  }
+}
+
+async function updateRegionOverrideRow(selectEl) {
+  const row = selectEl && selectEl.closest('tr[data-subject-id]')
+  if (!row) return
+  const sid = row.dataset.subjectId || ''
+  const title = row.dataset.bgmTitle || ''
+  if (!sid) return
+  selectEl.disabled = true
+  showRegionOverridesError('')
+  try {
+    const res = await apiFetch('/api/region-overrides/' + encodeURIComponent(sid), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ region: selectEl.value, bgm_title: title }),
+    })
+    if (typeof showAlert === 'function') {
+      showAlert((res && res.message) || '已更新制作地区纠正', 'success')
+    }
+    await loadRegionOverrides()
+  } catch (e) {
+    showRegionOverridesError('更新失败：' + (e.message || '未知错误'))
+  } finally {
+    selectEl.disabled = false
+  }
+}
+
+async function deleteRegionOverrideRow(btnEl) {
+  const row = btnEl && btnEl.closest('tr[data-subject-id]')
+  if (!row) return
+  const sid = row.dataset.subjectId || ''
+  if (!sid) return
+  btnEl.disabled = true
+  showRegionOverridesError('')
+  try {
+    const res = await apiFetch('/api/region-overrides/' + encodeURIComponent(sid), {
+      method: 'DELETE',
+    })
+    if (typeof showAlert === 'function') {
+      showAlert((res && res.message) || '已恢复自动识别', 'success')
+    }
+    await loadRegionOverrides()
+  } catch (e) {
+    showRegionOverridesError('操作失败：' + (e.message || '未知错误'))
+  } finally {
+    btnEl.disabled = false
+  }
+}
+
+async function clearAllRegionOverrides() {
+  const confirmed = await appConfirmDialog({
+    title: '清空制作地区人工纠正',
+    message: '确定要清空全部已纠正条目吗？清空后所有条目将恢复自动识别。',
+    confirmText: '清空全部',
+    cancelText: '取消',
+    danger: true,
+  })
+  if (!confirmed) return
+  showRegionOverridesError('')
+  try {
+    const res = await apiFetch('/api/region-overrides', { method: 'DELETE' })
+    if (typeof showAlert === 'function') {
+      showAlert((res && res.message) || '已清空全部纠正记录', 'success')
+    }
+    await loadRegionOverrides()
+  } catch (e) {
+    showRegionOverridesError('清空失败：' + (e.message || '未知错误'))
+  }
+}
+
+if (!window._regionOverridesModalDelegated) {
+  window._regionOverridesModalDelegated = true
+  document.addEventListener('change', function (event) {
+    const sel = event.target?.closest?.('#region-overrides-tbody .js-override-region-select')
+    if (sel) updateRegionOverrideRow(sel)
+  })
+  document.addEventListener('click', function (event) {
+    const btn = event.target?.closest?.('#region-overrides-tbody .js-override-delete-btn')
+    if (btn) deleteRegionOverrideRow(btn)
+  })
+}
+

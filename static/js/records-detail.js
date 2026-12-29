@@ -22,6 +22,7 @@ const PIPELINE_STAGE_NAMES = {
     archive: '本地归档匹配',
     api_search: 'Bangumi API 搜索',
     post_search: '搜索后处理',
+    subject_filter: '条目过滤',
     cross_season: '跨季链查找',
     episode_resolve: '集数解析',
     sync_action: '同步动作',
@@ -93,6 +94,7 @@ const STEP_STAGE_STATUS_LABELS = {
     archive: { hit: '已匹配', miss: '未匹配' },
     api_search: { hit: '已匹配', miss: '未匹配' },
     post_search: { hit: '已匹配', miss: '未匹配' },
+    subject_filter: { hit: '已放行', skipped: '已过滤' },
     reselect: { hit: '已改选', miss: '未改选' },
     cross_season: { hit: '已匹配', miss: '未匹配' },
     episode_resolve: { hit: '已解析', miss: '未解析' },
@@ -291,7 +293,7 @@ function renderRecordHero(record, trace) {
             </div>`;
     }
 
-    // 首屏可执行操作：重试、定位失败步骤（日志入口在弹窗头部）
+    // 首屏可执行操作：重试、定位失败步骤、纠正地区（日志入口在弹窗头部）
     const actions = [];
     const canRetry = record.status !== 'success' && record.status !== 'retried';
     if (canRetry) {
@@ -309,9 +311,60 @@ function renderRecordHero(record, trace) {
             `<i class="bi bi-flag" aria-hidden="true"></i>定位失败步骤（第 ${failedStepIdx + 1} 步）</button>`
         );
     }
+    const subjectIdStr = String(record.subject_id || '').trim();
+    const canOverrideRegion = /^\d+$/.test(subjectIdStr);
+    const filterStep = steps.find(function(step) {
+        return step && step.stage === 'subject_filter';
+    });
+    const detectedFirst = (
+        filterStep
+        && filterStep.inputs
+        && Array.isArray(filterStep.inputs.detected_regions)
+        && filterStep.inputs.detected_regions.length > 0
+    )
+        ? String(filterStep.inputs.detected_regions[0] || '')
+        : 'jp';
+    if (canOverrideRegion) {
+        actions.push(
+            `<button type="button" class="record-detail-hero__action" onclick="toggleRecordRegionOverrideBar(this)">` +
+            '<i class="bi bi-geo-alt" aria-hidden="true"></i>纠正地区</button>'
+        );
+    }
     const actionsHtml = actions.length
         ? `<div class="record-detail-hero__actions">${actions.join('')}</div>`
         : '';
+
+    let regionOverrideBarHtml = '';
+    if (canOverrideRegion) {
+        const bgmTitleVal = String(record.bgm_title || record.title || '').trim();
+        const regionOpts = [
+            { code: 'jp', label: '日本' },
+            { code: 'cn', label: '中国/华语' },
+            { code: 'western', label: '欧美' },
+            { code: 'kr', label: '韩国' },
+            { code: 'other', label: '其他' },
+        ].map(function(opt) {
+            const selected = opt.code === detectedFirst ? ' selected' : '';
+            return `<option value="${opt.code}"${selected}>${opt.label}</option>`;
+        }).join('');
+        const saveRetryBtn = status === 'ignored'
+            ? `<button type="button" class="btn btn-sm btn-primary" onclick="submitRecordRegionOverride(this, true)">保存并重试同步</button>`
+            : '';
+        regionOverrideBarHtml = `
+            <div class="record-region-override-bar d-none mt-2 pt-2 border-top d-flex flex-wrap align-items-center gap-2"
+                 data-subject-id="${escapeHtml(subjectIdStr)}"
+                 data-bgm-title="${escapeHtml(bgmTitleVal)}"
+                 data-record-id="${escapeHtml(String(record.id || ''))}">
+                <span class="small text-muted">条目 #${escapeHtml(subjectIdStr)} 制作地区：</span>
+                <select class="form-select form-select-sm w-auto js-record-region-select" aria-label="选择正确制作地区">
+                    ${regionOpts}
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="submitRecordRegionOverride(this, false)">仅保存</button>
+                ${saveRetryBtn}
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deleteRecordRegionOverride(this)">恢复自动识别</button>
+                <span class="small text-muted js-record-region-msg"></span>
+            </div>`;
+    }
 
     let ambiguousHtml = '';
     if (trace?.is_ambiguous) {
@@ -346,10 +399,75 @@ function renderRecordHero(record, trace) {
                 ${statsHtml}
             </div>
             ${actionsHtml}
+            ${regionOverrideBarHtml}
             ${slowHtml}
             ${ambiguousHtml}
         </section>
     `;
+}
+
+function toggleRecordRegionOverrideBar(btn) {
+    const hero = btn && btn.closest('.record-detail-hero');
+    const bar = hero && hero.querySelector('.record-region-override-bar');
+    if (bar) {
+        bar.classList.toggle('d-none');
+    }
+}
+
+async function submitRecordRegionOverride(btn, shouldRetry) {
+    const bar = btn && btn.closest('.record-region-override-bar');
+    if (!bar) return;
+    const subjectId = bar.dataset.subjectId || '';
+    const bgmTitle = bar.dataset.bgmTitle || '';
+    const recordId = Number(bar.dataset.recordId || 0);
+    const select = bar.querySelector('.js-record-region-select');
+    const msgEl = bar.querySelector('.js-record-region-msg');
+    if (!subjectId || !select) return;
+    btn.disabled = true;
+    if (msgEl) msgEl.textContent = '正在保存...';
+    try {
+        const res = await apiFetch('/api/region-overrides/' + encodeURIComponent(subjectId), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ region: select.value, bgm_title: bgmTitle }),
+        });
+        const text = (res && res.message) || '已保存制作地区纠正';
+        if (msgEl) msgEl.textContent = text;
+        if (typeof showAlert === 'function') showAlert(text, 'success');
+        if (shouldRetry && recordId > 0 && typeof retrySync === 'function') {
+            await retrySync(recordId);
+        }
+    } catch (e) {
+        const errText = '保存失败：' + (e.message || '未知错误');
+        if (msgEl) msgEl.textContent = errText;
+        if (typeof showAlert === 'function') showAlert(errText, 'danger');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function deleteRecordRegionOverride(btn) {
+    const bar = btn && btn.closest('.record-region-override-bar');
+    if (!bar) return;
+    const subjectId = bar.dataset.subjectId || '';
+    const msgEl = bar.querySelector('.js-record-region-msg');
+    if (!subjectId) return;
+    btn.disabled = true;
+    if (msgEl) msgEl.textContent = '正在恢复...';
+    try {
+        const res = await apiFetch('/api/region-overrides/' + encodeURIComponent(subjectId), {
+            method: 'DELETE',
+        });
+        const text = (res && res.message) || '已恢复自动识别';
+        if (msgEl) msgEl.textContent = text;
+        if (typeof showAlert === 'function') showAlert(text, 'success');
+    } catch (e) {
+        const errText = '恢复失败：' + (e.message || '未知错误');
+        if (msgEl) msgEl.textContent = errText;
+        if (typeof showAlert === 'function') showAlert(errText, 'warning');
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 // ========== 各 Bangumi 账号同步结果 ==========
@@ -382,6 +500,7 @@ function renderAccountIoBlocks(results, step, ioKind) {
 
     return results.map((r) => {
         const isSuccess = r.status === 'success';
+        const isIgnored = r.status === 'ignored';
         const accountName = r.username || r.section;
         const accountLabel = accountName ? `${accountName} 账号` : '其他账号';
         const primaryChip = r.primary
@@ -389,8 +508,10 @@ function renderAccountIoBlocks(results, step, ioKind) {
             : '';
         const statusCls = isSuccess
             ? 'record-detail-modal__chip--status-success'
-            : 'record-detail-modal__chip--status-error';
-        const statusText = isSuccess ? '已同步' : '同步失败';
+            : (isIgnored
+                ? 'record-detail-modal__chip--sub'
+                : 'record-detail-modal__chip--status-error');
+        const statusText = isSuccess ? '已同步' : (isIgnored ? '已跳过' : '同步失败');
         const chips = `${primaryChip}<span class="record-detail-modal__chip record-detail-modal__chip--status ${statusCls}">${statusText}</span>`;
 
         const kv = {};
@@ -497,26 +618,55 @@ function jumpToRecordStep(idx) {
 
 // ========== KV 网格（替代单行横表：字段多时更可读） ==========
 
-// 值格式化：布尔→是/否，空值→—，score/top_ratio→百分比，其余浮点保留 4 位
+// 值格式化：布尔→是/否，空值→—，数组/对象→可读文本，subject_type→分类名，score/top_ratio→百分比
 function formatPayloadValueHtml(key, value) {
     if (value === null || value === undefined || value === '') {
-        return { html: '—', empty: true };
+        return { html: '—', empty: true, text: '' };
     }
     if (typeof value === 'boolean') {
-        return { html: value ? '是' : '否' };
+        const text = value ? '是' : '否';
+        return { html: text, text };
     }
     if (typeof value === 'number') {
+        if (key === 'subject_type') {
+            const typeText = value === 2 ? '动画 (2)' : (value === 6 ? '三次元 (6)' : String(value));
+            return { html: escapeHtml(typeText), text: typeText };
+        }
         if (key === 'score' || key === 'top_ratio') {
-            return { html: `${(value * 100).toFixed(1)}%` };
+            const text = `${(value * 100).toFixed(1)}%`;
+            return { html: text, text };
         }
         const rounded = Math.round(value * 10000) / 10000;
-        return { html: String(rounded) };
+        const text = String(rounded);
+        return { html: text, text };
+    }
+    if (Array.isArray(value)) {
+        if (value.length === 0) {
+            return { html: '—', empty: true, text: '' };
+        }
+        const hasObject = value.some((item) => item && typeof item === 'object' && !Array.isArray(item));
+        const text = hasObject
+            ? value.map((item) => {
+                if (item && typeof item === 'object' && !Array.isArray(item)) {
+                    const who = item.username || item.section || '';
+                    return item.reason
+                        ? (who ? `${who}：${item.reason}` : String(item.reason))
+                        : JSON.stringify(item);
+                }
+                return String(item);
+            }).join('；')
+            : value.map((item) => String(item)).join('、');
+        return { html: escapeHtml(text), text };
+    }
+    if (typeof value === 'object') {
+        const text = JSON.stringify(value);
+        return { html: escapeHtml(text), text };
     }
     const str = String(value);
     if (key.endsWith('_url')) {
-        return { html: `<a href="${escapeHtml(str)}" target="_blank" rel="noopener">${escapeHtml(str)}</a>` };
+        return { html: `<a href="${escapeHtml(str)}" target="_blank" rel="noopener">${escapeHtml(str)}</a>`, text: str };
     }
-    return { html: escapeHtml(str) };
+    return { html: escapeHtml(str), text: str };
 }
 
 function renderPayloadKv(payload, labels) {
@@ -531,8 +681,9 @@ function renderPayloadKv(payload, labels) {
     const cells = keys.map((k) => {
         const label = labelMap[k] || k;
         const v = payload[k];
-        const { html, empty } = formatPayloadValueHtml(k, v);
-        const wideCls = !empty && String(v).length > 26 ? ' record-detail-kv__item--wide' : '';
+        const { html, empty, text } = formatPayloadValueHtml(k, v);
+        const displayLen = text !== undefined ? text.length : String(v).length;
+        const wideCls = !empty && displayLen > 26 ? ' record-detail-kv__item--wide' : '';
         const emptyCls = empty ? ' record-detail-kv__value--empty' : '';
         return `<div class="record-detail-kv__item${wideCls}">
             <span class="record-detail-kv__label">${escapeHtml(label)}</span>
@@ -636,6 +787,16 @@ const COMMON_PAYLOAD_LABELS = {
     subject_url: '条目链接',
     episode_url: '剧集链接',
     bgm_title: '番剧标题',
+    // subject_filter 步骤的结构化字段
+    subject_type: '条目分类',
+    detected_regions: '识别地区代码',
+    detected_region_labels: '识别地区',
+    detection_source: '识别依据来源',
+    detection_evidence: '识别证据',
+    custom_mapping_exempt: '自定义映射豁免',
+    eligible_count: '放行账号数',
+    skipped_count: '跳过账号数',
+    skipped_accounts: '跳过账号明细',
 };
 
 // 命中路径 → 中文描述（对齐后端 _PATH_DETAIL）
