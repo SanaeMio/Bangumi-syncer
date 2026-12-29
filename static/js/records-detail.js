@@ -618,26 +618,55 @@ function jumpToRecordStep(idx) {
 
 // ========== KV 网格（替代单行横表：字段多时更可读） ==========
 
-// 值格式化：布尔→是/否，空值→—，score/top_ratio→百分比，其余浮点保留 4 位
+// 值格式化：布尔→是/否，空值→—，数组/对象→可读文本，subject_type→分类名，score/top_ratio→百分比
 function formatPayloadValueHtml(key, value) {
     if (value === null || value === undefined || value === '') {
-        return { html: '—', empty: true };
+        return { html: '—', empty: true, text: '' };
     }
     if (typeof value === 'boolean') {
-        return { html: value ? '是' : '否' };
+        const text = value ? '是' : '否';
+        return { html: text, text };
     }
     if (typeof value === 'number') {
+        if (key === 'subject_type') {
+            const typeText = value === 2 ? '动画 (2)' : (value === 6 ? '三次元 (6)' : String(value));
+            return { html: escapeHtml(typeText), text: typeText };
+        }
         if (key === 'score' || key === 'top_ratio') {
-            return { html: `${(value * 100).toFixed(1)}%` };
+            const text = `${(value * 100).toFixed(1)}%`;
+            return { html: text, text };
         }
         const rounded = Math.round(value * 10000) / 10000;
-        return { html: String(rounded) };
+        const text = String(rounded);
+        return { html: text, text };
+    }
+    if (Array.isArray(value)) {
+        if (value.length === 0) {
+            return { html: '—', empty: true, text: '' };
+        }
+        const hasObject = value.some((item) => item && typeof item === 'object' && !Array.isArray(item));
+        const text = hasObject
+            ? value.map((item) => {
+                if (item && typeof item === 'object' && !Array.isArray(item)) {
+                    const who = item.username || item.section || '';
+                    return item.reason
+                        ? (who ? `${who}：${item.reason}` : String(item.reason))
+                        : JSON.stringify(item);
+                }
+                return String(item);
+            }).join('；')
+            : value.map((item) => String(item)).join('、');
+        return { html: escapeHtml(text), text };
+    }
+    if (typeof value === 'object') {
+        const text = JSON.stringify(value);
+        return { html: escapeHtml(text), text };
     }
     const str = String(value);
     if (key.endsWith('_url')) {
-        return { html: `<a href="${escapeHtml(str)}" target="_blank" rel="noopener">${escapeHtml(str)}</a>` };
+        return { html: `<a href="${escapeHtml(str)}" target="_blank" rel="noopener">${escapeHtml(str)}</a>`, text: str };
     }
-    return { html: escapeHtml(str) };
+    return { html: escapeHtml(str), text: str };
 }
 
 function renderPayloadKv(payload, labels) {
@@ -652,8 +681,9 @@ function renderPayloadKv(payload, labels) {
     const cells = keys.map((k) => {
         const label = labelMap[k] || k;
         const v = payload[k];
-        const { html, empty } = formatPayloadValueHtml(k, v);
-        const wideCls = !empty && String(v).length > 26 ? ' record-detail-kv__item--wide' : '';
+        const { html, empty, text } = formatPayloadValueHtml(k, v);
+        const displayLen = text !== undefined ? text.length : String(v).length;
+        const wideCls = !empty && displayLen > 26 ? ' record-detail-kv__item--wide' : '';
         const emptyCls = empty ? ' record-detail-kv__value--empty' : '';
         return `<div class="record-detail-kv__item${wideCls}">
             <span class="record-detail-kv__label">${escapeHtml(label)}</span>

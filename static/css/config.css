@@ -3276,6 +3276,11 @@ body:has(.config-page) main.app-main > .d-flex:first-child > .app-page-title {
 }
 
 .region-overrides-col-action {
-  width: 8rem;
+  width: 9.5rem;
+  white-space: nowrap;
+}
+
+.region-overrides-table td:last-child .btn {
+  white-space: nowrap;
 }
 
