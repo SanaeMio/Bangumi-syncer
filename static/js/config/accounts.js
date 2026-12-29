@@ -138,18 +138,119 @@ function scheduleBangumiAccountProfileFetch(card, options = {}) {
 
 let bangumiAccountCounter = 0
 
+const _ACCOUNT_FOCUS_SELECTORS = [
+  '.bangumi-account-username',
+  '.bangumi-account-media-username',
+  '.bangumi-account-token',
+  '.bangumi-account-private',
+  '.bangumi-account-custom-prefs',
+  '.bangumi-account-pref-movie-watching',
+  '.bangumi-account-pref-movie-completed',
+  '.bangumi-account-pref-anime-completed',
+  '.bangumi-account-pref-real-action',
+  '.bangumi-account-collapse-btn',
+  '.password-toggle-btn',
+]
+
+function _captureAccountFocusState(container) {
+  const active = document.activeElement
+  if (!active || !container.contains(active)) return null
+  const card = active.closest('.bangumi-account-card')
+  if (!card || !container.contains(card)) return null
+  const sectionName = card.dataset.sectionName || ''
+  if (!sectionName) return null
+
+  let selector = ''
+  if (active.matches && active.matches('.region-picker__btn[data-region]')) {
+    const region = String(active.dataset.region || '')
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(region)
+        : region.replace(/"/g, '\\"')
+    selector = `.region-picker__btn[data-region="${escaped}"]`
+  } else {
+    selector =
+      _ACCOUNT_FOCUS_SELECTORS.find(
+        (sel) => active.matches && active.matches(sel),
+      ) || ''
+  }
+  if (!selector) return null
+
+  let selectionStart = null
+  let selectionEnd = null
+  if (
+    active.tagName === 'INPUT' &&
+    ['text', 'password', 'search', 'url', 'tel'].includes(active.type) &&
+    typeof active.selectionStart === 'number'
+  ) {
+    selectionStart = active.selectionStart
+    selectionEnd = active.selectionEnd
+  }
+  return { sectionName, selector, selectionStart, selectionEnd }
+}
+
+function _restoreAccountFocusState(container, focusState) {
+  if (!focusState || !focusState.sectionName || !focusState.selector) return
+  const cards = container.querySelectorAll(
+    ':scope > [id^="bangumi-account-"]',
+  )
+  let targetCard = null
+  cards.forEach((card) => {
+    if (card.dataset.sectionName === focusState.sectionName) {
+      targetCard = card
+    }
+  })
+  if (!targetCard) return
+  if (
+    targetCard.classList.contains('bangumi-account-card--collapsed') &&
+    focusState.selector !== '.bangumi-account-collapse-btn'
+  ) {
+    return
+  }
+  const el = targetCard.querySelector(focusState.selector)
+  if (!el || typeof el.focus !== 'function') return
+  el.focus({ preventScroll: true })
+  if (
+    focusState.selectionStart !== null &&
+    typeof el.setSelectionRange === 'function'
+  ) {
+    try {
+      el.setSelectionRange(
+        focusState.selectionStart,
+        focusState.selectionEnd ?? focusState.selectionStart,
+      )
+    } catch (e) {
+      // 忽略不支持选区的输入类型
+    }
+  }
+}
+
 async function loadBangumiAccounts() {
   const container = document.getElementById('bangumi-accounts-container')
   if (!container) return false
   try {
     // 先请求成功再清空，避免刷新失败时把已填写的账号表单清掉
     const res = await apiFetch('/api/bangumi/accounts')
+    // 刷新前记录已展开卡片与当前焦点，避免自动保存重建 DOM 后卡片自动收起
+    const expandedSections = new Set()
+    container
+      .querySelectorAll(
+        ':scope > .bangumi-account-card:not(.bangumi-account-card--collapsed)',
+      )
+      .forEach((card) => {
+        const sec = card.dataset.sectionName || ''
+        if (sec) expandedSections.add(sec)
+      })
+    const focusState = _captureAccountFocusState(container)
+
     document.dispatchEvent(new CustomEvent('config:accounts-loading'))
     container.innerHTML = ''
     bangumiAccountCounter = 0
     if (res && res.data) {
       res.data.forEach((acc) => {
-        addBangumiAccountRow(acc)
+        addBangumiAccountRow(acc, {
+          expanded: Boolean(acc && expandedSections.has(acc.section_name)),
+        })
       })
       // 标记首选账号
       if (res.primary) {
@@ -158,6 +259,7 @@ async function loadBangumiAccounts() {
     }
     // 通知页面层：账号列表已刷新（用于重设未保存基线与卡片折叠摘要）
     document.dispatchEvent(new CustomEvent('config:accounts-loaded'))
+    _restoreAccountFocusState(container, focusState)
     return true
   } catch (e) {
     console.error('加载 Bangumi 账号列表失败:', e)
@@ -275,10 +377,12 @@ function applyBangumiAccountsFromServer(accounts, cards, payload) {
   return matched
 }
 
-function addBangumiAccountRow(accountData = null) {
+function addBangumiAccountRow(accountData = null, options = {}) {
   const container = document.getElementById('bangumi-accounts-container')
   const id = bangumiAccountCounter++
   const isNew = accountData === null
+  const preserveExpanded = Boolean(options && options.expanded)
+  const shouldExpand = isNew || preserveExpanded
   const acc = accountData || {}
   const sectionName = acc.section_name || ''
   const isPrimary = acc.is_primary || false
@@ -291,9 +395,10 @@ function addBangumiAccountRow(accountData = null) {
   const nameHtml = bangumiAccountNameHtml(username, nickname)
 
   const accountDiv = document.createElement('div')
-  accountDiv.className = `border rounded p-3 mb-3 bangumi-account-card${isNew ? '' : ' bangumi-account-card--collapsed'}`
+  accountDiv.className = `border rounded p-3 mb-3 bangumi-account-card${shouldExpand ? '' : ' bangumi-account-card--collapsed'}`
   accountDiv.dataset.sectionName = sectionName
   accountDiv.dataset.isNew = isNew ? '1' : '0'
+  accountDiv.dataset.preserveExpanded = preserveExpanded ? '1' : '0'
   accountDiv.dataset.authMethod = authMethod
   accountDiv.dataset.avatar = avatarUrl
   accountDiv.dataset.nickname = nickname

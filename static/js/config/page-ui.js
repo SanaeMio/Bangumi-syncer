@@ -687,8 +687,9 @@
             }
           }
           if (fields) {
-            // 已保存账号默认折叠，进入页面只展示身份摘要；手动新增卡片保持展开便于填写
-            const collapsed = card.dataset.isNew !== '1'
+            // 已保存账号默认折叠，进入页面只展示身份摘要；手动新增卡片或刷新前已展开的卡片保持展开
+            const collapsed =
+              card.dataset.isNew !== '1' && card.dataset.preserveExpanded !== '1'
             card.classList.toggle('bangumi-account-card--collapsed', collapsed)
             const toggle = document.createElement('button')
             toggle.type = 'button'
