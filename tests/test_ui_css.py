@@ -3538,7 +3538,9 @@ class TestConfigPagePolish:
         assert "config:account-profile-updated" in accounts
 
         ui = (_REPO_ROOT / "static/js/config/page-ui.js").read_text(encoding="utf-8")
-        assert "const collapsed = card.dataset.isNew !== '1'" in ui
+        assert "card.dataset.isNew !== '1'" in ui
+        assert "card.dataset.preserveExpanded !== '1'" in ui
+        assert "expandedSections" in accounts
         assert "function setAccountCollapsed" in ui
         assert "bangumi-account-card--animating" in ui
         assert "updateAccountIdentity(card)" in ui

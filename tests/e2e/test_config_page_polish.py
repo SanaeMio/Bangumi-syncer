@@ -1484,6 +1484,184 @@ def test_config_account_cards_collapsed_profile_links_and_toggle(
     assert page_errors == []
 
 
+def test_config_account_card_stays_expanded_across_autosave_edits(
+    authed_page, base_url: str
+):
+    """展开账号卡片后连续修改独立同步偏好，自动保存刷新列表后卡片须保持展开。"""
+    page = authed_page
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    accounts_state = [
+        {
+            "section_name": "bangumi-alice",
+            "username": "alice",
+            "media_server_usernames": ["PlexAlice"],
+            "auth_method": "oauth",
+            "nickname": "Alice",
+            "avatar": "",
+            "bangumi_user_id": "1",
+            "expires_at": 4102444800,
+            "private": False,
+            "sync_preferences": {},
+            "is_primary": True,
+            "enabled": True,
+            "has_token": True,
+        }
+    ]
+    get_count = 0
+    bulk_count = 0
+
+    def accounts_handler(route) -> None:
+        nonlocal get_count
+        if route.request.method != "GET":
+            route.continue_()
+            return
+        get_count += 1
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "status": "success",
+                    "data": accounts_state,
+                    "primary": "bangumi-alice",
+                },
+                ensure_ascii=False,
+            ),
+        )
+
+    def bulk_handler(route) -> None:
+        nonlocal bulk_count
+        bulk_count += 1
+        payload = route.request.post_data_json or {}
+        incoming = payload.get("accounts") or []
+        for item in incoming:
+            sec = item.get("section_name")
+            for acc in accounts_state:
+                if acc["section_name"] == sec:
+                    acc["private"] = bool(item.get("private"))
+                    if "sync_preferences" in item:
+                        acc["sync_preferences"] = dict(
+                            item.get("sync_preferences") or {}
+                        )
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "status": "success",
+                    "message": "账号已保存",
+                    "changed": 1,
+                    "data": accounts_state,
+                },
+                ensure_ascii=False,
+            ),
+        )
+
+    def config_post_handler(route) -> None:
+        if route.request.method != "POST":
+            route.continue_()
+            return
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {"status": "success", "message": "配置已保存"}, ensure_ascii=False
+            ),
+        )
+
+    page.route(
+        "**/api/bangumi/accounts/profile**",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "status": "success",
+                    "data": {"username": "alice", "nickname": "Alice", "avatar": ""},
+                },
+                ensure_ascii=False,
+            ),
+        ),
+    )
+    page.route("**/api/bangumi/accounts", accounts_handler)
+    page.route("**/api/bangumi/accounts/bulk", bulk_handler)
+    page.route("**/api/config", config_post_handler)
+    page.route("https://lain.bgm.tv/**", lambda route: route.abort())
+
+    _open_config(page, base_url)
+    page.wait_for_function(
+        "() => document.querySelectorAll('#bangumi-accounts-container > "
+        '[id^="bangumi-account-"]\').length === 1',
+        timeout=10000,
+    )
+    card = page.locator('#bangumi-accounts-container > [id^="bangumi-account-"]').nth(0)
+    assert card.evaluate(
+        "el => el.classList.contains('bangumi-account-card--collapsed')"
+    )
+
+    # 展开卡片
+    card.locator(".bangumi-account-collapse-btn").click()
+    expect(card.locator(".bangumi-account-custom-prefs")).to_be_visible()
+
+    # 第一次变更：开启「为本账号独立配置同步偏好」并切换地区按钮，触发自动保存与列表重载
+    prev_bulk = bulk_count
+    prev_get = get_count
+    card.locator(".bangumi-account-custom-prefs").check()
+    card.locator('.region-picker__btn[data-region="jp"]').click()
+    deadline_ms = 8000
+    waited = 0
+    while (bulk_count <= prev_bulk or get_count <= prev_get) and waited < deadline_ms:
+        page.wait_for_timeout(150)
+        waited += 150
+    assert bulk_count > prev_bulk
+    assert get_count > prev_get
+    page.wait_for_timeout(200)
+
+    # 重建后的卡片必须仍保持展开，且刚刚修改的选项生效
+    card = page.locator('#bangumi-accounts-container > [id^="bangumi-account-"]').nth(0)
+    assert not card.evaluate(
+        "el => el.classList.contains('bangumi-account-card--collapsed')"
+    )
+    assert (
+        card.locator(".bangumi-account-collapse-btn").get_attribute("aria-expanded")
+        == "true"
+    )
+    expect(card.locator(".account-prefs-panel")).to_be_visible()
+    assert (
+        card.locator('.region-picker__btn[data-region="jp"]').get_attribute(
+            "aria-pressed"
+        )
+        == "true"
+    )
+
+    # 第二次连续变更：切换「启用三次元支持」，再次等待自动保存重载后仍保持展开
+    prev_bulk = bulk_count
+    prev_get = get_count
+    card.locator(".bangumi-account-pref-real-action").check()
+    waited = 0
+    while (bulk_count <= prev_bulk or get_count <= prev_get) and waited < deadline_ms:
+        page.wait_for_timeout(150)
+        waited += 150
+    assert bulk_count > prev_bulk
+    assert get_count > prev_get
+    page.wait_for_timeout(200)
+
+    card = page.locator('#bangumi-accounts-container > [id^="bangumi-account-"]').nth(0)
+    assert not card.evaluate(
+        "el => el.classList.contains('bangumi-account-card--collapsed')"
+    )
+    assert card.locator(".bangumi-account-pref-real-action").is_checked()
+    assert (
+        card.locator('.region-picker__btn[data-region="jp"]').get_attribute(
+            "aria-pressed"
+        )
+        == "true"
+    )
+    assert page_errors == []
+
+
 def test_config_network_proxy_order_mcp_panel_and_focus_tooltip(
     authed_page, base_url: str
 ):
