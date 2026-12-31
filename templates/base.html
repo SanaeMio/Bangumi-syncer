@@ -96,7 +96,7 @@
                 </button>
                 <div class="collapse navbar-collapse" id="mobileNav">
                     <ul class="navbar-nav me-auto">
-                        {% for group in nav_groups() %}
+                        {% for group in nav_groups(request.url.path) %}
                             {% if group.label %}
                                 <li class="nav-section-label" role="presentation">
                                     <span>{{ group.label }}</span>
@@ -156,7 +156,7 @@
                                     title="收起侧栏">{{ anim_icon('collapse', 'sidebar-brand__toggle-icon') }}</button>
                         </div>
                         <ul class="nav flex-column px-2 sidebar-nav">
-                            {% for group in nav_groups() %}
+                            {% for group in nav_groups(request.url.path) %}
                                 {% if group.label %}
                                     <li class="nav-section-label" role="presentation">
                                         <span>{{ group.label }}</span>

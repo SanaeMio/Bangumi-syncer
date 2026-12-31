@@ -1728,10 +1728,10 @@ class TestSidebarNavSlider:
         """移动端折叠菜单按 PC 侧栏的分组与顺序排列，并保留用户菜单。"""
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
         mobile = base.split('id="mobileNav"', 1)[1].split("</nav>", 1)[0]
-        assert "for group in nav_groups()" in mobile
+        assert "for group in nav_groups(request.url.path)" in mobile
         assert "group.label" in mobile
         sidebar = base.split('class="nav flex-column px-2 sidebar-nav"', 1)[1]
-        assert "for group in nav_groups()" in sidebar
+        assert "for group in nav_groups(request.url.path)" in sidebar
         from app.core.navigation_registry import GROUP_LABELS, registered_nav_items
 
         titles = [item.title for item in registered_nav_items()]

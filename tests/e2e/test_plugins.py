@@ -86,9 +86,9 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     expect(page.locator('.sidebar-nav [data-nav-id="config"]')).not_to_have_class(
         re.compile(r"\bactive\b")
     )
-    trakt_nav = page.locator('.sidebar-nav [data-nav-id="trakt"]')
-    if trakt_nav.count():
-        expect(trakt_nav).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator('.sidebar-nav [data-nav-id="trakt"]')).to_have_class(
+        re.compile(r"\bactive\b")
+    )
 
     page.goto(f"{base_url}/plugins")
     page.wait_for_selector(".plugin-card", timeout=10000)

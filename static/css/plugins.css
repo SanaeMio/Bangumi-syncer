@@ -173,7 +173,8 @@
     border-radius: 0.58rem;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--app-text) 6%, var(--app-surface));
+    background: color-mix(in srgb, var(--app-text) 11%, var(--app-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-text) 8%, transparent);
     overflow: hidden;
 }
 
@@ -228,7 +229,7 @@
     font-size: 0.78rem;
     line-height: 1.4;
     color: color-mix(in srgb, var(--app-text) 78%, var(--app-text-dim));
-    min-height: 2.2em;
+    min-height: 2.8em;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -258,7 +259,8 @@
     border: 0;
     border-radius: 999px;
     padding: 0;
-    background: color-mix(in srgb, var(--app-text) 18%, var(--app-surface));
+    background: color-mix(in srgb, var(--app-text) 28%, var(--app-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-text) 16%, transparent);
     position: relative;
     flex: none;
     cursor: pointer;
@@ -267,6 +269,7 @@
 
 .plugin-switch.is-on {
     background: var(--app-primary-solid);
+    box-shadow: none;
 }
 
 .plugin-switch::after {

@@ -98,10 +98,10 @@ def get_templates() -> Jinja2Templates:
 
         env.globals["replay_enabled"] = replay_enabled
 
-        def nav_groups():
+        def nav_groups(current_path: str | None = None):
             from .navigation_registry import nav_groups as _nav_groups
 
-            return _nav_groups()
+            return _nav_groups(current_path)
 
         env.globals["nav_groups"] = nav_groups
 

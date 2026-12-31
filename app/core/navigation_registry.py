@@ -119,11 +119,17 @@ def nav_href_is_active(current_path: str, href: str) -> bool:
     return current == prefixed
 
 
-def nav_groups() -> list[NavGroupView]:
-    """可见分组（空组不返回，因而眉标自动隐藏）。"""
+def nav_groups(current_path: str | None = None) -> list[NavGroupView]:
+    """可见分组（空组不返回，因而眉标自动隐藏）。
+
+    ``current_path`` 有值时，即使插件已停用，当前页对应的条目仍保留，
+    避免打开 ``/trakt/config`` 时侧栏没有任何高亮。
+    """
     buckets: dict[str, list[NavItem]] = {g: [] for g in NAV_GROUPS}
     for item in registered_nav_items():
-        if item.is_visible():
+        if item.is_visible() or (
+            current_path and nav_href_is_active(current_path, item.href)
+        ):
             buckets[item.group].append(item)
     views: list[NavGroupView] = []
     for group_id in NAV_GROUPS:
