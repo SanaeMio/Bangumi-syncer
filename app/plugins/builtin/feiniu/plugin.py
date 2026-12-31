@@ -30,7 +30,7 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.feiniu.scheduler import feiniu_scheduler
+        from app.plugins.builtin.feiniu.scheduler import feiniu_scheduler
 
         scheduler_registry.register_spec(
             JobSpec(scheduler_id="feiniu", runner=feiniu_scheduler)

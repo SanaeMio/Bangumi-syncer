@@ -1,7 +1,7 @@
 {
   "id": "builtin-bangumi-replay",
   "name": "自动补发",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "utility",
   "api_version": ">=1.0,<2.0",
   "permissions": [

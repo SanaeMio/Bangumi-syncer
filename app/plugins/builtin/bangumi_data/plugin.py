@@ -26,6 +26,6 @@ class Plugin(PluginBase):
     )
 
     def on_enable(self, ctx: PluginContext) -> None:
-        from app.services.matching.steps.bangumi_data import BangumiDataStep
+        from app.plugins.builtin.bangumi_data.step import BangumiDataStep
 
         ctx.hooks.register_match_step(BangumiDataStep(), priority=100)

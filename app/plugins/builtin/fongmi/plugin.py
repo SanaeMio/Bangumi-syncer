@@ -23,7 +23,7 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.fongmi.scheduler import fongmi_scheduler
+        from app.plugins.builtin.fongmi.scheduler import fongmi_scheduler
 
         scheduler_registry.register_spec(
             JobSpec(scheduler_id="fongmi", runner=fongmi_scheduler)

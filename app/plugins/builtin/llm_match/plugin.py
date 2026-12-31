@@ -43,7 +43,7 @@ class Plugin(PluginBase):
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.config import config_manager
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.llm_match_scheduler import llm_match_scheduler
+        from app.plugins.builtin.llm_match.scheduler import llm_match_scheduler
 
         api_key = str(config_manager.get("llm", "api_key", fallback="") or "").strip()
         if not api_key:

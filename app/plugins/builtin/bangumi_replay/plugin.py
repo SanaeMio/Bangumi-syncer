@@ -33,7 +33,9 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.bangumi_replay_scheduler import bangumi_replay_scheduler
+        from app.plugins.builtin.bangumi_replay.scheduler import (
+            bangumi_replay_scheduler,
+        )
 
         scheduler_registry.register_spec(
             JobSpec(

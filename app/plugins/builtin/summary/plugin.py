@@ -28,7 +28,7 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import scheduler_registry
-        from app.services.summary.scheduler import summary_scheduler
+        from app.plugins.builtin.summary.scheduler import summary_scheduler
 
         scheduler_registry.register_instance("summary", summary_scheduler)
         scheduler_registry.set_display_name("summary", "AI 追番总结")

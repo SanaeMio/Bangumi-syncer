@@ -13,7 +13,7 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import scheduler_registry
-        from app.services.trakt.scheduler import trakt_scheduler
+        from app.plugins.builtin.trakt.scheduler import trakt_scheduler
 
         scheduler_registry.register_instance("trakt", trakt_scheduler)
         scheduler_registry.set_display_name("trakt", "Trakt 同步")

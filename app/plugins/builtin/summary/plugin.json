@@ -1,7 +1,7 @@
 {
   "id": "builtin-summary",
   "name": "AI 追番总结",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "mcp",
   "api_version": ">=1.0,<2.0",
   "permissions": [

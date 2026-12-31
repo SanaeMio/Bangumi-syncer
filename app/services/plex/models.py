@@ -1,42 +1,9 @@
-"""Plex Webhook 数据模型"""
+"""兼容旧 import 路径，实现已迁至 ``app.plugins.builtin.plex.models``。"""
 
-from typing import Any
+from __future__ import annotations
 
-from pydantic import BaseModel, Field
+import sys
 
+import app.plugins.builtin.plex.models as _impl
 
-class PlexWebhookData(BaseModel):
-    """Plex Webhook数据模型"""
-
-    # 允许额外字段
-    model_config = {"extra": "allow"}
-
-    event: str = Field(
-        ..., description="事件类型", json_schema_extra={"example": "media.scrobble"}
-    )
-    Account: dict[str, Any] = Field(
-        ...,
-        description="账户信息",
-        json_schema_extra={"example": {"title": "用户名"}},
-    )
-    Metadata: dict[str, Any] = Field(
-        ...,
-        description="媒体元数据",
-        json_schema_extra={
-            "example": {
-                "type": "episode",
-                "title": "第01话",
-                "grandparentTitle": "番剧名称",
-                "originalTitle": "Original Title",
-                "parentIndex": 1,
-                "index": 1,
-                "originallyAvailableAt": "2024-01-01",
-            }
-        },
-    )
-
-    # 可选字段
-    user: bool | None = Field(None, description="是否为用户事件")
-    owner: bool | None = Field(None, description="是否为所有者事件")
-    Server: dict[str, Any] | None = Field(None, description="服务器信息")
-    Player: dict[str, Any] | None = Field(None, description="播放器信息")
+sys.modules[__name__] = _impl

@@ -1,7 +1,7 @@
 {
   "id": "builtin-feiniu",
   "name": "飞牛影视",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "data_source",
   "api_version": ">=1.0,<2.0",
   "permissions": [

@@ -1,7 +1,7 @@
 {
   "id": "builtin-notify-dingtalk",
   "name": "钉钉通知",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "notifier",
   "api_version": ">=1.0,<2.0",
   "permissions": [

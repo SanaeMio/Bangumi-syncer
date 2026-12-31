@@ -39,9 +39,11 @@ class Plugin(PluginBase):
             register_card,
         )
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.bangumi_archive_scheduler import bangumi_archive_scheduler
-        from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-        from app.utils.bangumi_archive import bangumi_archive
+        from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
+        from app.plugins.builtin.bangumi_archive.scheduler import (
+            bangumi_archive_scheduler,
+        )
+        from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
 
         ctx.hooks.register_match_step(ArchiveShortcutStep(), priority=200)
         scheduler_registry.register_spec(

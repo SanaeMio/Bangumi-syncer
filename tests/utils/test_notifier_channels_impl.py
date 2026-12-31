@@ -74,7 +74,9 @@ class TestWebhookChannelExtra:
         channel = WebhookChannel(
             "wh", {"url": "https://hook", "method": "get", "headers": "X-Test: 1"}
         )
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_webhook.channel.SyncHttpClient"
+        ) as mock_cls:
             sender = mock_cls.return_value.prefix.return_value.success_tpl.return_value.failure_tpl.return_value
             sender.get.return_value = _http_response(200)
             result = channel.send("mark_failed", {"title": "t"})
@@ -88,7 +90,9 @@ class TestWebhookChannelExtra:
 
     def test_non_success_status_includes_message(self):
         channel = WebhookChannel("wh", {"url": "https://hook"})
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_webhook.channel.SyncHttpClient"
+        ) as mock_cls:
             sender = mock_cls.return_value.prefix.return_value.success_tpl.return_value.failure_tpl.return_value
             sender.post.return_value = _http_response(503)
             result = channel.send("mark_failed", {})
@@ -109,7 +113,9 @@ class TestEmailChannelExtra:
                 "email_to": "dest@example.com",
             },
         )
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             server = mock_smtp.return_value
             result = channel.send("type-x", {"a": 1}, rendered=None)
         assert result.success is True
@@ -134,7 +140,9 @@ class TestEmailChannelExtra:
                 "email_to": "dest@example.com",
             },
         )
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP_SSL") as mock_ssl:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP_SSL"
+        ) as mock_ssl:
             server = mock_ssl.return_value
             server.quit.side_effect = RuntimeError("quit fail")
             result = channel.send("t", {}, {"subject": "s", "body": "b"})
@@ -150,7 +158,9 @@ class TestEmailChannelExtra:
                 "email_to": "dest@example.com",
             },
         )
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             mock_smtp.side_effect = RuntimeError("connect fail")
             result = channel_tls.send("t", {}, {"subject": "s", "body": "b"})
         assert result.success is False
@@ -167,7 +177,9 @@ class TestEmailChannelExtra:
                 "email_to": "dest@example.com",
             },
         )
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             mock_smtp.return_value.login.side_effect = smtplib.SMTPAuthenticationError(
                 535, b"bad"
             )
@@ -239,7 +251,9 @@ class TestWeChatWorkExtra:
         if template:
             cfg["template"] = template
         channel = WeChatWorkChannel("wecom", cfg)
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_wecom.channel.SyncHttpClient"
+        ) as mock_cls:
             sender = _sender(mock_cls, _http_response(200, {"errcode": 0}))
             result = channel.send("t", _payload())
         assert result.success is True
@@ -250,25 +264,33 @@ class TestWeChatWorkExtra:
 
     def test_send_errcode_http_and_exception(self):
         channel = WeChatWorkChannel("wecom", {"key": "abc"})
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_wecom.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(200, {"errcode": 40001, "errmsg": "bad"}))
             result = channel.send("t", _payload())
         assert result.success is False
         assert "errcode=40001" in result.message
 
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_wecom.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(500))
             result = channel.send("t", _payload())
         assert result.success is False and result.message == "HTTP 500"
 
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_wecom.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, side_effect=RuntimeError("down"))
             result = channel.send("t", _payload())
         assert result.success is False and "down" in result.message
 
     def test_send_non_json_success_response_treated_as_ok(self):
         channel = WeChatWorkChannel("wecom", {"key": "abc"})
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_wecom.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(200, json_error=True))
             result = channel.send("t", {})
         assert result.success is True
@@ -285,12 +307,16 @@ class TestDingTalkExtra:
             DingTalkChannel("d", {"access_token": "https://custom?x=1"})._build_url()
             == "https://custom?x=1"
         )
-        with patch("app.utils.notifier.channels_impl.time.time", return_value=1.5):
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.time.time", return_value=1.5
+        ):
             signed = DingTalkChannel(
                 "d", {"access_token": "tok", "secret": "sec"}
             )._build_url()
         assert "timestamp=1500" in signed and "&sign=" in signed
-        with patch("app.utils.notifier.channels_impl.time.time", return_value=2):
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.time.time", return_value=2
+        ):
             signed_raw = DingTalkChannel(
                 "d", {"access_token": "https://custom?x=1", "secret": "sec"}
             )._build_url()
@@ -340,7 +366,9 @@ class TestDingTalkExtra:
         if template:
             cfg["template"] = template
         channel = DingTalkChannel("d", cfg)
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.SyncHttpClient"
+        ) as mock_cls:
             sender = _sender(mock_cls, _http_response(200, {"errcode": 0}))
             result = channel.send("t", _payload())
         assert result.success is True
@@ -351,24 +379,32 @@ class TestDingTalkExtra:
 
     def test_send_errcode_http_and_exception(self):
         channel = DingTalkChannel("d", {"access_token": "tok"})
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(200, {"errcode": 1, "errmsg": "bad"}))
             result = channel.send("t", _payload())
         assert result.success is False and "errcode=1" in result.message
 
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(502))
             result = channel.send("t", _payload())
         assert result.success is False and result.message == "HTTP 502"
 
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, side_effect=RuntimeError("boom"))
             result = channel.send("t", _payload())
         assert result.success is False and "boom" in result.message
 
     def test_send_non_json_response_success(self):
         channel = DingTalkChannel("d", {"access_token": "tok"})
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_dingtalk.channel.SyncHttpClient"
+        ) as mock_cls:
             _sender(mock_cls, _http_response(200, json_error=True))
             result = channel.send("t", {})
         assert result.success is True

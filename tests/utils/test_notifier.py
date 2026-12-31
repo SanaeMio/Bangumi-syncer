@@ -116,7 +116,9 @@ class TestWebhookChannelSend:
 
     def test_post_success(self):
         channel = _webhook_channel()
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_webhook.channel.SyncHttpClient"
+        ) as mock_cls:
             mock_cls.return_value.prefix.return_value.success_tpl.return_value.failure_tpl.return_value.post.return_value = self._ok_response()
             result = channel.send("mark_failed", {"title": "t"})
         assert result.success is True
@@ -126,14 +128,18 @@ class TestWebhookChannelSend:
         resp = MagicMock()
         resp.status_code = 500
         resp.text = "boom"
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_webhook.channel.SyncHttpClient"
+        ) as mock_cls:
             mock_cls.return_value.prefix.return_value.success_tpl.return_value.failure_tpl.return_value.post.return_value = resp
             result = channel.send("mark_failed", {"title": "t"})
         assert result.success is False
 
     def test_network_exception_reports_failure(self):
         channel = _webhook_channel()
-        with patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_cls:
+        with patch(
+            "app.plugins.builtin.notify_webhook.channel.SyncHttpClient"
+        ) as mock_cls:
             mock_cls.return_value.prefix.return_value.success_tpl.return_value.failure_tpl.return_value.post.side_effect = RuntimeError(
                 "network down"
             )
@@ -175,7 +181,9 @@ class TestEmailChannelSend:
 
     def test_starttls_success(self):
         channel = _email_channel(smtp_port=587)
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             server = mock_smtp.return_value
             result = channel.send(
                 "mark_failed", {}, {"subject": "s", "body": "b", "html": "<p>x</p>"}
@@ -187,7 +195,9 @@ class TestEmailChannelSend:
 
     def test_ssl_used_for_port_465(self):
         channel = _email_channel(smtp_port=465)
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP_SSL") as mock_ssl:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP_SSL"
+        ) as mock_ssl:
             result = channel.send("mark_failed", {}, {"subject": "s", "body": "b"})
         assert result.success is True
         mock_ssl.assert_called_once()
@@ -196,7 +206,9 @@ class TestEmailChannelSend:
         import smtplib
 
         channel = _email_channel()
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             mock_smtp.return_value.login.side_effect = smtplib.SMTPAuthenticationError(
                 535, b"bad credentials"
             )
@@ -207,7 +219,9 @@ class TestEmailChannelSend:
         import smtplib
 
         channel = _email_channel()
-        with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+        with patch(
+            "app.plugins.builtin.notify_email.channel.smtplib.SMTP"
+        ) as mock_smtp:
             mock_smtp.return_value.send_message.side_effect = smtplib.SMTPException(
                 "send failed"
             )
@@ -351,7 +365,7 @@ class TestChannelEnabledSuppression:
 def test_email_port_tls_matrix(port, tls):
     """不同端口/TLS 组合都应能走通发送流程"""
     channel = _email_channel(smtp_port=port, smtp_use_tls=tls)
-    with patch("app.utils.notifier.channels_impl.smtplib.SMTP") as mock_smtp:
+    with patch("app.plugins.builtin.notify_email.channel.smtplib.SMTP") as mock_smtp:
         result = channel.send("mark_failed", {}, {"subject": "s", "body": "b"})
     assert result.success is True
     if tls:

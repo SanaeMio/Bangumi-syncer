@@ -1,7 +1,7 @@
 {
   "id": "builtin-notify-in-app",
   "name": "站内信",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "notifier",
   "api_version": ">=1.0,<2.0",
   "permissions": [

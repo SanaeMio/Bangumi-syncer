@@ -1,7 +1,7 @@
 {
   "id": "builtin-airing-today",
   "name": "今日放送提醒",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "utility",
   "api_version": ">=1.0,<2.0",
   "permissions": [

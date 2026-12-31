@@ -18,7 +18,7 @@ class Plugin(PluginBase):
 
     def on_enable(self, ctx: PluginContext) -> None:
         from app.core.scheduler_registry import JobSpec, scheduler_registry
-        from app.services.airing_today_scheduler import airing_today_scheduler
+        from app.plugins.builtin.airing_today.scheduler import airing_today_scheduler
 
         scheduler_registry.register_spec(
             JobSpec(scheduler_id="airing_today", runner=airing_today_scheduler)
