@@ -1,8 +1,6 @@
 name-template: '🌟 v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 categories:
-  - title: '插件更新'
-    label: 'plugin'
   - title: '✨ 新功能'
     label: 'feat'
   - title: '🐛 Bug修复'
@@ -15,6 +13,8 @@ categories:
     label: 'chore'
   - title: '📚 文档更新'
     label: 'docs'
+  - title: '🧩 插件更新'
+    label: 'plugin'
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 version-resolver:

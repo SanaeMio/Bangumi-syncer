@@ -31,8 +31,8 @@ jobs:
                 owner,
                 repo,
                 name: "plugin",
-                color: "6F42C1",
-                description: "单插件功能或修复，发布草稿归入「插件更新」",
+                color: "6ca4e3",
+                description: "插件相关功能或修复",
               });
             }
 
