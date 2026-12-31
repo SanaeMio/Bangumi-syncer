@@ -290,7 +290,8 @@ class PluginManager:
                     "error": rt.error
                     or (health.message if health and not health.ok else ""),
                     "needs_config": False,
-                    "author": rt.manifest.author,
+                    "authors": list(rt.manifest.authors),
+                    "author_label": rt.manifest.author_label,
                     "homepage": rt.manifest.homepage,
                     "default_enabled": rt.manifest.default_enabled,
                     "config": (record.config if record else {}),

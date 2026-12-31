@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class PluginCategory(str, Enum):
@@ -100,6 +101,49 @@ class PluginDependency(BaseModel):
     on_enable: str = "prompt"
 
 
+AUTHOR_CARD_VISIBLE = 2
+_AUTHOR_SPLIT = re.compile(r"[,;、/|]+")
+
+
+def normalize_authors(raw: Any) -> list[str]:
+    """把 author 字符串或 authors 数组收成去重后的名单。"""
+    parts: list[str] = []
+    if isinstance(raw, str):
+        parts = [item.strip() for item in _AUTHOR_SPLIT.split(raw)]
+    elif isinstance(raw, list):
+        for item in raw:
+            text = str(item).strip() if item is not None else ""
+            if text:
+                parts.append(text)
+    seen: set[str] = set()
+    names: list[str] = []
+    for name in parts:
+        if not name or name in seen:
+            continue
+        if len(name) > 64:
+            raise ValueError("作者名称过长")
+        seen.add(name)
+        names.append(name)
+    if len(names) > 32:
+        raise ValueError("作者数量过多")
+    return names
+
+
+def format_author_label(
+    names: list[str], *, visible: int = AUTHOR_CARD_VISIBLE
+) -> str:
+    """卡片用紧凑文案：一到两位全显示，更多则「A、B 等N人」。"""
+    cleaned = [str(name).strip() for name in names if str(name).strip()]
+    if not cleaned:
+        return ""
+    limit = max(1, int(visible))
+    if len(cleaned) <= limit:
+        return "、".join(cleaned)
+    shown = "、".join(cleaned[:limit])
+    rest = len(cleaned) - limit
+    return f"{shown} 等{rest}人"
+
+
 class PluginManifest(BaseModel):
     id: str
     name: str
@@ -110,13 +154,26 @@ class PluginManifest(BaseModel):
     config_version: int = 1
     schema_version: int = 1
     description: str = ""
-    author: str = ""
+    authors: list[str] = Field(default_factory=list)
     homepage: str = ""
     min_app_version: str = ""
     max_app_version: str = ""
     depends_on: list[PluginDependency] = Field(default_factory=list)
     entry: str = "plugin:Plugin"
     default_enabled: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_authors(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        raw = data.get("authors")
+        if raw is None:
+            raw = data.get("author", [])
+        out = dict(data)
+        out["authors"] = normalize_authors(raw)
+        out.pop("author", None)
+        return out
 
     @field_validator("id")
     @classmethod
@@ -129,6 +186,14 @@ class PluginManifest(BaseModel):
         ):
             raise ValueError("插件 id 只能是小写字母、数字和连字符")
         return text
+
+    @property
+    def author(self) -> str:
+        return self.authors[0] if self.authors else ""
+
+    @property
+    def author_label(self) -> str:
+        return format_author_label(self.authors)
 
 
 class PluginRecord(BaseModel):

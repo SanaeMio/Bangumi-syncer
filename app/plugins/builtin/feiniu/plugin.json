@@ -12,7 +12,9 @@
   ],
   "config_version": 1,
   "description": "读取飞牛影视观看记录并同步到 Bangumi。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
   "entry": "plugin:Plugin"

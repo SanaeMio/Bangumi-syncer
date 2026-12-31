@@ -14,7 +14,10 @@
   ],
   "config_version": 1,
   "description": "导入 Bangumi 官方离线库，优先本地识别，并提供放送日历。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio",
+    "musnow"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
   "entry": "plugin:Plugin"

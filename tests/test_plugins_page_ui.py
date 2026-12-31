@@ -18,7 +18,12 @@ def test_plugins_page_has_tabs_and_empty_market():
 def test_plugins_js_and_css_exist():
     assert (_REPO / "static/js/plugins.js").is_file()
     css = (_REPO / "static/css/plugins.css").read_text(encoding="utf-8")
+    js = (_REPO / "static/js/plugins.js").read_text(encoding="utf-8")
     assert "prefers-reduced-motion" in css
+    assert "plugin-author" in css
+    assert "plugin-author--more" in css
+    assert "authorChipsHtml" in js
+    assert "等" in js and "人" in js
 
 
 def test_plugin_disabled_guide_page():

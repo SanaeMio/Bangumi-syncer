@@ -10,7 +10,10 @@
   ],
   "config_version": 1,
   "description": "把通知发到企业微信机器人。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio",
+    "musnow"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
   "entry": "plugin:Plugin"

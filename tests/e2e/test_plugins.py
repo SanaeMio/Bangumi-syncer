@@ -38,6 +38,33 @@ def test_config_page_hints_plugin_center(authed_page, base_url: str):
     expect(hint.get_by_role("link", name="打开插件中心")).to_be_visible()
 
 
+def test_plugin_cards_show_authors(authed_page, base_url: str):
+    page = authed_page
+    page.goto(f"{base_url}/plugins")
+    page.wait_for_selector(".plugin-card", timeout=10000)
+    trakt = page.locator(".plugin-card").filter(has_text="Trakt").first
+    expect(trakt.locator(".plugin-author", has_text="SanaeMio")).to_be_visible()
+    expect(trakt.locator(".plugin-author", has_text="LFlops")).to_be_visible()
+    expect(trakt.locator(".plugin-author--more")).to_have_text("等1人")
+    expect(trakt.locator(".plugin-author--more")).to_have_attribute("title", "wan0ge")
+
+    plex = page.locator(".plugin-card").filter(has_text="Plex").first
+    expect(plex.locator(".plugin-author")).to_have_count(1)
+    expect(plex.locator(".plugin-author")).to_have_text("SanaeMio")
+
+    page.request.post(
+        f"{base_url}/api/plugins/builtin-trakt/enable",
+        headers={"Content-Type": "application/json"},
+        data=json.dumps({"enabled": True}),
+    )
+    page.goto(f"{base_url}/plugins/builtin-trakt/")
+    page.wait_for_selector(".plugin-authors", timeout=10000)
+    detail = page.locator(".plugin-authors")
+    expect(detail.get_by_text("作者")).to_be_visible()
+    expect(detail.locator(".plugin-author", has_text="wan0ge")).to_be_visible()
+    expect(detail.locator(".plugin-author--more")).to_have_count(0)
+
+
 def test_disabled_plugin_page_guides_back(authed_page, base_url: str):
     page = authed_page
     page.request.post(

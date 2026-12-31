@@ -12,7 +12,10 @@
   ],
   "config_version": 1,
   "description": "轮询局域网 Fongmi 设备的播放进度并同步到 Bangumi。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio",
+    "musnow"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
   "entry": "plugin:Plugin"

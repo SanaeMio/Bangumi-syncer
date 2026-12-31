@@ -30,6 +30,42 @@
     font-size: 0.9rem;
 }
 
+.plugin-authors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem;
+}
+
+.plugin-authors__label {
+    font-size: 0.72rem;
+    color: var(--app-text-dim);
+    margin-right: 0.1rem;
+}
+
+.plugin-author {
+    display: inline-flex;
+    align-items: center;
+    max-width: 9.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    border-radius: 999px;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--app-border);
+    color: var(--app-text-dim);
+    background: color-mix(in srgb, var(--app-surface) 88%, var(--app-primary-soft));
+}
+
+.plugin-author--more {
+    cursor: help;
+    border-style: dashed;
+    color: var(--app-primary-icon);
+    background: var(--app-primary-soft);
+}
+
 .plugin-chip {
     display: inline-flex;
     align-items: center;

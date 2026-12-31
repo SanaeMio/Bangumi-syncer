@@ -14,7 +14,11 @@
   ],
   "config_version": 1,
   "description": "把 Trakt 观看记录同步到 Bangumi。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio",
+    "LFlops",
+    "wan0ge"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
   "entry": "plugin:Plugin"

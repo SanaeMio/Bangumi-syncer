@@ -15,7 +15,7 @@ order: 85
 - `api_version`：默认 `>=1.0,<2.0`，相对宿主 `PLUGIN_API_VERSION = "1.0"`。
 - `category`：`data_source` / `matcher` / `notifier` / `dashboard` / `utility` / `mcp`（界面显示为数据源 / 匹配增强 / 通知渠道 / 看板视图 / 实用工具 / AI 扩展）。
 - `permissions`：安装前会用大白话展示；升级若新增高风险权限会再确认一次。
-- 可选：`depends_on`、`min_app_version`、`homepage`、`author`、`entry`（默认 `plugin:Plugin`）。
+- 可选：`depends_on`、`min_app_version`、`homepage`、`authors`（字符串或字符串数组；旧字段 `author` 仍可用）、`entry`（默认 `plugin:Plugin`）。卡片最多展示前两位作者，其余收成「等 N 人」；详情页列出全部。
 
 ## 生命周期
 

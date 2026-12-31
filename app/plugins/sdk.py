@@ -20,6 +20,7 @@ from app.plugins.models import (
     PluginPermission,
     PluginRecord,
     PluginStatus,
+    format_author_label,
 )
 
 PLUGIN_API_VERSION = "1.0"
@@ -30,6 +31,7 @@ __all__ = [
     "HIGH_RISK_PERMISSIONS",
     "PERMISSION_LABELS",
     "PLUGIN_API_VERSION",
+    "format_author_label",
     "PluginBase",
     "PluginCategory",
     "PluginConfigSchema",

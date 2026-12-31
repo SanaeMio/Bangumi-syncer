@@ -23,6 +23,45 @@
         }
     }
 
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (ch) {
+            return ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch];
+        });
+    }
+
+    function authorsOf(item) {
+        if (Array.isArray(item.authors) && item.authors.length) return item.authors;
+        if (typeof item.author === 'string' && item.author) return [item.author];
+        return [];
+    }
+
+    function authorChipsHtml(names, opts) {
+        opts = opts || {};
+        if (!names.length) return '';
+        var limit = opts.limit;
+        var shown = (limit && names.length > limit) ? names.slice(0, limit) : names;
+        var rest = (limit && names.length > limit) ? names.slice(limit) : [];
+        var chips = shown.map(function (name) {
+            return '<span class="plugin-author">' + escapeHtml(name) + '</span>';
+        });
+        if (rest.length) {
+            chips.push(
+                '<span class="plugin-author plugin-author--more" title="' +
+                escapeHtml(rest.join('、')) + '">等' + rest.length + '人</span>'
+            );
+        }
+        var label = opts.labeled
+            ? '<span class="plugin-authors__label">作者</span>'
+            : '';
+        return '<div class="plugin-authors">' + label + chips.join('') + '</div>';
+    }
+
     function cardHtml(item) {
         var badge = item.enabled ? '<span class="plugin-badge">已启用</span>' : '';
         if (!item.enabled && item.default_enabled === false) {
@@ -31,11 +70,12 @@
         return (
             '<article class="plugin-card" data-id="' + item.id + '">' +
             '<div class="d-flex justify-content-between gap-2">' +
-            '<div class="plugin-card__name">' + item.name + '</div>' + badge +
+            '<div class="plugin-card__name">' + escapeHtml(item.name) + '</div>' + badge +
             '</div>' +
             '<div class="plugin-card__meta">' + (cats[item.category] || item.category) +
-            ' · v' + item.version + '</div>' +
-            '<div class="plugin-card__desc">' + (item.description || '') + '</div>' +
+            ' · v' + escapeHtml(item.version) + '</div>' +
+            authorChipsHtml(authorsOf(item), { limit: 2 }) +
+            '<div class="plugin-card__desc">' + escapeHtml(item.description || '') + '</div>' +
             '<div class="d-flex gap-2">' +
             '<button type="button" class="btn btn-sm ' +
             (item.enabled ? 'btn-outline-secondary' : 'btn-primary') +
@@ -50,7 +90,9 @@
         var html = items.filter(function (item) {
             if (currentCat && item.category !== currentCat) return false;
             if (!q) return true;
-            return (item.name + item.description + item.id).toLowerCase().indexOf(q) >= 0;
+            var hay = (item.name + item.description + item.id + authorsOf(item).join(' '))
+                .toLowerCase();
+            return hay.indexOf(q) >= 0;
         }).map(cardHtml).join('');
         document.getElementById('pluginInstalled').innerHTML = html ||
             '<div class="text-muted">没有符合条件的插件</div>';
@@ -203,8 +245,9 @@
         }).join('、');
         root.innerHTML =
             '<div class="card mb-3"><div class="card-body">' +
-            '<p>' + (plugin.description || '') + '</p>' +
-            '<p class="text-muted small">权限：' + (perms || '无') + '</p>' +
+            '<p>' + escapeHtml(plugin.description || '') + '</p>' +
+            authorChipsHtml(authorsOf(plugin), { labeled: true }) +
+            '<p class="text-muted small mt-2 mb-3">权限：' + escapeHtml(perms || '无') + '</p>' +
             '<button type="button" class="btn btn-sm btn-primary" id="detailToggle">' +
             (plugin.enabled ? '停用' : '启用') + '</button></div></div>' +
             '<div class="card"><div class="card-body" id="pluginFields"></div></div>';

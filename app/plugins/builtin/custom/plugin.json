@@ -10,7 +10,9 @@
   ],
   "config_version": 1,
   "description": "接收自定义 JSON Webhook，把播放进度同步到 Bangumi。",
-  "author": "SanaeMio",
+  "authors": [
+    "SanaeMio"
+  ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": true,
   "entry": "plugin:Plugin"
