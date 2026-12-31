@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import pytest
 
-from app.utils.bangumi_archive._fts_query import (
+from app.plugins.builtin.bangumi_archive.archive._fts_query import (
     ArchiveFTSQuery,
     _bktree_add,
     _collect_candidates_coverage,
@@ -332,7 +332,9 @@ def test_key_index_empty_table_triggers_rebuild(tmp_path):
     q.invalidate()
     try:
         q._ensure_built()
-        from app.utils.bangumi_archive._fts_query import _KEY_INDEX_TABLE
+        from app.plugins.builtin.bangumi_archive.archive._fts_query import (
+            _KEY_INDEX_TABLE,
+        )
 
         # 先触发一次查询让 key_index 懒构建（_ensure_built 只构建 FTS5，不构建 key_index）
         q.find_subject_ids_by_title("Attack on Titan")

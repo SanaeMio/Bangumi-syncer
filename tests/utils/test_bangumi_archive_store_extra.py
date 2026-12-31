@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.utils.bangumi_archive import _store as store_mod
-from app.utils.bangumi_archive._store import ArchiveStore
+from app.plugins.builtin.bangumi_archive.archive import _store as store_mod
+from app.plugins.builtin.bangumi_archive.archive._store import ArchiveStore
 
 
 def _build_db(path: Path) -> None:

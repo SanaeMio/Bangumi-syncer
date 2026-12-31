@@ -78,7 +78,9 @@ class TestBgmSearchVariantOrder:
         # 简单标题不会触发书名号剥离/标题分割/媒体前缀
         # 但会触发媒体前缀变体（默认对核心标题拼劇場版等）
         # 媒体前缀变体数量 = len(_MEDIA_PREFIX_VARIANTS) = 4
-        from app.utils.bangumi_api._archive_shortcut import _MEDIA_PREFIX_VARIANTS
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _MEDIA_PREFIX_VARIANTS,
+        )
 
         for prefix in _MEDIA_PREFIX_VARIANTS:
             assert f"{prefix}完美世界" in seen
@@ -146,7 +148,9 @@ class TestBgmSearchVariantOrder:
 
         api.bgm_search(title="クドわふたー", ori_title=None, premiere_date="")
 
-        from app.utils.bangumi_api._archive_shortcut import _MEDIA_PREFIX_VARIANTS
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _MEDIA_PREFIX_VARIANTS,
+        )
 
         for prefix in _MEDIA_PREFIX_VARIANTS:
             assert f"{prefix}クドわふたー" in seen

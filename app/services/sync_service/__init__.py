@@ -15,6 +15,8 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from app.plugins.builtin.bangumi_data.data import BangumiData, bangumi_data
+
 from ...core.config import config_manager
 from ...core.config_schema import DEFAULT_MATCH_CONFIDENCE_THRESHOLD
 from ...core.database import database_manager
@@ -37,7 +39,6 @@ from ...utils.bangumi_constants import (
     SUBJECT_TYPE_ANIME as SUBJECT_TYPE_ANIME,
     SUBJECT_TYPE_REAL as SUBJECT_TYPE_REAL,
 )
-from ...utils.bangumi_data import BangumiData, bangumi_data
 from ...utils.infobox import extract_infobox_aliases
 from ...utils.media_type_detector import detect_media_type as detect_media_type
 from ..mapping_service import get_mapping_revision, mapping_service
@@ -2069,8 +2070,8 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         except Exception:
             extra_steps = []
         if not extra_steps:
-            from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-            from app.services.matching.steps.bangumi_data import BangumiDataStep
+            from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
+            from app.plugins.builtin.bangumi_data.step import BangumiDataStep
 
             extra_steps = [BangumiDataStep(), ArchiveShortcutStep()]
 

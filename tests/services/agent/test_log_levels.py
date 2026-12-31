@@ -9,7 +9,7 @@
 否则错误路径在默认级别下完全没有日志，排障只能靠复现或读代码。
 
 范围（agent 生态）：``app/services/agent/**``、``app/services/llm/**``、
-``app/services/llm_match_scheduler.py``；其余历史模块不在本守卫范围。
+``app/plugins/builtin/llm_match/scheduler.py``；其余历史模块不在本守卫范围。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ _TARGET_DIRS = (
     Path("app/services/llm"),
 )
 _TARGET_FILES = (
-    Path("app/services/llm_match_scheduler.py"),
+    Path("app/plugins/builtin/llm_match/scheduler.py"),
     # 通知 helper 的 except 降级日志同样纳入分级守卫
     Path("app/services/base/notifier_helpers.py"),
 )

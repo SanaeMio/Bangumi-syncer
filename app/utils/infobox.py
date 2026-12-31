@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
-from .bangumi_archive._wiki_parser import parse_infobox
+from app.plugins.builtin.bangumi_archive.archive._wiki_parser import parse_infobox
 
 # archive 索引视为别名的 key（小写比较）。含中文名/英文名/罗马音/假名，
 # 因为索引的目标是召回，而打分层只需要官方「别名」字段。

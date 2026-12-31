@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.plugins.builtin.notify_in_app.channel import InAppChannel
+from app.plugins.builtin.notify_webhook.channel import WebhookChannel
 from app.services.notification_service import (
     CooldownPolicy,
     NotificationService,
@@ -20,7 +22,6 @@ from app.utils.notifier.channels import (
     ChannelSendResult,
     NotificationChannel,
 )
-from app.utils.notifier.channels_impl import InAppChannel, WebhookChannel
 from app.utils.notifier.template_manager import NotificationTemplateManager
 
 

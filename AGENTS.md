@@ -23,13 +23,13 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
 | --- | --- | --- |
 | HTTP / API 路由 | `app/api/`（只读示例 `health.py`，Webhook 分发 `sync.py`） | `tests/api/` |
 | 同步与匹配管线 | `app/services/sync_service/`、`app/services/matching/`（`pipeline.py`、`arbiter.py`、`gates.py`、`steps/`） | `tests/services/test_sync_*.py`、`tests/services/matching/` |
-| Bangumi API / Archive / Replay | `app/utils/bangumi_api/`、`app/utils/bangumi_archive/`、`app/utils/bangumi_data/` | `tests/utils/test_bangumi_*.py`、`tests/utils/test_archive_*.py` |
+| Bangumi API / Archive / Replay | `app/utils/bangumi_api/`、`app/plugins/builtin/bangumi_archive/`、`app/plugins/builtin/bangumi_data/`、`app/plugins/builtin/bangumi_replay/` | `tests/utils/test_bangumi_*.py`、`tests/utils/test_archive_*.py` |
 | 配置 / 加密 / 热重载 / 还原点 | `app/core/config.py`、`config_schema.py`、`config_secret_crypto.py`、`app/services/config_runtime.py`、`restore_point_service.py` | `tests/test_config_schema.py`、`tests/core/test_config*.py` |
 | 数据库 / 仓储 / 账号 | `app/core/database/`、`app/core/accounts.py` | `tests/core/test_database*.py`、`tests/core/test_accounts*.py` |
 | 定时调度器 | `app/services/base/scheduler.py`、`app/core/scheduler_registry.py`、`app/services/scheduler_bootstrap.py` | `tests/core/test_scheduler_registry.py`、`tests/services/test_llm_match_scheduler.py` |
 | 通知与模板 | `app/services/notification_service.py`、`app/core/notification_registry.py`、`app/utils/notifier/` | `tests/utils/test_notifier*.py`、`tests/utils/test_notification_titles.py` |
-| OAuth / Trakt | `app/services/oauth/`、`app/services/bangumi/`、`app/services/trakt/` | `tests/trakt/`、`tests/services/test_trakt_*.py` |
-| LLM / Agent / Summary / Memory | `app/services/llm/`、`app/services/agent/`、`app/services/summary/`、`app/services/memory/`、`app/services/scenarios.py` | `tests/services/agent/`、`tests/eval/` |
+| OAuth / Trakt | `app/services/oauth/`、`app/services/bangumi/`、`app/plugins/builtin/trakt/` | `tests/trakt/`、`tests/services/test_trakt_*.py` |
+| LLM / Agent / Summary / Memory | `app/services/llm/`、`app/services/agent/`、`app/plugins/builtin/summary/`、`app/services/scenarios.py` | `tests/services/agent/`、`tests/eval/` |
 | 内置 MCP Server | `app/mcp/`（`server.py`、`provider.py`、`keys.py`、`consent.py`、`tools.py`） | `tests/test_mcp_*.py`、`tests/test_main_mcp.py` |
 | Web UI / 模板 / 静态资源 | `templates/`、`static/`、`app/api/pages.py` | `tests/test_*_ui.py`、`tests/e2e/` |
 | 插件系统 | `app/plugins/`、`app/api/plugins.py`、`app/core/navigation_registry.py` | `tests/plugins/`、`tests/test_plugins_page_ui.py` |

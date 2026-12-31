@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt import token_refresher as tr
+from app.plugins.builtin.trakt import token_refresher as tr
 
 
 def _mock_http_client(response=None, request_exc=None) -> MagicMock:

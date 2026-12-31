@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 from app.utils.bangumi_api import BangumiApi
-from app.utils.bangumi_api._archive_shortcut import ShortcutResult
 from app.utils.bangumi_constants import SUBJECT_TYPE_ANIME, SUBJECT_TYPE_REAL
 from app.utils.season_title import extract_explicit_season
 
@@ -852,7 +852,7 @@ class TestFindEpisodeAcrossSeasons:
             sequel_chain: try_find_sequel_chain 返回的链。None 表示 archive miss。
             archive_hit: True=archive 命中；False=archive miss（降级到逐跳）
         """
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
 
@@ -1021,7 +1021,7 @@ class TestFindEpisodeAcrossSeasons:
         api._fetch_episodes_page = MagicMock(return_value={"data": [], "total": 0})
 
         # mock archive 命中，返回链 [700, 300]
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api._archive = MagicMock()
         api._archive.enabled = True
@@ -1071,7 +1071,7 @@ class TestFindEpisodeAcrossSeasons:
         target_ep=102 应在 S3（subject 400, sort 101-150）。
         验证：走 archive 快路径，不调用逐跳 get_related_subjects。
         """
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         episodes = {
             600: {"data": self._make_eps(251, 50, 60001), "total": 50},
@@ -1105,7 +1105,7 @@ class TestFindEpisodeAcrossSeasons:
         600 的 sort 范围 251-300，1000 > 300 走 sequel 方向。
         archive sequel_chain=None（空），降级到逐跳 API，但 600 无续集关联，返回 None。
         """
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         episodes = {
             600: {"data": self._make_eps(251, 50, 60001), "total": 50},
@@ -1134,7 +1134,7 @@ class TestFindEpisodeAcrossSeasons:
         场景：S1=subject1(sort1-24)、S2=subject2(sort25-48)、S3=subject3(sort49-72)，
         各季为独立 archive subject。target_season=2, ep=3 → subject2, sort=27 → ep_id 2002。
         """
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
         api._get_episode_sync_limits = MagicMock(return_value=(10, 9999))
@@ -1608,7 +1608,7 @@ class TestFindEpisodeFranchiseFallback:
 
         try_find_franchise_closure 默认 miss，在线一跳用 get_related_subjects。
         """
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
 
@@ -1656,7 +1656,7 @@ class TestFindEpisodeFranchiseFallback:
         # 链式边（续集/前传）为空；改编边只在 archive 闭包中（900 网剧）
         related = {100: [], 900: []}
         api = self._make_api(episodes, related)
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api._archive.try_find_franchise_closure.return_value = ShortcutResult(
             True, [900], "archive_hit"
@@ -1678,7 +1678,7 @@ class TestFindEpisodeFranchiseFallback:
         # 改编：100 的直接邻居 900（relation=改编，type=6 网剧）
         related = {100: [{"relation": "改编", "id": 900, "type": 6}], 900: []}
         api = self._make_api(episodes, related)
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api._archive.try_find_franchise_closure.return_value = ShortcutResult(
             True, [], "archive_hit"

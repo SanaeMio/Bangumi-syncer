@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from .bangumi_archive._wiki_parser import parse_infobox
+from app.plugins.builtin.bangumi_archive.archive._wiki_parser import parse_infobox
 
 VALID_REGIONS: tuple[str, ...] = ("jp", "cn", "western", "kr", "other")
 VALID_REGION_SET: frozenset[str] = frozenset(VALID_REGIONS)

@@ -276,7 +276,7 @@ class TestChannelHandlerBranches:
                 return_value=service,
             ),
             patch(
-                "app.utils.notifier.channels_impl.WebhookChannel",
+                "app.plugins.builtin.notify_webhook.channel.WebhookChannel",
                 return_value=fake_channel,
             ),
         ):
@@ -292,7 +292,7 @@ class TestChannelHandlerBranches:
                 return_value=service,
             ),
             patch(
-                "app.utils.notifier.channels_impl.WebhookChannel",
+                "app.plugins.builtin.notify_webhook.channel.WebhookChannel",
                 return_value=fake_channel,
             ),
         ):

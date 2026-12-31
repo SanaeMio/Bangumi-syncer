@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.trakt import email_login as el
+from app.plugins.builtin.trakt import email_login as el
 
 
 class _Headers:

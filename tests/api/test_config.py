@@ -229,7 +229,7 @@ async def test_update_config_ignores_bangumi_section(
         transport=ASGITransport(app=app_with_auth), base_url="http://test"
     ) as client:
         with patch(
-            "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
             new_callable=AsyncMock,
         ):
             response = await client.post(
@@ -292,7 +292,7 @@ async def test_update_config_already_encrypted_password(
         transport=ASGITransport(app=app_with_auth), base_url="http://test"
     ) as client:
         with patch(
-            "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
             new_callable=AsyncMock,
         ):
             response = await client.post(
@@ -326,7 +326,7 @@ async def test_update_config_feiniu_scheduler_exception(
     mock_config_manager.get_feiniu_config.return_value = {"enabled": False}
 
     with patch(
-        "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+        "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
         new_callable=AsyncMock,
         side_effect=RuntimeError("scheduler error"),
     ):

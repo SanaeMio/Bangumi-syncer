@@ -15,18 +15,24 @@ from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 
+from app.plugins.builtin.bangumi_archive.airing_calendar_api import (
+    router as airing_calendar_router,
+)
+from app.plugins.builtin.bangumi_archive.api import router as bangumi_archive_router
+from app.plugins.builtin.bangumi_replay.api import router as bangumi_replay_router
+from app.plugins.builtin.feiniu.api import router as feiniu_router
+from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
+from app.plugins.builtin.fongmi.api import router as fongmi_router
+from app.plugins.builtin.summary.api import router as summary_jobs_router
+from app.plugins.builtin.trakt.api import router as trakt_router
+
 from .api.agent_runs import router as agent_runs_router
-from .api.airing_calendar import router as airing_calendar_router
 from .api.app_release import router as app_release_router
 from .api.auth import router as auth_router
 from .api.bangumi_accounts import router as bangumi_accounts_router
-from .api.bangumi_archive import router as bangumi_archive_router
 from .api.bangumi_oauth import router as bangumi_oauth_router
-from .api.bangumi_replay import router as bangumi_replay_router
 from .api.bgm_poster import router as bgm_poster_router
 from .api.config import router as config_router
-from .api.feiniu import router as feiniu_router
-from .api.fongmi import router as fongmi_router
 from .api.health import router as health_router
 from .api.inbox import router as inbox_router
 from .api.llm import router as llm_router
@@ -38,9 +44,7 @@ from .api.plugins import router as plugins_router
 from .api.proxy import router as proxy_router
 from .api.region_overrides import router as region_overrides_router
 from .api.restore_point import router as restore_point_router
-from .api.summary_jobs import router as summary_jobs_router
 from .api.sync import root_router, router as sync_router
-from .api.trakt import router as trakt_router
 from .api.upgrade import router as upgrade_router
 from .core.app_version import get_version, get_version_info, get_version_name
 from .core.background_tasks import (
@@ -56,7 +60,6 @@ from .core.public_url import get_public_base_path
 from .core.scheduler_registry import scheduler_registry
 from .core.startup_info import startup_info
 from .mcp.server import mcp_app
-from .services.feiniu.sync_service import ensure_feiniu_startup_watermark
 from .services.mapping_service import mapping_service
 from .services.scheduler_bootstrap import register_all as register_schedulers
 from .services.sync_service import sync_service

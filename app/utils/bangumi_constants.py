@@ -28,7 +28,7 @@ EPISODE_TYPE_ED = 3  # 片尾
 
 # ===== 关联类型（anime/real 共用同一套编号）=====
 # 来源：bangumi/common subject_relations.yml（官方 web API 与库 dump 同一编号
-# 体系，2026-09-09 实证考证见 app/utils/bangumi_archive/_store.py 注释）。
+# 体系，2026-09-09 实证考证见 app/plugins/builtin/bangumi_archive/archive/_store.py 注释）。
 RELATION_ID_ADAPTATION = 1  # 改编
 RELATION_ID_PREQUEL = 2  # 前传
 RELATION_ID_SEQUEL = 3  # 续集

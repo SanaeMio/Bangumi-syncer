@@ -11,8 +11,9 @@
 import pytest
 
 from app.core.notification_registry import get_type_meta
+from app.plugins.builtin.notify_email.channel import EmailChannel
+from app.plugins.builtin.notify_webhook.channel import WebhookChannel
 from app.services.notification_service import NotificationService
-from app.utils.notifier.channels_impl import EmailChannel, WebhookChannel
 
 ITEM = {
     "title": "葬送的芙莉莲",

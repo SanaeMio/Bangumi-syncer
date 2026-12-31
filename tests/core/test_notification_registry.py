@@ -17,8 +17,8 @@ from app.core.notification_registry import (
     type_icon,
     ui_visible_types,
 )
+from app.plugins.builtin.notify_in_app.channel import InAppChannel
 from app.services.notification_service import NotificationService
-from app.utils.notifier.channels_impl import InAppChannel
 
 
 class _FakeDB:

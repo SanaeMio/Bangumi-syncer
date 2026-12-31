@@ -9,8 +9,8 @@ from typing import cast
 from unittest.mock import MagicMock
 
 from app.models.memory import MemoryEntry
-from app.services.memory.retriever import MemoryRetriever
-from app.services.summary.models import SummaryRecord
+from app.plugins.builtin.summary.memory.retriever import MemoryRetriever
+from app.plugins.builtin.summary.models import SummaryRecord
 
 
 def _entry(run_id: str, summary: str = "昨日看了芙莉莲") -> MemoryEntry:

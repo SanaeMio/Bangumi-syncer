@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from app.utils.bangumi_archive._title_normalize import (
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
     _MEDIA_PREFIX_VARIANTS,
     MATCH_METHOD_PREFIX_VARIANT,
     build_search_variants,

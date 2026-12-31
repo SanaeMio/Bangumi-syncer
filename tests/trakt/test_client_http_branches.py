@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.services.trakt.client import (
+from app.plugins.builtin.trakt.client import (
     DEFAULT_MAX_HISTORY_PAGES,
     MAX_RETRY_AFTER_SECONDS,
     TraktApiError,
@@ -19,7 +19,7 @@ from app.services.trakt.client import (
 @pytest.fixture
 def client():
     with patch(
-        "app.services.trakt.client.config_manager.get_trakt_config",
+        "app.plugins.builtin.trakt.client.config_manager.get_trakt_config",
         return_value={"client_id": "cid"},
     ):
         return TraktClient("access-token-xyz")
@@ -65,7 +65,7 @@ async def test_make_request_429_retries_then_ok(client):
     with patch.object(client, "_check_rate_limit", new_callable=AsyncMock):
         with patch.object(client, "_update_rate_limit"):
             with patch(
-                "app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
             ):
                 out = await client._make_request("GET", "/sync/history")
     assert out == []
@@ -83,7 +83,7 @@ async def test_make_request_429_invalid_retry_after_uses_default(client):
     with patch.object(client, "_check_rate_limit", new_callable=AsyncMock):
         with patch.object(client, "_update_rate_limit"):
             with patch(
-                "app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
             ):
                 await client._make_request("GET", "/y")
 
@@ -98,7 +98,7 @@ async def test_make_request_other_status_retries_then_none(client):
     with patch.object(client, "_check_rate_limit", new_callable=AsyncMock):
         with patch.object(client, "_update_rate_limit"):
             with patch(
-                "app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
             ):
                 assert await client._make_request("GET", "/z") is None
 
@@ -113,7 +113,7 @@ async def test_make_request_request_error_retries(client):
     with patch.object(client, "_check_rate_limit", new_callable=AsyncMock):
         with patch.object(client, "_update_rate_limit"):
             with patch(
-                "app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
             ):
                 assert await client._make_request("GET", "/e") is None
 
@@ -126,7 +126,7 @@ async def test_make_request_generic_exception_retries(client):
     with patch.object(client, "_check_rate_limit", new_callable=AsyncMock):
         with patch.object(client, "_update_rate_limit"):
             with patch(
-                "app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
             ):
                 assert await client._make_request("GET", "/g") is None
 
@@ -140,7 +140,9 @@ def test_update_rate_limit_invalid_headers(client):
 async def test_check_rate_limit_waits_when_low_quota(client):
     client.rate_limit_remaining = 5
     client.rate_limit_reset = time.time() + 0.05
-    with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock) as sl:
+    with patch(
+        "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+    ) as sl:
         await client._check_rate_limit()
     sl.assert_awaited()
 
@@ -210,7 +212,7 @@ async def test_get_watched_history_exception(client):
 @pytest.mark.asyncio
 async def test_get_all_watched_history_pagination(client):
     """分页获取并去重"""
-    from app.services.trakt.models import TraktHistoryItem
+    from app.plugins.builtin.trakt.models import TraktHistoryItem
 
     item1 = TraktHistoryItem(
         id=1,
@@ -240,7 +242,9 @@ async def test_get_all_watched_history_pagination(client):
         return []
 
     with patch.object(client, "get_watched_history", side_effect=mock_history):
-        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+        with patch(
+            "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+        ):
             result = await client.get_all_watched_history(max_pages=3)
 
     # 1000 copies of item1 + 1 copy of item2 → dedup → 2 unique
@@ -250,7 +254,7 @@ async def test_get_all_watched_history_pagination(client):
 @pytest.mark.asyncio
 async def test_get_all_watched_history_dedup(client):
     """去重逻辑"""
-    from app.services.trakt.models import TraktHistoryItem
+    from app.plugins.builtin.trakt.models import TraktHistoryItem
 
     item = TraktHistoryItem(
         id=1,
@@ -274,7 +278,9 @@ async def test_get_all_watched_history_dedup(client):
         return []
 
     with patch.object(client, "get_watched_history", side_effect=mock_history):
-        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+        with patch(
+            "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+        ):
             result = await client.get_all_watched_history(max_pages=3)
 
     assert len(result) == 1
@@ -301,7 +307,7 @@ async def test_get_all_watched_history_exception_in_page(client):
 @pytest.mark.asyncio
 async def test_get_all_watched_history_not_truncated_at_ten_pages(client):
     """默认分页上限已放宽，不会在第 10 页截断历史记录"""
-    from app.services.trakt.models import TraktHistoryItem
+    from app.plugins.builtin.trakt.models import TraktHistoryItem
 
     assert DEFAULT_MAX_HISTORY_PAGES > 10
     item = TraktHistoryItem(
@@ -323,7 +329,7 @@ async def test_get_all_watched_history_not_truncated_at_ten_pages(client):
 
     with (
         patch.object(client, "get_watched_history", side_effect=mock_history),
-        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock),
+        patch("app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock),
     ):
         result = await client.get_all_watched_history()
 
@@ -334,7 +340,7 @@ async def test_get_all_watched_history_not_truncated_at_ten_pages(client):
 @pytest.mark.asyncio
 async def test_get_all_watched_history_raises_when_page_cap_reached(client):
     """达到安全分页上限时抛错，避免静默截断后推进同步游标"""
-    from app.services.trakt.models import TraktHistoryItem
+    from app.plugins.builtin.trakt.models import TraktHistoryItem
 
     item = TraktHistoryItem(
         id=1,
@@ -351,7 +357,7 @@ async def test_get_all_watched_history_raises_when_page_cap_reached(client):
 
     with (
         patch.object(client, "get_watched_history", side_effect=mock_history),
-        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock),
+        patch("app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock),
     ):
         with pytest.raises(TraktApiError, match="安全上限"):
             await client.get_all_watched_history(max_pages=2)
@@ -368,7 +374,9 @@ async def test_make_request_429_retry_after_capped_and_last_attempt_no_sleep(cli
     with (
         patch.object(client, "_check_rate_limit", new_callable=AsyncMock),
         patch.object(client, "_update_rate_limit"),
-        patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock) as sl,
+        patch(
+            "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+        ) as sl,
     ):
         assert await client._make_request("GET", "/429") is None
 
@@ -548,7 +556,7 @@ async def test_test_connection_exception(client):
 async def test_client_factory_exception():
     """创建客户端时抛出异常"""
     with patch(
-        "app.services.trakt.client.TraktClient",
+        "app.plugins.builtin.trakt.client.TraktClient",
         side_effect=RuntimeError("init error"),
     ):
         result = await TraktClientFactory.create_client("token")

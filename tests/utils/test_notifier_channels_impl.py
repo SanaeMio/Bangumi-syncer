@@ -8,15 +8,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.plugins.builtin.notify_dingtalk.channel import DingTalkChannel
+from app.plugins.builtin.notify_email.channel import EmailChannel
+from app.plugins.builtin.notify_in_app.channel import InAppChannel
+from app.plugins.builtin.notify_webhook.channel import WebhookChannel, _parse_headers
+from app.plugins.builtin.notify_wecom.channel import WeChatWorkChannel
 from app.utils.notifier.channels import ChannelSendResult
-from app.utils.notifier.channels_impl import (
-    DingTalkChannel,
-    EmailChannel,
-    InAppChannel,
-    WebhookChannel,
-    WeChatWorkChannel,
-    _parse_headers,
-)
 
 
 def _http_response(status_code: int = 200, json_value=None, json_error=False):

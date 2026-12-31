@@ -10,8 +10,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.plugins.builtin.summary.models import SummaryJobConfig
 from app.services.llm.models import StreamChunk, Usage
-from app.services.summary.models import SummaryJobConfig
 
 
 def _make_stream_client() -> MagicMock:
@@ -50,7 +50,7 @@ class TestSummaryServiceThinkingLevel:
     @pytest.fixture
     def mock_db(self):
         """模拟 database_manager 返回空记录。"""
-        with patch("app.services.summary.service.database_manager") as mock_db:
+        with patch("app.plugins.builtin.summary.service.database_manager") as mock_db:
             mock_db.get_records_in_date_range.return_value = []
             yield mock_db
 
@@ -61,12 +61,12 @@ class TestSummaryServiceThinkingLevel:
         """场景：执行 thinking_level="high" 的 job → stream_chat 收到 "high"。"""
         with (
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
-            from app.services.summary.service import SummaryService
+            from app.plugins.builtin.summary.service import SummaryService
 
             service = SummaryService()
             config = SummaryJobConfig(name="测试", thinking_level="high")
@@ -83,12 +83,12 @@ class TestSummaryServiceThinkingLevel:
         """场景：执行 thinking_level="off" 的 job → stream_chat 收到 "off"。"""
         with (
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
-            from app.services.summary.service import SummaryService
+            from app.plugins.builtin.summary.service import SummaryService
 
             service = SummaryService()
             config = SummaryJobConfig(name="测试", thinking_level="off")
@@ -104,10 +104,10 @@ class TestSummaryServiceThinkingLevel:
     ):
         """场景：未配置时回退默认 → 透传 "off"。"""
         with patch(
-            "app.services.summary.service.get_llm_client",
+            "app.plugins.builtin.summary.service.get_llm_client",
             return_value=mock_llm_client,
         ):
-            from app.services.summary.service import SummaryService
+            from app.plugins.builtin.summary.service import SummaryService
 
             service = SummaryService()
             config = SummaryJobConfig(name="测试")  # 默认 thinking_level="off"

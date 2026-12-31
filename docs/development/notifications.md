@@ -37,7 +37,7 @@ notification_service.notify(event_type, item, source, **kwargs)
 
 ## 内置渠道
 
-`app/utils/notifier/channels.py` 定义抽象基类 `NotificationChannel`。内置 5 种实现放在对应插件包，`channels_impl.py` 再导出以兼容旧 import：
+`app/utils/notifier/channels.py` 定义抽象基类 `NotificationChannel`。内置 5 种实现放在对应插件包：
 
 | `channel_type` | 类名 | 说明 |
 | --- | --- | --- |

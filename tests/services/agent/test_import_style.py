@@ -11,7 +11,7 @@
 - 不相关模块的别名（如 ``import json as _json``、FastAPI router 别名）不受本守卫约束。
 
 受控范围（agent 生态）：``app.services.agent*``、``app.services.scenarios``、
-``app.services.matching.llm_assist``、``app.services.llm_match_scheduler``。
+``app.plugins.builtin.llm_match.assist``、``app.plugins.builtin.llm_match.scheduler``。
 """
 
 from __future__ import annotations
@@ -25,8 +25,8 @@ _AGENT_PREFIX = "app.services.agent"
 #: 精确匹配（覆盖 ``from app.services import scenarios`` 这类形态）
 _AGENT_EXACT = {
     "app.services.scenarios",
-    "app.services.matching.llm_assist",
-    "app.services.llm_match_scheduler",
+    "app.plugins.builtin.llm_match.assist",
+    "app.plugins.builtin.llm_match.scheduler",
 }
 
 

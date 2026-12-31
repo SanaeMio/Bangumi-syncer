@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.models.sync import SyncResponse
-from app.services.fongmi.models import FongmiDevice, FongmiWatchRecord
-from app.services.fongmi.sync_service import fongmi_sync_service
+from app.plugins.builtin.fongmi.models import FongmiDevice, FongmiWatchRecord
+from app.plugins.builtin.fongmi.sync_service import fongmi_sync_service
 
 
 def _device(ip="192.168.1.10", name="客厅盒") -> FongmiDevice:
@@ -36,7 +36,7 @@ class TestResolveDevices:
     async def test_manual_entries_success_none_and_exception(self):
         d = _device()
         with patch(
-            "app.services.fongmi.sync_service.parse_device_entry",
+            "app.plugins.builtin.fongmi.sync_service.parse_device_entry",
             new=AsyncMock(side_effect=[d, None, RuntimeError("timeout")]),
         ):
             devices = await fongmi_sync_service._resolve_devices(
@@ -52,7 +52,7 @@ class TestResolveDevices:
     async def test_manual_entries_cancelled_error_propagates(self):
         with (
             patch(
-                "app.services.fongmi.sync_service.parse_device_entry",
+                "app.plugins.builtin.fongmi.sync_service.parse_device_entry",
                 new=AsyncMock(side_effect=[asyncio.CancelledError()]),
             ),
             pytest.raises(asyncio.CancelledError),
@@ -68,11 +68,11 @@ class TestResolveDevices:
         scanned_dup = _device("192.168.1.10", "重复")
         with (
             patch(
-                "app.services.fongmi.sync_service.parse_device_entry",
+                "app.plugins.builtin.fongmi.sync_service.parse_device_entry",
                 new=AsyncMock(return_value=manual),
             ),
             patch(
-                "app.services.fongmi.sync_service.discover_devices",
+                "app.plugins.builtin.fongmi.sync_service.discover_devices",
                 new=AsyncMock(return_value=[scanned_dup, scanned_new]),
             ) as discover,
         ):
@@ -109,7 +109,7 @@ class TestRunSyncExtra:
         }
         with (
             patch(
-                "app.services.fongmi.sync_service.config_manager.get_fongmi_config",
+                "app.plugins.builtin.fongmi.sync_service.config_manager.get_fongmi_config",
                 return_value=cfg,
             ),
             patch.object(
@@ -118,10 +118,12 @@ class TestRunSyncExtra:
                 new=AsyncMock(return_value=[_device()]),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 new=AsyncMock(return_value=[]),
             ) as fetch,
-            patch("app.services.fongmi.sync_service.notify_source_event") as notify,
+            patch(
+                "app.plugins.builtin.fongmi.sync_service.notify_source_event"
+            ) as notify,
         ):
             result = await fongmi_sync_service.run_sync()
         assert result.success is True
@@ -153,7 +155,7 @@ class TestRunSyncExtra:
         cfg = {"enabled": True, "min_percent": 90}
         with (
             patch(
-                "app.services.fongmi.sync_service.config_manager.get_fongmi_config",
+                "app.plugins.builtin.fongmi.sync_service.config_manager.get_fongmi_config",
                 return_value=cfg,
             ),
             patch.object(
@@ -162,11 +164,11 @@ class TestRunSyncExtra:
                 new=AsyncMock(return_value=[_device()]),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 new=AsyncMock(return_value=recs),
             ),
             patch(
-                "app.services.fongmi.sync_service.asyncio.to_thread",
+                "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                 side_effect=fake_to_thread,
             ),
         ):
@@ -185,7 +187,7 @@ class TestRunSyncExtra:
         cfg = {"enabled": True, "min_percent": 95}
         with (
             patch(
-                "app.services.fongmi.sync_service.config_manager.get_fongmi_config",
+                "app.plugins.builtin.fongmi.sync_service.config_manager.get_fongmi_config",
                 return_value=cfg,
             ),
             patch.object(
@@ -194,11 +196,11 @@ class TestRunSyncExtra:
                 new=AsyncMock(return_value=[_device()]),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 new=AsyncMock(return_value=[rec]),
             ),
             patch(
-                "app.services.fongmi.sync_service.asyncio.to_thread",
+                "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                 new=AsyncMock(side_effect=RuntimeError("thread boom")),
             ),
         ):
@@ -214,7 +216,7 @@ class TestDebugMethods:
         media = [{"device_ip": "192.168.1.10", "media": None}]
         with (
             patch(
-                "app.services.fongmi.sync_service.config_manager.get_fongmi_config",
+                "app.plugins.builtin.fongmi.sync_service.config_manager.get_fongmi_config",
                 return_value=cfg,
             ),
             patch.object(
@@ -223,7 +225,7 @@ class TestDebugMethods:
                 new=AsyncMock(return_value=[_device(), _device("192.168.1.11")]),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_all_media_status",
+                "app.plugins.builtin.fongmi.sync_service.fetch_all_media_status",
                 new=AsyncMock(return_value=media),
             ) as fetch_all,
         ):
@@ -245,11 +247,11 @@ class TestDebugMethods:
 
         with (
             patch(
-                "app.services.fongmi.sync_service.AsyncHttpClient",
+                "app.plugins.builtin.fongmi.sync_service.AsyncHttpClient",
                 return_value=_Client(),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_media",
+                "app.plugins.builtin.fongmi.sync_service.fetch_media",
                 new=AsyncMock(return_value=None),
             ),
         ):
@@ -262,14 +264,14 @@ class TestDebugMethods:
     async def test_debug_sync_one_unparseable_media(self):
         with (
             patch(
-                "app.services.fongmi.sync_service.AsyncHttpClient",
+                "app.plugins.builtin.fongmi.sync_service.AsyncHttpClient",
                 return_value=MagicMock(
                     __aenter__=AsyncMock(return_value=MagicMock(prefix=MagicMock())),
                     __aexit__=AsyncMock(return_value=False),
                 ),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_media",
+                "app.plugins.builtin.fongmi.sync_service.fetch_media",
                 new=AsyncMock(return_value={"title": "   "}),
             ),
         ):
@@ -300,15 +302,15 @@ class TestDebugMethods:
 
         with (
             patch(
-                "app.services.fongmi.sync_service.AsyncHttpClient",
+                "app.plugins.builtin.fongmi.sync_service.AsyncHttpClient",
                 return_value=_Client(),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_media",
+                "app.plugins.builtin.fongmi.sync_service.fetch_media",
                 new=AsyncMock(return_value=media),
             ),
             patch(
-                "app.services.fongmi.sync_service.asyncio.to_thread",
+                "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                 new=AsyncMock(return_value=response),
             ),
         ):
@@ -327,15 +329,15 @@ class TestDebugMethods:
         fail_resp = SyncResponse(status="error", message="nope")
         with (
             patch(
-                "app.services.fongmi.sync_service.AsyncHttpClient",
+                "app.plugins.builtin.fongmi.sync_service.AsyncHttpClient",
                 return_value=_Client(),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_media",
+                "app.plugins.builtin.fongmi.sync_service.fetch_media",
                 new=AsyncMock(return_value=media),
             ),
             patch(
-                "app.services.fongmi.sync_service.asyncio.to_thread",
+                "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                 new=AsyncMock(return_value=fail_resp),
             ),
         ):
@@ -344,15 +346,15 @@ class TestDebugMethods:
 
         with (
             patch(
-                "app.services.fongmi.sync_service.AsyncHttpClient",
+                "app.plugins.builtin.fongmi.sync_service.AsyncHttpClient",
                 return_value=_Client(),
             ),
             patch(
-                "app.services.fongmi.sync_service.fetch_media",
+                "app.plugins.builtin.fongmi.sync_service.fetch_media",
                 new=AsyncMock(return_value=media),
             ),
             patch(
-                "app.services.fongmi.sync_service.asyncio.to_thread",
+                "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                 new=AsyncMock(side_effect=RuntimeError("boom")),
             ),
         ):

@@ -9,13 +9,14 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import bangumi_archive as api, deps
-from app.utils.bangumi_archive._archive import ProgressEvent
+from app.api import deps
+from app.plugins.builtin.bangumi_archive import api
+from app.plugins.builtin.bangumi_archive.archive._archive import ProgressEvent
 
 
 @pytest.fixture
 def archive_mock():
-    with patch("app.api.bangumi_archive.bangumi_archive") as m:
+    with patch("app.plugins.builtin.bangumi_archive.api.bangumi_archive") as m:
         m.enabled = True
         m.is_import_in_progress = False
         m.current_task_id = "task-1"
@@ -120,7 +121,9 @@ class TestTriggerAndImportValidation:
     @pytest.mark.asyncio
     async def test_trigger_starts_and_returns_task_id(self, app_archive, archive_mock):
         archive_mock.current_task_id = "new-task"
-        with patch("app.api.bangumi_archive.register_background_task") as reg:
+        with patch(
+            "app.plugins.builtin.bangumi_archive.api.register_background_task"
+        ) as reg:
             reg.side_effect = lambda coro: coro.close()
             async with _client(app_archive) as ac:
                 r = await ac.post("/api/bangumi_archive/trigger")
@@ -138,8 +141,12 @@ class TestTriggerAndImportValidation:
     ):
         archive_mock.current_task_id = ""
         with (
-            patch("app.api.bangumi_archive.register_background_task") as reg,
-            patch("app.api.bangumi_archive.asyncio.sleep", new=AsyncMock()),
+            patch(
+                "app.plugins.builtin.bangumi_archive.api.register_background_task"
+            ) as reg,
+            patch(
+                "app.plugins.builtin.bangumi_archive.api.asyncio.sleep", new=AsyncMock()
+            ),
         ):
             reg.side_effect = lambda coro: coro.close()
             async with _client(app_archive) as ac:
@@ -192,7 +199,9 @@ class TestTriggerAndImportValidation:
         archive_mock.get_tmp_dir.return_value = tmp_path
         archive_mock.current_task_id = "import-task"
         files = {"file": ("dump.zip", b"PK\x03\x04data", "application/zip")}
-        with patch("app.api.bangumi_archive.register_background_task") as reg:
+        with patch(
+            "app.plugins.builtin.bangumi_archive.api.register_background_task"
+        ) as reg:
             reg.side_effect = lambda coro: coro.close()
             async with _client(app_archive) as ac:
                 r = await ac.post("/api/bangumi_archive/import_local", files=files)
@@ -211,7 +220,7 @@ class TestTriggerAndImportValidation:
         archive_mock.get_tmp_dir.return_value = tmp_path
         archive_mock.current_task_id = "import-big"
         files = {"file": ("big.zip", b"123456", "application/zip")}
-        with patch("app.api.bangumi_archive._MAX_UPLOAD_SIZE", 4):
+        with patch("app.plugins.builtin.bangumi_archive.api._MAX_UPLOAD_SIZE", 4):
             async with _client(app_archive) as ac:
                 r = await ac.post("/api/bangumi_archive/import_local", files=files)
         assert r.status_code == 413

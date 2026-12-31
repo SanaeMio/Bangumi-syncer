@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.scheduler import TraktScheduler
+from app.plugins.builtin.trakt.scheduler import TraktScheduler
 
 
 class TestTraktSchedulerComprehensive:
@@ -17,8 +17,8 @@ class TestTraktSchedulerComprehensive:
     def test_scheduler_init(self):
         """测试调度器初始化"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             assert scheduler.scheduler is None
@@ -28,10 +28,10 @@ class TestTraktSchedulerComprehensive:
     async def test_start_scheduler(self):
         """测试启动调度器"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch(
-                "app.services.trakt.scheduler.AsyncIOScheduler"
+                "app.plugins.builtin.trakt.scheduler.AsyncIOScheduler"
             ) as mock_async_scheduler,
         ):
             mock_scheduler_instance = MagicMock()
@@ -48,8 +48,8 @@ class TestTraktSchedulerComprehensive:
     async def test_start_scheduler_already_running(self):
         """测试调度器已在运行"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -62,10 +62,10 @@ class TestTraktSchedulerComprehensive:
     async def test_start_scheduler_exception(self):
         """测试启动调度器异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch(
-                "app.services.trakt.scheduler.AsyncIOScheduler"
+                "app.plugins.builtin.trakt.scheduler.AsyncIOScheduler"
             ) as mock_async_scheduler,
         ):
             mock_async_scheduler.side_effect = Exception("Init error")
@@ -79,8 +79,8 @@ class TestTraktSchedulerComprehensive:
     async def test_stop_scheduler(self):
         """测试停止调度器"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             mock_scheduler = MagicMock()
@@ -98,8 +98,8 @@ class TestTraktSchedulerComprehensive:
     async def test_stop_scheduler_not_running(self):
         """测试停止未运行的调度器"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -112,8 +112,8 @@ class TestTraktSchedulerComprehensive:
     async def test_stop_scheduler_exception(self):
         """测试停止调度器异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -131,8 +131,8 @@ class TestScheduleUsers:
     def test_schedule_all_users_no_configs(self):
         """测试没有配置时调度所有用户"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
             patch.object(TraktScheduler, "add_user_job") as mock_add_job,
         ):
             mock_db.get_trakt_configs_with_sync_enabled.return_value = []
@@ -145,9 +145,9 @@ class TestScheduleUsers:
     def test_schedule_all_users_with_configs(self):
         """测试有配置时调度所有用户"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
             patch.object(TraktScheduler, "add_user_job") as mock_add_job,
         ):
             mock_config.from_dict.return_value = MagicMock(
@@ -166,8 +166,8 @@ class TestScheduleUsers:
     def test_schedule_all_users_invalid_config(self):
         """测试无效配置时调度用户"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
             patch.object(TraktScheduler, "add_user_job") as mock_add_job,
         ):
             mock_db.get_trakt_configs_with_sync_enabled.return_value = [
@@ -183,8 +183,8 @@ class TestScheduleUsers:
     def test_schedule_all_users_exception(self):
         """测试调度所有用户异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
         ):
             mock_db.get_trakt_configs_with_sync_enabled.side_effect = Exception(
                 "DB error"
@@ -201,11 +201,11 @@ class TestAddUserJob:
     def test_add_user_job_scheduler_not_running(self):
         """测试调度器未运行时添加任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(TraktScheduler, "start", new_callable=AsyncMock) as mock_start,
             patch(
-                "app.services.trakt.scheduler.AsyncIOScheduler"
+                "app.plugins.builtin.trakt.scheduler.AsyncIOScheduler"
             ) as mock_async_scheduler,
         ):
             mock_start.return_value = False
@@ -220,12 +220,12 @@ class TestAddUserJob:
     def test_add_user_job_success(self):
         """测试成功添加用户任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch(
-                "app.services.trakt.scheduler.AsyncIOScheduler"
+                "app.plugins.builtin.trakt.scheduler.AsyncIOScheduler"
             ) as mock_async_scheduler,
-            patch("app.services.trakt.scheduler.CronTrigger") as mock_cron,
+            patch("app.plugins.builtin.trakt.scheduler.CronTrigger") as mock_cron,
         ):
             mock_scheduler_instance = MagicMock()
             mock_scheduler_instance.running = True
@@ -255,14 +255,14 @@ class TestAddUserJob:
         """用户任务与心跳 CronTrigger 都应使用配置时区"""
         with (
             patch(
-                "app.services.trakt.scheduler.config_manager.get_scheduler_config",
+                "app.plugins.builtin.trakt.scheduler.config_manager.get_scheduler_config",
                 return_value={"timezone": "America/New_York"},
             ),
             patch(
-                "app.services.trakt.scheduler.config_manager.get_scheduler_timezone",
+                "app.plugins.builtin.trakt.scheduler.config_manager.get_scheduler_timezone",
                 return_value="America/New_York",
             ),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             mock_sched = MagicMock()
@@ -284,12 +284,12 @@ class TestAddUserJob:
     def test_add_user_job_remove_existing(self):
         """测试移除已存在的任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch(
-                "app.services.trakt.scheduler.AsyncIOScheduler"
+                "app.plugins.builtin.trakt.scheduler.AsyncIOScheduler"
             ) as mock_async_scheduler,
-            patch("app.services.trakt.scheduler.CronTrigger"),
+            patch("app.plugins.builtin.trakt.scheduler.CronTrigger"),
         ):
             mock_scheduler_instance = MagicMock()
             mock_scheduler_instance.running = True
@@ -318,8 +318,8 @@ class TestRemoveUserJob:
     def test_remove_user_job_not_found(self):
         """测试任务不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler._user_jobs = {}
@@ -331,8 +331,8 @@ class TestRemoveUserJob:
     def test_remove_user_job_success(self):
         """测试成功移除任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -347,8 +347,8 @@ class TestRemoveUserJob:
     def test_remove_user_job_scheduler_not_init(self):
         """测试调度器未初始化"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -366,8 +366,8 @@ class TestUpdateUserJob:
     def test_update_user_job(self):
         """测试更新用户任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(
                 TraktScheduler, "remove_user_job", return_value=True
             ) as mock_remove,
@@ -383,8 +383,8 @@ class TestUpdateUserJob:
     def test_update_user_job_exception(self):
         """测试更新用户任务异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(
                 TraktScheduler, "remove_user_job", side_effect=Exception("Error")
             ),
@@ -401,8 +401,8 @@ class TestGetUserJobStatus:
     def test_get_user_job_status_no_scheduler(self):
         """测试调度器不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -414,8 +414,8 @@ class TestGetUserJobStatus:
     def test_get_user_job_status_no_job(self):
         """测试任务不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -428,8 +428,8 @@ class TestGetUserJobStatus:
     def test_get_user_job_status_job_not_found(self):
         """测试任务已移除"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -443,8 +443,8 @@ class TestGetUserJobStatus:
     def test_get_user_job_status_success(self):
         """测试成功获取任务状态"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -471,8 +471,8 @@ class TestTriggerUserSync:
     def test_trigger_user_sync_no_scheduler(self):
         """测试调度器不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -484,8 +484,8 @@ class TestTriggerUserSync:
     def test_trigger_user_sync_no_job(self):
         """测试任务不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -498,8 +498,8 @@ class TestTriggerUserSync:
     def test_trigger_user_sync_job_not_found(self):
         """测试任务已移除"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -513,8 +513,8 @@ class TestTriggerUserSync:
     def test_trigger_user_sync_success(self):
         """测试成功触发同步"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -535,8 +535,8 @@ class TestPauseResumeUserJob:
     def test_pause_user_job_no_scheduler(self):
         """测试暂停任务调度器不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -548,8 +548,8 @@ class TestPauseResumeUserJob:
     def test_pause_user_job_no_job(self):
         """测试暂停任务不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -562,8 +562,8 @@ class TestPauseResumeUserJob:
     def test_pause_user_job_success(self):
         """测试成功暂停任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -580,8 +580,8 @@ class TestPauseResumeUserJob:
     def test_resume_user_job_success(self):
         """测试成功恢复任务"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -603,10 +603,10 @@ class TestSyncUserData:
     async def test_sync_user_data_no_config(self):
         """测试同步时配置不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service"),
-            patch("app.services.trakt.scheduler.trakt_sync_service"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_auth_service"),
+            patch("app.plugins.builtin.trakt.scheduler.trakt_sync_service"),
         ):
             mock_db.get_trakt_config.return_value = None
 
@@ -619,10 +619,10 @@ class TestSyncUserData:
     async def test_sync_user_data_disabled(self):
         """测试同步已禁用"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service"),
-            patch("app.services.trakt.scheduler.trakt_sync_service"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_auth_service"),
+            patch("app.plugins.builtin.trakt.scheduler.trakt_sync_service"),
         ):
             mock_db.get_trakt_config.return_value = {
                 "user_id": "user1",
@@ -638,10 +638,12 @@ class TestSyncUserData:
     async def test_sync_user_data_token_expired_refresh_fail(self):
         """测试令牌过期刷新失败"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.scheduler.trakt_sync_service"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_auth_service"
+            ) as mock_auth,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_sync_service"),
         ):
             mock_db.get_trakt_config.return_value = {
                 "user_id": "user1",
@@ -661,11 +663,15 @@ class TestSyncUserData:
     async def test_sync_user_data_success(self):
         """测试同步成功"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.scheduler.trakt_sync_service") as mock_sync,
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_sync_service"
+            ) as mock_sync,
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
         ):
             mock_auth.refresh_token.return_value = True
             mock_db.get_trakt_config.return_value = {
@@ -694,10 +700,12 @@ class TestSyncUserData:
     async def test_sync_user_data_exception(self):
         """测试同步异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service"),
-            patch("app.services.trakt.scheduler.trakt_sync_service") as mock_sync,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_auth_service"),
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_sync_service"
+            ) as mock_sync,
         ):
             mock_db.get_trakt_config.return_value = {
                 "user_id": "user1",
@@ -720,8 +728,8 @@ class TestSyncUserDataWrapper:
     async def test_sync_user_data_wrapper_timeout(self):
         """测试同步超时"""
         with (
-            patch("app.services.trakt.scheduler.config_manager") as mock_cm,
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager") as mock_cm,
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(
                 TraktScheduler, "sync_user_data", new_callable=AsyncMock
             ) as mock_sync,
@@ -738,8 +746,8 @@ class TestSyncUserDataWrapper:
     async def test_sync_user_data_wrapper_exception(self):
         """测试同步异常包装"""
         with (
-            patch("app.services.trakt.scheduler.config_manager") as mock_cm,
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager") as mock_cm,
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(
                 TraktScheduler, "sync_user_data", new_callable=AsyncMock
             ) as mock_sync,
@@ -756,8 +764,8 @@ class TestSyncUserDataWrapper:
     async def test_sync_user_data_wrapper_success(self):
         """测试同步成功路径"""
         with (
-            patch("app.services.trakt.scheduler.config_manager") as mock_cm,
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager") as mock_cm,
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
             patch.object(
                 TraktScheduler, "sync_user_data", new_callable=AsyncMock
             ) as mock_sync,
@@ -776,8 +784,8 @@ class TestAddUserJobExtra:
     def test_add_user_job_invalid_cron_fallback(self):
         """无效Cron表达式时使用默认触发器"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             mock_scheduler = MagicMock()
@@ -796,8 +804,8 @@ class TestAddUserJobExtra:
     def test_add_user_job_scheduler_none_after_start(self):
         """启动后调度器仍为None"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             # scheduler is None, start() is async (returns coroutine, not awaited)
@@ -812,8 +820,8 @@ class TestAddUserJobExtra:
     def test_add_user_job_exception(self):
         """添加任务时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             mock_scheduler = MagicMock()
@@ -832,8 +840,8 @@ class TestRemoveUserJobExtra:
     def test_remove_user_job_exception(self):
         """移除任务时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             mock_scheduler = MagicMock()
@@ -853,11 +861,11 @@ class TestSyncUserDataExtra:
     async def test_sync_user_data_invalid_config(self):
         """配置无效（from_dict返回None）"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service"),
-            patch("app.services.trakt.scheduler.trakt_sync_service"),
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_auth_service"),
+            patch("app.plugins.builtin.trakt.scheduler.trakt_sync_service"),
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
         ):
             mock_db.get_trakt_config.return_value = {"user_id": "user1"}
             mock_config.from_dict.return_value = None
@@ -869,11 +877,15 @@ class TestSyncUserDataExtra:
     async def test_sync_user_data_token_refresh_success(self):
         """令牌过期但刷新成功"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.scheduler.trakt_sync_service") as mock_sync,
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_sync_service"
+            ) as mock_sync,
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
         ):
             expired_config = MagicMock()
             expired_config.enabled = True
@@ -904,11 +916,13 @@ class TestSyncUserDataExtra:
     async def test_sync_user_data_token_refresh_no_config_after(self):
         """令牌刷新成功但重新获取配置为空"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.scheduler.trakt_sync_service"),
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_auth_service"
+            ) as mock_auth,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_sync_service"),
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
         ):
             expired_config = MagicMock()
             expired_config.enabled = True
@@ -928,11 +942,13 @@ class TestSyncUserDataExtra:
     async def test_sync_user_data_sync_fails(self):
         """同步返回失败结果"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager") as mock_db,
-            patch("app.services.trakt.scheduler.trakt_auth_service"),
-            patch("app.services.trakt.scheduler.trakt_sync_service") as mock_sync,
-            patch("app.services.trakt.scheduler.TraktConfig") as mock_config,
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.scheduler.trakt_auth_service"),
+            patch(
+                "app.plugins.builtin.trakt.scheduler.trakt_sync_service"
+            ) as mock_sync,
+            patch("app.plugins.builtin.trakt.scheduler.TraktConfig") as mock_config,
         ):
             config = MagicMock()
             config.enabled = True
@@ -958,8 +974,8 @@ class TestGetUserJobStatusExtra:
     def test_get_user_job_status_next_run_time_none(self):
         """next_run_time为None"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -981,8 +997,8 @@ class TestGetUserJobStatusExtra:
     def test_get_user_job_status_exception(self):
         """获取状态时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1000,8 +1016,8 @@ class TestGetAllJobsStatus:
     def test_get_all_jobs_status_empty(self):
         """没有任务时返回空字典"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             result = scheduler.get_all_jobs_status()
@@ -1010,8 +1026,8 @@ class TestGetAllJobsStatus:
     def test_get_all_jobs_status_with_jobs(self):
         """有任务时返回状态"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler._user_jobs = {"user1": "job1"}
@@ -1032,8 +1048,8 @@ class TestTriggerUserSyncExtra:
     def test_trigger_user_sync_exception(self):
         """触发同步时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1051,8 +1067,8 @@ class TestPauseResumeUserJobExtra:
     def test_pause_user_job_job_not_found(self):
         """暂停不存在的job"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1066,8 +1082,8 @@ class TestPauseResumeUserJobExtra:
     def test_pause_user_job_exception(self):
         """暂停任务时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1081,8 +1097,8 @@ class TestPauseResumeUserJobExtra:
     def test_resume_user_job_no_scheduler(self):
         """恢复任务调度器不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = None
@@ -1094,8 +1110,8 @@ class TestPauseResumeUserJobExtra:
     def test_resume_user_job_no_job_id(self):
         """恢复任务时没有job_id"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1108,8 +1124,8 @@ class TestPauseResumeUserJobExtra:
     def test_resume_user_job_job_not_found(self):
         """恢复的job不存在"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()
@@ -1123,8 +1139,8 @@ class TestPauseResumeUserJobExtra:
     def test_resume_user_job_exception(self):
         """恢复任务时发生异常"""
         with (
-            patch("app.services.trakt.scheduler.config_manager"),
-            patch("app.services.trakt.scheduler.database_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.config_manager"),
+            patch("app.plugins.builtin.trakt.scheduler.database_manager"),
         ):
             scheduler = TraktScheduler()
             scheduler.scheduler = MagicMock()

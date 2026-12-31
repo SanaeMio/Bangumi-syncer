@@ -16,8 +16,8 @@
 
 from unittest.mock import MagicMock, patch
 
+from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 from app.services.sync_service import SyncService
-from app.utils.bangumi_api._archive_shortcut import ShortcutResult
 from app.utils.bangumi_constants import SUBJECT_TYPE_ANIME, SUBJECT_TYPE_REAL
 
 #: 校验逻辑已抽到共享模块 app.utils.bangumi_api.subject_validation，
@@ -64,7 +64,7 @@ class TestValidateSubjectId:
     def test_archive_hit_anime_passes(self):
         """archive 命中动画类型放行"""
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
         ) as mock_shortcut:
             mock_shortcut.enabled = True
             mock_shortcut.try_get_subject.return_value = ShortcutResult(
@@ -76,7 +76,7 @@ class TestValidateSubjectId:
     def test_archive_hit_real_passes(self):
         """archive 命中三次元类型放行"""
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
         ) as mock_shortcut:
             mock_shortcut.enabled = True
             mock_shortcut.try_get_subject.return_value = ShortcutResult(
@@ -88,7 +88,7 @@ class TestValidateSubjectId:
     def test_archive_hit_book_rejected(self):
         """archive 命中但类型为书籍时拒绝"""
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
         ) as mock_shortcut:
             mock_shortcut.enabled = True
             mock_shortcut.try_get_subject.return_value = ShortcutResult(
@@ -110,7 +110,7 @@ class TestValidateSubjectId:
         }
         with (
             patch(
-                "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+                "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
             ) as mock_shortcut,
             patch(
                 f"{_VALIDATION_MOD}._get_accounts",
@@ -150,7 +150,7 @@ class TestValidateSubjectId:
         }
         with (
             patch(
-                "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+                "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
             ) as mock_shortcut,
             patch(
                 f"{_VALIDATION_MOD}._get_accounts",
@@ -184,7 +184,7 @@ class TestValidateSubjectId:
         }
         with (
             patch(
-                "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+                "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
             ) as mock_shortcut,
             patch(
                 f"{_VALIDATION_MOD}._get_accounts",
@@ -209,7 +209,7 @@ class TestValidateSubjectId:
         """无可用 Bangumi 配置时降级放行"""
         with (
             patch(
-                "app.utils.bangumi_api._archive_shortcut.archive_shortcut"
+                "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut"
             ) as mock_shortcut,
             patch(
                 f"{_VALIDATION_MOD}._get_accounts",

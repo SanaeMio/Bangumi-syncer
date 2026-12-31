@@ -9,12 +9,12 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from app.models.sync import CustomItem
-from app.services.matching.context import MatchContext
-from app.services.matching.steps.bangumi_data import (
+from app.plugins.builtin.bangumi_data.step import (
     DATE_GUARD_LOW_CONFIDENCE_DAYS,
     DATE_GUARD_REJECT_DAYS,
     BangumiDataStep,
 )
+from app.services.matching.context import MatchContext
 from app.services.sync_service.match_trace import MatchTrace
 
 
@@ -161,7 +161,7 @@ class TestDateGuardPassThrough:
 
 class TestDateDiffHelper:
     def test_unparsable_returns_none(self):
-        from app.utils.bangumi_data.matching import date_diff_days
+        from app.plugins.builtin.bangumi_data.data.matching import date_diff_days
 
         assert date_diff_days("", "2024-01-01") is None
         assert date_diff_days("2024-01-01", "not-a-date") is None

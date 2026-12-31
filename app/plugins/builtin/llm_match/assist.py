@@ -553,7 +553,7 @@ def _build_default_stream_fn(thinking_level: str):
     请求按自身思考强度工作（而非使用全局 [llm] thinking_level 默认值）。
 
     ``get_llm_client`` 在模块头部导入（无导入环）：每次调用现取单例，
-    使测试可 ``patch("app.services.matching.llm_assist.get_llm_client")``。
+    使测试可 ``patch("app.plugins.builtin.llm_match.assist.get_llm_client")``。
 
     返回 async generator（``AsyncIterator[StreamChunk]``），交由 runtime 经 recorder
     包装后喂给通用循环（流式解析 + 提交闸门 + 受控执行）。

@@ -33,7 +33,7 @@ class TestRouterPrefixes:
         assert notification.router.prefix == "/api"
 
     def test_trakt_router_prefix(self):
-        from app.api import trakt
+        from app.plugins.builtin.trakt import api as trakt
 
         assert trakt.router.prefix == "/api/trakt"
 
@@ -67,7 +67,7 @@ class TestRouterTags:
         assert "mappings" in mappings.router.tags
 
     def test_trakt_router_tags(self):
-        from app.api import trakt
+        from app.plugins.builtin.trakt import api as trakt
 
         assert "trakt" in trakt.router.tags
 

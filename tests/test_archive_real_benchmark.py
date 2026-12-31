@@ -84,17 +84,23 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
     except (AttributeError, OSError):
         pass
 
-from app.utils.bangumi_api._archive_shortcut import ArchiveShortcut  # noqa: E402
-from app.utils.bangumi_archive._archive import bangumi_archive  # noqa: E402
-from app.utils.bangumi_archive._fts_query import (  # noqa: E402
+from app.plugins.builtin.bangumi_archive.api_shortcut import (  # noqa: E402
+    ArchiveShortcut,
+)
+from app.plugins.builtin.bangumi_archive.archive._archive import (  # noqa: E402
+    bangumi_archive,
+)
+from app.plugins.builtin.bangumi_archive.archive._fts_query import (  # noqa: E402
     _collect_candidates_fts_static as _collect_candidates_fts,
     _extract_alias_text,
     _normalize_key,
     _normalize_key_deep,
     _year_of,
 )
-from app.utils.bangumi_archive._title_index import archive_title_index  # noqa: E402
-from app.utils.bangumi_archive._title_normalize import (  # noqa: E402
+from app.plugins.builtin.bangumi_archive.archive._title_index import (  # noqa: E402
+    archive_title_index,
+)
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (  # noqa: E402
     _strip_season_episode_suffix,
     strip_bracket_content,
     strip_kana_variant,

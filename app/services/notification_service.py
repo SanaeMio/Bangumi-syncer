@@ -26,6 +26,12 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from app.plugins.builtin.notify_dingtalk.channel import DingTalkChannel
+from app.plugins.builtin.notify_email.channel import EmailChannel
+from app.plugins.builtin.notify_in_app.channel import InAppChannel
+from app.plugins.builtin.notify_webhook.channel import WebhookChannel
+from app.plugins.builtin.notify_wecom.channel import WeChatWorkChannel
+
 from ..core.container import Injectable
 from ..core.logging import logger
 from ..core.notification_registry import (
@@ -33,13 +39,6 @@ from ..core.notification_registry import (
     resolve_in_app_type,
 )
 from ..utils.notifier.channels import ChannelRegistry, NotificationChannel
-from ..utils.notifier.channels_impl import (
-    DingTalkChannel,
-    EmailChannel,
-    InAppChannel,
-    WebhookChannel,
-    WeChatWorkChannel,
-)
 from ..utils.notifier.template_manager import (
     NotificationTemplateManager,
     template_manager,

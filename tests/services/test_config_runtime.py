@@ -119,10 +119,14 @@ job_timeout = 300
             "app.services.notification_service.notification_service",
             fake_notification,
         ),
-        patch("app.services.summary.scheduler.summary_scheduler", fake_summary),
-        patch("app.utils.bangumi_archive.bangumi_archive", fake_archive),
+        patch("app.plugins.builtin.summary.scheduler.summary_scheduler", fake_summary),
+        patch(
+            "app.plugins.builtin.bangumi_archive.archive.bangumi_archive", fake_archive
+        ),
         patch("app.core.security.security_manager", fake_security),
-        patch("app.services.feiniu.sync_service.feiniu_sync_service", fake_feiniu),
+        patch(
+            "app.plugins.builtin.feiniu.sync_service.feiniu_sync_service", fake_feiniu
+        ),
         patch("app.services.llm.reset_llm_client") as mock_reset_llm,
     ):
         with cm.batch():
@@ -248,7 +252,9 @@ async def test_full_reload_resets_snapshot(tmp_path, monkeypatch):
             "app.services.notification_service.notification_service",
             fake_notification,
         ),
-        patch("app.utils.bangumi_archive.bangumi_archive", fake_archive),
+        patch(
+            "app.plugins.builtin.bangumi_archive.archive.bangumi_archive", fake_archive
+        ),
         patch("app.core.security.security_manager", fake_security),
         patch("app.core.scheduler_registry.scheduler_registry", fake_registry),
         patch("app.services.llm.reset_llm_client") as mock_reset,

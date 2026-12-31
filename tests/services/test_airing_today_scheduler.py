@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.airing_today_scheduler import AiringTodayScheduler
+from app.plugins.builtin.airing_today.scheduler import AiringTodayScheduler
 
 
 def _make_get_side_effect(values: dict[tuple[str, str], object]):
@@ -50,8 +50,8 @@ class TestIsEnabled:
     def test_enabled_and_archive_on_returns_true(self):
         s = AiringTodayScheduler()
         with (
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
         ):
             cm.get.side_effect = _make_get_side_effect(
                 {("notify-airing-today", "enabled"): True}
@@ -62,8 +62,8 @@ class TestIsEnabled:
     def test_disabled_returns_false(self):
         s = AiringTodayScheduler()
         with (
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
         ):
             cm.get.side_effect = _make_get_side_effect(
                 {("notify-airing-today", "enabled"): False}
@@ -75,8 +75,8 @@ class TestIsEnabled:
         """archive 未启用时即使 enabled=True 也不应启用"""
         s = AiringTodayScheduler()
         with (
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
         ):
             cm.get.side_effect = _make_get_side_effect(
                 {("notify-airing-today", "enabled"): True}
@@ -88,8 +88,8 @@ class TestIsEnabled:
         """未配置 enabled 时 fallback True（仍需 archive 启用）"""
         s = AiringTodayScheduler()
         with (
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
         ):
             cm.get.side_effect = _make_get_side_effect({})
             ba.enabled = True
@@ -106,14 +106,14 @@ class TestGetDriverConfig:
 
     def test_default_cron_when_unconfigured(self):
         s = AiringTodayScheduler()
-        with patch("app.services.airing_today_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect({})
             cfg = s._get_driver_config()
         assert cfg["sync_interval"] == "0 9 * * *"
 
     def test_custom_cron(self):
         s = AiringTodayScheduler()
-        with patch("app.services.airing_today_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect(
                 {("notify-airing-today", "cron"): "30 8 * * *"}
             )
@@ -134,7 +134,7 @@ class TestRunSyncJob:
         s = AiringTodayScheduler()
         with (
             patch.object(s, "_is_enabled", return_value=False),
-            patch("app.services.airing_today_scheduler.archive_store") as store,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
         ):
             await s._run_sync_job()
         store.get_episodes_by_airdate.assert_not_called()
@@ -146,9 +146,11 @@ class TestRunSyncJob:
         s._scheduler_config = {"job_timeout": 120}
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
         ):
             ba.get_active_db_path.return_value = _missing_path()
             await s._run_sync_job()
@@ -162,12 +164,14 @@ class TestRunSyncJob:
         s._scheduler_config = {"job_timeout": 120}
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=None,
             ),
         ):
@@ -199,12 +203,14 @@ class TestRunSyncJob:
         ]
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=None,
             ),
         ):
@@ -247,16 +253,18 @@ class TestRunSyncJob:
         ]
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=mock_api,
             ),
             patch(
-                "app.services.airing_today_scheduler.get_watching_subject_ids",
+                "app.plugins.builtin.airing_today.scheduler.get_watching_subject_ids",
                 side_effect=RuntimeError("api error"),
             ),
         ):
@@ -294,12 +302,14 @@ class TestRunSyncJob:
         ]
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=None,
             ),
         ):
@@ -321,16 +331,16 @@ class TestRunSyncJob:
         mock_api = MagicMock()
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today"),
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
+            patch("app.plugins.builtin.airing_today.scheduler.notify_airing_today"),
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=mock_api,
             ),
             patch(
-                "app.services.airing_today_scheduler.get_watching_subject_ids",
+                "app.plugins.builtin.airing_today.scheduler.get_watching_subject_ids",
                 return_value={1, 2, 3},
             ),
         ):
@@ -361,19 +371,19 @@ class TestRunSyncJob:
 
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store"),
-            patch("app.services.airing_today_scheduler.notify_airing_today"),
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store"),
+            patch("app.plugins.builtin.airing_today.scheduler.notify_airing_today"),
             patch(
-                "app.services.airing_today_scheduler.notify_scheduler_failure"
+                "app.plugins.builtin.airing_today.scheduler.notify_scheduler_failure"
             ) as mock_fail,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=None,
             ),
             patch(
-                "app.services.airing_today_scheduler.asyncio.wait_for",
+                "app.plugins.builtin.airing_today.scheduler.asyncio.wait_for",
                 new_callable=AsyncMock,
                 side_effect=_timeout_and_close,
             ),
@@ -410,12 +420,14 @@ class TestRunSyncJob:
         ]
         with (
             patch.object(s, "_is_enabled", return_value=True),
-            patch("app.services.airing_today_scheduler.bangumi_archive") as ba,
-            patch("app.services.airing_today_scheduler.archive_store") as store,
-            patch("app.services.airing_today_scheduler.notify_airing_today") as notify,
-            patch("app.services.airing_today_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.airing_today.scheduler.bangumi_archive") as ba,
+            patch("app.plugins.builtin.airing_today.scheduler.archive_store") as store,
             patch(
-                "app.services.airing_today_scheduler._build_bangumi_api",
+                "app.plugins.builtin.airing_today.scheduler.notify_airing_today"
+            ) as notify,
+            patch("app.plugins.builtin.airing_today.scheduler.config_manager") as cm,
+            patch(
+                "app.plugins.builtin.airing_today.scheduler._build_bangumi_api",
                 return_value=None,
             ),
         ):

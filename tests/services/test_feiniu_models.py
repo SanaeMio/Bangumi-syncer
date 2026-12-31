@@ -1,6 +1,6 @@
 """飞牛 dataclass 模型构造。"""
 
-from app.services.feiniu.models import FeiniuUser, FeiniuWatchRecord
+from app.plugins.builtin.feiniu.models import FeiniuUser, FeiniuWatchRecord
 
 
 def test_feiniu_user_frozen():

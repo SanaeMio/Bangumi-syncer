@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from app.services.fongmi import client as fc
-from app.services.fongmi.models import FongmiDevice
+from app.plugins.builtin.fongmi import client as fc
+from app.plugins.builtin.fongmi.models import FongmiDevice
 
 
 def _device(ip="192.168.1.10", port=9978, name="客厅盒") -> FongmiDevice:

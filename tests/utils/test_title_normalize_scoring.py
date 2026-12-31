@@ -5,7 +5,7 @@ bangumi_archive/_title_normalize.py，且行为不变。
 是为后续 scorer.py 直接依赖、消除跨模块漂移（见设计文档 §12 后续）。
 """
 
-from app.utils.bangumi_archive._title_normalize import (
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
     _TITLE_DECORATORS,
     _TITLE_SUFFIXES,
     _normalize_title_for_match,

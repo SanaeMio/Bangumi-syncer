@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.models.sync import SyncResponse
-from app.services.fongmi.models import FongmiWatchRecord
-from app.services.fongmi.sync_service import (
+from app.plugins.builtin.fongmi.models import FongmiWatchRecord
+from app.plugins.builtin.fongmi.sync_service import (
     FONGMI_SYNC_SOURCE,
     fongmi_sync_service,
 )
@@ -58,7 +58,7 @@ def test_sync_source_constant():
 
 @pytest.mark.asyncio
 async def test_run_sync_not_enabled():
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = {"enabled": False}
         r = await fongmi_sync_service.run_sync()
     assert r.success is True
@@ -68,7 +68,7 @@ async def test_run_sync_not_enabled():
 
 @pytest.mark.asyncio
 async def test_run_sync_no_devices():
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         with patch.object(fongmi_sync_service, "_resolve_devices", return_value=[]):
             r = await fongmi_sync_service.run_sync()
@@ -84,21 +84,21 @@ async def test_run_sync_success(tmp_path):
     async def fake_to_thread(*_a, **_kw):
         return SyncResponse(status="success", message="已标记为看过")
 
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         with patch.object(
             fongmi_sync_service, "_resolve_devices", return_value=[object()]
         ):
             with patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 return_value=[rec],
             ):
                 with patch(
-                    "app.services.fongmi.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.fongmi.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.fongmi.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await fongmi_sync_service.run_sync()
@@ -119,21 +119,21 @@ async def test_run_sync_skip_already_synced():
     async def fail_to_thread(*_a, **_kw):
         raise AssertionError("不应调用 Bangumi 同步")
 
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         with patch.object(
             fongmi_sync_service, "_resolve_devices", return_value=[object()]
         ):
             with patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 return_value=[rec],
             ):
                 with patch(
-                    "app.services.fongmi.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                     side_effect=fail_to_thread,
                 ):
                     with patch(
-                        "app.services.fongmi.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.fongmi.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await fongmi_sync_service.run_sync()
@@ -150,24 +150,26 @@ async def test_run_sync_error_counts():
     async def boom(*_a, **_kw):
         raise RuntimeError("sync thread failed")
 
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         with patch.object(
             fongmi_sync_service, "_resolve_devices", return_value=[object()]
         ):
             with patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 return_value=[rec],
             ):
                 with patch(
-                    "app.services.fongmi.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                     side_effect=boom,
                 ):
                     with patch(
-                        "app.services.fongmi.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.fongmi.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
-                        with patch("app.services.fongmi.sync_service.logger") as log:
+                        with patch(
+                            "app.plugins.builtin.fongmi.sync_service.logger"
+                        ) as log:
                             r = await fongmi_sync_service.run_sync()
     assert r.success is False
     assert r.error_count == 1
@@ -183,21 +185,21 @@ async def test_run_sync_ignored_counts_skipped():
     async def fake_to_thread(*_a, **_kw):
         return SyncResponse(status="ignored", message="屏蔽关键词")
 
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         with patch.object(
             fongmi_sync_service, "_resolve_devices", return_value=[object()]
         ):
             with patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 return_value=[rec],
             ):
                 with patch(
-                    "app.services.fongmi.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.fongmi.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.fongmi.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await fongmi_sync_service.run_sync()
@@ -215,21 +217,21 @@ async def test_run_sync_ignore_enabled_when_switch_off():
     async def fake_to_thread(*_a, **_kw):
         return SyncResponse(status="success", message="ok")
 
-    with patch("app.services.fongmi.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.sync_service.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg(enabled=False)
         with patch.object(
             fongmi_sync_service, "_resolve_devices", return_value=[object()]
         ):
             with patch(
-                "app.services.fongmi.sync_service.fetch_completed_records",
+                "app.plugins.builtin.fongmi.sync_service.fetch_completed_records",
                 return_value=[rec],
             ):
                 with patch(
-                    "app.services.fongmi.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.fongmi.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.fongmi.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.fongmi.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await fongmi_sync_service.run_sync(ignore_enabled=True)

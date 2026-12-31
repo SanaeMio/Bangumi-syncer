@@ -208,7 +208,7 @@ class TestAdaptEpisodeRowIntegration:
 
     @staticmethod
     def _adapt(row):
-        from app.utils.bangumi_archive._store import ArchiveStore
+        from app.plugins.builtin.bangumi_archive.archive._store import ArchiveStore
 
         return ArchiveStore._adapt_episode_row(row)
 

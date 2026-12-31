@@ -13,9 +13,9 @@ import httpx
 import pytest
 import respx
 
-from app.services.trakt.client import TraktAuthError, TraktClient
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.client import TraktAuthError, TraktClient
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _movie_item(
@@ -79,13 +79,13 @@ class TestCollectTranslationTasks:
     """任务收集：本地取不到才请求，按 (媒体, Trakt ID) 去重。"""
 
     def test_movie_without_titles_is_collected(self):
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_translation_tasks([_movie_item()])
         assert tasks == [("movies", "474180", 474180)]
 
     def test_show_without_titles_is_collected(self):
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_translation_tasks([_show_item()])
         assert tasks == [("shows", "76600", 76600)]
@@ -95,7 +95,7 @@ class TestCollectTranslationTasks:
         assert TraktSyncService()._collect_translation_tasks([item]) == []
 
     def test_local_mapping_is_skipped(self):
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "本地标题"
             assert (
                 TraktSyncService()._collect_translation_tasks(
@@ -105,7 +105,7 @@ class TestCollectTranslationTasks:
             )
 
     def test_same_item_is_deduplicated(self):
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_translation_tasks(
                 [_movie_item(), _movie_item()]
@@ -113,7 +113,7 @@ class TestCollectTranslationTasks:
         assert tasks == [("movies", "474180", 474180)]
 
     def test_movie_and_show_are_separate_tasks(self):
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_translation_tasks(
                 [_movie_item(), _show_item()]
@@ -123,7 +123,7 @@ class TestCollectTranslationTasks:
     def test_show_uses_episode_season_for_local_lookup(self):
         """剧集按 episode 的季号查本地映射，命中时不请求翻译。"""
         item = _show_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             TraktSyncService()._collect_translation_tasks([item])
         bd.get_title_by_tmdb_id.assert_called_with("tv/70523", season=2)
@@ -131,7 +131,7 @@ class TestCollectTranslationTasks:
     def test_show_season_mapping_hit_skips_request(self):
         """带季映射命中时跳过该剧集的翻译请求。"""
         item = _show_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "本地剧集名"
             assert TraktSyncService()._collect_translation_tasks([item]) == []
 
@@ -252,7 +252,7 @@ class TestClientTranslations:
 
     @pytest.fixture
     def mock_config(self):
-        with patch("app.services.trakt.client.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_cm:
             mock_cm.get_trakt_config.return_value = {"client_id": "test_client_id"}
             yield mock_cm
 
@@ -425,7 +425,9 @@ class TestClientTranslations:
             side_effect=httpx.ConnectError("boom")
         )
         client = TraktClient(access_token="test_token")
-        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+        with patch(
+            "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+        ):
             async with client:
                 result = await client.get_translations("movies", 1268606)
         assert result == {}

@@ -7,7 +7,7 @@ order: 85
 
 社区插件与宿主运行在同一 Python 进程里，**不是沙箱**。只安装你信任的来源。公开稳定入口只有 `from app.plugins.sdk import ...`。
 
-内置插件的实现放在 `app/plugins/builtin/<name>/`。旧的 `app.services.*` / `app.utils.bangumi_*` 路径仍可 import，指向同一模块，升级后配置、Webhook 地址、数据库表名都不变。
+内置插件的实现放在 `app/plugins/builtin/<name>/`。升级后配置键、Webhook 地址、数据库表名都不变。
 
 ## 清单 `plugin.json`
 

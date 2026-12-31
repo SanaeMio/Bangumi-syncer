@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.utils.bangumi_archive import _download as dl
-from app.utils.bangumi_archive._archive import (
+from app.plugins.builtin.bangumi_archive.archive import _download as dl
+from app.plugins.builtin.bangumi_archive.archive._archive import (
     ArchiveStage,
 )
 

@@ -18,6 +18,10 @@ import datetime
 import httpx
 
 from app.core.logging import logger
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+    API_SIMILARITY_FALLBACK,
+    API_SIMILARITY_PRIMARY,
+)
 from app.services.matching.context import MatchContext
 from app.services.matching.contracts import STATUS_HIT, STATUS_MISS, STATUS_SKIPPED
 from app.services.matching.gates import EXACT_SEARCH_HIT, NO_VALID_DATE
@@ -25,10 +29,6 @@ from app.services.matching.steps.base import (
     MatchStepBase,
     StepOutcome,
     skipped_outcome,
-)
-from app.utils.bangumi_archive._title_normalize import (
-    API_SIMILARITY_FALLBACK,
-    API_SIMILARITY_PRIMARY,
 )
 from app.utils.bangumi_constants import SUBJECT_TYPE_ANIME
 
@@ -56,7 +56,7 @@ class SearchResetStep(MatchStepBase):
     stage = "api_search_reset"
 
     def execute(self, ctx: MatchContext) -> StepOutcome:
-        from app.utils.bangumi_archive._title_normalize import (
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
             _strip_season_episode_suffix,
         )
 
@@ -244,7 +244,9 @@ class VariantFallbackSearchStep(MatchStepBase):
                     inputs={"title": ctx.item.title, "top_ratio": ratio},
                 )
 
-        from app.utils.bangumi_archive._title_normalize import build_search_variants
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            build_search_variants,
+        )
 
         search_titles = build_search_variants(ctx.item.title, ctx.item.ori_title or "")
         subject_types = ctx.subject_types

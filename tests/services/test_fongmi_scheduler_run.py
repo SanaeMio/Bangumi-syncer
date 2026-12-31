@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services.fongmi.scheduler import FongmiScheduler
+from app.plugins.builtin.fongmi.scheduler import FongmiScheduler
 
 
 def _make_scheduler(timeout: int = 300) -> FongmiScheduler:
@@ -22,11 +22,11 @@ async def test_run_sync_job_skips_when_disabled():
     s = _make_scheduler()
     with (
         patch(
-            "app.services.fongmi.scheduler.config_manager.get_fongmi_config",
+            "app.plugins.builtin.fongmi.scheduler.config_manager.get_fongmi_config",
             return_value={"enabled": False},
         ),
         patch(
-            "app.services.fongmi.scheduler.fongmi_sync_service.run_sync",
+            "app.plugins.builtin.fongmi.scheduler.fongmi_sync_service.run_sync",
             new=AsyncMock(),
         ) as run_sync,
     ):
@@ -42,15 +42,15 @@ async def test_run_sync_job_success_notifies_summary():
     )
     with (
         patch(
-            "app.services.fongmi.scheduler.config_manager.get_fongmi_config",
+            "app.plugins.builtin.fongmi.scheduler.config_manager.get_fongmi_config",
             return_value={"enabled": True},
         ),
         patch(
-            "app.services.fongmi.scheduler.fongmi_sync_service.run_sync",
+            "app.plugins.builtin.fongmi.scheduler.fongmi_sync_service.run_sync",
             new=AsyncMock(return_value=result),
         ),
         patch(
-            "app.services.fongmi.scheduler.notify_batch_sync_summary"
+            "app.plugins.builtin.fongmi.scheduler.notify_batch_sync_summary"
         ) as notify_summary,
     ):
         await s._run_sync_job()
@@ -70,14 +70,16 @@ async def test_run_sync_job_timeout_notifies_failure():
     s = _make_scheduler(timeout=1)
     with (
         patch(
-            "app.services.fongmi.scheduler.config_manager.get_fongmi_config",
+            "app.plugins.builtin.fongmi.scheduler.config_manager.get_fongmi_config",
             return_value={"enabled": True},
         ),
         patch(
-            "app.services.fongmi.scheduler.fongmi_sync_service.run_sync",
+            "app.plugins.builtin.fongmi.scheduler.fongmi_sync_service.run_sync",
             new=AsyncMock(side_effect=asyncio.TimeoutError()),
         ),
-        patch("app.services.fongmi.scheduler.notify_scheduler_failure") as notify_fail,
+        patch(
+            "app.plugins.builtin.fongmi.scheduler.notify_scheduler_failure"
+        ) as notify_fail,
     ):
         await s._run_sync_job()
 
@@ -89,14 +91,16 @@ async def test_run_sync_job_exception_notifies_failure():
     s = _make_scheduler()
     with (
         patch(
-            "app.services.fongmi.scheduler.config_manager.get_fongmi_config",
+            "app.plugins.builtin.fongmi.scheduler.config_manager.get_fongmi_config",
             return_value={"enabled": True},
         ),
         patch(
-            "app.services.fongmi.scheduler.fongmi_sync_service.run_sync",
+            "app.plugins.builtin.fongmi.scheduler.fongmi_sync_service.run_sync",
             new=AsyncMock(side_effect=RuntimeError("boom")),
         ),
-        patch("app.services.fongmi.scheduler.notify_scheduler_failure") as notify_fail,
+        patch(
+            "app.plugins.builtin.fongmi.scheduler.notify_scheduler_failure"
+        ) as notify_fail,
     ):
         await s._run_sync_job()
 

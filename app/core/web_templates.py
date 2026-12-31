@@ -78,7 +78,7 @@ def get_templates() -> Jinja2Templates:
         # 注入 archive_enabled 函数供 base.html 侧边栏条件显示（避免在每个页面 context 中显式传递）
         def archive_enabled() -> bool:
             try:
-                from ..utils.bangumi_archive import bangumi_archive
+                from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
 
                 return bool(bangumi_archive.enabled)
             except Exception:

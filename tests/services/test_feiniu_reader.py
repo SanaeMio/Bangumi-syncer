@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-from app.services.feiniu.reader import (
+from app.plugins.builtin.feiniu.reader import (
     fetch_completed_watch_records,
     list_feiniu_users,
 )

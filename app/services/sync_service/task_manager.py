@@ -182,7 +182,7 @@ class TaskManagerMixin:
 
     def sync_plex_item(self, plex_data: dict[str, Any]) -> SyncResponse:
         """处理Plex同步请求（委托至 plex 子包）"""
-        from ..plex.sync_service import plex_sync_service
+        from app.plugins.builtin.plex.sync_service import plex_sync_service
 
         return plex_sync_service.sync_item(plex_data, self)
 
@@ -200,7 +200,7 @@ class TaskManagerMixin:
 
     def sync_emby_item(self, emby_data: dict[str, Any]) -> SyncResponse:
         """处理Emby同步请求（委托至 emby 子包）"""
-        from ..emby.sync_service import emby_sync_service
+        from app.plugins.builtin.emby.sync_service import emby_sync_service
 
         return emby_sync_service.sync_item(emby_data, self)
 
@@ -220,6 +220,6 @@ class TaskManagerMixin:
 
     def sync_jellyfin_item(self, jellyfin_data: dict[str, Any]) -> SyncResponse:
         """处理Jellyfin同步请求（委托至 jellyfin 子包）"""
-        from ..jellyfin.sync_service import jellyfin_sync_service
+        from app.plugins.builtin.jellyfin.sync_service import jellyfin_sync_service
 
         return jellyfin_sync_service.sync_item(jellyfin_data, self)

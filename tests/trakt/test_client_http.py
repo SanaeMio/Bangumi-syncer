@@ -9,13 +9,17 @@ import httpx
 import pytest
 import respx
 
-from app.services.trakt.client import TraktAuthError, TraktClient, TraktClientFactory
+from app.plugins.builtin.trakt.client import (
+    TraktAuthError,
+    TraktClient,
+    TraktClientFactory,
+)
 
 
 @pytest.fixture
 def mock_config():
     """Mock config_manager"""
-    with patch("app.services.trakt.client.config_manager") as mock_cm:
+    with patch("app.plugins.builtin.trakt.client.config_manager") as mock_cm:
         mock_cm.get_trakt_config.return_value = {"client_id": "test_client_id"}
         yield mock_cm
 
@@ -336,7 +340,7 @@ async def test_test_connection_failure(mock_config):
 @pytest.mark.asyncio
 async def test_client_factory(mock_config):
     """测试客户端工厂"""
-    with patch("app.services.trakt.client.TraktClient") as mock_client_cls:
+    with patch("app.plugins.builtin.trakt.client.TraktClient") as mock_client_cls:
         mock_client = AsyncMock()
         mock_client.test_connection.return_value = True
         mock_client.close.return_value = None
@@ -350,7 +354,7 @@ async def test_client_factory(mock_config):
 @pytest.mark.asyncio
 async def test_client_factory_failure(mock_config):
     """测试客户端工厂 - 连接失败"""
-    with patch("app.services.trakt.client.TraktClient") as mock_client_cls:
+    with patch("app.plugins.builtin.trakt.client.TraktClient") as mock_client_cls:
         mock_client = AsyncMock()
         mock_client.test_connection.return_value = False
         mock_client.close.return_value = None

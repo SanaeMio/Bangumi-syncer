@@ -161,7 +161,7 @@ class TestSummaryJobConfigThinkingLevel:
 
     def test_from_config_dict_reads_thinking_level(self):
         """from_config_dict 正确读取 thinking_level 字段。"""
-        from app.services.summary.models import SummaryJobConfig
+        from app.plugins.builtin.summary.models import SummaryJobConfig
 
         data = {
             "name": "测试",
@@ -172,14 +172,14 @@ class TestSummaryJobConfigThinkingLevel:
 
     def test_from_config_dict_defaults_to_off(self):
         """from_config_dict 未传 thinking_level 时默认为 'off'。"""
-        from app.services.summary.models import SummaryJobConfig
+        from app.plugins.builtin.summary.models import SummaryJobConfig
 
         cfg = SummaryJobConfig.from_config_dict({"name": "测试"})
         assert cfg.thinking_level == "off"
 
     def test_from_config_dict_invalid_value_falls_back(self):
         """from_config_dict 非法值回落 'off'。"""
-        from app.services.summary.models import SummaryJobConfig
+        from app.plugins.builtin.summary.models import SummaryJobConfig
 
         cfg = SummaryJobConfig.from_config_dict(
             {"name": "测试", "thinking_level": "turbo"}
@@ -188,7 +188,7 @@ class TestSummaryJobConfigThinkingLevel:
 
     def test_dataclass_default_value(self):
         """SummaryJobConfig 实例化默认 thinking_level='off'。"""
-        from app.services.summary.models import SummaryJobConfig
+        from app.plugins.builtin.summary.models import SummaryJobConfig
 
         cfg = SummaryJobConfig()
         assert cfg.thinking_level == "off"

@@ -29,9 +29,9 @@ from pathlib import Path
 
 import pytest
 
+from app.plugins.builtin.llm_match import assist
 from app.services import scenarios
 from app.services.agent.run.registry import get_scenario
-from app.services.matching import llm_assist
 
 
 class TestWireScenarios:
@@ -45,7 +45,7 @@ class TestWireScenarios:
 
         assert runtime.task_type == "match"
         # _MATCH_HOOKS 为模块级单例：用 is 断言装配实例与场景工厂同源
-        assert runtime.hooks is llm_assist._MATCH_HOOKS
+        assert runtime.hooks is assist._MATCH_HOOKS
 
     def test_wire_scenarios_called_twice_is_idempotent_and_logs_no_warning(self):
         """重复 wire_scenarios() 幂等：覆盖注册 + 打 debug（非 warning）+ 仍可获取。
@@ -77,7 +77,7 @@ class TestWireScenarios:
 
         runtime = get_scenario("match")
         assert runtime.task_type == "match"
-        assert runtime.hooks is llm_assist._MATCH_HOOKS
+        assert runtime.hooks is assist._MATCH_HOOKS
         # 正向证据 1：覆盖注册真的发生（第二次装配产生新的 ScenarioRuntime 实例）
         assert runtime is not first, (
             "第二次 wire_scenarios() 应覆盖为新的 ScenarioRuntime 实例"
@@ -135,17 +135,17 @@ class TestImportOrderGuard:
         "composition_root_first": (
             "import app.services.scenarios",
             "import app.services.agent.run.registry",
-            "import app.services.matching.llm_assist",
+            "import app.plugins.builtin.llm_match.assist",
         ),
         # B: 注册表优先
         "registry_first": (
             "import app.services.agent.run.registry",
-            "import app.services.matching.llm_assist",
+            "import app.plugins.builtin.llm_match.assist",
             "import app.services.scenarios",
         ),
         # C: 场景模块优先
         "scenario_first": (
-            "import app.services.matching.llm_assist",
+            "import app.plugins.builtin.llm_match.assist",
             "import app.services.agent.run.registry",
         ),
     }

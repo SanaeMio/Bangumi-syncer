@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.models.sync import SyncResponse
-from app.services.feiniu.models import FeiniuWatchRecord
-from app.services.feiniu.sync_service import (
+from app.plugins.builtin.feiniu.models import FeiniuWatchRecord
+from app.plugins.builtin.feiniu.sync_service import (
     _feiniu_detect_media_type,
     feiniu_sync_service,
 )
@@ -92,70 +92,76 @@ def test_record_to_custom_item_movie_branch():
 
 
 def test_ensure_feiniu_startup_watermark_disabled_noop():
-    from app.services.feiniu.sync_service import ensure_feiniu_startup_watermark
+    from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {"enabled": False, "db_path": "/x"}
-        with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+        with patch("app.plugins.builtin.feiniu.sync_service.database_manager") as dbm:
             ensure_feiniu_startup_watermark()
             dbm.get_feiniu_meta.assert_not_called()
 
 
 def test_ensure_feiniu_startup_watermark_no_db_path():
-    from app.services.feiniu.sync_service import ensure_feiniu_startup_watermark
+    from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {"enabled": True, "db_path": ""}
-        with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+        with patch("app.plugins.builtin.feiniu.sync_service.database_manager") as dbm:
             ensure_feiniu_startup_watermark()
             dbm.get_feiniu_meta.assert_not_called()
 
 
 def test_ensure_feiniu_startup_watermark_db_not_a_file():
-    from app.services.feiniu.sync_service import ensure_feiniu_startup_watermark
+    from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {"enabled": True, "db_path": "/nope.db"}
-        with patch("app.services.feiniu.sync_service.Path") as PC:
+        with patch("app.plugins.builtin.feiniu.sync_service.Path") as PC:
             path_mock = MagicMock()
             path_mock.is_file.return_value = False
             PC.return_value = path_mock
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 ensure_feiniu_startup_watermark()
                 dbm.get_feiniu_meta.assert_not_called()
 
 
 def test_ensure_feiniu_startup_watermark_when_missing():
-    from app.services.feiniu.sync_service import ensure_feiniu_startup_watermark
+    from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {
             "enabled": True,
             "db_path": "/fake/trimmedia.db",
         }
-        with patch("app.services.feiniu.sync_service.Path") as PC:
+        with patch("app.plugins.builtin.feiniu.sync_service.Path") as PC:
             path_mock = MagicMock()
             path_mock.is_file.return_value = True
             PC.return_value = path_mock
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_feiniu_meta.return_value = None
                 ensure_feiniu_startup_watermark()
                 dbm.set_feiniu_min_update_watermark_now.assert_called_once()
 
 
 def test_ensure_feiniu_startup_watermark_skips_when_meta_exists():
-    from app.services.feiniu.sync_service import ensure_feiniu_startup_watermark
+    from app.plugins.builtin.feiniu.sync_service import ensure_feiniu_startup_watermark
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {
             "enabled": True,
             "db_path": "/fake/trimmedia.db",
         }
-        with patch("app.services.feiniu.sync_service.Path") as PC:
+        with patch("app.plugins.builtin.feiniu.sync_service.Path") as PC:
             path_mock = MagicMock()
             path_mock.is_file.return_value = True
             PC.return_value = path_mock
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_feiniu_meta.return_value = "123"
                 ensure_feiniu_startup_watermark()
                 dbm.set_feiniu_min_update_watermark_now.assert_not_called()
@@ -163,7 +169,7 @@ def test_ensure_feiniu_startup_watermark_skips_when_meta_exists():
 
 @pytest.mark.asyncio
 async def test_run_sync_not_enabled():
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {"enabled": False, "db_path": "/x"}
         r = await feiniu_sync_service.run_sync()
     assert r.success is True
@@ -173,7 +179,7 @@ async def test_run_sync_not_enabled():
 
 @pytest.mark.asyncio
 async def test_run_sync_empty_db_path():
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {"enabled": True, "db_path": "  "}
         r = await feiniu_sync_service.run_sync()
     assert r.success is False
@@ -183,7 +189,7 @@ async def test_run_sync_empty_db_path():
 @pytest.mark.asyncio
 async def test_run_sync_db_file_missing(tmp_path):
     missing = tmp_path / "nope.db"
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(missing))
         r = await feiniu_sync_service.run_sync()
     assert r.success is False
@@ -202,21 +208,23 @@ async def test_run_sync_success_saves_history(tmp_path):
             return SyncResponse(status="success", message="已标记为看过")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync()
@@ -240,24 +248,28 @@ async def test_run_sync_to_thread_exception_counts_error(tmp_path):
             raise RuntimeError("sync thread failed")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=boom,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
-                        with patch("app.services.feiniu.sync_service.logger") as log:
+                        with patch(
+                            "app.plugins.builtin.feiniu.sync_service.logger"
+                        ) as log:
                             r = await feiniu_sync_service.run_sync()
     assert r.error_count == 1
     assert r.success is False
@@ -276,21 +288,23 @@ async def test_run_sync_error_does_not_save_history(tmp_path):
             return SyncResponse(status="error", message="未找到匹配的番剧")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync()
@@ -310,21 +324,23 @@ async def test_run_sync_ignored_counts_skipped(tmp_path):
             return SyncResponse(status="ignored", message="屏蔽关键词")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync()
@@ -345,21 +361,23 @@ async def test_run_sync_skips_video_placeholder_title(tmp_path):
             raise AssertionError("不应调用 Bangumi 同步")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=fail_to_thread,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync()
@@ -373,13 +391,15 @@ async def test_run_sync_skip_already_in_history(tmp_path):
     dbf.write_bytes(b"")
     rec = _sample_record()
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = _enabled_cfg(str(dbf))
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = {
                     (rec.user_guid, rec.item_guid)
@@ -389,11 +409,11 @@ async def test_run_sync_skip_already_in_history(tmp_path):
                     return func(*a, **kw)
 
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=_passthrough,
                 ) as tt:
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync()
@@ -416,7 +436,7 @@ async def test_run_sync_ignore_enabled_when_switch_off(tmp_path):
             return SyncResponse(status="success", message="ok")
         return func(*args, **kwargs)
 
-    with patch("app.services.feiniu.sync_service.config_manager") as cm:
+    with patch("app.plugins.builtin.feiniu.sync_service.config_manager") as cm:
         cm.get_feiniu_config.return_value = {
             "enabled": False,
             "db_path": str(dbf),
@@ -426,18 +446,20 @@ async def test_run_sync_ignore_enabled_when_switch_off(tmp_path):
             "min_percent": 85,
         }
         with patch(
-            "app.services.feiniu.sync_service.fetch_completed_watch_records",
+            "app.plugins.builtin.feiniu.sync_service.fetch_completed_watch_records",
             return_value=[rec],
         ):
-            with patch("app.services.feiniu.sync_service.database_manager") as dbm:
+            with patch(
+                "app.plugins.builtin.feiniu.sync_service.database_manager"
+            ) as dbm:
                 dbm.get_or_create_feiniu_min_update_watermark_ms.return_value = 0
                 dbm.get_feiniu_synced_set.return_value = set()
                 with patch(
-                    "app.services.feiniu.sync_service.asyncio.to_thread",
+                    "app.plugins.builtin.feiniu.sync_service.asyncio.to_thread",
                     side_effect=fake_to_thread,
                 ):
                     with patch(
-                        "app.services.feiniu.sync_service.asyncio.sleep",
+                        "app.plugins.builtin.feiniu.sync_service.asyncio.sleep",
                         new_callable=AsyncMock,
                     ):
                         r = await feiniu_sync_service.run_sync(ignore_enabled=True)

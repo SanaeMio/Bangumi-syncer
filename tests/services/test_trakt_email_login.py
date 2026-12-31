@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services.trakt import email_login
-from app.services.trakt.email_login import (
+from app.plugins.builtin.trakt import email_login
+from app.plugins.builtin.trakt.email_login import (
     _oidc_authorize,
     complete_email_login,
     start_email_login,
@@ -92,7 +92,7 @@ class TestStartEmailLogin:
     async def test_invalid_email_rejected(self):
         """邮箱格式无效：不发信，直接失败"""
         with patch(
-            "app.services.trakt.email_login._send_magic", new_callable=AsyncMock
+            "app.plugins.builtin.trakt.email_login._send_magic", new_callable=AsyncMock
         ) as mock_send:
             result = await start_email_login("u1", "not-an-email")
 
@@ -105,7 +105,7 @@ class TestStartEmailLogin:
     async def test_send_success_creates_pending(self):
         """发信成功：建立 pending 会话并返回成功"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(True, ""),
         ):
@@ -122,7 +122,7 @@ class TestStartEmailLogin:
     async def test_send_failure_no_pending(self):
         """发信失败：不建立 pending"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(False, "HTTP 500"),
         ):
@@ -136,7 +136,7 @@ class TestStartEmailLogin:
     async def test_rate_limited_within_cooldown(self):
         """60 秒内重复发信：限流拒绝，返回 retry_after"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(True, ""),
         ) as mock_send:
@@ -156,7 +156,7 @@ class TestStartEmailLogin:
     async def test_resend_after_cooldown_overwrites_pending(self):
         """冷却结束后重发：覆盖旧 pending（新 verifier/state）"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(True, ""),
         ):
@@ -187,7 +187,7 @@ class TestOidcAuthorize:
             },
         )
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize(
@@ -208,7 +208,7 @@ class TestOidcAuthorize:
             },
         )
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize("cookie", "state123", "verifier")
@@ -227,7 +227,7 @@ class TestOidcAuthorize:
             },
         )
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize("cookie", "state123", "verifier")
@@ -243,7 +243,7 @@ class TestOidcAuthorize:
             location="https://app.trakt.tv/callback?code=CODE302",
         )
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize("cookie", "state123", "verifier")
@@ -260,7 +260,7 @@ class TestOidcAuthorize:
             location=f"https://app.trakt.tv/callback?code=CODE302&state={state}",
         )
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize("cookie", state, "verifier")
@@ -273,7 +273,7 @@ class TestOidcAuthorize:
         """既无 302 也无可用 JSON：返回错误"""
         resp = _FakeResp(status=500, payload={})
         with patch(
-            "app.services.trakt.email_login.AsyncHttpClient",
+            "app.plugins.builtin.trakt.email_login.AsyncHttpClient",
             return_value=_FakeHttp(resp),
         ):
             code, err = await _oidc_authorize("cookie", "state123", "verifier")
@@ -295,7 +295,7 @@ class TestCompleteEmailLogin:
     async def test_pending_expired(self):
         """会话超过 5 分钟：过期并清理"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(True, ""),
         ):
@@ -312,7 +312,7 @@ class TestCompleteEmailLogin:
     async def test_otp_format_invalid(self):
         """OTP 非 6 位数字：校验失败，保留 pending"""
         with patch(
-            "app.services.trakt.email_login._send_magic",
+            "app.plugins.builtin.trakt.email_login._send_magic",
             new_callable=AsyncMock,
             return_value=(True, ""),
         ):
@@ -329,12 +329,12 @@ class TestCompleteEmailLogin:
         """OTP 无效（401）：失败但保留 pending 供重试"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(False, "验证码无效或已过期，请重新输入或重新发送", ""),
             ),
@@ -354,16 +354,16 @@ class TestCompleteEmailLogin:
         名额在网络调用前占用（并发提交也无法绕过上限），因此第
         MAX+1 次提交会被拒绝。
         """
-        from app.services.trakt.email_login import MAX_OTP_ATTEMPTS
+        from app.plugins.builtin.trakt.email_login import MAX_OTP_ATTEMPTS
 
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(False, "验证码无效或已过期，请重新输入或重新发送", ""),
             ),
@@ -385,16 +385,16 @@ class TestCompleteEmailLogin:
     @pytest.mark.asyncio
     async def test_concurrent_otp_submit_cannot_exceed_limit(self):
         """并发提交 OTP：名额在网络调用前占用，上游调用次数不超过上限。"""
-        from app.services.trakt.email_login import MAX_OTP_ATTEMPTS
+        from app.plugins.builtin.trakt.email_login import MAX_OTP_ATTEMPTS
 
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(False, "验证码无效或已过期，请重新输入或重新发送", ""),
             ) as mock_submit,
@@ -421,12 +421,12 @@ class TestCompleteEmailLogin:
         """OTP 失败未达上限：会话保留，可继续重试"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(False, "验证码无效或已过期，请重新输入或重新发送", ""),
             ),
@@ -444,28 +444,28 @@ class TestCompleteEmailLogin:
         """完整成功链路：提交 OTP → OIDC → 落库 + 追加媒体用户名 + 清理 pending"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(True, "", "__Secure-better-auth.session_token=abc123"),
             ),
             patch(
-                "app.services.trakt.email_login._oidc_authorize",
+                "app.plugins.builtin.trakt.email_login._oidc_authorize",
                 new_callable=AsyncMock,
                 return_value=("code123", ""),
             ) as mock_oidc,
             patch(
-                "app.services.trakt.email_login._exchange_code",
+                "app.plugins.builtin.trakt.email_login._exchange_code",
                 new_callable=AsyncMock,
                 return_value=(_token_response(), ""),
             ),
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
             patch(
-                "app.services.trakt.email_login._ensure_media_server_username"
+                "app.plugins.builtin.trakt.email_login._ensure_media_server_username"
             ) as mock_ensure,
         ):
             mock_db.get_trakt_config.return_value = None
@@ -498,21 +498,21 @@ class TestCompleteEmailLogin:
         """OTP 成功后 OIDC 失败：报错并清理 pending（会话已消费）"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(True, "", "__Secure-better-auth.session_token=abc123"),
             ),
             patch(
-                "app.services.trakt.email_login._oidc_authorize",
+                "app.plugins.builtin.trakt.email_login._oidc_authorize",
                 new_callable=AsyncMock,
                 return_value=("", "授权请求未返回授权码 (HTTP 401)"),
             ),
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
         ):
             await start_email_login("u1", "user@example.com")
 
@@ -528,26 +528,26 @@ class TestCompleteEmailLogin:
         """token 响应缺 access/refresh 字段：不落库，返回明确错误"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(True, "", "__Secure-better-auth.session_token=abc123"),
             ),
             patch(
-                "app.services.trakt.email_login._oidc_authorize",
+                "app.plugins.builtin.trakt.email_login._oidc_authorize",
                 new_callable=AsyncMock,
                 return_value=("code123", ""),
             ),
             patch(
-                "app.services.trakt.email_login._exchange_code",
+                "app.plugins.builtin.trakt.email_login._exchange_code",
                 new_callable=AsyncMock,
                 return_value=({"expires_in": 3600}, ""),
             ),
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
         ):
             await start_email_login("u1", "user@example.com")
 
@@ -562,13 +562,15 @@ class TestCompleteEmailLogin:
         """邮箱登录落库与刷新共用 per-user 锁（防止并发旋转互相覆盖）"""
         lock = asyncio.Lock()
         with (
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
             patch(
-                "app.services.trakt.email_login._get_refresh_lock",
+                "app.plugins.builtin.trakt.email_login._get_refresh_lock",
                 new_callable=AsyncMock,
                 return_value=lock,
             ) as mock_lock,
-            patch("app.services.trakt.email_login._ensure_media_server_username"),
+            patch(
+                "app.plugins.builtin.trakt.email_login._ensure_media_server_username"
+            ),
         ):
             mock_db.get_trakt_config.return_value = None
 
@@ -588,13 +590,15 @@ class TestCompleteEmailLogin:
         """已有 last_sync_time：邮箱登录落库时不重置"""
         lock = asyncio.Lock()
         with (
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
             patch(
-                "app.services.trakt.email_login._get_refresh_lock",
+                "app.plugins.builtin.trakt.email_login._get_refresh_lock",
                 new_callable=AsyncMock,
                 return_value=lock,
             ),
-            patch("app.services.trakt.email_login._ensure_media_server_username"),
+            patch(
+                "app.plugins.builtin.trakt.email_login._ensure_media_server_username"
+            ),
         ):
             mock_db.get_trakt_config.return_value = _make_config_dict(
                 last_sync_time=1234567890
@@ -611,13 +615,15 @@ class TestCompleteEmailLogin:
         """既有配置缺少 last_sync_time：邮箱登录落库时补齐为当前时间（#303）"""
         lock = asyncio.Lock()
         with (
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
             patch(
-                "app.services.trakt.email_login._get_refresh_lock",
+                "app.plugins.builtin.trakt.email_login._get_refresh_lock",
                 new_callable=AsyncMock,
                 return_value=lock,
             ),
-            patch("app.services.trakt.email_login._ensure_media_server_username"),
+            patch(
+                "app.plugins.builtin.trakt.email_login._ensure_media_server_username"
+            ),
         ):
             mock_db.get_trakt_config.return_value = _make_config_dict(
                 last_sync_time=None
@@ -635,26 +641,26 @@ class TestCompleteEmailLogin:
         """换取 token 失败：报错并清理 pending，不落库"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(True, "", "__Secure-better-auth.session_token=abc123"),
             ),
             patch(
-                "app.services.trakt.email_login._oidc_authorize",
+                "app.plugins.builtin.trakt.email_login._oidc_authorize",
                 new_callable=AsyncMock,
                 return_value=("code123", ""),
             ),
             patch(
-                "app.services.trakt.email_login._exchange_code",
+                "app.plugins.builtin.trakt.email_login._exchange_code",
                 new_callable=AsyncMock,
                 return_value=(None, "HTTP 500: oops"),
             ),
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
         ):
             await start_email_login("u1", "user@example.com")
 
@@ -670,27 +676,29 @@ class TestCompleteEmailLogin:
         """已有配置：覆盖保存为 bearer 模式"""
         with (
             patch(
-                "app.services.trakt.email_login._send_magic",
+                "app.plugins.builtin.trakt.email_login._send_magic",
                 new_callable=AsyncMock,
                 return_value=(True, ""),
             ),
             patch(
-                "app.services.trakt.email_login._submit_otp",
+                "app.plugins.builtin.trakt.email_login._submit_otp",
                 new_callable=AsyncMock,
                 return_value=(True, "", "__Secure-better-auth.session_token=abc123"),
             ),
             patch(
-                "app.services.trakt.email_login._oidc_authorize",
+                "app.plugins.builtin.trakt.email_login._oidc_authorize",
                 new_callable=AsyncMock,
                 return_value=("code123", ""),
             ),
             patch(
-                "app.services.trakt.email_login._exchange_code",
+                "app.plugins.builtin.trakt.email_login._exchange_code",
                 new_callable=AsyncMock,
                 return_value=(_token_response(), ""),
             ),
-            patch("app.services.trakt.email_login.database_manager") as mock_db,
-            patch("app.services.trakt.email_login._ensure_media_server_username"),
+            patch("app.plugins.builtin.trakt.email_login.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.email_login._ensure_media_server_username"
+            ),
         ):
             # 既有 oauth 配置
             mock_db.get_trakt_config.return_value = _make_config_dict(

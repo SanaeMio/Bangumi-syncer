@@ -15,11 +15,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.plugins.builtin.llm_match import assist
 from app.services.agent.execution.tools import ToolRegistry
 from app.services.llm.models import Message
 from app.services.llm.providers.anthropic import AnthropicProvider
 from app.services.llm.providers.openai_compat import OpenAICompatProvider
-from app.services.matching import llm_assist
 
 
 def _make_stub_bgm() -> MagicMock:
@@ -38,7 +38,7 @@ def _make_stub_bgm() -> MagicMock:
 def _real_tool_schemas() -> list[dict]:
     """通过 register_match_tools 得到真实 defns，取 to_schema().to_wire() 的 flat 形态。"""
     registry = ToolRegistry()
-    defns = llm_assist.register_match_tools(registry, _make_stub_bgm())
+    defns = assist.register_match_tools(registry, _make_stub_bgm())
     return [d.to_schema().to_wire() for d in defns]
 
 

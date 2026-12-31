@@ -20,8 +20,9 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import airing_calendar, deps
+from app.api import deps
 from app.core.config import config_manager
+from app.plugins.builtin.bangumi_archive import airing_calendar_api as airing_calendar
 
 
 @pytest.fixture
@@ -46,7 +47,7 @@ def mock_archive_enabled():
         patch.object(airing_calendar.bangumi_archive, "enabled", True),
         patch.object(airing_calendar.bangumi_archive, "reload_config", MagicMock()),
         patch(
-            "app.api.airing_calendar.bangumi_archive.get_active_db_path"
+            "app.plugins.builtin.bangumi_archive.airing_calendar_api.bangumi_archive.get_active_db_path"
         ) as mock_path,
     ):
         mock_path.return_value.exists.return_value = True
@@ -57,7 +58,7 @@ def mock_archive_enabled():
 def mock_no_bangumi_config():
     """mock 无 Bangumi 账号配置（_build_bangumi_api 返回 None）"""
     with patch(
-        "app.api.airing_calendar._build_bangumi_api",
+        "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
         return_value=None,
     ):
         yield
@@ -70,11 +71,11 @@ def mock_bangumi_config_with_watching():
     mock_api.username = "testuser"
     with (
         patch(
-            "app.api.airing_calendar._build_bangumi_api",
+            "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
             return_value=mock_api,
         ),
         patch(
-            "app.api.airing_calendar.get_watching_subject_ids",
+            "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
             return_value={1, 2},
         ),
     ):
@@ -114,7 +115,7 @@ class TestAiringCalendarEndpoint:
             patch.object(airing_calendar.bangumi_archive, "enabled", True),
             patch.object(airing_calendar.bangumi_archive, "reload_config", MagicMock()),
             patch(
-                "app.api.airing_calendar.bangumi_archive.get_active_db_path"
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.bangumi_archive.get_active_db_path"
             ) as mock_path,
         ):
             mock_path.return_value.exists.return_value = False
@@ -230,11 +231,11 @@ class TestAiringCalendarEndpoint:
         mock_api.username = "testuser"
         with (
             patch(
-                "app.api.airing_calendar._build_bangumi_api",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
                 return_value=mock_api,
             ),
             patch(
-                "app.api.airing_calendar.get_watching_subject_ids",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
                 side_effect=RuntimeError("API 不可达"),
             ),
             patch.object(
@@ -292,11 +293,11 @@ class TestAiringCalendarEndpoint:
         mock_api.username = "multiuser"
         with (
             patch(
-                "app.api.airing_calendar._build_bangumi_api",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
                 return_value=mock_api,
             ) as mock_build,
             patch(
-                "app.api.airing_calendar.get_watching_subject_ids",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
                 return_value={10, 20},
             ),
             patch.object(
@@ -501,7 +502,9 @@ class TestAiringCalendarAccessControl:
                 "app.core.accounts.get_user_mappings",
                 return_value={"alice": "bangumi-alice", "bob": "bangumi-bob"},
             ),
-            patch("app.api.airing_calendar._build_bangumi_api") as mock_build,
+            patch(
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api"
+            ) as mock_build,
         ):
             async with AsyncClient(
                 transport=ASGITransport(app=app_with_media_user),
@@ -532,11 +535,11 @@ class TestAiringCalendarAccessControl:
                 return_value={"alice": "bangumi-alice", "bob": "bangumi-bob"},
             ),
             patch(
-                "app.api.airing_calendar._build_bangumi_api",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
                 return_value=mock_api,
             ) as mock_build,
             patch(
-                "app.api.airing_calendar.get_watching_subject_ids",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
                 return_value={1},
             ),
             patch.object(
@@ -573,11 +576,11 @@ class TestAiringCalendarAccessControl:
                 return_value={"alice": "bangumi-alice"},
             ),
             patch(
-                "app.api.airing_calendar._build_bangumi_api",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
                 return_value=mock_api,
             ) as mock_build,
             patch(
-                "app.api.airing_calendar.get_watching_subject_ids",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
                 return_value={1},
             ),
             patch.object(
@@ -617,11 +620,11 @@ class TestAiringCalendarAccessControl:
                 return_value={"alice": "bangumi-alice", "bob": "bangumi-bob"},
             ),
             patch(
-                "app.api.airing_calendar._build_bangumi_api",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api._build_bangumi_api",
                 return_value=mock_api,
             ) as mock_build,
             patch(
-                "app.api.airing_calendar.get_watching_subject_ids",
+                "app.plugins.builtin.bangumi_archive.airing_calendar_api.get_watching_subject_ids",
                 return_value={1},
             ),
             patch.object(

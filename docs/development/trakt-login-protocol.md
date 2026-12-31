@@ -5,7 +5,7 @@ order: 14
 
 # 📧 Trakt 邮箱登录协议
 
-`app/services/trakt/email_login.py` 实现的「邮箱 + 验证码一键登录」所依赖的
+`app/plugins/builtin/trakt/email_login.py` 实现的「邮箱 + 验证码一键登录」所依赖的
 Trakt 认证协议说明。该链路让**非会员/无法创建 OAuth 应用**的用户也能拿到
 Bearer 凭证（`access_token` / `refresh_token`），从而使用 `apiz.trakt.tv` 数据域
 同步，无需 Client ID / Secret / 回调地址。
@@ -86,7 +86,7 @@ Content-Type: application/json
 
 ## 凭证续期（Bearer 模式）
 
-`app/services/trakt/token_refresher.py` 实现续期：
+`app/plugins/builtin/trakt/token_refresher.py` 实现续期：
 
 ```text
 POST https://auth.trakt.tv/oauth/token
@@ -119,7 +119,7 @@ Content-Type: application/json
 
 | 文件 | 职责 |
 | --- | --- |
-| `app/services/trakt/email_login.py` | 邮箱登录 4 步协议（发信 → OTP → OIDC → 换 token） |
-| `app/services/trakt/token_refresher.py` | Bearer 凭证验证保存 / 续期 / 心跳 |
-| `app/services/trakt/client.py` | `TRAKT_API_KEY`、`TRAKT_OAUTH_TOKEN_URL`、`TraktClient`（apiz 数据域） |
+| `app/plugins/builtin/trakt/email_login.py` | 邮箱登录 4 步协议（发信 → OTP → OIDC → 换 token） |
+| `app/plugins/builtin/trakt/token_refresher.py` | Bearer 凭证验证保存 / 续期 / 心跳 |
+| `app/plugins/builtin/trakt/client.py` | `TRAKT_API_KEY`、`TRAKT_OAUTH_TOKEN_URL`、`TraktClient`（apiz 数据域） |
 | `app/api/trakt.py` | `POST /api/trakt/email-login/start` 与 `/complete` 端点 |

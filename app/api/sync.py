@@ -13,12 +13,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
+from app.plugins.builtin.custom.sync_service import custom_sync_service
+
 from ..core.background_tasks import register_background_task
 from ..core.database import database_manager
 from ..core.logging import logger, new_retry_sync_run_id, sync_log_context
 from ..core.security import security_manager
 from ..models.sync import SYNC_SOURCE_PATTERN, CustomItem, sanitize_sync_source
-from ..services.custom import custom_sync_service
 from ..services.sync_service import sync_service
 from ..utils.bgm_poster_service import get_poster_urls, normalize_subject_id
 from ..utils.data_util import extract_plex_json

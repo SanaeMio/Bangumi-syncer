@@ -42,7 +42,7 @@ class ArchiveTitleIndex(ArchiveFTSQuery):
     """Archive 标题索引（兼容类名，委托给 ArchiveFTSQuery）
 
     保留此类名仅为兼容现有 import：
-        from app.utils.bangumi_archive._title_index import ArchiveTitleIndex
+        from app.plugins.builtin.bangumi_archive.archive._title_index import ArchiveTitleIndex
 
     实际逻辑全部继承自 ArchiveFTSQuery。
     """

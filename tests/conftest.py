@@ -132,7 +132,7 @@ _database_module.database_manager = _database_module.DatabaseManager(_TEST_DB_PA
 
 from app.core.config import config_manager  # noqa: E402
 from app.core.database import database_manager  # noqa: E402
-from app.models.trakt import TraktConfig  # noqa: E402
+from app.plugins.builtin.trakt.dto import TraktConfig  # noqa: E402
 
 # ===== 场景装配（Composition Root）=====
 # 必须在任何测试运行前、且在 CONFIG_FILE / DB 重定向等环境准备完成后执行：
@@ -464,7 +464,7 @@ def mock_sync_service():
     mock_service.sync_custom_item_async = AsyncMock(return_value="test_task_id")
     mock_service.sync_custom_item = Mock()
 
-    with patch("app.services.trakt.sync_service.sync_service", mock_service):
+    with patch("app.plugins.builtin.trakt.sync_service.sync_service", mock_service):
         yield mock_service
 
 
@@ -519,7 +519,7 @@ if not HAS_PYTEST_PLAYWRIGHT:
 @pytest.fixture
 async def mock_trakt_client():
     """创建模拟的 Trakt 客户端"""
-    from app.services.trakt.client import TraktClient
+    from app.plugins.builtin.trakt.client import TraktClient
 
     client = TraktClient(access_token="test_token")
 
@@ -599,7 +599,7 @@ def _clear_llm_match_active_runs():
     残留会跨用例、跨测试模块污染（导致恢复扫描被误跳过）。此处统一在每条
     测试前后清空，与 ``_speed_up_bangumi_rate_limit`` 等全局 fixture 风格一致。
     """
-    from app.services.llm_match_scheduler import _clear_active_runs
+    from app.plugins.builtin.llm_match.scheduler import _clear_active_runs
 
     _clear_active_runs()
     yield
@@ -633,7 +633,7 @@ def _isolate_archive_shortcut(monkeypatch):
     需要 Archive 的测试（test_archive_shortcut.py）会显式 mock _archive
     或创建局部 ArchiveShortcut 实例，不依赖全局单例的 reload_config。
     """
-    from app.utils.bangumi_api._archive_shortcut import archive_shortcut
+    from app.plugins.builtin.bangumi_archive.api_shortcut import archive_shortcut
 
     archive_shortcut.set_enabled(False)
     # mock reload_config 为 noop，防止 BangumiApi.init() 重新读取 config 启用

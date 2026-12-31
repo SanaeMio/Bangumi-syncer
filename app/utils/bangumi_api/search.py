@@ -8,11 +8,12 @@ from urllib.parse import quote
 
 import httpx
 
-from ...core.logging import logger
-from ..bangumi_archive._title_normalize import (
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
     _normalize_title_for_match,
     fuse_title_similarity,
 )
+
+from ...core.logging import logger
 from ..bangumi_constants import SUBJECT_TYPE_ANIME
 from ..infobox import extract_infobox_aliases
 from ..season_title import extract_explicit_season, extract_season_candidates

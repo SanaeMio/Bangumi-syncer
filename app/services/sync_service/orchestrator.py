@@ -992,7 +992,7 @@ class SyncOrchestrator:
 
             if not override_region and not bgm_data_lang:
                 try:
-                    from ...utils.bangumi_data import bangumi_data
+                    from app.plugins.builtin.bangumi_data.data import bangumi_data
 
                     raw_lang = bangumi_data.get_lang_by_bangumi_id(subject_id)
                     if isinstance(raw_lang, str) and raw_lang.strip():

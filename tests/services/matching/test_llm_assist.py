@@ -18,6 +18,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.database import database_manager, set_database_manager
+from app.plugins.builtin.llm_match import assist
+from app.plugins.builtin.llm_match.assist import build_seed_messages
 from app.services.agent.execution.tools import (
     ToolDefinition,
     ToolRegistry,
@@ -42,9 +44,7 @@ from app.services.llm.models import (
     ToolUseBlock,
     Usage,
 )
-from app.services.matching import llm_assist
 from app.services.matching.identity import build_match_business_key
-from app.services.matching.llm_assist import build_seed_messages
 from app.services.sync_service.orchestrator import (
     MATCH_ASSIST_MAX_TOTAL_ATTEMPTS,
     MATCH_ASSIST_REUSE_WINDOW_DAYS,
@@ -265,13 +265,13 @@ async def test_run_submit_suggestion_updates_existing_candidate(monkeypatch):
     )
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
 
     chat = _chat_side_effect([_search_response(), _submit_response()])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -310,7 +310,7 @@ async def test_run_submit_suggestion_creates_new_row_when_no_candidate(monkeypat
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
 
@@ -318,7 +318,7 @@ async def test_run_submit_suggestion_creates_new_row_when_no_candidate(monkeypat
         [_search_response(), _submit_response("456", "无候选补充")]
     )
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -348,10 +348,10 @@ async def test_run_submit_suggestion_new_row_writes_business_key(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect([_submit_response("456", "无候选补充")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -376,10 +376,10 @@ async def test_llm_candidate_reuse_hit_via_business_key_closed_loop(monkeypatch)
     # 与生产同口径：agent_run 入队时即携带 business_key
     database_manager.agent_runs.create_pending(run_id, "match", sr_id, business_key=bk)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect([_submit_response("456", "闭环")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -423,10 +423,10 @@ async def test_run_submit_suggestion_backfills_business_key_on_existing_row(
     assert _read_candidate_business_key(sr_id) == ""
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect([_submit_response("123", "补写业务键")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -454,10 +454,10 @@ async def test_run_submit_suggestion_projects_llm_fields_and_leaves_columns_empt
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect([_submit_response("777", "投影理由")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -501,10 +501,10 @@ async def test_run_submit_suggestion_marks_existing_candidate_on_duplicate_subje
     )
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect([_submit_response("123", "同候选加强")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -552,12 +552,12 @@ async def test_run_submit_skips_reviving_resolved_candidate(
     assert before is not None and before["status"] == resolved_status
 
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
     chat = _chat_side_effect([_submit_response("123", "r")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -613,7 +613,7 @@ def test_persist_llm_candidate_concurrent_resolution_marks_cancelled(monkeypatch
 
     monkeypatch.setattr(database_manager._connection, "_conn", _Conn(real_conn))
 
-    returned = llm_assist._persist_llm_candidate(
+    returned = assist._persist_llm_candidate(
         database_manager,
         run_id=run_id,
         sync_record_id=sr_id,
@@ -700,7 +700,7 @@ def test_persist_content_cas_skips_when_json_concurrently_modified(monkeypatch):
     monkeypatch.setattr(database_manager._connection, "_conn", _Conn(real_conn))
 
     ns = _make_notify()
-    result = llm_assist._persist_and_notify(
+    result = assist._persist_and_notify(
         database_manager,
         run_id,
         sync_record=sr,
@@ -747,7 +747,7 @@ def test_persist_content_cas_matches_null_or_empty_json(raw_value):
     conn.commit()
 
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
-    returned = llm_assist._persist_llm_candidate(
+    returned = assist._persist_llm_candidate(
         database_manager,
         run_id=run_id,
         sync_record_id=sr_id,
@@ -785,7 +785,7 @@ def test_persist_llm_candidate_succeeded_guard_skips_when_run_terminal(log_recor
     )
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    returned = llm_assist._persist_llm_candidate(
+    returned = assist._persist_llm_candidate(
         database_manager,
         run_id=run_id,
         sync_record_id=sr_id,
@@ -840,7 +840,7 @@ def test_persist_and_notify_persist_error_marks_failed_no_raise(monkeypatch):
 
     ns = _make_notify()
     # 不得向上抛：落库异常由 _persist_and_notify 内部消化并终态化
-    result = llm_assist._persist_and_notify(
+    result = assist._persist_and_notify(
         database_manager,
         run_id,
         sync_record=sr,
@@ -892,7 +892,7 @@ def test_persist_and_notify_transient_lock_error_keeps_run_retryable(monkeypatch
     monkeypatch.setattr(database_manager._connection, "_conn", _Conn(real_conn))
 
     ns = _make_notify()
-    result = llm_assist._persist_and_notify(
+    result = assist._persist_and_notify(
         database_manager,
         run_id,
         sync_record=sr,
@@ -941,7 +941,7 @@ def test_persist_and_notify_non_transient_error_still_marks_failed(monkeypatch):
     monkeypatch.setattr(database_manager._connection, "_conn", _Conn(real_conn))
 
     ns = _make_notify()
-    result = llm_assist._persist_and_notify(
+    result = assist._persist_and_notify(
         database_manager,
         run_id,
         sync_record=sr,
@@ -974,13 +974,13 @@ async def test_run_no_candidate_full_link_search_then_submit(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm(search_result=[{"id": 789, "name": "花咲くいろは HOME SWEET HOME"}])
     ns = _make_notify()
 
     chat = _chat_side_effect([_search_response(), _submit_response("789", "搜索补充")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -1017,14 +1017,14 @@ async def test_run_submit_invalid_subject_id_succeeded_without_suggestion(monkey
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
     monkeypatch.setattr(
-        llm_assist, "_validate_subject_id", lambda sid: (False, "subject_id 非法")
+        assist, "_validate_subject_id", lambda sid: (False, "subject_id 非法")
     )
     bgm = _make_bgm()
     ns = _make_notify()
 
     chat = _chat_side_effect([_submit_response("999999", "非法")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -1067,7 +1067,7 @@ async def test_run_tool_execution_failure_leads_to_succeeded(monkeypatch):
     )
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
 
     class _Boom:
         def search(self, **kwargs):
@@ -1092,7 +1092,7 @@ async def test_run_tool_execution_failure_leads_to_succeeded(monkeypatch):
     # 每轮都调 search（失败），共 max_iterations(medium=5) 轮 → exhausted
     chat = _chat_side_effect([_search_response() for _ in range(5)])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _Boom()),
         thinking_level="medium",
@@ -1123,7 +1123,7 @@ async def test_run_exhausted_with_json_fallback_succeeds(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
 
@@ -1144,7 +1144,7 @@ async def test_run_exhausted_with_json_fallback_succeeds(monkeypatch):
         ]
     )
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -1166,7 +1166,7 @@ async def test_run_exhausted_without_json_succeeded(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
 
@@ -1183,7 +1183,7 @@ async def test_run_exhausted_without_json_succeeded(monkeypatch):
         ]
     )
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -1204,8 +1204,8 @@ async def test_run_exhausted_without_json_succeeded(monkeypatch):
 
 def test_build_seed_messages_injection_guard_and_isolation():
     sr = _make_sync_record(with_candidates=True, sync_record_id=1)
-    candidates = llm_assist._extract_candidates(sr)
-    messages = build_seed_messages(sr, candidates, llm_assist.DEFAULT_SYSTEM_TEMPLATE)
+    candidates = assist._extract_candidates(sr)
+    messages = build_seed_messages(sr, candidates, assist.DEFAULT_SYSTEM_TEMPLATE)
 
     assert len(messages) == 2
     system = messages[0]
@@ -1264,7 +1264,7 @@ def test_persist_llm_candidate_atomic_rollback_on_failure(monkeypatch):
     monkeypatch.setattr(database_manager._connection, "_conn", _Conn(real_conn))
 
     with pytest.raises(sqlite3.OperationalError):
-        llm_assist._persist_llm_candidate(
+        assist._persist_llm_candidate(
             database_manager,
             run_id=run_id,
             sync_record_id=sr_id,
@@ -1300,9 +1300,9 @@ async def test_run_candidate_committed_and_visible_to_independent_connection(
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -1351,7 +1351,7 @@ def test_persist_llm_candidate_race_skip_commits_cancelled_state(monkeypatch):
     assert database_manager.update_pending_candidate_status(cid, "confirmed", "111")
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    returned = llm_assist._persist_llm_candidate(
+    returned = assist._persist_llm_candidate(
         database_manager,
         run_id=run_id,
         sync_record_id=sr_id,
@@ -1393,11 +1393,11 @@ async def test_concurrent_runs_persist_and_notify_each_exactly_once(monkeypatch)
     database_manager.agent_runs.create_pending(run_a, "match", sr_a)
     database_manager.agent_runs.create_pending(run_b, "match", sr_b)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     ns = _make_notify()
 
     results = await asyncio.gather(
-        llm_assist.get_scenario_runtime().run(
+        assist.get_scenario_runtime().run(
             run_a,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_a), _make_bgm()),
             thinking_level="medium",
@@ -1407,7 +1407,7 @@ async def test_concurrent_runs_persist_and_notify_each_exactly_once(monkeypatch)
             notification_service=ns,
             span_recorder=None,
         ),
-        llm_assist.get_scenario_runtime().run(
+        assist.get_scenario_runtime().run(
             run_b,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_b), _make_bgm()),
             thinking_level="medium",
@@ -1469,7 +1469,7 @@ async def test_run_atomic_claim_failure_returns_skipped(monkeypatch):
 
     bgm = _make_bgm()
     chat = _chat_side_effect([_submit_response()])
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(_make_sync_record(sync_record_id=sr_id), bgm),
         thinking_level="medium",
@@ -1526,11 +1526,11 @@ def _make_bgm(search_result=None):
 def _ctx(sync_record: dict, bgm: Any = None) -> Any:
     """构造本次 run 的场景上下文（测试替身）。
 
-    bgm 构造已下沉到场景侧 ``llm_assist.build_bgm``（通用层不再碰凭据），
+    bgm 构造已下沉到场景侧 ``assist.build_bgm``（通用层不再碰凭据），
     故测试在**构造期间**把 ``build_bgm`` 替换为固定值即可控制 ctx 内的客户端。
     """
-    with patch.object(llm_assist, "build_bgm", return_value=bgm):
-        return llm_assist.make_match_ctx(sync_record)
+    with patch.object(assist, "build_bgm", return_value=bgm):
+        return assist.make_match_ctx(sync_record)
 
 
 def _make_notify():
@@ -1663,8 +1663,8 @@ def test_register_match_tools_overwrite_no_warning(caplog):
 
     # 连续两次注册到同一 registry：第二次应覆盖 handler，且不刷 warning
     with caplog.at_level(logging.WARNING):
-        llm_assist.register_match_tools(registry, bgm)
-        llm_assist.register_match_tools(registry, bgm)
+        assist.register_match_tools(registry, bgm)
+        assist.register_match_tools(registry, bgm)
 
     # 不应出现任何“重复注册”warning
     dup = [r for r in caplog.records if "重复注册" in r.message]
@@ -1688,7 +1688,7 @@ def test_match_tools_query_handlers_are_coroutine_functions():
     from app.services.agent.execution.tools import ToolRegistry
 
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, _make_bgm())
+    assist.register_match_tools(registry, _make_bgm())
 
     for name in ("search_bangumi", "get_subject_detail", "get_related_subjects"):
         defn = registry.get(name)
@@ -1729,7 +1729,7 @@ async def test_search_tool_awaits_bgm_search_async():
 
     bgm = _AsyncOnlyBgm(search_result=[{"id": 42}])
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, bgm)
+    assist.register_match_tools(registry, bgm)
 
     result = await registry.execute("search_bangumi", {"title": "x"})
 
@@ -1745,7 +1745,7 @@ async def test_subject_detail_and_related_tools_await_async_bgm():
 
     bgm = _AsyncOnlyBgm()
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, bgm)
+    assist.register_match_tools(registry, bgm)
 
     detail = await registry.execute("get_subject_detail", {"subject_id": "7"})
     related = await registry.execute("get_related_subjects", {"subject_id": "7"})
@@ -1763,7 +1763,7 @@ async def test_subject_detail_and_related_tools_await_async_bgm():
 def test_register_match_tools_idempotent_flags():
     """4 个查询工具幂等（True）+ submit_suggestion 非幂等（False）。"""
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, _make_bgm())
+    assist.register_match_tools(registry, _make_bgm())
 
     assert registry.is_idempotent("search_bangumi") is True
     assert registry.is_idempotent("get_subject_detail") is True
@@ -1775,7 +1775,7 @@ def test_register_match_tools_idempotent_flags():
 def test_register_match_tools_idempotent_consistent_with_access():
     """显式标注与缺省推导一致：4 个 read 工具 idempotent=True；terminal idempotent=False。"""
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, _make_bgm())
+    assist.register_match_tools(registry, _make_bgm())
 
     for name in (
         "search_bangumi",
@@ -1824,7 +1824,7 @@ async def test_execute_batch_match_tools_idempotent_segment_and_terminal_capture
 
     probe = _ConcurrencyProbeBgm()
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, probe)
+    assist.register_match_tools(registry, probe)
 
     calls = [
         ToolUseBlock(id="s", name="search_bangumi", input={"title": "x"}),
@@ -1863,8 +1863,8 @@ async def test_register_match_tools_rebinds_handlers_to_latest_bgm():
     bgm1 = _make_bgm(search_result=[{"id": 1, "name": "first"}])
     bgm2 = _make_bgm(search_result=[{"id": 2, "name": "second"}])
 
-    llm_assist.register_match_tools(registry, bgm1)
-    llm_assist.register_match_tools(registry, bgm2)
+    assist.register_match_tools(registry, bgm1)
+    assist.register_match_tools(registry, bgm2)
 
     # search handler 闭包应指向第二个 bgm（协程 handler → await）
     search = registry.get("search_bangumi")
@@ -1905,7 +1905,7 @@ async def test_two_runs_with_different_bgm_second_run_uses_second_bgm():
 
     run_a, sr_a = "run-g1-a", 60
     database_manager.agent_runs.create_pending(run_a, "match", sr_a)
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_a,
         ctx=_ctx(_make_sync_record(sync_record_id=sr_a), bgm1),
         thinking_level="medium",
@@ -1916,7 +1916,7 @@ async def test_two_runs_with_different_bgm_second_run_uses_second_bgm():
 
     run_b, sr_b = "run-g1-b", 61
     database_manager.agent_runs.create_pending(run_b, "match", sr_b)
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_b,
         ctx=_ctx(_make_sync_record(sync_record_id=sr_b), bgm2),
         thinking_level="medium",
@@ -1948,14 +1948,14 @@ async def test_run_passes_config_override_to_get_max_iterations(monkeypatch):
         captured["config_override"] = config_override
         return 1
 
-    monkeypatch.setattr(llm_assist, "get_max_iterations", _gmi)
+    monkeypatch.setattr(assist, "get_max_iterations", _gmi)
 
     cm = MagicMock()
     cm.get_sync_llm_match_config.return_value = {
         "llm_match_max_iterations": "10",
         "llm_match_thinking_level": "high",
     }
-    monkeypatch.setattr(llm_assist, "config_manager", cm)
+    monkeypatch.setattr(assist, "config_manager", cm)
 
     async def _fake_loop(**kwargs):
         return RunResult(stop_reason="end_turn")
@@ -1966,7 +1966,7 @@ async def test_run_passes_config_override_to_get_max_iterations(monkeypatch):
     sr_id = 50
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(sync_record_id=sr_id)
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_id, ctx=_ctx(sr, _make_bgm()), thinking_level="high"
     )
 
@@ -1987,7 +1987,7 @@ async def test_run_empty_config_override_passes_none(monkeypatch):
         captured["config_override"] = config_override
         return 1
 
-    monkeypatch.setattr(llm_assist, "get_max_iterations", _gmi)
+    monkeypatch.setattr(assist, "get_max_iterations", _gmi)
 
     cm = MagicMock()
     # 空字符串（默认）→ 应传 None，交由策略/默认兜底
@@ -1995,7 +1995,7 @@ async def test_run_empty_config_override_passes_none(monkeypatch):
         "llm_match_max_iterations": "",
         "llm_match_thinking_level": "medium",
     }
-    monkeypatch.setattr(llm_assist, "config_manager", cm)
+    monkeypatch.setattr(assist, "config_manager", cm)
 
     async def _fake_loop(**kwargs):
         return RunResult(stop_reason="end_turn")
@@ -2006,7 +2006,7 @@ async def test_run_empty_config_override_passes_none(monkeypatch):
     sr_id = 51
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(sync_record_id=sr_id)
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_id, ctx=_ctx(sr, _make_bgm()), thinking_level="medium"
     )
 
@@ -2037,17 +2037,17 @@ async def test_run_non_positive_config_override_falls_back_to_none(
         captured["config_override"] = config_override
         return 3
 
-    monkeypatch.setattr(llm_assist, "get_max_iterations", _gmi)
+    monkeypatch.setattr(assist, "get_max_iterations", _gmi)
 
     cm = MagicMock()
     cm.get_sync_llm_match_config.return_value = {
         "llm_match_max_iterations": raw,
         "llm_match_thinking_level": "medium",
     }
-    monkeypatch.setattr(llm_assist, "config_manager", cm)
+    monkeypatch.setattr(assist, "config_manager", cm)
 
     log = MagicMock()
-    monkeypatch.setattr(llm_assist, "logger", log)
+    monkeypatch.setattr(assist, "logger", log)
 
     async def _fake_loop(**kwargs):
         return RunResult(stop_reason="end_turn")
@@ -2060,7 +2060,7 @@ async def test_run_non_positive_config_override_falls_back_to_none(
         "前置：agent_run 应创建成功（否则 run 会因抢占失败提前返回 skipped）"
     )
     sr = _make_sync_record(sync_record_id=sr_id)
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id, ctx=_ctx(sr, _make_bgm()), thinking_level="medium"
     )
     assert status != "skipped"
@@ -2084,16 +2084,16 @@ async def test_run_invalid_config_override_logs_warning(monkeypatch):
         captured["config_override"] = config_override
         return 3
 
-    monkeypatch.setattr(llm_assist, "get_max_iterations", _gmi)
+    monkeypatch.setattr(assist, "get_max_iterations", _gmi)
 
     cm = MagicMock()
     cm.get_sync_llm_match_config.return_value = {
         "llm_match_max_iterations": "abc",
         "llm_match_thinking_level": "medium",
     }
-    monkeypatch.setattr(llm_assist, "config_manager", cm)
+    monkeypatch.setattr(assist, "config_manager", cm)
     log = MagicMock()
-    monkeypatch.setattr(llm_assist, "logger", log)
+    monkeypatch.setattr(assist, "logger", log)
 
     async def _fake_loop(**kwargs):
         return RunResult(stop_reason="end_turn")
@@ -2103,7 +2103,7 @@ async def test_run_invalid_config_override_logs_warning(monkeypatch):
     run_id = "run-g3-invalid"
     sr_id = 71
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(_make_sync_record(sync_record_id=sr_id), _make_bgm()),
         thinking_level="medium",
@@ -2124,7 +2124,7 @@ def test_resolve_max_iterations_override_blank_returns_none_silently(blank):
     from unittest.mock import MagicMock
 
     log = MagicMock()
-    assert llm_assist.resolve_max_iterations_override(blank, log) is None
+    assert assist.resolve_max_iterations_override(blank, log) is None
     log.warning.assert_not_called()
 
 
@@ -2133,7 +2133,7 @@ def test_resolve_max_iterations_override_invalid_has_no_manual_prefix():
     from unittest.mock import MagicMock
 
     log = MagicMock()
-    assert llm_assist.resolve_max_iterations_override("abc", log) is None
+    assert assist.resolve_max_iterations_override("abc", log) is None
     log.warning.assert_called_once()
     message = log.warning.call_args[0][0]
     assert message.startswith("llm_match_max_iterations='abc' 非法整数")
@@ -2145,7 +2145,7 @@ def test_resolve_max_iterations_override_positive_returns_value():
     from unittest.mock import MagicMock
 
     log = MagicMock()
-    assert llm_assist.resolve_max_iterations_override("5", log) == 5
+    assert assist.resolve_max_iterations_override("5", log) == 5
     log.warning.assert_not_called()
 
 
@@ -2182,7 +2182,7 @@ async def test_persist_does_not_call_bgm_in_transaction(monkeypatch):
         database_manager._connection, "_execute_with_lock", _exec_with_lock
     )
 
-    llm_assist._persist_and_notify(
+    assist._persist_and_notify(
         database_manager,
         run_id,
         sync_record=_make_sync_record(sync_record_id=sr_id),
@@ -2221,12 +2221,12 @@ async def test_run_default_stream_fn_passes_thinking_level_medium(monkeypatch):
     # get_llm_client 由 llm_assist 模块头部导入，patch 其模块命名空间
     # 不 mock run_loop：让真实循环执行，验证默认 stream_fn 确实调用 client
     with patch(
-        "app.services.matching.llm_assist.get_llm_client", return_value=mock_client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", return_value=mock_client
     ):
         run_id = "run-think-medium"
         sr_id = 80
         database_manager.agent_runs.create_pending(run_id, "match", sr_id)
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_id), _make_bgm()),
             thinking_level="medium",
@@ -2262,12 +2262,12 @@ async def test_run_thinking_level_high_controls_max_iterations(monkeypatch):
     monkeypatch.setattr("app.services.agent.run.runtime.run_loop", _fake_run_loop)
 
     with patch(
-        "app.services.matching.llm_assist.get_llm_client", return_value=mock_client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", return_value=mock_client
     ):
         run_id = "run-think-high"
         sr_id = 81
         database_manager.agent_runs.create_pending(run_id, "match", sr_id)
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_id), _make_bgm()),
             thinking_level="high",
@@ -2291,12 +2291,12 @@ async def test_run_default_stream_fn_passes_thinking_level_off(monkeypatch):
     _wire_stream_client(mock_client, response_fn)
 
     with patch(
-        "app.services.matching.llm_assist.get_llm_client", return_value=mock_client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", return_value=mock_client
     ):
         run_id = "run-think-off"
         sr_id = 82
         database_manager.agent_runs.create_pending(run_id, "match", sr_id)
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_id), _make_bgm()),
             thinking_level="off",
@@ -2326,12 +2326,12 @@ async def test_run_custom_stream_fn_injection_unaffected(monkeypatch):
         yield StreamChunk(type="stop", stop_reason="end_turn")
 
     with patch(
-        "app.services.matching.llm_assist.get_llm_client", return_value=mock_client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", return_value=mock_client
     ):
         run_id = "run-custom-streamfn"
         sr_id = 83
         database_manager.agent_runs.create_pending(run_id, "match", sr_id)
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(_make_sync_record(sync_record_id=sr_id), _make_bgm()),
             thinking_level="medium",
@@ -2363,7 +2363,7 @@ async def test_run_full_link_trace_recorder_seed_chat_tool_budget(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
 
     # 捕获 trace 模块调用
@@ -2395,7 +2395,7 @@ async def test_run_full_link_trace_recorder_seed_chat_tool_budget(monkeypatch):
 
     chat = _chat_side_effect([_search_response(), _submit_response("789", "搜索补充")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -2455,12 +2455,12 @@ async def test_run_recorder_none_path_semantic_preserved(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=False, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
 
     chat = _chat_side_effect([_submit_response("111", "直接建议")])
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -2711,7 +2711,7 @@ def test_chat_span_exception_propagates_original():
 
 def test_build_default_stream_fn_requires_thinking_level():
     """_build_default_stream_fn 不传 thinking_level 应抛 TypeError。"""
-    fn = cast("Any", llm_assist._build_default_stream_fn)
+    fn = cast("Any", assist._build_default_stream_fn)
     with pytest.raises(TypeError):
         fn()
 
@@ -2818,7 +2818,7 @@ async def test_run_llm_call_error_retryable_true_increments_attempts(
     async def _boom(messages, *, tools=None, tool_choice=None):
         raise LLMCallError("429 rate limited", retryable=True)
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -2844,7 +2844,7 @@ async def test_run_llm_call_error_retryable_false_immediately_failed(monkeypatch
     async def _boom(messages, *, tools=None, tool_choice=None):
         raise LLMCallError("401 Unauthorized", retryable=False)
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -2876,7 +2876,7 @@ async def test_run_llm_call_error_retryable_true_three_times_failed(monkeypatch)
         raise LLMCallError("500 Internal Server Error", retryable=True)
 
     # 第 1 次 → processing (attempts=1)
-    status1 = await llm_assist.get_scenario_runtime().run(
+    status1 = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -2887,7 +2887,7 @@ async def test_run_llm_call_error_retryable_true_three_times_failed(monkeypatch)
 
     # 重新 claim 并跑第 2 次 → processing (attempts=2)
     database_manager.agent_runs.update_run_status(run_id, "pending")
-    status2 = await llm_assist.get_scenario_runtime().run(
+    status2 = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -2898,7 +2898,7 @@ async def test_run_llm_call_error_retryable_true_three_times_failed(monkeypatch)
 
     # 第 3 次 → failed (attempts=3)
     database_manager.agent_runs.update_run_status(run_id, "pending")
-    status3 = await llm_assist.get_scenario_runtime().run(
+    status3 = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -2922,7 +2922,7 @@ async def test_handle_result_llm_error_marks_failed(monkeypatch):
     dbm = MagicMock()
     result = RunResult(stop_reason="llm_error")
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-llm-err",
         result,
@@ -2949,7 +2949,7 @@ async def test_handle_result_max_tokens_marks_failed(monkeypatch):
     dbm = MagicMock()
     result = RunResult(stop_reason="max_tokens")
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-max-tok",
         result,
@@ -2976,7 +2976,7 @@ async def test_handle_result_end_turn_still_succeeded(monkeypatch):
     dbm = MagicMock()
     result = RunResult(stop_reason="end_turn")
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-end-turn",
         result,
@@ -3006,10 +3006,10 @@ async def test_handle_result_invalid_subject_id_passes_total_tokens(monkeypatch)
         terminal_args={"subject_id": "999999", "reason": "非法"},
     )
     monkeypatch.setattr(
-        llm_assist, "_validate_subject_id", lambda sid: (False, "subject_id 非法")
+        assist, "_validate_subject_id", lambda sid: (False, "subject_id 非法")
     )
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-invalid-sid",
         result,
@@ -3038,11 +3038,9 @@ async def test_handle_result_exhausted_passes_total_tokens(monkeypatch):
 
     dbm = MagicMock()
     result = RunResult(stop_reason="exhausted", last_response=MagicMock())
-    monkeypatch.setattr(
-        llm_assist, "parse_suggestion", lambda content: (None, "无建议")
-    )
+    monkeypatch.setattr(assist, "parse_suggestion", lambda content: (None, "无建议"))
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-exhausted",
         result,
@@ -3093,7 +3091,7 @@ def test_persist_llm_candidate_ended_at_is_epoch_integer(monkeypatch):
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
     before = int(time.time())
-    llm_assist._persist_llm_candidate(
+    assist._persist_llm_candidate(
         database_manager,
         run_id=run_id,
         sync_record_id=sr_id,
@@ -3196,7 +3194,7 @@ def test_continue_run_end_turn_marks_succeeded_without_llm():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3205,7 +3203,7 @@ def test_continue_run_end_turn_marks_succeeded_without_llm():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3241,17 +3239,17 @@ def test_continue_run_submit_suggestion_dispatches_to_handle_result():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
-        patch("app.services.matching.llm_assist._handle_result", handle),
+        patch("app.plugins.builtin.llm_match.assist._handle_result", handle),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r",
                 ctx=_ctx({"id": 1}, MagicMock()),
                 notification_service=fake_svc,
@@ -3293,17 +3291,17 @@ def test_continue_run_submit_uses_replayed_total_tokens():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
-        patch("app.services.matching.llm_assist._handle_result", handle),
+        patch("app.plugins.builtin.llm_match.assist._handle_result", handle),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-tok", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3336,7 +3334,7 @@ def test_continue_run_tool_use_backfills_and_continues_loop():
     loop = AsyncMock(return_value=RunResult(stop_reason="end_turn"))
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3346,7 +3344,7 @@ def test_continue_run_tool_use_backfills_and_continues_loop():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3374,17 +3372,17 @@ def test_continue_run_last_response_none_runs_loop_and_lands_result():
     loop = AsyncMock(return_value=RunResult(stop_reason="end_turn"))
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
-        patch("app.services.matching.llm_assist._handle_result", handle),
+        patch("app.plugins.builtin.llm_match.assist._handle_result", handle),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3418,18 +3416,18 @@ def test_continue_run_continuation_sums_replay_and_new_round_tokens():
     loop = AsyncMock(return_value=RunResult(stop_reason="end_turn"))
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
         patch("app.services.agent.run.runtime.TraceRecorder", trace_recorder_cls),
-        patch("app.services.matching.llm_assist._handle_result", handle),
+        patch("app.plugins.builtin.llm_match.assist._handle_result", handle),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3461,17 +3459,17 @@ def _run_continue_run_with_config(raw_max: str):
     )
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.get_max_iterations", _gmi),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.get_max_iterations", _gmi),
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
-        patch("app.services.matching.llm_assist.logger", log),
+        patch("app.plugins.builtin.llm_match.assist.logger", log),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg(raw_max)
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3516,7 +3514,7 @@ def test_continue_run_tool_use_no_remaining_marks_succeeded():
     backfill = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3526,7 +3524,7 @@ def test_continue_run_tool_use_no_remaining_marks_succeeded():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3551,7 +3549,7 @@ def test_continue_run_no_remaining_before_replay_marks_succeeded():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3560,7 +3558,7 @@ def test_continue_run_no_remaining_before_replay_marks_succeeded():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3580,7 +3578,7 @@ def test_continue_run_replay_exhausted_logs_warning():
     log = MagicMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3589,7 +3587,7 @@ def test_continue_run_replay_exhausted_logs_warning():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3632,17 +3630,17 @@ def test_continue_run_zero_remaining_with_submit_uses_terminal():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
-        patch("app.services.matching.llm_assist._handle_result", handle),
+        patch("app.plugins.builtin.llm_match.assist._handle_result", handle),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3673,20 +3671,20 @@ def test_continue_run_zero_remaining_recovery_end_turn_lands_exhausted():
     loop = AsyncMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist.get_database_manager",
+            "app.plugins.builtin.llm_match.assist.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3718,7 +3716,7 @@ def test_continue_run_replay_exhausted_after_backfill_logs_warning():
     log = MagicMock()
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
@@ -3729,7 +3727,7 @@ def test_continue_run_replay_exhausted_after_backfill_logs_warning():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r2", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3763,19 +3761,19 @@ def test_continue_run_llm_call_error_retryable_false_marks_failed():
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             return_value=_boom,
         ),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-err-terminal", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3800,19 +3798,19 @@ def test_continue_run_llm_call_error_retryable_true_increments_attempts():
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             return_value=_boom,
         ),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-err-retry", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -3836,13 +3834,13 @@ def test_continue_run_outer_exception_logs_current_run_status():
     boom_loop = AsyncMock(side_effect=RuntimeError("kaboom"))
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             return_value=_stream_fn,
         ),
         patch("app.services.agent.run.runtime.run_loop", boom_loop),
@@ -3850,7 +3848,7 @@ def test_continue_run_outer_exception_logs_current_run_status():
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-outer-err", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -4230,7 +4228,7 @@ def test_replay_missing_tool_writes_span_and_second_replay_not_missing(monkeypat
     response_fn = AsyncMock(side_effect=_chat)
     _wire_stream_client(client, response_fn)
     monkeypatch.setattr(
-        "app.services.matching.llm_assist.get_llm_client", lambda: client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", lambda: client
     )
 
     class _Bgm:
@@ -4269,11 +4267,11 @@ def test_replay_missing_tool_writes_span_and_second_replay_not_missing(monkeypat
 
     async def _go():
         # 初始正常运行至崩溃（记录 1 条 llm_chat span，但 tool_execute 缺失）
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id, ctx=_ctx(sr, bgm), thinking_level="medium"
         )
         # 恢复续跑：真实 trace.replay + 真实 run_loop
-        await llm_assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
+        await assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
 
     asyncio.run(_go())
 
@@ -4319,7 +4317,7 @@ def test_continue_run_recovery_no_double_llm_call(monkeypatch):
     client = MagicMock()
     _wire_stream_client(client, response_fn)
     monkeypatch.setattr(
-        "app.services.matching.llm_assist.get_llm_client", lambda: client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", lambda: client
     )
 
     class _Bgm:
@@ -4357,10 +4355,10 @@ def test_continue_run_recovery_no_double_llm_call(monkeypatch):
     monkeypatch.setattr(ToolRegistry, "execute_batch", _eb)
 
     async def _go():
-        await llm_assist.get_scenario_runtime().run(
+        await assist.get_scenario_runtime().run(
             run_id, ctx=_ctx(sr, bgm), thinking_level="medium"
         )
-        await llm_assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
+        await assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
 
     asyncio.run(_go())
 
@@ -4390,7 +4388,7 @@ def test_continue_run_writes_chat_span(monkeypatch):
     response_fn = AsyncMock(side_effect=_chat)
     _wire_stream_client(client, response_fn)
     monkeypatch.setattr(
-        "app.services.matching.llm_assist.get_llm_client", lambda: client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", lambda: client
     )
 
     rr = _make_replay_result(
@@ -4405,9 +4403,7 @@ def test_continue_run_writes_chat_span(monkeypatch):
     monkeypatch.setattr("app.services.agent.observe.trace.replay", lambda rid: rr)
 
     asyncio.run(
-        llm_assist.get_scenario_runtime().continue_run(
-            run_id, ctx=_ctx(sr, MagicMock())
-        )
+        assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, MagicMock()))
     )
 
     steps = database_manager.agent_runs.get_steps(run_id)
@@ -4434,13 +4430,13 @@ def test_continue_run_respects_thinking_level(monkeypatch):
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             side_effect=_fake_build,
         ),
     ):
@@ -4449,7 +4445,7 @@ def test_continue_run_respects_thinking_level(monkeypatch):
             "llm_match_max_iterations": "",
         }
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-think", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -4497,18 +4493,18 @@ def test_continue_run_normalizes_uppercase_thinking_level(tmp_path):
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.assist.config_manager", cm),
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             side_effect=_fake_build,
         ),
     ):
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-think-normalize", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -4537,7 +4533,7 @@ def test_continue_run_iteration_strictly_greater_than_existing_max(monkeypatch):
     response_fn = AsyncMock(side_effect=_chat)
     _wire_stream_client(client, response_fn)
     monkeypatch.setattr(
-        "app.services.matching.llm_assist.get_llm_client", lambda: client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", lambda: client
     )
 
     rr = _make_replay_result(
@@ -4552,9 +4548,7 @@ def test_continue_run_iteration_strictly_greater_than_existing_max(monkeypatch):
     monkeypatch.setattr("app.services.agent.observe.trace.replay", lambda rid: rr)
 
     asyncio.run(
-        llm_assist.get_scenario_runtime().continue_run(
-            run_id, ctx=_ctx(sr, MagicMock())
-        )
+        assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, MagicMock()))
     )
 
     steps = database_manager.agent_runs.get_steps(run_id)
@@ -4602,7 +4596,7 @@ async def test_continue_run_double_recovery_no_extra_llm_call(monkeypatch):
     response_fn = AsyncMock(side_effect=_chat)
     _wire_stream_client(client, response_fn)
     monkeypatch.setattr(
-        "app.services.matching.llm_assist.get_llm_client", lambda: client
+        "app.plugins.builtin.llm_match.assist.get_llm_client", lambda: client
     )
 
     class _Bgm:
@@ -4650,11 +4644,11 @@ async def test_continue_run_double_recovery_no_extra_llm_call(monkeypatch):
     monkeypatch.setattr(ToolRegistry, "execute_batch", _eb)
 
     # 第一次 run → 崩溃
-    await llm_assist.get_scenario_runtime().run(
+    await assist.get_scenario_runtime().run(
         run_id, ctx=_ctx(sr, bgm), thinking_level="medium"
     )
     # 第一次恢复（完成对话）
-    await llm_assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
+    await assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
 
     steps_after_first = database_manager.agent_runs.get_steps(run_id)
     chat_iters_after_first = [
@@ -4668,7 +4662,7 @@ async def test_continue_run_double_recovery_no_extra_llm_call(monkeypatch):
     database_manager.agent_runs.update_run_status(run_id, "processing")
 
     # 第二次恢复（应直接 mark_succeeded，无额外 LLM 调用）
-    await llm_assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
+    await assist.get_scenario_runtime().continue_run(run_id, ctx=_ctx(sr, bgm))
 
     assert chat_calls["n"] == 2, (
         f"期望累计 2 次 LLM 调用（第二次恢复不应额外调 LLM），实际 {chat_calls['n']}"
@@ -4704,11 +4698,11 @@ def test_run_retryable_llm_error_at_limit_single_terminal_write():
 
     with (
         patch("app.services.agent.run.runtime.get_database_manager", return_value=dbm),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         status = asyncio.run(
-            llm_assist.get_scenario_runtime().run(
+            assist.get_scenario_runtime().run(
                 "run-double-write",
                 ctx=_ctx(_make_sync_record(sync_record_id=520), MagicMock()),
                 thinking_level="medium",
@@ -4788,7 +4782,7 @@ async def test_total_tokens_accumulates_across_all_rounds(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     chat = _chat_side_effect(
         [
             _search_response_with_usage(100),
@@ -4796,7 +4790,7 @@ async def test_total_tokens_accumulates_across_all_rounds(monkeypatch):
         ]
     )
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -4819,11 +4813,11 @@ async def test_total_tokens_zero_when_no_usage():
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    with patch.object(llm_assist, "_validate_subject_id", return_value=(True, "")):
+    with patch.object(assist, "_validate_subject_id", return_value=(True, "")):
         chat = _chat_side_effect(
             [_search_response(), _submit_response("123", "跨季匹配")]
         )
-        status = await llm_assist.get_scenario_runtime().run(
+        status = await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(sr, _make_bgm()),
             thinking_level="medium",
@@ -4867,7 +4861,7 @@ def test_extract_candidates_invalid_json_logs_warning(log_records):
     """match_trace 为非法 JSON 字符串 → warning（含异常信息）且返回 []。"""
     sr = {"match_trace": "{ this is not json"}
 
-    result = llm_assist._extract_candidates(sr)
+    result = assist._extract_candidates(sr)
 
     assert result == []
     warnings = [line for level, line in log_records if level == "WARNING"]
@@ -4885,7 +4879,7 @@ def test_extract_candidates_non_dict_step_logs_info(log_records):
     """steps 中非 dict 元素 → info（不再静默 continue），返回 []。"""
     sr = {"match_trace": {"steps": ["not-a-dict"]}}
 
-    result = llm_assist._extract_candidates(sr)
+    result = assist._extract_candidates(sr)
 
     assert result == []
     infos = [line for level, line in log_records if level == "INFO"]
@@ -4898,7 +4892,7 @@ def test_extract_candidates_non_dict_candidate_logs_info(log_records):
     """候选列表含非 dict 元素 → info（不再静默 continue），返回 []。"""
     sr = {"match_trace": {"steps": [{"candidates": ["bad-cand"]}]}}
 
-    result = llm_assist._extract_candidates(sr)
+    result = assist._extract_candidates(sr)
 
     assert result == []
     infos = [line for level, line in log_records if level == "INFO"]
@@ -4923,7 +4917,7 @@ def test_extract_candidates_empty_or_duplicate_subject_id_logs_info(log_records)
         }
     }
 
-    result = llm_assist._extract_candidates(sr)
+    result = assist._extract_candidates(sr)
 
     assert [str(c["subject_id"]) for c in result] == ["111"]
     infos = [line for level, line in log_records if level == "INFO"]
@@ -4942,7 +4936,7 @@ def test_prefetch_bgm_name_failure_logs_error_with_subject_id(log_records):
         def get_subject(self, sid):
             raise RuntimeError("boom-network")
 
-    result = llm_assist._prefetch_bgm_name(_BoomBgm(), "123")
+    result = assist._prefetch_bgm_name(_BoomBgm(), "123")
 
     assert result == "", "失败时行为不变：仍返回空串"
     errors = [line for level, line in log_records if level == "ERROR"]
@@ -4954,7 +4948,7 @@ def test_prefetch_bgm_name_failure_logs_error_with_subject_id(log_records):
 
 def test_prefetch_bgm_name_none_bgm_returns_empty_without_error(log_records):
     """bgm 为 None（无 HTTP 机会）→ 返回空串且不记 error（非异常路径）。"""
-    assert llm_assist._prefetch_bgm_name(None, "1") == ""
+    assert assist._prefetch_bgm_name(None, "1") == ""
     assert not [line for level, line in log_records if level == "ERROR"], (
         "bgm=None 属正常短路，不应记 error"
     )
@@ -4962,7 +4956,7 @@ def test_prefetch_bgm_name_none_bgm_returns_empty_without_error(log_records):
 
 def test_system_suffix_describes_interactive_rounds_not_tool_call_count():
     """[剩余轮次] 文案应表述为可交互轮次（每轮可执行多个工具）。"""
-    suffix = llm_assist._SYSTEM_SUFFIX
+    suffix = assist._SYSTEM_SUFFIX
 
     assert "表示剩余可交互轮次（每轮可执行多个工具）" in suffix
     assert "表示剩余可调用工具的次数" not in suffix, "旧文案应被替换"
@@ -4989,7 +4983,7 @@ async def test_run_tail_does_not_block_event_loop(monkeypatch):
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
 
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
 
     tail_active = threading.Event()
 
@@ -5033,7 +5027,7 @@ async def test_run_tail_does_not_block_event_loop(monkeypatch):
     hb = asyncio.create_task(_heartbeat())
     await asyncio.sleep(0)  # 让心跳先进入等待，再执行收尾
     try:
-        status = await llm_assist.get_scenario_runtime().run(
+        status = await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(sr, _SlowBgm()),
             thinking_level="medium",
@@ -5075,7 +5069,7 @@ async def test_run_tail_concurrent_db_ops_during_slow_prefetch_no_lock_error(
     sr_id = 92
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(with_candidates=True, sync_record_id=sr_id)
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
 
     entered = threading.Event()
     release = threading.Event()
@@ -5106,7 +5100,7 @@ async def test_run_tail_concurrent_db_ops_during_slow_prefetch_no_lock_error(
 
     ns = _make_notify()
     task = asyncio.create_task(
-        llm_assist.get_scenario_runtime().run(
+        assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(sr, _BlockingBgm()),
             thinking_level="medium",
@@ -5196,20 +5190,20 @@ def test_continue_run_submit_tail_runs_off_event_loop_thread():
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
         patch(
-            "app.services.matching.llm_assist._handle_result",
+            "app.plugins.builtin.llm_match.assist._handle_result",
             side_effect=_capture,
         ),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-tail", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -5233,20 +5227,20 @@ def test_continue_run_continuation_tail_runs_off_event_loop_thread():
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch("app.services.agent.run.runtime.run_loop", loop),
         patch(
-            "app.services.matching.llm_assist._handle_result",
+            "app.plugins.builtin.llm_match.assist._handle_result",
             side_effect=_capture,
         ),
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-cont", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -5295,7 +5289,7 @@ _CONFIDENT_REASONS = [
 def test_submit_suggestion_schema_exposes_give_up_and_relaxed_required():
     """give_up 协议：schema 新增 give_up 布尔属性，required 放宽为仅 reason。"""
     registry = ToolRegistry()
-    llm_assist.register_match_tools(registry, _make_bgm())
+    assist.register_match_tools(registry, _make_bgm())
 
     defn = registry.get("submit_suggestion")
     assert defn is not None
@@ -5308,13 +5302,13 @@ def test_submit_suggestion_schema_exposes_give_up_and_relaxed_required():
 
 def test_match_hooks_registers_veto_terminal():
     """匹配场景 hooks 注册 veto 回调（runtime 据此透传给 loop）。"""
-    assert llm_assist._MATCH_HOOKS.veto_terminal is llm_assist._match_veto_terminal
+    assert assist._MATCH_HOOKS.veto_terminal is assist._match_veto_terminal
 
 
 def test_match_veto_terminal_hits_negative_sample_reasons():
     """m011/m012 真实不确定理由 → 返回暂缓提示（命中标记）。"""
     for reason in (_M011_REASON, _M012_REASON):
-        hint = llm_assist._match_veto_terminal({"subject_id": "1", "reason": reason})
+        hint = assist._match_veto_terminal({"subject_id": "1", "reason": reason})
         assert hint is not None, f"不确定理由应触发 veto: {reason[:30]}"
         assert "提交暂缓" in hint
         assert "give_up=true" in hint
@@ -5323,17 +5317,17 @@ def test_match_veto_terminal_hits_negative_sample_reasons():
 def test_match_veto_terminal_no_false_positive_on_confident_reasons():
     """18 条正向案例风格理由 → 不命中（零误伤）。"""
     for reason in _CONFIDENT_REASONS:
-        hint = llm_assist._match_veto_terminal({"subject_id": "1", "reason": reason})
+        hint = assist._match_veto_terminal({"subject_id": "1", "reason": reason})
         assert hint is None, f"确定理由不应触发 veto: {reason[:30]}"
 
 
 def test_match_veto_terminal_passes_give_up_and_missing_reason():
     """give_up=true 是被鼓励行为，放行；无 reason 亦放行。"""
     assert (
-        llm_assist._match_veto_terminal({"give_up": True, "reason": "无法确定，故放弃"})
+        assist._match_veto_terminal({"give_up": True, "reason": "无法确定，故放弃"})
         is None
     )
-    assert llm_assist._match_veto_terminal({"subject_id": "1"}) is None
+    assert assist._match_veto_terminal({"subject_id": "1"}) is None
 
 
 def test_handle_result_give_up_marks_succeeded_without_persist_or_notify(
@@ -5353,15 +5347,15 @@ def test_handle_result_give_up_marks_succeeded_without_persist_or_notify(
         validate_calls["n"] += 1
         return (True, "")
 
-    monkeypatch.setattr(llm_assist, "_persist_and_notify", persist_spy)
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", _validate)
+    monkeypatch.setattr(assist, "_persist_and_notify", persist_spy)
+    monkeypatch.setattr(assist, "_validate_subject_id", _validate)
 
     result = RunResult(
         stop_reason="submit_suggestion",
         terminal_args={"give_up": True, "reason": "确实无法确定，放弃"},
     )
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-give-up",
         result,
@@ -5389,15 +5383,15 @@ def test_handle_result_give_up_false_takes_normal_submit_path(monkeypatch):
 
     dbm = MagicMock()
     persist_spy = MagicMock(return_value=True)
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
-    monkeypatch.setattr(llm_assist, "_persist_and_notify", persist_spy)
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_persist_and_notify", persist_spy)
 
     result = RunResult(
         stop_reason="submit_suggestion",
         terminal_args={"subject_id": "123", "reason": "确定", "give_up": False},
     )
 
-    status = llm_assist._handle_result(
+    status = assist._handle_result(
         dbm,
         "run-give-up-false",
         result,
@@ -5446,7 +5440,7 @@ async def test_run_uncertain_reason_veto_then_give_up_ends_succeeded(monkeypatch
     chat = _chat_side_effect([uncertain, give_up])
     ns = _make_notify()
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, _make_bgm()),
         thinking_level="medium",
@@ -5475,7 +5469,7 @@ async def test_run_stream_fn_end_to_end_early_execution_and_submit(monkeypatch):
     sr_id = 9001
     database_manager.agent_runs.create_pending(run_id, "match", sr_id)
     sr = _make_sync_record(sync_record_id=sr_id)
-    monkeypatch.setattr(llm_assist, "_validate_subject_id", lambda sid: (True, ""))
+    monkeypatch.setattr(assist, "_validate_subject_id", lambda sid: (True, ""))
     bgm = _make_bgm()
     ns = _make_notify()
     calls = {"n": 0}
@@ -5507,7 +5501,7 @@ async def test_run_stream_fn_end_to_end_early_execution_and_submit(monkeypatch):
             yield StreamChunk(type="tool_use_stop", tool_use_id="s1")
             yield StreamChunk(type="stop", stop_reason="tool_use")
 
-    status = await llm_assist.get_scenario_runtime().run(
+    status = await assist.get_scenario_runtime().run(
         run_id,
         ctx=_ctx(sr, bgm),
         thinking_level="medium",
@@ -5534,7 +5528,7 @@ class TestSubjectIdCoercionDefense:
 
     @staticmethod
     def _handler(name: str):
-        defns = llm_assist.register_match_tools(ToolRegistry(), _make_bgm())
+        defns = assist.register_match_tools(ToolRegistry(), _make_bgm())
         return next(d.handler for d in defns if d.name == name)
 
     @pytest.mark.parametrize("bad", ["abc", "", "12x", "  ", None, []])
@@ -5624,7 +5618,7 @@ async def test_run_terminal_llm_failure_notifies_agent_run_failed():
         raise LLMCallError("401 Unauthorized", retryable=False)
 
     with patch("app.services.base.notifier_helpers.notification_service") as notify:
-        status = await llm_assist.get_scenario_runtime().run(
+        status = await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(sr, _make_bgm()),
             thinking_level="medium",
@@ -5655,7 +5649,7 @@ async def test_run_retryable_failure_below_limit_does_not_notify():
         raise LLMCallError("429 rate limited", retryable=True)
 
     with patch("app.services.base.notifier_helpers.notification_service") as notify:
-        status = await llm_assist.get_scenario_runtime().run(
+        status = await assist.get_scenario_runtime().run(
             run_id,
             ctx=_ctx(sr, _make_bgm()),
             thinking_level="medium",
@@ -5680,20 +5674,20 @@ def test_continue_run_terminal_failure_notifies_agent_run_failed():
 
     with (
         patch("app.services.agent.observe.trace.replay", return_value=rr),
-        patch("app.services.matching.llm_assist.config_manager") as cm,
+        patch("app.plugins.builtin.llm_match.assist.config_manager") as cm,
         patch(
             "app.services.agent.run.runtime.get_database_manager",
             return_value=_make_continuation_dbm(repo),
         ),
         patch(
-            "app.services.matching.llm_assist._build_default_stream_fn",
+            "app.plugins.builtin.llm_match.assist._build_default_stream_fn",
             return_value=_boom,
         ),
         patch("app.services.base.notifier_helpers.notification_service") as notify,
     ):
         cm.get_sync_llm_match_config.return_value = _medium_cfg()
         asyncio.run(
-            llm_assist.get_scenario_runtime().continue_run(
+            assist.get_scenario_runtime().continue_run(
                 "r-err-notify", ctx=_ctx({"id": 1}, MagicMock())
             )
         )
@@ -5708,7 +5702,7 @@ def test_mark_persist_failed_notifies_agent_run_failed():
     """落库失败终态化（persist_error）→ 发送 agent_run_failed 通知。"""
     dbm = MagicMock()
     with patch("app.services.base.notifier_helpers.notification_service") as notify:
-        llm_assist._mark_persist_failed(dbm, "run-persist", RuntimeError("disk full"))
+        assist._mark_persist_failed(dbm, "run-persist", RuntimeError("disk full"))
 
     dbm.agent_runs.mark_failed.assert_called_once()
     notify.notify.assert_called_once()

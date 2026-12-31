@@ -1338,7 +1338,7 @@ class TestGetTargetSeasonEpisodeId:
         return db_path
 
     def _enable_archive_with_db(self, api, db_path):
-        from app.utils.bangumi_archive import _archive as _arch_mod
+        from app.plugins.builtin.bangumi_archive.archive import _archive as _arch_mod
 
         orig = (
             _arch_mod.bangumi_archive.db_a_path,
@@ -1351,7 +1351,7 @@ class TestGetTargetSeasonEpisodeId:
         return orig
 
     def _restore_archive(self, api, orig):
-        from app.utils.bangumi_archive import _archive as _arch_mod
+        from app.plugins.builtin.bangumi_archive.archive import _archive as _arch_mod
 
         _arch_mod.bangumi_archive.db_a_path = orig[0]
         _arch_mod.bangumi_archive._meta.active = orig[1]
@@ -1939,7 +1939,7 @@ class TestLongSeriesEpisodeSync:
 
     def test_find_episode_by_sort_archive_short_circuits_api(self):
         """archive 命中时应直接返回，不调用任何 API（_fetch_episodes_page / get_episodes）"""
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
         # archive 短路命中：577198 第六季 sort=279
@@ -1960,7 +1960,7 @@ class TestLongSeriesEpisodeSync:
 
     def test_find_episode_by_sort_archive_miss_falls_back_to_offset(self):
         """archive 未命中时应走 offset 快速路径"""
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
         page = {"data": [{"id": 20606, "sort": 500, "ep": 500}], "total": 1328}
@@ -1976,7 +1976,7 @@ class TestLongSeriesEpisodeSync:
 
     def test_find_episode_by_sort_archive_hit_but_no_match_falls_back_to_api(self):
         """archive 命中但未找到该 sort 时应降级到 API 全量拉取"""
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 
         api = BangumiApi()
         # archive 命中但数据中没有 sort=500

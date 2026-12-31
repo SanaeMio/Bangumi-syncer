@@ -10,9 +10,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.models.memory import MemoryEntry
+from app.plugins.builtin.summary.memory.service import MemoryService
+from app.plugins.builtin.summary.models import SummaryRecord
 from app.services.llm.models import ChatResponse, StreamChunk
-from app.services.memory.service import MemoryService
-from app.services.summary.models import SummaryRecord
 
 
 def _make_db(temp_dir, name="svc.db"):

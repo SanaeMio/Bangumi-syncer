@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.utils.bangumi_archive._store import (
+from app.plugins.builtin.bangumi_archive.archive._store import (
     FRANCHISE_RELATION_CN_SET,
     FRANCHISE_RELATION_TYPES,
     ArchiveStore,

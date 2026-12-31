@@ -1133,7 +1133,9 @@ class EpisodesMixin:
         Returns:
             (subject_id, episode_id) 或 None
         """
-        from ..bangumi_archive._store import FRANCHISE_RELATION_CN_SET
+        from app.plugins.builtin.bangumi_archive.archive._store import (
+            FRANCHISE_RELATION_CN_SET,
+        )
 
         if deadline is not None and time.monotonic() > deadline:
             return None

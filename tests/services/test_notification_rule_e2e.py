@@ -10,9 +10,9 @@
 
 from unittest.mock import MagicMock, patch
 
+from app.plugins.builtin.notify_webhook.channel import WebhookChannel
 from app.services.notification_service import NotificationService
 from app.utils.notifier.channels import ChannelRegistry
-from app.utils.notifier.channels_impl import WebhookChannel
 
 # ─────────────────────────────────────────────────────────────────────────
 # 测试辅助

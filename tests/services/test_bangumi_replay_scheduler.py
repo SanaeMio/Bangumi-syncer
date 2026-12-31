@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.bangumi_replay_scheduler import BangumiReplayScheduler
+from app.plugins.builtin.bangumi_replay.scheduler import BangumiReplayScheduler
 
 
 def _make_get_side_effect(values: dict[tuple[str, str], object]):
@@ -47,7 +47,7 @@ class TestIsEnabled:
 
     def test_replay_enabled_true_returns_true(self):
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect(
                 {
                     ("bangumi-replay", "enabled"): True,
@@ -57,7 +57,7 @@ class TestIsEnabled:
 
     def test_replay_enabled_false_returns_false(self):
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect(
                 {
                     ("bangumi-replay", "enabled"): False,
@@ -68,14 +68,14 @@ class TestIsEnabled:
     def test_replay_unconfigured_fallback_true(self):
         """未配置 enabled 时 fallback True"""
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect({})
             assert s._is_enabled() is True
 
     def test_replay_independent_of_archive(self):
         """replay 启用与 archive 无关：archive 关闭但 replay 启用时仍应返回 True"""
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect(
                 {
                     ("bangumi-archive", "enabled"): False,
@@ -95,14 +95,14 @@ class TestGetDriverConfig:
 
     def test_default_cron_when_replay_cron_unconfigured(self):
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect({})
             cfg = s._get_driver_config()
         assert cfg["sync_interval"] == "*/10 * * * *"
 
     def test_custom_cron_when_replay_cron_configured(self):
         s = BangumiReplayScheduler()
-        with patch("app.services.bangumi_replay_scheduler.config_manager") as cm:
+        with patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm:
             cm.get.side_effect = _make_get_side_effect(
                 {
                     ("bangumi-replay", "replay_cron"): "0 * * * *",
@@ -126,7 +126,7 @@ class TestGetStatus:
         mock_sched.running = True
         s.scheduler = mock_sched
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.core.database.database_manager") as db,
         ):
             cm.get.side_effect = _make_get_side_effect(
@@ -155,7 +155,7 @@ class TestGetStatus:
         s = BangumiReplayScheduler()
         s.scheduler = None
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.core.database.database_manager") as db,
         ):
             cm.get.side_effect = _make_get_side_effect(
@@ -179,7 +179,7 @@ class TestGetStatus:
         mock_sched.running = False
         s.scheduler = mock_sched
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.core.database.database_manager") as db,
         ):
             cm.get.side_effect = _make_get_side_effect(
@@ -235,7 +235,7 @@ class TestProbeApiSingleMode:
         mock_instance = MagicMock()
         mock_instance.get.return_value = MagicMock(status_code=200)
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -269,7 +269,7 @@ class TestProbeApiSingleMode:
         mock_instance = MagicMock()
         mock_instance.get.return_value = MagicMock(status_code=404)
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -289,7 +289,7 @@ class TestProbeApiSingleMode:
         mock_instance = MagicMock()
         mock_instance.get.return_value = MagicMock(status_code=500)
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -309,7 +309,7 @@ class TestProbeApiSingleMode:
         mock_instance = MagicMock()
         mock_instance.get.side_effect = ValueError("network error")
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -330,7 +330,7 @@ class TestProbeApiSingleMode:
         """single 模式 + username 为空 → False，且不实例化 BangumiApi"""
         s = BangumiReplayScheduler()
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager"),
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager"),
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(username=""),
@@ -347,7 +347,7 @@ class TestProbeApiSingleMode:
         """single 模式 + access_token 为空 → False，且不实例化 BangumiApi"""
         s = BangumiReplayScheduler()
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager"),
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager"),
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(access_token=""),
@@ -369,7 +369,7 @@ class TestProbeApiMultiMode:
         mock_instance = MagicMock()
         mock_instance.get.return_value = MagicMock(status_code=200)
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(username="u1", access_token="t1"),
@@ -398,7 +398,7 @@ class TestProbeApiMultiMode:
         """multi 模式 + 无用户映射 → cfg 为空 → False"""
         s = BangumiReplayScheduler()
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager"),
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager"),
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=None,
@@ -415,7 +415,7 @@ class TestProbeApiMultiMode:
         """multi 模式 + 映射指向不存在的配置段 → cfg 为空 → False"""
         s = BangumiReplayScheduler()
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager"),
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager"),
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=None,
@@ -500,7 +500,7 @@ class TestRunSyncJob:
         with (
             patch.object(s, "_is_enabled", return_value=True),
             patch.object(s, "_probe_api", new_callable=AsyncMock, return_value=True),
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.services.sync_service.sync_service") as mock_svc,
             patch(
                 "app.core.database.database_manager.count_pending_sync", return_value=5
@@ -527,7 +527,7 @@ class TestRunSyncJob:
         with (
             patch.object(s, "_is_enabled", return_value=True),
             patch.object(s, "_probe_api", new_callable=AsyncMock, return_value=True),
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.services.sync_service.sync_service") as mock_svc,
             patch(
                 "app.core.database.database_manager.count_pending_sync", return_value=5
@@ -554,10 +554,10 @@ class TestRunSyncJob:
         with (
             patch.object(s, "_is_enabled", return_value=True),
             patch.object(s, "_probe_api", new_callable=AsyncMock, return_value=True),
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.services.sync_service.sync_service") as mock_svc,
             patch(
-                "app.services.bangumi_replay_scheduler.asyncio.wait_for",
+                "app.plugins.builtin.bangumi_replay.scheduler.asyncio.wait_for",
                 new_callable=AsyncMock,
                 side_effect=_wait_for_timeout,
             ),
@@ -585,7 +585,7 @@ class TestRunSyncJob:
         with (
             patch.object(s, "_is_enabled", return_value=True),
             patch.object(s, "_probe_api", new_callable=AsyncMock, return_value=True),
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch("app.services.sync_service.sync_service") as mock_svc,
             patch(
                 "app.core.database.database_manager.count_pending_sync", return_value=5
@@ -666,7 +666,7 @@ class TestProbeApiResetsUnreachableFlags:
         mock_sync_service = MagicMock()
         mock_sync_service.reset_all_api_unreachable_flags.return_value = 2
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -689,7 +689,7 @@ class TestProbeApiResetsUnreachableFlags:
         mock_instance.get.return_value = MagicMock(status_code=500)
         mock_sync_service = MagicMock()
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),
@@ -715,7 +715,7 @@ class TestProbeApiResetsUnreachableFlags:
             "boom"
         )
         with (
-            patch("app.services.bangumi_replay_scheduler.config_manager") as cm,
+            patch("app.plugins.builtin.bangumi_replay.scheduler.config_manager") as cm,
             patch(
                 "app.core.accounts.get_primary_bangumi_config",
                 return_value=_bangumi_account_config(),

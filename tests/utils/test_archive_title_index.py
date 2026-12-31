@@ -17,8 +17,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.utils.bangumi_api._archive_shortcut import ArchiveShortcut
-from app.utils.bangumi_archive._title_index import (
+from app.plugins.builtin.bangumi_archive.api_shortcut import ArchiveShortcut
+from app.plugins.builtin.bangumi_archive.archive._title_index import (
     ArchiveTitleIndex,
     _normalize_key,
     archive_title_index,
@@ -110,7 +110,7 @@ def title_index_with_db(tmp_path: Path, monkeypatch):
     index = ArchiveTitleIndex()
     # 替换 _archive 模块内的 bangumi_archive 引用
     monkeypatch.setattr(
-        "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+        "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
         lambda: db_path,
     )
     # 显式同步构建索引（测试场景可接受阻塞，3 条数据构建极快）
@@ -259,14 +259,18 @@ class TestFTS5Index:
 
     def test_score_candidate_substring_short_circuit(self) -> None:
         """子串包含应直接得 100 分"""
-        from app.utils.bangumi_archive._fts_query import _score_candidate
+        from app.plugins.builtin.bangumi_archive.archive._fts_query import (
+            _score_candidate,
+        )
 
         # 'test' 是 'test anime' 的子串
         assert _score_candidate("test", "testanime") == 100.0
 
     def test_score_candidate_exact_match(self) -> None:
         """完全相同应得 100 分"""
-        from app.utils.bangumi_archive._fts_query import _score_candidate
+        from app.plugins.builtin.bangumi_archive.archive._fts_query import (
+            _score_candidate,
+        )
 
         assert _score_candidate("testanime", "testanime") == 100.0
 
@@ -322,7 +326,7 @@ class TestFuzzyCandidateRanking:
         ``Рождество`` 的别名 ``christmas`` 是查询子串，旧实现判 100 分压过
         真正候选的 93.3，直接错标成另一部作品。
         """
-        from app.utils.bangumi_archive._fts_query import _score_alias
+        from app.plugins.builtin.bangumi_archive.archive._fts_query import _score_alias
 
         assert _score_alias("achristmascarol", "achristmascarol") == 100.0
         assert _score_alias("achristmascwrol", "achristmascarol") > 90.0
@@ -359,7 +363,7 @@ class TestFuzzyCandidateRanking:
 
         index = ArchiveTitleIndex()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: db_path,
         )
         assert index._ensure_built() is True
@@ -398,7 +402,7 @@ class TestFuzzyCandidateRanking:
 
         index = ArchiveTitleIndex()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: db_path,
         )
         assert index._ensure_built() is True
@@ -440,7 +444,7 @@ class TestInvalidateAndRebuild:
         new_db = tmp_path / "new_archive.db"
         _create_test_db(new_db)
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: new_db,
         )
 
@@ -460,7 +464,7 @@ class TestInvalidateAndRebuild:
         index = ArchiveTitleIndex()
         nonexistent = tmp_path / "missing.db"
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: nonexistent,
         )
         # 未构建时 is_ready=False，查询返回空
@@ -519,7 +523,7 @@ class TestBackgroundBuild:
         db_path = tmp_path / "test_archive_a.db"
         _create_test_db(db_path)
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: db_path,
         )
 
@@ -539,7 +543,7 @@ class TestBackgroundBuild:
         db_path = tmp_path / "test_archive_a.db"
         _create_test_db(db_path)
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: db_path,
         )
 
@@ -557,7 +561,7 @@ class TestBackgroundBuild:
         """active DB 不存在时 build_in_background 应直接返回"""
         nonexistent = tmp_path / "missing.db"
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.bangumi_archive.get_active_db_path",
+            "app.plugins.builtin.bangumi_archive.archive._archive.bangumi_archive.get_active_db_path",
             lambda: nonexistent,
         )
 
@@ -579,7 +583,7 @@ class TestTrySearchLazyBuild:
         shortcut.set_enabled(True)
 
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_title_index"
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index"
         ) as mock_index:
             mock_index.is_ready = False
             mock_index.build_in_background = MagicMock()
@@ -598,9 +602,9 @@ class TestTrySearchLazyBuild:
 
         with (
             patch(
-                "app.utils.bangumi_archive._title_index.archive_title_index"
+                "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index"
             ) as mock_index,
-            patch("app.utils.bangumi_api._archive_shortcut.archive_store"),
+            patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store"),
         ):
             mock_index.is_ready = True
             mock_index.find_subject_ids_by_title.return_value = []

@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.models.memory import MemoryEntry
+from app.plugins.builtin.summary.memory.extractor import MemoryExtractor
 from app.services.llm import LLMCallError
 from app.services.llm.models import ChatResponse, Message, StreamChunk, Usage
-from app.services.memory.extractor import MemoryExtractor
 
 
 def _response(content: str = "本次总结全文内容") -> ChatResponse:
@@ -122,7 +122,8 @@ class TestLazyLlmClient:
         extractor = MemoryExtractor(MagicMock(), llm_client=None)
 
         with patch(
-            "app.services.memory.extractor.get_llm_client", return_value=mock_llm
+            "app.plugins.builtin.summary.memory.extractor.get_llm_client",
+            return_value=mock_llm,
         ):
             summary = await extractor._summarize(_messages(), _response())
 

@@ -201,8 +201,8 @@ class TestGateWiringOnSteps:
     """step 声明的门必须已登记，避免拼写错误导致门静默失效"""
 
     def test_declared_gates_are_registered(self):
-        from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-        from app.services.matching.steps.bangumi_data import BangumiDataStep
+        from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
+        from app.plugins.builtin.bangumi_data.step import BangumiDataStep
 
         for step_cls in (ArchiveShortcutStep, BangumiDataStep):
             for g in getattr(step_cls, "gates", ()):

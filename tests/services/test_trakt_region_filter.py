@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.accounts import AccountSyncPreferences, ResolvedUserSyncPreferences
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _episode(trakt_id: int, tmdb_id: int, title: str, ep: int = 1) -> TraktHistoryItem:
@@ -30,7 +30,7 @@ def _episode(trakt_id: int, tmdb_id: int, title: str, ep: int = 1) -> TraktHisto
 class TestTraktDetailDedupAndRegionPrefilter:
     def test_collect_detail_fetch_tasks_deduplicates_same_show_tid(self):
         items = [_episode(101, 201, "Same Show", ep=i) for i in range(1, 5)]
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 items, True, {}, {}, collect_genres=True, collect_region=True
@@ -40,7 +40,7 @@ class TestTraktDetailDedupAndRegionPrefilter:
     def test_bangumi_data_lang_allows_skipping_detail_fetch_when_region_known(self):
         item = _episode(102, 202, "JP Anime")
         show_langs: dict[str, str] = {}
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "日本动画"
             mock_bd.get_lang_by_tmdb_id.return_value = "ja"
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
@@ -57,7 +57,7 @@ class TestTraktDetailDedupAndRegionPrefilter:
 
     def test_bangumi_data_without_lang_falls_through_to_fetch_detail_for_region(self):
         item = _episode(103, 203, "No Lang Anime")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "某动画"
             mock_bd.get_lang_by_tmdb_id.return_value = ""
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
@@ -132,11 +132,11 @@ class TestTraktDetailDedupAndRegionPrefilter:
             return f"task-{len(synced_items)}"
 
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
-            patch("app.services.trakt.sync_service.accounts") as mock_accounts,
-            patch("app.services.trakt.sync_service.mapping_service") as mock_map,
-            patch("app.services.trakt.sync_service.bangumi_data") as mock_bd,
-            patch("app.services.trakt.sync_service.sync_service") as mock_sync,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.sync_service.accounts") as mock_accounts,
+            patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_map,
+            patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd,
+            patch("app.plugins.builtin.trakt.sync_service.sync_service") as mock_sync,
         ):
             mock_db.get_trakt_synced_set.return_value = set()
             mock_accounts.resolve_user_sync_preferences.return_value = user_prefs
@@ -168,8 +168,8 @@ class TestTraktDetailDedupAndRegionPrefilter:
     def test_prefilter_respects_layer0_override_via_bangumi_data(self):
         us_like = _episode(10, 5001, "Mislabeled Anime")
         with (
-            patch("app.services.trakt.sync_service.bangumi_data") as mock_bd,
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
         ):
             mock_bd.resolve_tmdb_episode.return_value = None
             mock_bd.get_bangumi_id_by_tmdb_id.return_value = "424786"
@@ -187,7 +187,7 @@ class TestTraktDetailDedupAndRegionPrefilter:
         mock_db.get_subject_region_override.assert_called_once_with("424786")
 
     def test_index_mixin_get_bangumi_id_by_tmdb_id(self):
-        from app.utils.bangumi_data.index import IndexMixin
+        from app.plugins.builtin.bangumi_data.data.index import IndexMixin
 
         idx = IndexMixin()
         idx._build_lock = __import__("threading").Lock()

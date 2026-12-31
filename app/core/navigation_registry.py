@@ -136,7 +136,7 @@ def _archive_visible() -> bool:
         return plugin_manager.is_enabled("builtin-bangumi-archive")
     except Exception:
         try:
-            from app.utils.bangumi_archive import bangumi_archive
+            from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
 
             return bool(bangumi_archive.enabled)
         except Exception:

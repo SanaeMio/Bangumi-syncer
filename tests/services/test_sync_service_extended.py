@@ -569,7 +569,7 @@ class TestPlexSync:
     def test_sync_plex_item_extract_raises_returns_error(self):
         with patched_sync_deps():
             with patch(
-                "app.services.plex.sync_service.extract_plex_data",
+                "app.plugins.builtin.plex.sync_service.extract_plex_data",
                 side_effect=RuntimeError("parse"),
             ):
                 from app.services.sync_service import SyncService
@@ -601,7 +601,7 @@ class TestPlexSync:
         )
         with patched_sync_deps():
             with patch(
-                "app.services.plex.sync_service.extract_plex_data",
+                "app.plugins.builtin.plex.sync_service.extract_plex_data",
                 return_value=movie_item,
             ) as ex:
                 from app.models.sync import SyncResponse
@@ -719,7 +719,7 @@ class TestEmbySync:
     def test_sync_emby_item_extract_raises_returns_error(self):
         with patched_sync_deps():
             with patch(
-                "app.services.emby.sync_service.extract_emby_data",
+                "app.plugins.builtin.emby.sync_service.extract_emby_data",
                 side_effect=OSError("emby ex"),
             ):
                 from app.services.sync_service import SyncService
@@ -768,7 +768,7 @@ class TestJellyfinSync:
             patch("app.services.sync_service.database_manager"),
             patch("app.services.sync_service.notification_service"),
             patch("app.services.sync_service.mapping_service"),
-            patch("app.services.jellyfin.sync_service.extract_jellyfin_data"),
+            patch("app.plugins.builtin.jellyfin.sync_service.extract_jellyfin_data"),
         ):
             from app.services.sync_service import SyncService
 
@@ -785,7 +785,7 @@ class TestJellyfinSync:
     def test_sync_jellyfin_item_extract_raises_returns_error(self):
         with patched_sync_deps():
             with patch(
-                "app.services.jellyfin.sync_service.extract_jellyfin_data",
+                "app.plugins.builtin.jellyfin.sync_service.extract_jellyfin_data",
                 side_effect=ValueError("jf"),
             ):
                 from app.services.sync_service import SyncService
@@ -866,7 +866,9 @@ class TestAsyncMethods:
             patch("app.services.sync_service.database_manager"),
             patch("app.services.sync_service.notification_service"),
             patch("app.services.sync_service.mapping_service"),
-            patch("app.services.plex.sync_service.extract_plex_data") as mock_extract,
+            patch(
+                "app.plugins.builtin.plex.sync_service.extract_plex_data"
+            ) as mock_extract,
             patch(
                 "app.services.sync_service.SyncService.sync_custom_item"
             ) as mock_sync,

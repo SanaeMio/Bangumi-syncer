@@ -16,9 +16,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.plugins.builtin.summary.models import SummaryJobConfig
+from app.plugins.builtin.summary.service import SummaryService, SummaryStreamResult
 from app.services.llm.models import StreamChunk, Usage
-from app.services.summary.models import SummaryJobConfig
-from app.services.summary.service import SummaryService, SummaryStreamResult
 
 # ── helpers ────────────────────────────────────────────────────────────
 
@@ -108,9 +108,9 @@ def _mock_stream_client(
 def _patch_db_and_llm(client, records=None):
     """同时 patch database_manager 与 get_llm_client，并预设查询返回。"""
     with (
-        patch("app.services.summary.service.database_manager") as mock_db,
+        patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
         patch(
-            "app.services.summary.service.get_llm_client",
+            "app.plugins.builtin.summary.service.get_llm_client",
             return_value=client,
         ),
     ):
@@ -215,7 +215,7 @@ class TestGenerateSummaryStream:
         with (
             _patch_db_and_llm(client),
             patch(
-                "app.services.summary.service.config_manager.get_llm_config",
+                "app.plugins.builtin.summary.service.config_manager.get_llm_config",
                 return_value={"model": "cfg-model"},
             ),
         ):

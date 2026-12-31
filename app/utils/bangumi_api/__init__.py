@@ -12,9 +12,10 @@ from typing import Any
 
 import httpx  # noqa: F401
 
+from app.plugins.builtin.bangumi_archive.api_shortcut import archive_shortcut
+
 from ...core.config import config_manager
 from ...core.logging import logger
-from ._archive_shortcut import archive_shortcut
 from ._http_client import create_bgm_sync_client
 from .async_http_layer import AsyncHttpLayer
 from .collection import CollectionMixin

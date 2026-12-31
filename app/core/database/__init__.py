@@ -4,8 +4,7 @@
 将原 ``database.py`` God Class 拆分为 ``database/`` 子包：
 - :mod:`connection`   : :class:`DatabaseConnection`（连接、锁、schema 迁移）
 - :mod:`sync_records` : :class:`SyncRecordsRepository`
-- :mod:`trakt`        : :class:`TraktRepository`
-- :mod:`feiniu`       : :class:`FeiniuRepository`
+- Trakt / 飞牛仓储由对应内置插件提供（:class:`TraktRepository` / :class:`FeiniuRepository`）
 - :mod:`inbox`        : :class:`InboxRepository`
 
 :class:`DatabaseManager` 作为 facade，持有 connection + 各 repository 实例，
@@ -17,6 +16,9 @@
 import sqlite3
 from typing import Any
 
+from app.plugins.builtin.feiniu.database import FeiniuRepository
+from app.plugins.builtin.trakt.database import TraktRepository
+
 from ..logging import logger as logger
 from .accounts import BangumiAccountRepository, OAuthStateRepository
 from .agent_memory import AgentMemoryRepository
@@ -27,7 +29,6 @@ from .connection import (
     INBOX_ERROR_BACKFILL_META_KEY as INBOX_ERROR_BACKFILL_META_KEY,
     DatabaseConnection,
 )
-from .feiniu import FeiniuRepository
 from .inbox import InboxRepository
 from .llm_usage import LLMUsageRepository
 from .pending_candidates import PendingCandidatesRepository
@@ -40,7 +41,6 @@ from .plugins import (
 )
 from .region_overrides import SubjectRegionOverrideRepository
 from .sync_records import SyncRecordsRepository
-from .trakt import TraktRepository
 
 
 class DatabaseManager:
