@@ -160,6 +160,7 @@ async def plugin_config_page(request: Request, plugin_id: str) -> Response:
             "user": user,
             "plugin_id": pid,
             "plugin_name": rt.manifest.name,
+            "plugin_description": rt.manifest.description or "",
             "plugin_enabled": bool(rt.enabled),
         },
     )

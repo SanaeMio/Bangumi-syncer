@@ -45,6 +45,7 @@ def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
     settings = page.locator("#pluginSettingsModal")
     expect(settings).to_be_visible()
     expect(settings.get_by_text("加载社区插件")).to_be_visible()
+    expect(settings.get_by_text("目录缓存（秒）")).to_be_visible()
     settings.locator(".btn-close").click()
     expect(settings).to_be_hidden()
     expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
@@ -71,6 +72,7 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     trakt = page.locator(".plugin-card").filter(has_text="Trakt").first
     expect(trakt.locator(".plugin-icon img")).to_be_visible()
     expect(trakt.locator(".plugin-origin")).to_have_text("内置")
+    expect(trakt).to_have_class(re.compile(r"\bis-off\b"))
     expect(trakt.locator(".plugin-card__byline")).to_have_text("SanaeMio、LFlops 等2人")
     expect(trakt.locator(".plugin-card__byline")).to_have_attribute(
         "title", "SanaeMio、LFlops、wan0ge、kasuha07"
@@ -93,6 +95,8 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     page.goto(f"{base_url}/plugins")
     page.wait_for_selector(".plugin-card", timeout=10000)
     plex = page.locator(".plugin-card").filter(has_text="Plex").first
+    expect(plex).not_to_have_class(re.compile(r"\bis-off\b"))
+    expect(plex.locator(".plugin-card__cfg")).to_have_text("配置")
     plex.get_by_role("link", name="配置").click()
     page.wait_for_url(re.compile(r".*/plugins/builtin-plex/config/?$"), timeout=10000)
     expect(page.locator("#pluginConfigPage")).to_be_visible()
@@ -108,6 +112,9 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     in_app.locator(".plugin-card__name").click()
     modal = page.locator("#pluginSheetModal")
     expect(modal).to_be_visible()
+    expect(
+        modal.locator("#pluginSheetFoot").get_by_role("link", name="配置")
+    ).to_have_count(0)
     expect(modal.get_by_text("这个插件没有需要配置的选项")).to_have_count(0)
     expect(modal.get_by_role("button", name="说明")).to_be_visible()
     expect(modal.get_by_role("button", name="更新日志")).to_be_visible()

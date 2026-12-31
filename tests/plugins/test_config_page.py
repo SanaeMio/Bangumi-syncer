@@ -29,6 +29,8 @@ def test_plex_generic_config_page():
     assert 'id="pluginConfigPage"' in resp.text
     assert 'data-plugin-id="builtin-plex"' in resp.text
     assert "返回插件中心" in resp.text
+    assert "接收 Plex Webhook" in resp.text or "Plex" in resp.text
+    assert "放弃更改" in resp.text
 
 
 def test_trakt_config_redirects_to_workspace():

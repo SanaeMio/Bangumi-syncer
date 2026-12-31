@@ -19,6 +19,7 @@
     var permissionLabels = {};
     var boardPainted = false;
     var toggling = {};
+    var boardStoreKey = 'bgs.pluginBoard';
 
     function toast(msg, type) {
         if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
@@ -89,6 +90,33 @@
         return el ? (el.value || '').trim().toLowerCase() : '';
     }
 
+    function rememberBoard() {
+        try {
+            sessionStorage.setItem(boardStoreKey, JSON.stringify({
+                q: document.getElementById('pluginSearch')
+                    ? (document.getElementById('pluginSearch').value || '')
+                    : '',
+                cat: currentCat,
+                y: window.scrollY || 0,
+                restore: 1
+            }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function consumeBoard() {
+        try {
+            var raw = sessionStorage.getItem(boardStoreKey);
+            if (!raw) return null;
+            var st = JSON.parse(raw);
+            if (!st || !st.restore) return null;
+            st.restore = 0;
+            sessionStorage.setItem(boardStoreKey, JSON.stringify(st));
+            return st;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function configHref(item) {
         return item.config_url || '';
     }
@@ -121,9 +149,12 @@
     function cardHtml(item, index) {
         var enabled = !!item.enabled;
         var cfg = configHref(item);
+        var name = item.name || item.id || '';
         return (
-            '<article class="card shadow-sm plugin-card" data-id="' + escapeHtml(item.id) +
-            '" tabindex="0" style="--i:' + index + '">' +
+            '<article class="card shadow-sm plugin-card' + (enabled ? '' : ' is-off') +
+            '" data-id="' + escapeHtml(item.id) +
+            '" tabindex="0" style="--i:' + index +
+            '" title="查看详情" aria-label="查看「' + escapeHtml(name) + '」详情">' +
             '<div class="card-body plugin-card__body">' +
             '<div class="plugin-card__top">' +
             cardMeta(item) +
@@ -133,11 +164,11 @@
             (enabled ? ' checked' : '') +
             ' aria-checked="' + (enabled ? 'true' : 'false') +
             '" aria-label="' + (enabled ? '停用' : '启用') + ' ' +
-            escapeHtml(item.name || '') + '"></div></div></div>' +
+            escapeHtml(name) + '"></div></div></div>' +
             '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p>' +
             (cfg
                 ? '<div class="plugin-card__foot">' +
-                    '<a class="btn btn-sm btn-outline-primary" href="' +
+                    '<a class="btn btn-sm btn-outline-secondary plugin-card__cfg" href="' +
                     escapeHtml(hrefFor(cfg)) + '" data-act="config">配置</a></div>'
                 : '') +
             '</div></article>'
@@ -246,7 +277,14 @@
             );
         });
         board.innerHTML = html.join('') ||
-            '<div class="plugins-hint"><h2>没有符合条件的插件</h2><p>试试清空搜索或换一个分类。</p></div>';
+            '<div class="plugins-hint"><h2>没有符合条件的插件</h2>' +
+            '<p>试试清空搜索或换一个分类。</p>' +
+            (searchQuery() || currentCat
+                ? '<div class="plugins-hint__acts">' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="clear-filter">清除筛选</button>' +
+                    '</div>'
+                : '') +
+            '</div>';
         if (boardPainted) {
             board.classList.add('is-ready');
             playCardFlip(board, before);
@@ -277,15 +315,29 @@
             empty.innerHTML = '<h2>正在查找社区插件…</h2><p>按 GitHub 主题检索公开仓库。</p>';
             return;
         }
+        if (q && marketItems.length) {
+            empty.innerHTML = '<h2>没有符合条件的社区插件</h2><p>试试换个关键词，或直接粘贴仓库地址安装。</p>' +
+                marketEmptyActs();
+            return;
+        }
         if (marketError && !marketItems.length) {
             empty.innerHTML = '<h2>暂时没能自动发现社区插件</h2><p>' +
                 escapeHtml(marketError) +
-                '。可以点「手动安装」粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>';
+                '。可以手动粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>' +
+                marketEmptyActs();
             return;
         }
         empty.innerHTML = '<h2>还没有公开的社区插件</h2><p>带 GitHub 主题 <code>' +
             escapeHtml(marketTopic) +
-            '</code> 的仓库会出现在这里。也可以点「手动安装」粘贴地址，或给自己的仓库加上这个主题。</p>';
+            '</code> 的仓库会出现在这里。也可以给自己的仓库加上这个主题，或先手动安装。</p>' +
+            marketEmptyActs();
+    }
+
+    function marketEmptyActs() {
+        return '<div class="plugins-hint__acts">' +
+            '<button type="button" class="btn btn-sm btn-primary" data-act="manual-install">手动安装</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="open-settings">高级</button>' +
+            '</div>';
     }
 
     function renderCats() {
@@ -309,8 +361,19 @@
         if (Array.isArray(data.category_order) && data.category_order.length) {
             catOrder = data.category_order;
         }
+        var restored = consumeBoard();
+        if (restored) {
+            currentCat = restored.cat || '';
+            var search = document.getElementById('pluginSearch');
+            if (search && restored.q) search.value = restored.q;
+        }
         renderCats();
         renderInstalled();
+        if (restored && restored.y) {
+            window.requestAnimationFrame(function () {
+                window.scrollTo(0, restored.y);
+            });
+        }
     }
 
     async function loadMarket() {
@@ -339,7 +402,9 @@
             body: JSON.stringify({ enabled: enabled, with_deps: !!withDeps })
         });
         applyNav(data.nav);
-        toast(enabled ? '已启用' : '已停用');
+        var named = items.find(function (row) { return row.id === id; });
+        var label = (named && named.name) || id;
+        toast((enabled ? '已启用 ' : '已停用 ') + label);
         await load();
     }
 
@@ -378,10 +443,16 @@
         var name = escapeHtml(fieldMeta.name || '');
         var type = fieldMeta.type || 'string';
         if (type === 'boolean') {
-            return '<input type="checkbox" class="form-check-input" data-cfg="' + name + '"' +
-                (value ? ' checked' : '') + '>';
+            return '<div class="form-check form-switch mb-0">' +
+                '<input type="checkbox" class="form-check-input" role="switch" data-cfg="' +
+                name + '"' + (value ? ' checked' : '') + '></div>';
         }
-        if (type === 'textarea' || type === 'json' || type === 'object_list') {
+        if (type === 'object_list') {
+            return '<p class="form-text mt-0 mb-2">请在「配置管理」里维护这项列表。</p>' +
+                '<a class="btn btn-sm btn-primary" href="' + escapeHtml(hrefFor('/config')) +
+                '">打开配置管理</a>';
+        }
+        if (type === 'textarea' || type === 'json') {
             var text = value;
             if (text && typeof text === 'object') {
                 try { text = JSON.stringify(text, null, 2); } catch (e) { text = ''; }
@@ -404,8 +475,16 @@
                 }).join('') + '</select>';
         }
         var readonly = type === 'readonly' || fieldMeta.readonly;
-        var input = '<input class="form-control" data-cfg="' + name + '" value="' +
-            escapeHtml(value == null ? '' : value) + '"' + (readonly ? ' readonly' : '') + '>';
+        var inputType = 'text';
+        if (type === 'integer' || type === 'number') inputType = 'number';
+        else if (type === 'url') inputType = 'url';
+        else if (type === 'secret') inputType = 'password';
+        var extra = '';
+        if (type === 'cron') extra += ' placeholder="分 时 日 月 周"';
+        if (type === 'integer') extra += ' step="1"';
+        var input = '<input class="form-control" type="' + inputType + '" data-cfg="' + name +
+            '" value="' + escapeHtml(value == null ? '' : value) + '"' +
+            (readonly ? ' readonly' : '') + extra + '>';
         if (readonly && fieldMeta.copyable) {
             return '<div class="plugins-copy">' + input +
                 '<button type="button" class="btn btn-outline-secondary" data-copy>复制</button></div>';
@@ -413,8 +492,13 @@
         return input;
     }
 
-    function collectConfig(box) {
+    function collectConfig(box, existing) {
         var config = {};
+        if (existing && typeof existing === 'object') {
+            Object.keys(existing).forEach(function (key) {
+                config[key] = existing[key];
+            });
+        }
         box.querySelectorAll('[data-cfg]').forEach(function (el) {
             var key = el.getAttribute('data-cfg');
             if (el.type === 'checkbox') {
@@ -449,17 +533,12 @@
 
     function sheetHead(item) {
         var byline = authorLine(item);
-        var home = item.homepage || item.source_spec || '';
         return (
             '<div class="plugin-sheet__brand">' + iconHtml(item) +
             '<div><h5 class="modal-title plugin-sheet__title" id="pluginSheetTitle">' +
             escapeHtml(item.name || item.id || '插件') + originHtml(item) +
             '</h5><div class="plugin-sheet__by">' +
             (byline ? '<span>' + escapeHtml(byline) + '</span>' : '') +
-            (home
-                ? (byline ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' : '') +
-                    '<span>' + escapeHtml(home.replace(/^https?:\/\//, '')) + '</span>'
-                : '') +
             '</div></div></div>' +
             '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>'
         );
@@ -471,28 +550,65 @@
             var copyBtn = ev.target.closest('[data-copy]');
             if (!copyBtn) return;
             var input = copyBtn.parentElement.querySelector('[data-cfg]');
-            if (!input || !navigator.clipboard) return;
-            navigator.clipboard.writeText(input.value || '').then(function () {
+            if (!input) return;
+            var text = input.value || '';
+            var done = function () {
+                copyBtn.textContent = '已复制';
                 toast('已复制');
-            });
+                window.setTimeout(function () { copyBtn.textContent = '复制'; }, 1200);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(function () {
+                    input.select();
+                    if (document.execCommand('copy')) done();
+                });
+                return;
+            }
+            input.select();
+            if (document.execCommand('copy')) done();
         });
+    }
+
+    function fieldBlock(plugin, fieldMeta) {
+        var val = (plugin.config || {})[fieldMeta.name];
+        if (val == null) val = fieldMeta.default;
+        var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
+        var hint = fieldMeta.description
+            ? '<div class="form-text">' + escapeHtml(fieldMeta.description) + '</div>'
+            : '';
+        return '<div class="mb-3"><label class="form-label">' + label + '</label>' +
+            fieldInput(fieldMeta, val) + hint + '</div>';
     }
 
     function renderConfigFields(plugin, fields) {
         if (!fields.length) {
             return '<p class="text-muted mb-0">这个插件没有需要配置的选项。</p>';
         }
-        var html = '<form id="pluginConfigForm">';
-        fields.forEach(function (fieldMeta) {
-            var val = (plugin.config || {})[fieldMeta.name];
-            if (val == null) val = fieldMeta.default;
-            var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
-            var hint = fieldMeta.description
-                ? '<div class="form-text">' + escapeHtml(fieldMeta.description) + '</div>'
-                : '';
-            html += '<div class="mb-3"><label class="form-label">' + label + '</label>' +
-                fieldInput(fieldMeta, val) + hint + '</div>';
+        var managed = fields.filter(function (fieldMeta) {
+            return fieldMeta.type === 'object_list';
         });
+        var editable = fields.filter(function (fieldMeta) {
+            return fieldMeta.type !== 'object_list';
+        });
+        if (!editable.length && managed.length) {
+            return '<p class="mb-3">通知渠道请在「配置管理」里添加。</p>' +
+                '<a class="btn btn-primary" href="' + escapeHtml(hrefFor('/config')) +
+                '">打开配置管理</a>';
+        }
+        var basic = editable.filter(function (fieldMeta) { return !fieldMeta.advanced; });
+        var advanced = editable.filter(function (fieldMeta) { return fieldMeta.advanced; });
+        var html = '<form id="pluginConfigForm">';
+        basic.forEach(function (fieldMeta) { html += fieldBlock(plugin, fieldMeta); });
+        if (advanced.length) {
+            html += '<button type="button" class="btn btn-link btn-sm px-0 mb-2" data-act="show-advanced">' +
+                '显示高级选项</button>';
+            html += '<div id="pluginAdvancedFields" class="d-none">';
+            advanced.forEach(function (fieldMeta) { html += fieldBlock(plugin, fieldMeta); });
+            html += '</div>';
+        }
+        if (managed.length) {
+            html += '<p class="form-text">部分列表项请到对应工作台或「配置管理」里修改。</p>';
+        }
         return html + '</form>';
     }
 
@@ -601,6 +717,11 @@
         var foot = [];
         if (plugin.origin === 'community') {
             foot.push('<button type="button" class="btn btn-outline-danger me-auto" id="pluginConfigUninstall">卸载</button>');
+        }
+        var cfg = configHref(plugin);
+        if (cfg) {
+            foot.push('<a class="btn btn-primary" href="' + escapeHtml(hrefFor(cfg)) +
+                '" data-act="config">配置</a>');
         }
         foot.push('<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>');
         document.getElementById('pluginSheetFoot').innerHTML = foot.join('');
@@ -843,6 +964,25 @@
                 }
                 return;
             }
+            if (ev.target.closest('[data-act="manual-install"]')) {
+                window.bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById('pluginInstallModal')
+                ).show();
+                return;
+            }
+            if (ev.target.closest('[data-act="open-settings"]')) {
+                openSettings().catch(function (err) { toast(err.message, 'error'); });
+                return;
+            }
+            if (ev.target.closest('[data-act="clear-filter"]')) {
+                currentCat = '';
+                var search = document.getElementById('pluginSearch');
+                if (search) search.value = '';
+                renderCats();
+                renderInstalled();
+                return;
+            }
+            if (ev.target.closest('[data-act="config"]')) rememberBoard();
             if (ev.target.closest('[data-act="toggle"]')) return;
             if (ev.target.closest('a, button, input, select, textarea, label, .form-check')) {
                 return;
@@ -895,6 +1035,9 @@
         });
         document.getElementById('pluginSettingsBtn').addEventListener('click', openSettings);
         document.getElementById('pluginSettingsSave').addEventListener('click', saveSettings);
+        document.addEventListener('click', function (ev) {
+            if (ev.target.closest('#pluginSheetFoot [data-act="config"]')) rememberBoard();
+        });
         load().catch(function (err) { toast(err.message, 'error'); });
     }
 
@@ -903,30 +1046,59 @@
         if (!root) return;
         var id = root.getAttribute('data-plugin-id');
         var wrap = document.getElementById('pluginConfigFields');
+        var lastConfig = {};
         bindCopy(wrap);
         wrap.addEventListener('submit', function (ev) {
             ev.preventDefault();
             document.getElementById('btnPluginConfigSave').click();
         });
+        wrap.addEventListener('click', function (ev) {
+            var adv = ev.target.closest('[data-act="show-advanced"]');
+            if (!adv) return;
+            var box = document.getElementById('pluginAdvancedFields');
+            if (!box) return;
+            box.classList.toggle('d-none');
+            adv.textContent = box.classList.contains('d-none') ? '显示高级选项' : '隐藏高级选项';
+        });
+
+        function setFooter(show) {
+            var foot = document.getElementById('pluginConfigFooter');
+            if (foot) foot.classList.toggle('d-none', !show);
+        }
 
         async function render() {
             var data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
             var plugin = data.plugin || {};
+            lastConfig = plugin.config || {};
             var fields = ((data.schema && data.schema.fields) || []).filter(function (fieldMeta) {
                 return fieldMeta.type !== 'divider' && fieldMeta.type !== 'callout';
             });
             wrap.innerHTML = renderConfigFields(plugin, fields);
+            setFooter(!!document.getElementById('pluginConfigForm'));
         }
 
         document.getElementById('btnPluginConfigSave').addEventListener('click', async function () {
             var form = document.getElementById('pluginConfigForm');
-            if (!form) return;
-            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ config: collectConfig(form) })
-            });
-            toast('已保存');
+            var btn = document.getElementById('btnPluginConfigSave');
+            if (!form || !btn || btn.disabled) return;
+            var label = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '保存中…';
+            try {
+                var payload = collectConfig(form, lastConfig);
+                await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ config: payload })
+                });
+                lastConfig = payload;
+                toast('已保存');
+            } catch (err) {
+                toast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = label;
+            }
         });
         var reset = document.getElementById('btnPluginConfigReset');
         if (reset) {
@@ -934,9 +1106,31 @@
                 render().catch(function (err) { toast(err.message, 'error'); });
             });
         }
+        var enableNow = document.getElementById('btnPluginEnableNow');
+        if (enableNow) {
+            enableNow.addEventListener('click', async function () {
+                enableNow.disabled = true;
+                try {
+                    var data = await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/enable', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enabled: true })
+                    });
+                    applyNav(data.nav);
+                    toast('已启用');
+                    var banner = document.getElementById('pluginDisabledBanner');
+                    if (banner) banner.remove();
+                    root.setAttribute('data-plugin-enabled', '1');
+                } catch (err) {
+                    toast(err.message, 'error');
+                    enableNow.disabled = false;
+                }
+            });
+        }
         render().catch(function (err) {
             wrap.innerHTML = '<p class="text-muted mb-0">' +
                 escapeHtml(err.message || '加载失败') + '</p>';
+            setFooter(false);
         });
     }
 
@@ -947,7 +1141,7 @@
             field('github_topic', 'GitHub 主题', data.github_topic) +
             field('registry_urls', '索引地址', data.registry_urls) +
             field('github_token', 'GitHub 令牌', data.github_token === '***' ? '' : (data.github_token || ''), 'password') +
-            field('marketplace_cache_ttl', '缓存秒数', data.marketplace_cache_ttl) +
+            field('marketplace_cache_ttl', '目录缓存（秒）', data.marketplace_cache_ttl) +
             field('allow_pip_install', '允许安装依赖', data.allow_pip_install, 'checkbox') +
             field('dev_mode', '开发者模式', data.dev_mode, 'checkbox');
         var modal = window.bootstrap.Modal.getOrCreateInstance(

@@ -9,15 +9,25 @@
     <div id="pluginConfigPage"
          data-plugin-id="{{ plugin_id }}"
          data-plugin-enabled="{{ '1' if plugin_enabled else '0' }}">
-        {% if not plugin_enabled %}<div class="alert alert-warning" role="status">该插件当前未启用。仍可修改配置，启用后才会生效。</div>{% endif %}
+        {% if plugin_description %}<p class="text-muted plugin-config-lead">{{ plugin_description }}</p>{% endif %}
+        {% if not plugin_enabled %}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"
+                 id="pluginDisabledBanner"
+                 role="status">
+                <span>该插件当前未启用。仍可修改配置，启用后才会生效。</span>
+                <button type="button" class="btn btn-sm btn-primary" id="btnPluginEnableNow">立即启用</button>
+            </div>
+        {% endif %}
         <div class="card shadow-sm">
             <div class="card-body" id="pluginConfigFields">
                 <p class="text-muted mb-0">正在加载配置…</p>
             </div>
-            <div class="card-footer d-flex gap-2 justify-content-end">
+            <div class="card-footer d-flex gap-2 justify-content-end"
+                 id="pluginConfigFooter">
                 <button type="button"
                         class="btn btn-outline-secondary"
-                        id="btnPluginConfigReset">重置</button>
+                        id="btnPluginConfigReset"
+                        title="放弃未保存的修改，恢复为上次保存的内容">放弃更改</button>
                 <button type="button" class="btn btn-primary" id="btnPluginConfigSave">保存</button>
             </div>
         </div>

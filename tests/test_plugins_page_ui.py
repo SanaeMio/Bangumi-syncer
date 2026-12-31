@@ -60,10 +60,20 @@ def test_plugins_js_and_css_exist():
     assert "pluginInstallModal" in js
     assert "bindPluginConfigPage" in js
     assert 'data-act="config"' in js
+    assert "plugin-card__cfg" in js
+    assert "plugin-card__cfg" in css
+    assert "btn-outline-secondary plugin-card__cfg" in js
+    assert "is-off" in js
+    assert "is-off" in css
+    assert "plugins-hint__acts" in css
+    assert "显示高级选项" in js
+    assert "打开配置管理" in js
+    assert "textarea' || type === 'json' || type === 'object_list'" not in js
     assert 'data-act="detail"' not in js
     assert "playCardFlip" in js
     assert "打开工作台" not in js
     assert ">详情<" not in js
+    assert "正在加载插件" in html
 
 
 def test_plugin_config_page_template():
@@ -71,7 +81,11 @@ def test_plugin_config_page_template():
     assert 'id="pluginConfigPage"' in html
     assert 'id="pluginConfigFields"' in html
     assert 'id="btnPluginConfigSave"' in html
+    assert 'id="pluginConfigFooter"' in html
     assert "返回插件中心" in html
+    assert "放弃更改" in html
+    assert "立即启用" in html
+    assert "plugin-config-lead" in html
     assert "plugins.js" in html
 
 
