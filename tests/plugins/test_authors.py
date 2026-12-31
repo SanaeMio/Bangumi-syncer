@@ -8,7 +8,10 @@ def test_format_author_label_compact():
     assert format_author_label([]) == ""
     assert format_author_label(["SanaeMio"]) == "SanaeMio"
     assert format_author_label(["SanaeMio", "LFlops"]) == "SanaeMio、LFlops"
-    assert format_author_label(["SanaeMio", "LFlops", "wan0ge"]) == "SanaeMio、LFlops 等1人"
+    assert (
+        format_author_label(["SanaeMio", "LFlops", "wan0ge"])
+        == "SanaeMio、LFlops 等1人"
+    )
     assert format_author_label(["A", "B", "C", "D"]) == "A、B 等2人"
 
 

@@ -129,9 +129,7 @@ def normalize_authors(raw: Any) -> list[str]:
     return names
 
 
-def format_author_label(
-    names: list[str], *, visible: int = AUTHOR_CARD_VISIBLE
-) -> str:
+def format_author_label(names: list[str], *, visible: int = AUTHOR_CARD_VISIBLE) -> str:
     """卡片用紧凑文案：一到两位全显示，更多则「A、B 等N人」。"""
     cleaned = [str(name).strip() for name in names if str(name).strip()]
     if not cleaned:
