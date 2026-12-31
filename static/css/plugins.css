@@ -1,23 +1,151 @@
+.plugins-page {
+    --plugin-ease: var(--app-ease-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+    --plugin-dur: 0.42s;
+}
+
+.plugins-tabs .nav-link {
+    border-radius: 999px;
+    padding: 0.4rem 0.95rem;
+    transition: background-color 0.2s var(--plugin-ease), color 0.2s var(--plugin-ease),
+        transform 0.2s var(--plugin-ease);
+}
+
+.plugins-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding: 0.45rem 0;
+    background: var(--app-bg);
+}
+
+.plugins-toolbar.is-market .plugins-cats,
+.plugins-toolbar.is-market .ms-auto {
+    display: none !important;
+}
+
+.plugins-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.plugin-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    padding: 0.18rem 0.75rem;
+    font-size: 0.82rem;
+    background: transparent;
+    color: inherit;
+    transition: background-color 0.2s var(--plugin-ease), border-color 0.2s var(--plugin-ease),
+        color 0.2s var(--plugin-ease), transform 0.2s var(--plugin-ease);
+}
+
+.plugin-chip:hover {
+    transform: translateY(-1px);
+    border-color: var(--app-primary-solid);
+}
+
+.plugin-chip.is-on {
+    border-color: var(--app-primary-solid);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-icon);
+}
+
+.plugins-board {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+}
+
+.plugins-section {
+    animation: plugin-section-in var(--plugin-dur) var(--plugin-ease) both;
+}
+
+.plugins-section__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin: 0 0 0.75rem;
+}
+
+.plugins-section__title {
+    font-family: var(--app-font-display, inherit);
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.plugins-section__count {
+    font-size: 0.78rem;
+    color: var(--app-text-dim);
+}
+
 .plugins-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
     gap: 1rem;
 }
 
 .plugin-card {
     border: 1px solid var(--app-border);
-    border-radius: 0.9rem;
+    border-radius: 1.05rem;
     background: var(--app-surface);
-    padding: 1rem 1.05rem 0.9rem;
+    padding: 1rem 1.05rem 0.95rem;
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
-    min-height: 11rem;
+    min-height: 12.2rem;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--app-border) 65%, transparent);
+    transition: transform 0.28s var(--plugin-ease), box-shadow 0.28s var(--plugin-ease),
+        border-color 0.22s var(--plugin-ease);
+    animation: plugin-card-in 0.5s var(--plugin-ease) both;
+}
+
+.plugin-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--app-primary-solid) 45%, var(--app-border));
+    box-shadow: 0 12px 28px -18px color-mix(in srgb, var(--app-primary-solid) 55%, transparent);
+}
+
+.plugin-card__top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.plugin-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.78rem;
+    flex: 0 0 auto;
+    overflow: hidden;
+    box-shadow: 0 6px 14px -10px rgb(15 23 42 / 45%);
+}
+
+.plugin-icon__img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.plugin-icon__fallback {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-icon);
+    font-weight: 700;
 }
 
 .plugin-card__name {
     font-weight: 650;
     font-size: 1.02rem;
+    line-height: 1.3;
 }
 
 .plugin-card__meta {
@@ -28,6 +156,13 @@
 .plugin-card__desc {
     flex: 1;
     font-size: 0.9rem;
+    color: color-mix(in srgb, var(--app-text) 88%, var(--app-text-dim));
+}
+
+.plugin-card__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.15rem;
 }
 
 .plugin-authors {
@@ -66,39 +201,89 @@
     background: var(--app-primary-soft);
 }
 
-.plugin-chip {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--app-border);
-    border-radius: 999px;
-    padding: 0.15rem 0.7rem;
-    font-size: 0.82rem;
-    background: transparent;
-    color: inherit;
-}
-
-.plugin-chip.is-on {
-    border-color: var(--app-primary-solid);
-    background: var(--app-primary-soft);
-    color: var(--app-primary-icon);
-}
-
-.plugins-cats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-}
-
 .plugin-badge {
     font-size: 0.72rem;
     border-radius: 999px;
     padding: 0.1rem 0.45rem;
     background: var(--app-primary-soft);
     color: var(--app-primary-icon);
+    margin-left: auto;
+}
+
+.plugin-badge.is-off {
+    background: color-mix(in srgb, var(--app-text) 10%, var(--app-surface));
+    color: var(--app-text);
+    border: 1px solid color-mix(in srgb, var(--app-text) 28%, var(--app-border));
+}
+
+.plugins-detail__hero {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.plugins-detail__hero .plugin-icon {
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 0.95rem;
+}
+
+@keyframes plugin-card-in {
+    from {
+        opacity: 0;
+        translate: 0 10px;
+        scale: 0.98;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+        scale: 1;
+    }
+}
+
+@keyframes plugin-section-in {
+    from {
+        opacity: 0;
+        translate: 0 8px;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+
+.plugins-market {
+    display: block;
+}
+
+@media (max-width: 991.98px) {
+    .plugins-toolbar {
+        position: static;
+        background: transparent;
+    }
+
+    .plugins-toolbar .ms-auto {
+        margin-left: 0 !important;
+        width: 100%;
+    }
+
+    .plugins-toolbar input[type="search"] {
+        width: 100%;
+        max-width: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .plugin-card {
+    .plugin-card,
+    .plugins-section,
+    .plugin-chip,
+    .plugins-tabs .nav-link {
+        animation: none;
         transition: none;
+    }
+
+    .plugin-card:hover,
+    .plugin-chip:hover {
+        transform: none;
     }
 }

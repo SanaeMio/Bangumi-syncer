@@ -1,7 +1,7 @@
 {
   "id": "builtin-notify-in-app",
   "name": "站内信",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "category": "notifier",
   "api_version": ">=1.0,<2.0",
   "permissions": [
@@ -14,5 +14,6 @@
   ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": true,
-  "entry": "plugin:Plugin"
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
 }

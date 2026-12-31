@@ -1,7 +1,7 @@
 {
   "id": "builtin-jellyfin",
   "name": "Jellyfin",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "category": "data_source",
   "api_version": ">=1.0,<2.0",
   "permissions": [
@@ -15,5 +15,6 @@
   ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": true,
-  "entry": "plugin:Plugin"
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
 }

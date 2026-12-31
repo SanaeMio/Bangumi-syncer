@@ -18,10 +18,12 @@ from app.plugins.loader import (
     validate_api_version,
 )
 from app.plugins.models import (
+    CATEGORY_LABELS,
     PluginManifest,
     PluginOrigin,
     PluginStatus,
 )
+from app.plugins.policy import blank_secret_config, resolve_plugin_icon
 from app.plugins.router import plugin_router
 from app.plugins.sdk import PluginBase, PluginContext, PluginError
 from app.plugins.store import plugin_store
@@ -89,11 +91,22 @@ class PluginManager:
                     )
         self._started = True
 
+    def _upsert_runtime(
+        self, manifest: PluginManifest, origin: PluginOrigin, path: Any
+    ) -> None:
+        rt = self._runtimes.get(manifest.id)
+        if rt is None:
+            self._runtimes[manifest.id] = PluginRuntime(manifest, origin, path)
+            return
+        rt.manifest = manifest
+        rt.origin = origin
+        rt.package_dir = path
+
     def discover(self) -> None:
+        seen: set[str] = set()
         for manifest, path in discover_builtin():
-            self._runtimes[manifest.id] = PluginRuntime(
-                manifest, PluginOrigin.builtin, path
-            )
+            seen.add(manifest.id)
+            self._upsert_runtime(manifest, PluginOrigin.builtin, path)
         if community_plugins_allowed():
             from app.core.config import config_manager, to_bool
 
@@ -101,17 +114,25 @@ class PluginManager:
                 config_manager.get("plugins", "dev_mode", fallback=False), False
             )
             for manifest, path in discover_community(include_dev=include_dev):
-                if manifest.id in self._runtimes:
+                if manifest.id in seen:
                     logger.error(f"社区插件不得覆盖内置 id: {manifest.id}")
                     continue
                 if not validate_api_version(manifest):
                     logger.error(f"社区插件 API 版本不兼容: {manifest.id}")
                     continue
-                self._runtimes[manifest.id] = PluginRuntime(
-                    manifest, PluginOrigin.community, path
-                )
+                seen.add(manifest.id)
+                self._upsert_runtime(manifest, PluginOrigin.community, path)
         else:
             logger.info("已跳过社区插件（插件系统关闭或安全模式）")
+        for plugin_id, rt in list(self._runtimes.items()):
+            if plugin_id in seen:
+                continue
+            if rt.enabled:
+                try:
+                    self.disable(plugin_id, persist=False)
+                except Exception as exc:
+                    logger.error(f"回收已消失的插件失败: {plugin_id} {exc}")
+            self._runtimes.pop(plugin_id, None)
 
     def _sync_records(self) -> None:
         for plugin_id, rt in self._runtimes.items():
@@ -294,7 +315,16 @@ class PluginManager:
                     "author_label": rt.manifest.author_label,
                     "homepage": rt.manifest.homepage,
                     "default_enabled": rt.manifest.default_enabled,
-                    "config": (record.config if record else {}),
+                    "icon": rt.manifest.icon,
+                    "icon_url": (
+                        f"/api/plugins/{plugin_id}/icon"
+                        if resolve_plugin_icon(rt.package_dir, rt.manifest)
+                        else ""
+                    ),
+                    "category_label": CATEGORY_LABELS.get(
+                        rt.manifest.category, rt.manifest.category.value
+                    ),
+                    "config": blank_secret_config(record.config if record else {}),
                     "source_spec": record.source_spec if record else "",
                     "pinned": record.pinned if record else False,
                 }

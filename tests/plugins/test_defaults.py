@@ -34,6 +34,23 @@ DEFAULT_OFF = {
 }
 
 
+def test_discover_preserves_enabled_runtime():
+    from app.plugins.manager import PluginManager
+
+    mgr = PluginManager()
+    mgr.discover()
+    plugin_id = "builtin-custom"
+    try:
+        mgr.enable(plugin_id, persist=False)
+        assert mgr.is_enabled(plugin_id)
+        instance = mgr.get_runtime(plugin_id).instance
+        mgr.discover()
+        assert mgr.is_enabled(plugin_id)
+        assert mgr.get_runtime(plugin_id).instance is instance
+    finally:
+        mgr.disable(plugin_id, persist=False)
+
+
 def test_eighteen_builtin_plugins():
     items = discover_builtin()
     ids = {manifest.id for manifest, _path in items}

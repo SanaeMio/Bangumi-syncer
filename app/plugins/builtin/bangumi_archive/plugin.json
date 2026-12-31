@@ -1,7 +1,7 @@
 {
   "id": "builtin-bangumi-archive",
   "name": "Bangumi Archive",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "category": "matcher",
   "api_version": ">=1.0,<2.0",
   "permissions": [
@@ -20,5 +20,6 @@
   ],
   "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
   "default_enabled": false,
-  "entry": "plugin:Plugin"
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
 }

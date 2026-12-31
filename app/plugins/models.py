@@ -27,6 +27,15 @@ CATEGORY_LABELS: dict[PluginCategory, str] = {
     PluginCategory.mcp: "AI 扩展",
 }
 
+CATEGORY_ORDER: tuple[PluginCategory, ...] = (
+    PluginCategory.data_source,
+    PluginCategory.matcher,
+    PluginCategory.notifier,
+    PluginCategory.dashboard,
+    PluginCategory.utility,
+    PluginCategory.mcp,
+)
+
 CATEGORY_ICONS: dict[PluginCategory, str] = {
     PluginCategory.data_source: "hdd-network",
     PluginCategory.matcher: "search-heart",
@@ -159,6 +168,7 @@ class PluginManifest(BaseModel):
     depends_on: list[PluginDependency] = Field(default_factory=list)
     entry: str = "plugin:Plugin"
     default_enabled: bool = False
+    icon: str = ""
 
     @model_validator(mode="before")
     @classmethod
@@ -183,6 +193,23 @@ class PluginManifest(BaseModel):
             ch not in "abcdefghijklmnopqrstuvwxyz0123456789-" for ch in text
         ):
             raise ValueError("插件 id 只能是小写字母、数字和连字符")
+        return text
+
+    @field_validator("icon")
+    @classmethod
+    def _icon_ok(cls, value: str) -> str:
+        text = (value or "").strip()
+        if not text:
+            return ""
+        if "/" in text or "\\" in text or ".." in text:
+            raise ValueError("图标必须是插件目录内的文件名")
+        lowered = text.lower()
+        if not lowered.endswith((".svg", ".png", ".webp")):
+            raise ValueError("图标仅支持 svg / png / webp")
+        if any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789._-" for ch in text):
+            raise ValueError("图标文件名不合法")
+        if len(text) > 64:
+            raise ValueError("图标文件名过长")
         return text
 
     @property

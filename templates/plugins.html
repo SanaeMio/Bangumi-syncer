@@ -29,8 +29,8 @@
                        aria-label="搜索插件">
             </div>
         </div>
-        <div id="pluginInstalled" class="plugins-grid"></div>
-        <div id="pluginMarket" class="plugins-grid d-none">
+        <div id="pluginInstalled" class="plugins-board"></div>
+        <div id="pluginMarket" class="plugins-market d-none">
             <div class="plugins-empty card">
                 <div class="card-body text-muted">
                     <p class="mb-2">社区发现目前还没有第三方插件。你可以：</p>
@@ -72,6 +72,27 @@
                 <div class="modal-body" id="pluginSettingsBody"></div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" id="pluginSettingsSave">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade"
+         id="pluginPermModal"
+         tabindex="-1"
+         aria-labelledby="pluginPermTitle"
+         aria-modal="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="pluginPermTitle">确认插件权限</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="pluginPermBody"></div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="pluginPermOk">确认安装</button>
                 </div>
             </div>
         </div>

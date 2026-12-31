@@ -34,6 +34,7 @@ def test_sdk_all_exports():
     assert "PluginBase" in sdk.__all__
     assert "PluginContext" in sdk.__all__
     assert "format_author_label" in sdk.__all__
+    assert "CATEGORY_ORDER" in sdk.__all__
     assert sdk.PLUGIN_API_VERSION == PLUGIN_API_VERSION == "1.0"
 
 

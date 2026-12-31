@@ -11,6 +11,7 @@ from app.plugins.config_schema import PluginConfigSchema, PluginField
 from app.plugins.models import (
     CATEGORY_ICONS,
     CATEGORY_LABELS,
+    CATEGORY_ORDER,
     HIGH_RISK_PERMISSIONS,
     PERMISSION_LABELS,
     PluginCategory,
@@ -28,6 +29,7 @@ PLUGIN_API_VERSION = "1.0"
 __all__ = [
     "CATEGORY_ICONS",
     "CATEGORY_LABELS",
+    "CATEGORY_ORDER",
     "HIGH_RISK_PERMISSIONS",
     "PERMISSION_LABELS",
     "PLUGIN_API_VERSION",
@@ -139,6 +141,11 @@ class _UIFacade(_Facade):
         self._need(PluginPermission.ui_nav)
         from app.core.navigation_registry import NavItem, register_nav
 
+        href = kwargs.get("href")
+        if href is not None:
+            from app.plugins.policy import sanitize_nav_href
+
+            kwargs["href"] = sanitize_nav_href(str(href))
         register_nav(NavItem(plugin_id=self._ctx.plugin_id, **kwargs))
 
     def add_card(self, **kwargs: Any) -> None:
@@ -156,10 +163,17 @@ class _RoutesFacade(_Facade):
             else PluginPermission.routes_register
         )
         self._need(permission)
+        from app.plugins.policy import community_route_prefix
         from app.plugins.router import plugin_router
 
+        # 忽略调用方 prefix，强制挂到 /plugin-runtime/<id> 或 /Webhook/<id>
+        del prefix
+        mount_prefix = community_route_prefix(self._ctx.plugin_id, webhook=webhook)
         plugin_router.include(
-            self._ctx.plugin_id, router, prefix=prefix, webhook=webhook
+            self._ctx.plugin_id,
+            router,
+            prefix=mount_prefix,
+            webhook=webhook,
         )
 
 
@@ -176,9 +190,10 @@ class _SchedulerFacade(_Facade):
         self._need(PluginPermission.scheduler_register)
         from app.core.scheduler_registry import JobSpec, scheduler_registry
 
-        job_id = scheduler_id
-        if not job_id.startswith("plugin:"):
-            job_id = f"plugin:{self._ctx.plugin_id}:{scheduler_id}"
+        raw = scheduler_id or "main"
+        if raw.startswith("plugin:"):
+            raw = raw.rsplit(":", 1)[-1] or "main"
+        job_id = f"plugin:{self._ctx.plugin_id}:{raw}"
         if instance:
             scheduler_registry.register_instance(job_id, runner)
         else:
@@ -195,11 +210,13 @@ class _SchedulerFacade(_Facade):
         self._need(PluginPermission.scheduler_register)
         from app.core.scheduler_registry import scheduler_registry
 
-        job_id = scheduler_id or getattr(self, "_job_id", "")
-        if not job_id:
-            job_id = f"plugin:{self._ctx.plugin_id}:main"
-        if not job_id.startswith("plugin:"):
-            job_id = f"plugin:{self._ctx.plugin_id}:{job_id}"
+        raw = scheduler_id or getattr(self, "_job_id", "") or "main"
+        if raw.startswith(f"plugin:{self._ctx.plugin_id}:"):
+            job_id = raw
+        else:
+            if raw.startswith("plugin:"):
+                raw = raw.rsplit(":", 1)[-1] or "main"
+            job_id = f"plugin:{self._ctx.plugin_id}:{raw}"
         runner = scheduler_registry.get(job_id)
         hook = getattr(runner, "apply_config_after_save", None)
         if callable(hook):
@@ -280,12 +297,24 @@ class _StorageFacade(_Facade):
 class _HttpFacade(_Facade):
     def get(self, url: str, **kwargs: Any) -> Any:
         self._need(PluginPermission.network_http)
+        from app.plugins.policy import assert_public_http_url
+
+        try:
+            assert_public_http_url(url)
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
         import httpx
 
         return httpx.get(url, **kwargs)
 
     def post(self, url: str, **kwargs: Any) -> Any:
         self._need(PluginPermission.network_http)
+        from app.plugins.policy import assert_public_http_url
+
+        try:
+            assert_public_http_url(url)
+        except ValueError as exc:
+            raise PluginError(str(exc)) from exc
         import httpx
 
         return httpx.post(url, **kwargs)

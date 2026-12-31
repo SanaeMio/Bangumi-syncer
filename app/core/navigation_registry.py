@@ -38,6 +38,9 @@ class NavItem:
     def __post_init__(self) -> None:
         if self.group not in NAV_GROUPS:
             raise ValueError(f"未知导航分组：{self.group!r}")
+        from app.plugins.policy import sanitize_nav_href
+
+        object.__setattr__(self, "href", sanitize_nav_href(self.href))
 
     def is_visible(self) -> bool:
         vis = self.visible

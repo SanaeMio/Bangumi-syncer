@@ -167,7 +167,7 @@
                 </div>
                 <div class="dashboard-card__body">
                     {% if card.render %}
-                        {{ card.render_html() | safe }}
+                        {{ card.safe_render_html() | safe }}
                     {% else %}
                         {% include card.template %}
                     {% endif %}

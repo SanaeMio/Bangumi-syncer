@@ -144,6 +144,9 @@ def _fetch_github_topic() -> list[dict[str, Any]]:
 def _fetch_registry(url: str) -> list[dict[str, Any]]:
     import httpx
 
+    from app.plugins.policy import assert_public_http_url
+
+    assert_public_http_url(url)
     with httpx.Client(timeout=20.0) as client:
         resp = client.get(url, headers={"User-Agent": "bangumi-syncer"})
         resp.raise_for_status()
@@ -164,6 +167,12 @@ def parse_source_spec(spec: str) -> dict[str, str]:
         if "#" in rest:
             repo, ref = rest.split("#", 1)
         owner, _, name = repo.partition("/")
+        try:
+            from app.plugins.policy import validate_github_source
+
+            validate_github_source(owner, name, ref or "HEAD")
+        except ValueError:
+            return {"kind": "unknown", "raw": text}
         return {"kind": "github", "owner": owner, "repo": name, "ref": ref or "HEAD"}
     if text.startswith(("http://", "https://")):
         return {"kind": "url", "url": text}
@@ -171,15 +180,34 @@ def parse_source_spec(spec: str) -> dict[str, str]:
 
 
 def download_github_zip(owner: str, repo: str, ref: str = "HEAD") -> bytes:
+    from urllib.parse import urlparse
+
     import httpx
 
+    from app.plugins.installer import MAX_ZIP_COMPRESSED, PluginInstallError
+    from app.plugins.policy import validate_github_source
+
+    validate_github_source(owner, repo, ref)
     url = f"https://github.com/{owner}/{repo}/archive/{ref}.zip"
     mirrored = github_url_candidates(url)[0]
     headers = {"User-Agent": "bangumi-syncer"}
     token = _token()
-    if token:
+    host = (urlparse(mirrored).hostname or "").lower()
+    if token and host in {
+        "github.com",
+        "www.github.com",
+        "codeload.github.com",
+        "api.github.com",
+    }:
         headers["Authorization"] = f"Bearer {token}"
     with httpx.Client(timeout=60.0, follow_redirects=True) as client:
-        resp = client.get(mirrored, headers=headers)
-        resp.raise_for_status()
-        return resp.content
+        with client.stream("GET", mirrored, headers=headers) as resp:
+            resp.raise_for_status()
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_bytes():
+                total += len(chunk)
+                if total > MAX_ZIP_COMPRESSED:
+                    raise PluginInstallError("压缩包过大")
+                chunks.append(chunk)
+            return b"".join(chunks)

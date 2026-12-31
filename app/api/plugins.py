@@ -6,12 +6,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ..core.navigation_registry import nav_summary
 from ..plugins.installer import (
     PluginInstallError,
+    extra_high_risk,
     install_from_zip,
     rollback,
     uninstall,
@@ -22,7 +24,13 @@ from ..plugins.marketplace import (
     list_marketplace,
     parse_source_spec,
 )
-from ..plugins.models import CATEGORY_LABELS, PERMISSION_LABELS, PluginOrigin
+from ..plugins.models import (
+    CATEGORY_LABELS,
+    CATEGORY_ORDER,
+    PERMISSION_LABELS,
+    PluginOrigin,
+)
+from ..plugins.policy import resolve_plugin_icon
 from .deps import get_current_user_flexible
 
 router = APIRouter(prefix="/api/plugins", tags=["plugins"])
@@ -40,6 +48,7 @@ class ConfigBody(BaseModel):
 class InstallBody(BaseModel):
     source: str = ""
     confirm_permissions: bool = False
+    accepted_permissions: list[str] = Field(default_factory=list)
 
 
 class HostSettingsBody(BaseModel):
@@ -56,12 +65,43 @@ def _nav() -> list[dict[str, object]]:
     return nav_summary()
 
 
+def _permission_challenge(manifest) -> dict[str, Any]:
+    return {
+        "need_confirm": True,
+        "id": manifest.id,
+        "name": manifest.name,
+        "permissions": [item.value for item in manifest.permissions],
+        "high_risk": [item.value for item in extra_high_risk([], manifest.permissions)],
+        "permission_labels": {k.value: v for k, v in PERMISSION_LABELS.items()},
+        "message": "安装前请确认该插件申请的权限",
+    }
+
+
+def _permissions_acked(manifest, confirmed: bool, accepted: list[str]) -> bool:
+    expected = {item.value for item in manifest.permissions}
+    if not confirmed:
+        return False
+    if set(accepted or []) != expected:
+        raise HTTPException(400, "权限确认与清单不一致")
+    return True
+
+
+def _preview_zip_manifest(zip_path: Path):
+    import tempfile as _tf
+
+    from ..plugins.installer import extract_zip
+
+    with _tf.TemporaryDirectory(prefix="bgs-plugin-preview-") as tmp:
+        return extract_zip(zip_path, Path(tmp) / "pkg")
+
+
 @router.get("")
 async def list_plugins(_user=Depends(get_current_user_flexible)) -> dict[str, Any]:
     plugin_manager.discover()
     return {
         "items": plugin_manager.snapshot(),
         "categories": {k.value: v for k, v in CATEGORY_LABELS.items()},
+        "category_order": [item.value for item in CATEGORY_ORDER],
         "permission_labels": {k.value: v for k, v in PERMISSION_LABELS.items()},
         "nav": _nav(),
     }
@@ -127,6 +167,32 @@ async def get_plugin(
         "dependents": plugin_manager.dependents(plugin_id),
         "nav": _nav(),
     }
+
+
+@router.get("/{plugin_id}/icon")
+async def plugin_icon(
+    plugin_id: str, _user=Depends(get_current_user_flexible)
+) -> FileResponse:
+    rt = plugin_manager.get_runtime(plugin_id)
+    if rt is None:
+        raise HTTPException(404, "未找到插件")
+    path = resolve_plugin_icon(rt.package_dir, rt.manifest)
+    if path is None:
+        raise HTTPException(404, "未找到插件图标")
+    media = {
+        ".svg": "image/svg+xml",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        path,
+        media_type=media,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 @router.post("/{plugin_id}/enable")
@@ -202,6 +268,7 @@ async def install_plugin(
     spec = parse_source_spec(body.source)
     if spec.get("kind") != "github":
         raise HTTPException(400, "目前支持 github:所有者/仓库#版本")
+    tmp_path: Path | None = None
     try:
         blob = download_github_zip(
             spec["owner"], spec["repo"], spec.get("ref") or "HEAD"
@@ -209,28 +276,49 @@ async def install_plugin(
         with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
             tmp.write(blob)
             tmp_path = Path(tmp.name)
+        manifest = _preview_zip_manifest(tmp_path)
+        if not _permissions_acked(
+            manifest, body.confirm_permissions, body.accepted_permissions
+        ):
+            return JSONResponse(_permission_challenge(manifest), status_code=409)
         manifest = install_from_zip(tmp_path, replace=False)
-        tmp_path.unlink(missing_ok=True)
         plugin_manager.discover()
         return {"ok": True, "id": manifest.id, "name": manifest.name, "nav": _nav()}
     except PluginInstallError as exc:
         raise HTTPException(400, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 @router.post("/install-zip")
 async def install_zip(
-    file: UploadFile = File(...), _user=Depends(get_current_user_flexible)
+    file: UploadFile = File(...),
+    confirm_permissions: bool = Form(False),
+    accepted_permissions: str = Form(""),
+    _user=Depends(get_current_user_flexible),
 ) -> dict[str, Any]:
+    accepted = [
+        item.strip() for item in accepted_permissions.split(",") if item.strip()
+    ]
+    tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
             tmp.write(await file.read())
             tmp_path = Path(tmp.name)
+        manifest = _preview_zip_manifest(tmp_path)
+        if not _permissions_acked(manifest, confirm_permissions, accepted):
+            return JSONResponse(_permission_challenge(manifest), status_code=409)
         manifest = install_from_zip(Path(tmp_path), replace=False)
-        tmp_path.unlink(missing_ok=True)
         plugin_manager.discover()
         return {"ok": True, "id": manifest.id, "name": manifest.name, "nav": _nav()}
     except PluginInstallError as exc:
         raise HTTPException(400, str(exc)) from exc
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 @router.post("/{plugin_id}/rollback")

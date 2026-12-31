@@ -43,7 +43,7 @@ def test_manifest_accepts_author_string_and_list():
 
 def test_builtin_coauthors():
     by_id = {manifest.id: manifest.authors for manifest, _path in discover_builtin()}
-    assert by_id["builtin-trakt"] == ["SanaeMio", "LFlops", "wan0ge"]
+    assert by_id["builtin-trakt"] == ["SanaeMio", "LFlops", "wan0ge", "kasuha07"]
     assert by_id["builtin-fongmi"] == ["SanaeMio", "musnow"]
     assert by_id["builtin-bangumi-archive"] == ["SanaeMio", "musnow"]
     assert by_id["builtin-bangumi-replay"] == ["SanaeMio", "musnow"]

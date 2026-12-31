@@ -438,18 +438,17 @@ async def get_current_config() -> dict[str, Any]:
     _mask_sensitive(data)
     try:
         from app.plugins.manager import plugin_manager
+        from app.plugins.policy import mask_plugin_config
         from app.plugins.store import plugin_store
 
         plugins = {}
         for row in plugin_manager.snapshot():
-            cfg = dict(row.get("config") or {})
             rec = plugin_store.get_record(row["id"])
-            if rec:
-                cfg = dict(rec.config)
+            cfg = dict(rec.config) if rec else dict(row.get("config") or {})
             plugins[row["id"]] = {
                 "enabled": row.get("enabled"),
                 "version": row.get("version"),
-                "config": cfg,
+                "config": mask_plugin_config(cfg),
             }
         data["plugins"] = plugins
     except Exception:
@@ -611,12 +610,19 @@ async def call_plugin_tool(
     if token is None:
         raise ToolError("未找到访问令牌")
     scopes = getattr(token, "scopes", [])
-    if "write" not in scopes and "read" not in scopes:
-        raise ToolError("权限不足")
+    if "write" not in scopes:
+        raise ToolError(
+            f"权限不足：call_plugin_tool 需要 write scope，当前 scope: {scopes}"
+        )
     from app.mcp.plugin_registry import dispatch_plugin_tool, get_plugin_tool
 
-    if get_plugin_tool(name) is None:
+    item = get_plugin_tool(name)
+    if item is None:
         raise ToolError(f"未找到插件工具: {name}")
+    plugin_id = str(item.get("plugin_id") or "")
+    prefix = f"plugin_{plugin_id.replace('-', '_')}_"
+    if not plugin_id or not name.startswith(prefix):
+        raise ToolError("插件工具名称不合法")
     try:
         data = await dispatch_plugin_tool(name, arguments)
     except Exception as exc:

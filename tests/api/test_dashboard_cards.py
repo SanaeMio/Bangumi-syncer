@@ -214,6 +214,23 @@ class TestRegisterCard:
             unregister_card("plugin-demo")
         assert registry.get_card("plugin-demo") is None
 
+    def test_community_card_html_is_sanitized(self):
+        card = DashboardCard(
+            id="plugin-xss",
+            title="xss",
+            description="社区卡片应去掉脚本。",
+            render=lambda: (
+                '<div class="ok"><img src=x onerror=alert(1)>'
+                "<script>alert(1)</script>hello</div>"
+            ),
+            plugin_id="community-demo",
+        )
+        html = card.safe_render_html()
+        assert "<script" not in html
+        assert "onerror" not in html
+        assert "<img" not in html
+        assert "hello" in html
+
     def test_duplicate_id_rejected(self):
         card = DashboardCard(
             id="plugin-dup",

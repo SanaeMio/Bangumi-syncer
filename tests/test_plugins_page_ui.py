@@ -22,8 +22,25 @@ def test_plugins_js_and_css_exist():
     assert "prefers-reduced-motion" in css
     assert "plugin-author" in css
     assert "plugin-author--more" in css
+    assert "plugin-icon" in css
+    assert "plugins-section" in css
+    html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
+    assert "plugins-market" in html
     assert "authorChipsHtml" in js
+    assert "iconHtml" in js
+    assert "plugins-section" in js
     assert "等" in js and "人" in js
+
+
+def test_plugins_js_not_loaded_from_base_template():
+    base = (_REPO / "templates/base.html").read_text(encoding="utf-8")
+    assert "plugins.js" not in base
+
+
+def test_plugins_page_has_permission_modal():
+    html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
+    assert 'id="pluginPermModal"' in html
+    assert "确认插件权限" in html
 
 
 def test_plugin_disabled_guide_page():

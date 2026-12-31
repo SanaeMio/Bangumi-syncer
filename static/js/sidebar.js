@@ -11,6 +11,12 @@
     var SIDEBAR_BREAKPOINT = 992;
     var ARCHIVE_NAV_KEY = 'app-nav-archive-on';
 
+    function safeNavHref(href) {
+        var text = String(href || '').trim();
+        if (text.charAt(0) === '/' && text.charAt(1) !== '/') return text;
+        return '#';
+    }
+
     function storedChoice() {
         try {
             var value = localStorage.getItem(STORAGE_KEY);
@@ -472,7 +478,7 @@
             var a = document.createElement('a');
             a.className = 'nav-link';
             a.setAttribute('data-nav-id', item.id);
-            a.href = item.href;
+            a.href = safeNavHref(item.href);
             a.innerHTML = iconHtml(item.icon) + '<span class="nav-link__text">' +
                 String(item.title || '').replace(/</g, '') + '</span>';
             li.appendChild(a);

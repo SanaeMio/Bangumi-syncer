@@ -492,9 +492,6 @@
         <script defer src="{{ '/static/js/auth.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/theme.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/sidebar.js' | static_v }}"></script>
-        {% if '/plugins' in request.url.path %}
-            <script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>
-        {% endif %}
         {% if request.url.path.endswith('/dashboard') %}
             <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
             {# records-detail.js 的候选表（renderMatchCandidatesTable）在 table-utils.js 里 #}

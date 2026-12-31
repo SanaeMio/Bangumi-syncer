@@ -20,8 +20,68 @@
 
 from __future__ import annotations
 
+import html as html_lib
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from html.parser import HTMLParser
+
+_CARD_TAGS = frozenset(
+    {
+        "div",
+        "span",
+        "p",
+        "strong",
+        "em",
+        "b",
+        "i",
+        "ul",
+        "ol",
+        "li",
+        "h3",
+        "h4",
+        "small",
+        "br",
+    }
+)
+_CLASS_OK = re.compile(r"^[A-Za-z0-9 _-]+$")
+
+
+class _CardHtmlSanitizer(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in _CARD_TAGS:
+            return
+        safe: list[str] = []
+        for key, value in attrs:
+            if key == "class" and value and _CLASS_OK.fullmatch(value):
+                safe.append(f'class="{html_lib.escape(value, quote=True)}"')
+        joined = (" " + " ".join(safe)) if safe else ""
+        if tag == "br":
+            self._parts.append("<br>")
+            return
+        self._parts.append(f"<{tag}{joined}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _CARD_TAGS and tag != "br":
+            self._parts.append(f"</{tag}>")
+
+    def handle_data(self, data: str) -> None:
+        self._parts.append(html_lib.escape(data))
+
+    def result(self) -> str:
+        return "".join(self._parts)
+
+
+def _sanitize_card_html(raw: str) -> str:
+    parser = _CardHtmlSanitizer()
+    parser.feed(raw or "")
+    parser.close()
+    return parser.result()
+
 
 #: 栅格列数，与 ``static/css/dashboard.css`` 的 ``--dg-cols``、
 #: ``static/js/dashboard-cards.js`` 的 ``COLUMNS`` 保持一致。
@@ -143,16 +203,21 @@ class DashboardCard:
 
     def safe_render_html(self) -> str:
         """插件卡片渲染失败时降级，不拖垮整个看板。"""
+        import html as html_lib
+
         try:
-            html = self.render_html()
-            return html or ""
+            raw = self.render_html() or ""
+            if self.plugin_id and not str(self.plugin_id).startswith("builtin-"):
+                return _sanitize_card_html(raw)
+            return raw
         except Exception:
             from .logging import logger
 
             logger.error(f"仪表盘卡片渲染失败: {self.id}")
+            title = html_lib.escape(self.title)
             return (
                 '<div class="card-body text-muted small">'
-                f"卡片「{self.title}」暂时无法显示</div>"
+                f"卡片「{title}」暂时无法显示</div>"
             )
 
 

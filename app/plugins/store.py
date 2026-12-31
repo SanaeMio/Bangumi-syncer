@@ -175,6 +175,7 @@ def _looks_like_secret(key: str) -> bool:
             "api_key",
             "access_token",
             "client_secret",
+            "webhook",
         )
     ) or lowered in {"key", "smtp_password"}
 
