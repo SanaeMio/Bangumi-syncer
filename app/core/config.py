@@ -1140,6 +1140,8 @@ class ConfigManager:
         "memory_limit",
         "related_limit",
         "thinking_level",
+        "report_period",
+        "llm_fallback",
     )
 
     _VALID_THINKING_LEVELS = frozenset({"off", "low", "medium", "high"})

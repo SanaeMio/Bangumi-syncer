@@ -63,6 +63,10 @@ class SummaryJobCreate(BaseModel):
     related_limit: int = Field(default=0, ge=0, le=1000)  # 0=关；>0=同剧关联最近 N 条
     # 任务级思考强度：透传到 LLM provider（anthropic=budget_tokens / openai=reasoning_effort）
     thinking_level: Literal["off", "low", "medium", "high"] = "off"
+    # 统计周期：""=按回溯天数滚动；previous_week=上个自然周；previous_month=上个自然月
+    report_period: Literal["", "previous_week", "previous_month"] = ""
+    # LLM 失败或返回空时，自动降级为基于本地同步记录的统计汇总继续发通知
+    llm_fallback: bool = False
 
 
 class SummaryJobUpdate(BaseModel):
@@ -78,6 +82,8 @@ class SummaryJobUpdate(BaseModel):
     memory_limit: int | None = Field(default=None, ge=0, le=1000)
     related_limit: int | None = Field(default=None, ge=0, le=1000)
     thinking_level: Literal["off", "low", "medium", "high"] | None = None
+    report_period: Literal["", "previous_week", "previous_month"] | None = None
+    llm_fallback: bool | None = None
 
 
 class SummaryJobResponse(BaseModel):
@@ -93,6 +99,8 @@ class SummaryJobResponse(BaseModel):
     memory_limit: int = 0
     related_limit: int = 0
     thinking_level: str = "off"
+    report_period: str = ""
+    llm_fallback: bool = False
     # 只读的 notification_type，供前端展示
     notification_type: str = ""
 
@@ -124,6 +132,18 @@ class SummaryJobResponse(BaseModel):
         if not isinstance(enabled, bool):
             enabled = str(enabled).lower() in ("true", "1")
 
+        raw_period = str(data.get("report_period") or "").strip().lower()
+        report_period = (
+            raw_period if raw_period in ("", "previous_week", "previous_month") else ""
+        )
+
+        raw_fallback = data.get("llm_fallback", False)
+        llm_fallback = (
+            raw_fallback
+            if isinstance(raw_fallback, bool)
+            else str(raw_fallback or "").strip().lower() in ("true", "1", "yes")
+        )
+
         return cls(
             name=str(data.get("name", "")),
             cron=str(data.get("cron", "0 21 * * *")),
@@ -135,6 +155,8 @@ class SummaryJobResponse(BaseModel):
             memory_limit=_limit("memory_limit"),
             related_limit=_limit("related_limit"),
             thinking_level=str(data.get("thinking_level") or "off"),
+            report_period=report_period,
+            llm_fallback=llm_fallback,
             notification_type=notif_type,
         )
 

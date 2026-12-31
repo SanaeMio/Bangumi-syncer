@@ -202,6 +202,37 @@
                                     <option value="high">high（高）</option>
                                 </select>
                             </div>
+                            <div class="col-md-4">
+                                <label for="summary-report-period" class="form-label">
+                                    统计周期
+                                    <i class="bi bi-question-circle ms-1 text-muted"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-container="body"
+                                       title="留空按回溯天数滚动；选择自然周或自然月时按完整日历边界统计（优先级高于回溯天数）"
+                                       aria-hidden="true"></i>
+                                </label>
+                                <select class="form-select" id="summary-report-period" autocomplete="off">
+                                    <option value="">按回溯天数（滚动）</option>
+                                    <option value="previous_week">上个自然周（周一~周日）</option>
+                                    <option value="previous_month">上个自然月（1日~月末）</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="summary-llm-fallback"
+                                           autocomplete="off" />
+                                    <label class="form-check-label" for="summary-llm-fallback">
+                                        LLM 不可用时降级
+                                        <i class="bi bi-question-circle ms-1 text-muted"
+                                           data-bs-toggle="tooltip"
+                                           data-bs-container="body"
+                                           title="开启后，LLM 调用失败或返回空内容时自动改用本地统计摘要继续发送报告，不中断周期推送"
+                                           aria-hidden="true"></i>
+                                    </label>
+                                </div>
+                            </div>
                             <div class="col-md-4 d-flex align-items-end">
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger w-100"

@@ -57,7 +57,7 @@ Bangumi-syncer 可以在同步成功、同步失败、出现待确认候选、�
 | 收件人地址 | 是 | 多个收件人可用逗号或分号分隔 |
 | 使用 TLS 加密 | 是 | 端口 `465` 时请保持开启 |
 | 邮件标题模板 | 否 | 留空则使用默认标题 |
-| 邮件模板 | 否 | 从下拉框选择模板，下方会**实时预览效果**（默认使用内置 `default`） |
+| 邮件模板 | 否 | 从下拉框选择模板，下方会**实时预览效果**（默认使用内置 `default`；追番周报/月报可选内置海报墙模板 `summary-posters`） |
 
 ### 企业微信
 
@@ -124,6 +124,11 @@ Bangumi-syncer 可以在同步成功、同步失败、出现待确认候选、�
 - **番剧与集数**：`{title}`、`{ori_title}`、`{bgm_title}`、`{season}`、`{episode}`、`{ep_label}`（剧场版为「剧场版」，无集数时为空）、`{media_type}`、`{subject_id}`、`{episode_id}`
 - **错误信息**：`{error_message}`、`{error_type}`
 - **追番总结**：`{job_name}`、`{summary_text}`、`{date_range}`、`{record_count}`、`{lookback_days}`、`{model}`、`{tokens_used}`
+- **追番报告统计与海报墙**（内置 `summary-posters` 邮件模板及自定义报告模板可用）：
+  - 概览指标：`{report_works}`（观看作品数）、`{report_unique}`（去重集数）、`{report_success}`、`{report_failed}`、`{report_active}`（活跃天数）、`{report_period_days}`、`{report_peak}`（峰值日期）、`{report_peak_count}`、`{report_sources}`、`{report_first_title}` / `{report_last_title}`
+  - 封面海报墙（Top 6，按观看集数排序）：`{poster_1_url}`..`{poster_6_url}`、`{poster_1_title}`..`{poster_6_title}`、`{poster_1_count}`..`{poster_6_count}`、`{poster_1_link}`..`{poster_6_link}`、`{poster_1_display}`..`{poster_6_display}`
+  - 番剧排行（Top 3）：`{rank_1_title}`..`{rank_3_title}`、`{rank_1_count}`..`{rank_3_count}`、`{rank_1_progress}`..`{rank_3_progress}`、`{rank_1_sync}`..`{rank_3_sync}`
+  - 每日节奏（1~31）：`{day_1_label}`..`{day_31_label}`、`{day_1_date}`..`{day_31_date}`、`{day_1_count}`..`{day_31_count}`、`{day_1_height}`..`{day_31_height}`
 
 ### 事件专属字段说明
 
