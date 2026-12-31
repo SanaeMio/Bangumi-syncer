@@ -384,3 +384,251 @@ class TestInAppChannel:
         assert result == ChannelSendResult(
             True, channel_id="in_app", channel_name="站内信"
         )
+
+
+class TestSmtpProxySupport:
+    def test_connect_http_proxy_tunnel_success_with_basic_auth(self):
+        from app.utils.notifier.channels_impl import _connect_http_proxy_tunnel
+
+        fake_sock = MagicMock()
+        fake_sock.recv.side_effect = [b"HTTP/1.1 200 Connection Established\r\n\r\n"]
+        with patch(
+            "app.utils.notifier.channels_impl.socket.create_connection",
+            return_value=fake_sock,
+        ) as mock_conn:
+            sock = _connect_http_proxy_tunnel(
+                "http://user:pass@127.0.0.1:7890", "smtp.gmail.com", 465, 30
+            )
+        assert sock is fake_sock
+        mock_conn.assert_called_once_with(("127.0.0.1", 7890), 30)
+        sent = fake_sock.sendall.call_args.args[0].decode("ascii")
+        assert sent.startswith("CONNECT smtp.gmail.com:465 HTTP/1.1\r\n")
+        assert "Proxy-Authorization: Basic dXNlcjpwYXNz\r\n" in sent
+
+    def test_connect_http_proxy_tunnel_rejects_bad_scheme_and_non_200(self):
+        from app.utils.notifier.channels_impl import _connect_http_proxy_tunnel
+
+        with pytest.raises(ValueError):
+            _connect_http_proxy_tunnel(
+                "socks5://127.0.0.1:1080", "smtp.example.com", 465, 10
+            )
+
+        fake_sock = MagicMock()
+        fake_sock.recv.side_effect = [b"HTTP/1.1 407 Proxy Auth Required\r\n\r\n"]
+        with patch(
+            "app.utils.notifier.channels_impl.socket.create_connection",
+            return_value=fake_sock,
+        ):
+            with pytest.raises(OSError, match="407"):
+                _connect_http_proxy_tunnel(
+                    "http://127.0.0.1:7890", "smtp.example.com", 465, 10
+                )
+        fake_sock.close.assert_called_once()
+
+    def test_resolve_smtp_proxy_auto_and_explicit(self):
+        from app.utils.notifier.channels_impl import _resolve_smtp_proxy
+
+        assert _resolve_smtp_proxy("") == ""
+        assert _resolve_smtp_proxy("http://127.0.0.1:7890") == "http://127.0.0.1:7890"
+        with patch(
+            "app.utils.notifier.channels_impl.config_manager.get",
+            return_value="http://192.168.1.2:7890",
+        ):
+            assert _resolve_smtp_proxy("auto") == "http://192.168.1.2:7890"
+
+    def test_email_channel_uses_proxied_smtp_classes(self):
+        channel_ssl = EmailChannel(
+            "em1",
+            {
+                "smtp_server": "smtp.gmail.com",
+                "smtp_port": 465,
+                "smtp_username": "u@gmail.com",
+                "smtp_password": "secret",
+                "smtp_proxy": "http://127.0.0.1:7890",
+                "email_to": "to@example.com",
+            },
+        )
+        with patch("app.utils.notifier.channels_impl._ProxiedSMTPSSL") as mock_ssl:
+            res = channel_ssl.send("t", {}, {"subject": "s", "body": "b"})
+        assert res.success is True
+        assert mock_ssl.call_args.args[:3] == (
+            "http://127.0.0.1:7890",
+            "smtp.gmail.com",
+            465,
+        )
+
+        channel_tls = EmailChannel(
+            "em2",
+            {
+                "smtp_server": "smtp.gmail.com",
+                "smtp_port": 587,
+                "smtp_username": "u@gmail.com",
+                "smtp_password": "secret",
+                "smtp_use_tls": True,
+                "smtp_proxy": "http://127.0.0.1:7890",
+                "email_to": "to@example.com",
+            },
+        )
+        with patch("app.utils.notifier.channels_impl._ProxiedSMTP") as mock_tls:
+            res2 = channel_tls.send("t", {}, {"subject": "s", "body": "b"})
+        assert res2.success is True
+        assert mock_tls.call_args.args[:3] == (
+            "http://127.0.0.1:7890",
+            "smtp.gmail.com",
+            587,
+        )
+        mock_tls.return_value.starttls.assert_called_once()
+
+
+class TestTelegramPhotoUpload:
+    def test_telegram_safe_photo_url_rewrites_bgm_cover(self):
+        from app.utils.notifier.channels_impl import _telegram_safe_photo_url
+
+        assert (
+            _telegram_safe_photo_url("https://lain.bgm.tv/pic/cover/l/ab/cd.jpg")
+            == "https://lain.bgm.tv/r/800/pic/cover/l/ab/cd.jpg"
+        )
+        assert (
+            _telegram_safe_photo_url(
+                "https://bgmimg.example.com/r/400/pic/cover/m/1.jpg"
+            )
+            == "https://bgmimg.example.com/r/800/pic/cover/m/1.jpg"
+        )
+        assert (
+            _telegram_safe_photo_url("https://example.com/other.png")
+            == "https://example.com/other.png"
+        )
+
+    def test_webhook_send_photo_uploads_multipart_file(self):
+        channel = WebhookChannel(
+            "wh-tg",
+            {
+                "url": "https://api.telegram.org/botTOKEN/sendPhoto",
+                "method": "POST",
+                "headers": '{"Content-Type": "application/json", "X-Custom": "1"}',
+                "upload_photo": True,
+            },
+        )
+        img_resp = MagicMock(status_code=200, content=b"\x89PNG\r\n")
+        img_resp.headers = {"content-type": "image/png"}
+        tg_resp = _http_response(200, {"ok": True})
+
+        fake_client = MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.get.return_value = img_resp
+        fake_client.post.return_value = tg_resp
+
+        with (
+            patch(
+                "app.utils.notifier.channels_impl.config_manager.get_dev_http_snapshot",
+                return_value={
+                    "script_proxy": "http://127.0.0.1:7890",
+                    "ssl_verify": True,
+                },
+            ),
+            patch(
+                "app.utils.notifier.channels_impl.create_sync_client",
+                return_value=fake_client,
+            ),
+        ):
+            res = channel.send(
+                "mark_success",
+                {
+                    "chat_id": "12345",
+                    "photo": "https://lain.bgm.tv/pic/cover/l/aa/bb.jpg",
+                    "caption": "已同步",
+                },
+            )
+
+        assert res.success is True
+        fake_client.get.assert_called_once_with(
+            "https://lain.bgm.tv/r/800/pic/cover/l/aa/bb.jpg"
+        )
+        post_kwargs = fake_client.post.call_args.kwargs
+        assert post_kwargs["data"] == {"chat_id": "12345", "caption": "已同步"}
+        assert post_kwargs["files"]["photo"] == (
+            "cover.png",
+            b"\x89PNG\r\n",
+            "image/png",
+        )
+        assert "Content-Type" not in post_kwargs["headers"]
+        assert post_kwargs["headers"]["X-Custom"] == "1"
+
+    def test_webhook_send_photo_falls_back_to_send_message_on_invalid_dimensions(self):
+        channel = WebhookChannel(
+            "wh-tg",
+            {
+                "url": "https://api.telegram.org/botTOKEN/sendPhoto",
+                "method": "POST",
+                "upload_photo": True,
+            },
+        )
+        img_resp = MagicMock(status_code=200, content=b"imgdata")
+        img_resp.headers = {"content-type": "image/jpeg"}
+        bad_dim = _http_response(
+            400, {"ok": False, "description": "Bad Request: PHOTO_INVALID_DIMENSIONS"}
+        )
+        msg_ok = _http_response(200, {"ok": True})
+
+        fake_client = MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.get.return_value = img_resp
+        fake_client.post.side_effect = [bad_dim, msg_ok]
+
+        with (
+            patch(
+                "app.utils.notifier.channels_impl.config_manager.get_dev_http_snapshot",
+                return_value={"script_proxy": "", "ssl_verify": True},
+            ),
+            patch(
+                "app.utils.notifier.channels_impl.create_sync_client",
+                return_value=fake_client,
+            ),
+        ):
+            res = channel.send(
+                "mark_success",
+                {
+                    "chat_id": "12345",
+                    "photo": "https://example.com/tall.jpg",
+                    "caption": "同步成功正文",
+                },
+            )
+
+        assert res.success is True
+        assert fake_client.post.call_count == 2
+        fallback_args, fallback_kwargs = fake_client.post.call_args_list[1]
+        assert fallback_args[0] == "https://api.telegram.org/botTOKEN/sendMessage"
+        assert fallback_kwargs["data"] == {"chat_id": "12345", "text": "同步成功正文"}
+
+    def test_webhook_send_photo_download_failure_falls_back_to_json_post(self):
+        channel = WebhookChannel(
+            "wh-tg",
+            {
+                "url": "https://api.telegram.org/botTOKEN/sendPhoto",
+                "method": "POST",
+                "upload_photo": True,
+            },
+        )
+        fake_client = MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.get.side_effect = RuntimeError("timeout")
+
+        with (
+            patch(
+                "app.utils.notifier.channels_impl.config_manager.get_dev_http_snapshot",
+                return_value={"script_proxy": "", "ssl_verify": True},
+            ),
+            patch(
+                "app.utils.notifier.channels_impl.create_sync_client",
+                return_value=fake_client,
+            ),
+            patch("app.utils.notifier.channels_impl.SyncHttpClient") as mock_sync_cls,
+        ):
+            sender = _sender(mock_sync_cls, _http_response(200))
+            res = channel.send(
+                "mark_success",
+                {"chat_id": "1", "photo": "https://example.com/a.jpg"},
+            )
+
+        assert res.success is True
+        sender.post.assert_called_once()

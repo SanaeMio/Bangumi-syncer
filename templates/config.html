@@ -587,6 +587,20 @@
                                                 <div class="form-text">支持 JSON 格式，例如：{"Authorization": "Bearer token"}</div>
                                             </div>
                                             <div class="mb-3">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input"
+                                                           type="checkbox"
+                                                           id="inline-webhook-upload-photo" />
+                                                    <label class="form-check-label fw-semibold"
+                                                           for="inline-webhook-upload-photo">
+                                                        <i class="bi bi-image me-1" aria-hidden="true"></i>Telegram 服务端传图（可选）
+                                                    </label>
+                                                </div>
+                                                <div class="form-text">
+                                                    仅对 <code>POST .../sendPhoto</code> 生效：先由服务端下载封面再以文件形式上传，避免 Telegram 抓取外部图床失败
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
                                                 <label for="inline-webhook-template" class="form-label fw-semibold">
                                                     <i class="bi bi-code-square me-1" aria-hidden="true"></i>消息模板（高阶，建议留空）
                                                 </label>
@@ -773,6 +787,19 @@
                                                     <label class="form-check-label fw-semibold" for="inline-email-smtp-use-tls">
                                                         <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>使用 TLS 加密
                                                     </label>
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label for="inline-email-smtp-proxy" class="form-label fw-semibold">
+                                                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>SMTP 代理（可选）
+                                                </label>
+                                                <input type="text"
+                                                       class="form-control"
+                                                       id="inline-email-smtp-proxy"
+                                                       placeholder="留空直连；填 auto 复用全局代理，或填 http://host:port"
+                                                       autocomplete="off" />
+                                                <div class="form-text">
+                                                    使用 Gmail 等海外 SMTP 时可填写 <code>auto</code>（复用网络代理）或指定 HTTP 代理地址，经 HTTP CONNECT 隧道连接
                                                 </div>
                                             </div>
                                             <div class="mb-3">

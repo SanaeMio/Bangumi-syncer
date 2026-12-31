@@ -11,7 +11,9 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import smtplib
+import socket
 import ssl
 import time
 import urllib.parse
@@ -20,8 +22,10 @@ from email.mime.text import MIMEText
 from email.utils import formatdate
 from typing import Any
 
+from ...core.config import config_manager
 from ...core.logging import logger
 from ...utils.http_base import SyncHttpClient
+from ...utils.http_client import create_sync_client
 from .channels import ChannelSendResult, NotificationChannel
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -50,6 +54,117 @@ def _parse_headers(headers_str: str) -> dict[str, str]:
     return headers
 
 
+def _as_bool(value: Any, default: bool = False) -> bool:
+    """将配置值归一为布尔值，兼容字符串 'true'/'false'/'1'/'0'。"""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    raw = str(value).strip().lower()
+    if raw in ("true", "1", "yes", "on"):
+        return True
+    if raw in ("false", "0", "no", "off", ""):
+        return False
+    return default
+
+
+def _connect_http_proxy_tunnel(
+    proxy_url: str, host: str, port: int, timeout: float | None
+) -> socket.socket:
+    """通过 HTTP CONNECT 代理建立到目标 host:port 的 TCP 隧道。"""
+    parsed = urllib.parse.urlsplit(proxy_url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("SMTP 代理地址仅支持 http:// 或 https://")
+    if not parsed.hostname:
+        raise ValueError("SMTP 代理地址缺少主机名")
+
+    proxy_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    raw = socket.create_connection((parsed.hostname, proxy_port), timeout)
+    try:
+        authority = f"{host}:{port}"
+        lines = [
+            f"CONNECT {authority} HTTP/1.1",
+            f"Host: {authority}",
+            "Proxy-Connection: Keep-Alive",
+        ]
+        if parsed.username is not None:
+            credentials = (
+                f"{urllib.parse.unquote(parsed.username)}:"
+                f"{urllib.parse.unquote(parsed.password or '')}"
+            ).encode()
+            token = base64.b64encode(credentials).decode("ascii")
+            lines.append(f"Proxy-Authorization: Basic {token}")
+        raw.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
+
+        response = b""
+        while b"\r\n\r\n" not in response:
+            chunk = raw.recv(4096)
+            if not chunk:
+                raise OSError("SMTP 代理在返回 CONNECT 响应前关闭了连接")
+            response += chunk
+            if len(response) > 65536:
+                raise OSError("SMTP 代理 CONNECT 响应头过大")
+
+        status_line = response.split(b"\r\n", 1)[0]
+        parts = status_line.split(b" ", 2)
+        if len(parts) < 2 or parts[1] != b"200":
+            safe_status = status_line.decode("ascii", "replace")[:200]
+            raise OSError(f"SMTP 代理 CONNECT 握手失败: {safe_status}")
+        return raw
+    except Exception:
+        raw.close()
+        raise
+
+
+class _ProxiedSMTP(smtplib.SMTP):
+    """经由 HTTP CONNECT 隧道连接的 SMTP 客户端（支持 STARTTLS）。"""
+
+    def __init__(self, proxy_url: str, *args: Any, **kwargs: Any) -> None:
+        self._proxy_url = proxy_url
+        super().__init__(*args, **kwargs)
+
+    def _get_socket(self, host: str, port: int, timeout: float):
+        return _connect_http_proxy_tunnel(self._proxy_url, host, port, timeout)
+
+
+class _ProxiedSMTPSSL(smtplib.SMTP_SSL):
+    """经由 HTTP CONNECT 隧道连接的 SMTP_SSL 客户端。"""
+
+    def __init__(self, proxy_url: str, *args: Any, **kwargs: Any) -> None:
+        self._proxy_url = proxy_url
+        super().__init__(*args, **kwargs)
+
+    def _get_socket(self, host: str, port: int, timeout: float):
+        tunnel = _connect_http_proxy_tunnel(self._proxy_url, host, port, timeout)
+        try:
+            return self.context.wrap_socket(tunnel, server_hostname=host)
+        except Exception:
+            tunnel.close()
+            raise
+
+
+def _resolve_smtp_proxy(raw_proxy: Any) -> str:
+    """解析邮件渠道代理配置：空串直连，'auto' 复用 [dev] script_proxy。"""
+    value = str(raw_proxy or "").strip()
+    if not value:
+        return ""
+    if value.lower() == "auto":
+        return str(config_manager.get("dev", "script_proxy", fallback="") or "").strip()
+    return value
+
+
+def _telegram_safe_photo_url(photo_url: str) -> str:
+    """对 Bangumi 封面地址请求 800px 规格，避免原图尺寸超限导致 Telegram 拒收。"""
+    if "/pic/cover/" not in photo_url:
+        return photo_url
+    return re.sub(
+        r"/(?:r/\d+/)?pic/cover/",
+        "/r/800/pic/cover/",
+        photo_url,
+        count=1,
+    )
+
+
 # ─────────────────────────────────────────────────────────────────────────
 # Webhook 渠道
 # ─────────────────────────────────────────────────────────────────────────
@@ -59,11 +174,118 @@ class WebhookChannel(NotificationChannel):
     """Webhook 推送渠道
 
     配置字段：``url``, ``method``(GET/POST), ``headers``, ``types``,
+    ``upload_photo``（Telegram ``sendPhoto`` 服务端下载后文件上传）,
     ``template``（预留自定义 JSON 模板，优先于模板目录查找）。
     """
 
     channel_type = "webhook"
     channel_label = "Webhook"
+
+    def _send_telegram_photo_multipart(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        headers: dict[str, str],
+    ) -> ChannelSendResult | None:
+        """服务端下载图片并以 multipart/form-data 上传至 Telegram sendPhoto。
+
+        返回 ``None`` 表示下载图片失败，调用方应回退到普通 JSON 请求路径。
+        """
+        photo_url = str(payload.get("photo") or "").strip()
+        if not photo_url.startswith(("http://", "https://")):
+            return None
+
+        dev_snapshot = config_manager.get_dev_http_snapshot()
+        proxy = str(dev_snapshot.get("script_proxy") or "").strip() or None
+        ssl_verify = bool(dev_snapshot.get("ssl_verify", True))
+
+        # 去掉手工 Content-Type，交由 httpx 自动生成 multipart boundary
+        upload_headers = {
+            k: v for k, v in headers.items() if k.lower() != "content-type"
+        }
+
+        with create_sync_client(
+            proxy=proxy,
+            verify=ssl_verify,
+            timeout=20.0,
+            follow_redirects=True,
+        ) as client:
+            try:
+                download_url = _telegram_safe_photo_url(photo_url)
+                img_resp = client.get(download_url)
+                img_resp.raise_for_status()
+                content_type = (
+                    img_resp.headers.get("content-type", "")
+                    .split(";", 1)[0]
+                    .strip()
+                    .lower()
+                )
+                if not content_type.startswith("image/") or not img_resp.content:
+                    raise ValueError(f"非图片响应类型: {content_type or 'unknown'}")
+                image_bytes = img_resp.content
+            except Exception as e:
+                logger.warning(
+                    f"Webhook#{self.channel_id} 服务端下载封面失败，回退为 URL 发送: {e}"
+                )
+                return None
+
+            ext_map = {
+                "image/png": "png",
+                "image/webp": "webp",
+                "image/gif": "gif",
+            }
+            ext = ext_map.get(content_type, "jpg")
+            form_data = {
+                str(k): str(v)
+                for k, v in payload.items()
+                if k != "photo" and v is not None
+            }
+            response = client.post(
+                url,
+                data=form_data,
+                files={"photo": (f"cover.{ext}", image_bytes, content_type)},
+                headers=upload_headers,
+            )
+
+            if response.status_code < 300:
+                return ChannelSendResult(
+                    success=True,
+                    channel_id=self.channel_id,
+                    channel_name=self.channel_label,
+                )
+
+            try:
+                err_desc = str(response.json().get("description", ""))
+            except Exception:
+                err_desc = (response.text or "")[:300]
+
+            # 图片尺寸不合法时自动降级为纯文本 sendMessage，避免丢失通知
+            if "PHOTO_INVALID_DIMENSIONS" in err_desc:
+                fallback_data = {k: v for k, v in form_data.items() if k != "caption"}
+                fallback_data["text"] = form_data.get("caption", "Bangumi 同步通知")
+                fallback_url = url.rsplit("/", 1)[0] + "/sendMessage"
+                fallback_resp = client.post(
+                    fallback_url,
+                    data=fallback_data,
+                    headers=upload_headers,
+                )
+                if fallback_resp.status_code < 300:
+                    return ChannelSendResult(
+                        success=True,
+                        channel_id=self.channel_id,
+                        channel_name=self.channel_label,
+                    )
+
+            logger.warning(
+                f"Webhook#{self.channel_id} 服务端传图返回非成功状态码: "
+                f"{response.status_code} {err_desc}"
+            )
+            return ChannelSendResult(
+                success=False,
+                channel_id=self.channel_id,
+                channel_name=self.channel_label,
+                message=f"HTTP {response.status_code}",
+            )
 
     def send(
         self,
@@ -74,8 +296,21 @@ class WebhookChannel(NotificationChannel):
         url = self.config.get("url", "")
         method = str(self.config.get("method", "POST")).upper()
         headers = _parse_headers(self.config.get("headers", ""))
+        upload_photo = _as_bool(self.config.get("upload_photo", False))
 
         try:
+            if (
+                upload_photo
+                and method == "POST"
+                and str(url).rstrip("/").endswith("/sendPhoto")
+                and isinstance(payload, dict)
+            ):
+                multipart_result = self._send_telegram_photo_multipart(
+                    url, payload, headers
+                )
+                if multipart_result is not None:
+                    return multipart_result
+
             client = (
                 SyncHttpClient(
                     label=f"Webhook#{self.channel_id}", timeout=10.0, max_retries=0
@@ -124,8 +359,8 @@ class EmailChannel(NotificationChannel):
     """邮件推送渠道
 
     配置字段：``smtp_server``, ``smtp_port``, ``smtp_username``,
-    ``smtp_password``, ``smtp_use_tls``, ``email_from``, ``email_to``,
-    ``email_subject``, ``types``。
+    ``smtp_password``, ``smtp_use_tls``, ``smtp_proxy``, ``email_from``,
+    ``email_to``, ``email_subject``, ``types``。
     """
 
     channel_type = "email"
@@ -146,6 +381,7 @@ class EmailChannel(NotificationChannel):
         smtp_username = self.config.get("smtp_username", "")
         smtp_password = self.config.get("smtp_password", "")
         smtp_use_tls = bool(self.config.get("smtp_use_tls", True))
+        smtp_proxy = _resolve_smtp_proxy(self.config.get("smtp_proxy", ""))
         from_email = self.config.get("email_from") or smtp_username
         to_email = self.config.get("email_to", "")
 
@@ -171,11 +407,25 @@ class EmailChannel(NotificationChannel):
         try:
             if smtp_port == 465:
                 context = ssl.create_default_context()
-                server = smtplib.SMTP_SSL(
-                    smtp_server, smtp_port, timeout=30, context=context
-                )
+                if smtp_proxy:
+                    server = _ProxiedSMTPSSL(
+                        smtp_proxy,
+                        smtp_server,
+                        smtp_port,
+                        timeout=30,
+                        context=context,
+                    )
+                else:
+                    server = smtplib.SMTP_SSL(
+                        smtp_server, smtp_port, timeout=30, context=context
+                    )
             else:
-                server = smtplib.SMTP(smtp_server, smtp_port, timeout=30)
+                if smtp_proxy:
+                    server = _ProxiedSMTP(
+                        smtp_proxy, smtp_server, smtp_port, timeout=30
+                    )
+                else:
+                    server = smtplib.SMTP(smtp_server, smtp_port, timeout=30)
                 if smtp_use_tls:
                     server.starttls()
 

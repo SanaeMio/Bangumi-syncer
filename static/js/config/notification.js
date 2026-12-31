@@ -1033,6 +1033,7 @@ function showAddWebhookEditor() {
   document.getElementById('inline-webhook-url').value = ''
   document.getElementById('inline-webhook-method').value = 'POST'
   document.getElementById('inline-webhook-headers').value = ''
+  document.getElementById('inline-webhook-upload-photo').checked = false
   // 留空 = 使用内置模板（自带该通知类型的专属字段），不再自动填充
   document.getElementById('inline-webhook-template').value = ''
   document.getElementById('channel-webhook-editor').style.display = ''
@@ -1055,6 +1056,8 @@ async function showEditWebhookEditor(webhookId) {
           webhook.method
         document.getElementById('inline-webhook-headers').value =
           webhook.headers
+        document.getElementById('inline-webhook-upload-photo').checked =
+          Boolean(webhook.upload_photo)
         document.getElementById('inline-webhook-template').value =
           webhook.template
         document.getElementById('channel-webhook-editor').style.display = ''
@@ -1078,6 +1081,8 @@ async function saveWebhookInline() {
     url: document.getElementById('inline-webhook-url').value,
     method: document.getElementById('inline-webhook-method').value,
     headers: document.getElementById('inline-webhook-headers').value,
+    upload_photo: document.getElementById('inline-webhook-upload-photo')
+      .checked,
     template: document.getElementById('inline-webhook-template').value,
   }
 
@@ -1165,6 +1170,7 @@ function showAddEmailEditor() {
   document.getElementById('inline-email-from').value = ''
   document.getElementById('inline-email-to').value = ''
   document.getElementById('inline-email-smtp-use-tls').checked = true
+  document.getElementById('inline-email-smtp-proxy').value = ''
   document.getElementById('inline-email-subject').value =
     '[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}'
 
@@ -1211,6 +1217,8 @@ async function showEditEmailEditor(emailId) {
         document.getElementById('inline-email-to').value = email.email_to
         document.getElementById('inline-email-smtp-use-tls').checked =
           email.smtp_use_tls
+        document.getElementById('inline-email-smtp-proxy').value =
+          email.smtp_proxy || ''
         document.getElementById('inline-email-subject').value =
           email.email_subject
         // 加载模板列表并选中当前模板
@@ -1252,6 +1260,7 @@ async function saveEmailInline() {
     email_to: document.getElementById('inline-email-to').value,
     smtp_use_tls: document.getElementById('inline-email-smtp-use-tls')
       .checked,
+    smtp_proxy: document.getElementById('inline-email-smtp-proxy').value.trim(),
     email_subject: document.getElementById('inline-email-subject').value,
     template: document.getElementById('inline-email-template-select').value,
   }
