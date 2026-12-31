@@ -279,7 +279,7 @@ async def set_enabled(
                 await plugin_manager.disable(dep)
             await plugin_manager.disable(plugin_id)
     except Exception as exc:
-        raise HTTPException(400, str(exc)) from exc
+        raise HTTPException(400, str(exc) or type(exc).__name__) from exc
     return {
         "ok": True,
         "enabled": plugin_manager.is_enabled(plugin_id),

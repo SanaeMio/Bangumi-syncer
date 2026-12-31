@@ -128,9 +128,20 @@
 .plugin-card {
     min-width: 0;
     height: 100%;
-    cursor: default;
+    cursor: pointer;
     animation: plugin-card-in 0.4s var(--plugin-ease) both;
     animation-delay: calc(min(var(--i, 0), 12) * 24ms);
+}
+
+.plugins-board.is-ready .plugin-card,
+.plugins-board.is-ready .plugins-section {
+    animation: none;
+}
+
+.plugin-card.is-pending {
+    opacity: 0.62;
+    pointer-events: none;
+    transition: opacity 0.2s var(--plugin-ease);
 }
 
 .plugin-card .plugin-card__body {
@@ -142,6 +153,7 @@
 
 .plugin-card:hover {
     border-color: color-mix(in srgb, var(--app-text) 16%, var(--app-border));
+    box-shadow: var(--app-shadow-xs);
 }
 
 .plugin-card:focus-within {
@@ -597,7 +609,8 @@
     .plugins-section,
     .plugin-chip,
     .plugins-switch__btn,
-    .plugin-switch {
+    .plugin-switch,
+    .plugin-card.is-pending {
         animation: none;
         transition: none;
     }

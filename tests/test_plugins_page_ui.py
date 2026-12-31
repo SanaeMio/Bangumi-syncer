@@ -60,8 +60,10 @@ def test_plugins_js_and_css_exist():
     assert "pluginInstallModal" in js
     assert "bindPluginConfigPage" in js
     assert 'data-act="config"' in js
-    assert 'data-act="detail"' in js
+    assert 'data-act="detail"' not in js
+    assert "playCardFlip" in js
     assert "打开工作台" not in js
+    assert ">详情<" not in js
 
 
 def test_plugin_config_page_template():

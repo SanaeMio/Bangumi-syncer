@@ -144,28 +144,27 @@ class PluginManager:
                 )
 
     def _load_instance(self, rt: PluginRuntime) -> PluginBase:
-        if rt.instance is not None:
-            return rt.instance
-        instance = instantiate(rt.manifest, rt.package_dir)
-        rt.instance = instance
-        record = plugin_store.get_record(rt.manifest.id)
-        config = dict(record.config) if record else {}
-        if instance.config_schema is not None:
-            config = apply_defaults(instance.config_schema, config)
-        ctx = PluginContext(
-            rt.manifest.id,
-            rt.manifest,
-            origin=rt.origin,
-            config=config,
-        )
-        rt.ctx = ctx
-        instance.on_load(ctx)
-        rt.loaded = True
-        if rt.origin == PluginOrigin.community:
-            logger.warning(
-                f"已加载社区插件 {rt.manifest.id}：请只安装信任来源，"
-                "同进程插件无法提供沙箱隔离"
+        if rt.instance is None:
+            rt.instance = instantiate(rt.manifest, rt.package_dir)
+        instance = rt.instance
+        if rt.ctx is None:
+            record = plugin_store.get_record(rt.manifest.id)
+            config = dict(record.config) if record else {}
+            if instance.config_schema is not None:
+                config = apply_defaults(instance.config_schema, config)
+            rt.ctx = PluginContext(
+                rt.manifest.id,
+                rt.manifest,
+                origin=rt.origin,
+                config=config,
             )
+            instance.on_load(rt.ctx)
+            rt.loaded = True
+            if rt.origin == PluginOrigin.community:
+                logger.warning(
+                    f"已加载社区插件 {rt.manifest.id}：请只安装信任来源，"
+                    "同进程插件无法提供沙箱隔离"
+                )
         return instance
 
     async def enable(self, plugin_id: str, *, persist: bool = True) -> None:

@@ -104,7 +104,8 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     page.wait_for_selector(".plugin-card", timeout=10000)
     in_app = page.locator(".plugin-card").filter(has_text="站内信").first
     expect(in_app.get_by_role("link", name="配置")).to_have_count(0)
-    in_app.get_by_role("button", name="详情").click()
+    expect(in_app.get_by_role("button", name="详情")).to_have_count(0)
+    in_app.locator(".plugin-card__name").click()
     modal = page.locator("#pluginSheetModal")
     expect(modal).to_be_visible()
     expect(modal.get_by_text("这个插件没有需要配置的选项")).to_have_count(0)

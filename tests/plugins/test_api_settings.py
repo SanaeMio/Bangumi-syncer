@@ -29,6 +29,22 @@ def plugins_client():
     app.dependency_overrides.clear()
 
 
+def test_enable_after_listing_plugins(plugins_client):
+    listed = plugins_client.get("/api/plugins")
+    assert listed.status_code == 200
+    assert any(item["id"] == "builtin-feiniu" for item in listed.json()["items"])
+    resp = plugins_client.post(
+        "/api/plugins/builtin-feiniu/enable",
+        json={"enabled": True, "with_deps": False},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["enabled"] is True
+    plugins_client.post(
+        "/api/plugins/builtin-feiniu/enable",
+        json={"enabled": False, "with_deps": False},
+    )
+
+
 def test_list_exposes_config_urls(plugins_client):
     resp = plugins_client.get("/api/plugins")
     assert resp.status_code == 200

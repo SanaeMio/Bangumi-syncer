@@ -17,6 +17,8 @@
     var marketTopic = 'bangumi-syncer-plugin';
     var marketLoaded = false;
     var permissionLabels = {};
+    var boardPainted = false;
+    var toggling = {};
 
     function toast(msg, type) {
         if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
@@ -121,7 +123,7 @@
         var cfg = configHref(item);
         return (
             '<article class="card shadow-sm plugin-card" data-id="' + escapeHtml(item.id) +
-            '" style="--i:' + index + '">' +
+            '" tabindex="0" style="--i:' + index + '">' +
             '<div class="card-body plugin-card__body">' +
             '<div class="plugin-card__top">' +
             cardMeta(item) +
@@ -133,13 +135,12 @@
             '" aria-label="' + (enabled ? '停用' : '启用') + ' ' +
             escapeHtml(item.name || '') + '"></div></div></div>' +
             '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p>' +
-            '<div class="plugin-card__foot">' +
-            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="detail">详情</button>' +
             (cfg
-                ? '<a class="btn btn-sm btn-outline-primary" href="' +
-                    escapeHtml(hrefFor(cfg)) + '" data-act="config">配置</a>'
+                ? '<div class="plugin-card__foot">' +
+                    '<a class="btn btn-sm btn-outline-primary" href="' +
+                    escapeHtml(hrefFor(cfg)) + '" data-act="config">配置</a></div>'
                 : '') +
-            '</div></div></article>'
+            '</div></article>'
         );
     }
 
@@ -148,12 +149,11 @@
         return (
             '<article class="card shadow-sm plugin-card" data-source="' +
             escapeHtml(item.source_spec || source) +
-            '" style="--i:' + index + '">' +
+            '" tabindex="0" style="--i:' + index + '">' +
             '<div class="card-body plugin-card__body">' +
             '<div class="plugin-card__top">' + cardMeta(item) + '</div>' +
             '<p class="plugin-card__sum">' + escapeHtml(item.description || '暂无简介') + '</p>' +
             '<div class="plugin-card__foot">' +
-            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="detail">详情</button>' +
             '<button type="button" class="btn btn-sm btn-primary" data-act="install">安装</button>' +
             '</div></div></article>'
         );
@@ -177,7 +177,50 @@
         });
     }
 
+    function motionOk() {
+        return !(window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function cardRects(root) {
+        var map = {};
+        if (!root) return map;
+        root.querySelectorAll('.plugin-card[data-id]').forEach(function (el) {
+            map[el.getAttribute('data-id')] = el.getBoundingClientRect();
+        });
+        return map;
+    }
+
+    function playCardFlip(root, before) {
+        if (!root || !before || !motionOk()) return;
+        root.querySelectorAll('.plugin-card[data-id]').forEach(function (el) {
+            var prev = before[el.getAttribute('data-id')];
+            if (!prev) return;
+            var now = el.getBoundingClientRect();
+            var dx = prev.left - now.left;
+            var dy = prev.top - now.top;
+            if (!dx && !dy) return;
+            el.style.transition = 'none';
+            el.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    el.style.transition = 'transform 0.32s var(--plugin-ease, cubic-bezier(0.22, 1, 0.36, 1))';
+                    el.style.transform = '';
+                });
+            });
+            el.addEventListener('transitionend', function onEnd(ev) {
+                if (ev.propertyName && ev.propertyName !== 'transform') return;
+                el.style.transition = '';
+                el.style.transform = '';
+                el.removeEventListener('transitionend', onEnd);
+            });
+        });
+    }
+
     function renderInstalled() {
+        var board = document.getElementById('pluginInstalled');
+        if (!board) return;
+        var before = boardPainted ? cardRects(board) : null;
         var filtered = filteredItems();
         var byCat = {};
         filtered.forEach(function (item) {
@@ -202,8 +245,13 @@
                 '</div></section>'
             );
         });
-        document.getElementById('pluginInstalled').innerHTML = html.join('') ||
+        board.innerHTML = html.join('') ||
             '<div class="plugins-hint"><h2>没有符合条件的插件</h2><p>试试清空搜索或换一个分类。</p></div>';
+        if (boardPainted) {
+            board.classList.add('is-ready');
+            playCardFlip(board, before);
+        }
+        boardPainted = true;
     }
 
     function renderMarket() {
@@ -295,16 +343,35 @@
         await load();
     }
 
-    async function onToggle(id) {
+    async function onToggle(id, checkbox) {
         var item = items.find(function (row) { return row.id === id; });
-        if (!item) return;
-        if (!item.enabled && item.depends_on && item.depends_on.length) {
-            if (window.confirm('需要同时启用：' + item.depends_on.join('、') + '，继续吗？')) {
-                await toggle(id, true, true);
+        if (!item || toggling[id]) return;
+        var next = checkbox ? !!checkbox.checked : !item.enabled;
+        var card = checkbox && checkbox.closest ? checkbox.closest('.plugin-card') : null;
+        if (next && item.depends_on && item.depends_on.length) {
+            if (!window.confirm('需要同时启用：' + item.depends_on.join('、') + '，继续吗？')) {
+                if (checkbox) {
+                    checkbox.checked = false;
+                    checkbox.setAttribute('aria-checked', 'false');
+                }
+                return;
             }
-            return;
         }
-        await toggle(id, !item.enabled, false);
+        if (checkbox) checkbox.setAttribute('aria-checked', next ? 'true' : 'false');
+        if (card) card.classList.add('is-pending');
+        toggling[id] = true;
+        try {
+            await toggle(id, next, !!(next && item.depends_on && item.depends_on.length));
+        } catch (err) {
+            if (checkbox) {
+                checkbox.checked = !next;
+                checkbox.setAttribute('aria-checked', next ? 'false' : 'true');
+            }
+            if (card) card.classList.remove('is-pending');
+            toast(err.message, 'error');
+        } finally {
+            delete toggling[id];
+        }
     }
 
     function fieldInput(fieldMeta, value) {
@@ -737,6 +804,12 @@
     function bind() {
         var page = document.getElementById('pluginsPage');
         if (!page) return;
+        page.addEventListener('change', function (ev) {
+            var btn = ev.target.closest('[data-act="toggle"]');
+            if (!btn) return;
+            var toggleCard = btn.closest('[data-id]');
+            if (toggleCard) onToggle(toggleCard.getAttribute('data-id'), btn);
+        });
         page.addEventListener('click', function (ev) {
             var tab = ev.target.closest('[data-tab]');
             if (tab) {
@@ -770,18 +843,7 @@
                 }
                 return;
             }
-            var btn = ev.target.closest('[data-act="toggle"]');
-            if (btn) {
-                ev.preventDefault();
-                var toggleCard = btn.closest('[data-id]');
-                onToggle(toggleCard.getAttribute('data-id'));
-                return;
-            }
-            var detail = ev.target.closest('[data-act="detail"]');
-            if (detail) {
-                openCard(detail.closest('.plugin-card'));
-                return;
-            }
+            if (ev.target.closest('[data-act="toggle"]')) return;
             if (ev.target.closest('a, button, input, select, textarea, label, .form-check')) {
                 return;
             }
