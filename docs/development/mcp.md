@@ -17,7 +17,7 @@ app/mcp/
 ├── provider.py   # BangumiOAuthProvider（OAuth 2.1 AS、DCR、CIMD、内存状态管理）
 ├── keys.py       # RSAKeyManager（2048 位 RSA 密钥生成/加载/权限收紧、RS256 签名验签）
 ├── consent.py    # /consent 授权页 GET/POST 处理器（会话校验、CSRF 校验、redirect_uri 合并）
-└── tools.py      # 3 个工具：get_logs / get_current_config / update_config
+└── tools.py      # 5 个工具：get_logs / get_current_config / update_config / list_plugin_tools / call_plugin_tool
 ```
 
 `app/main.py` 使用 `app.mount("/", mcp_app)` 将 MCP 作为**独立 ASGI 子应用**挂载在所有具体路由之后（保留 `/.well-known/*`、`/authorize`、`/token`、`/consent`、`/mcp` 根路径），并配合：

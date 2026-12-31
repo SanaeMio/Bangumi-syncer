@@ -362,14 +362,18 @@ class TestArchiveFeedbackPolish:
         assert "overflow: visible;" in card
 
     def test_sidebar_archive_nav_renamed_and_animated(self):
+        from app.core.navigation_registry import get_nav
+
+        item = get_nav("bangumi-archive")
+        assert item is not None
+        assert item.title == "离线数据"
+        assert "sidebar-nav__archive" in item.extra_item_class
         base = (REPO_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
         theme_css = (REPO_ROOT / "static" / "css" / "theme-base.css").read_text(
             encoding="utf-8"
         )
-        sidebar = base.split('<ul class="nav flex-column px-2 sidebar-nav">', 1)[1]
-        assert "离线数据" in sidebar
         assert "Archive 离线库" not in base
-        assert "sidebar-nav__archive" in sidebar
+        assert "item.extra_item_class" in base
         assert "sidebar-archive-nav-in" in theme_css
         assert "sidebar-archive-nav-out" in theme_css
         assert (

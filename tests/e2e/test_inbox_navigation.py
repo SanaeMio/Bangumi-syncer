@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 pytestmark = pytest.mark.e2e
@@ -80,6 +82,12 @@ def test_sync_failed_notification_opens_record_detail(authed_page, base_url: str
 def test_airing_deep_link_scrolls_card_into_view(authed_page, base_url: str):
     """带 #airing-calendar-row 进入仪表盘时滚动到放送卡片。"""
     page = authed_page
+    enable = page.request.post(
+        f"{base_url}/api/plugins/builtin-bangumi-archive/enable",
+        headers={"Content-Type": "application/json"},
+        data=json.dumps({"enabled": True}),
+    )
+    assert enable.ok, enable.text()
     page.add_init_script(
         """window.__scrollCalls = [];
         const original = Element.prototype.scrollIntoView;

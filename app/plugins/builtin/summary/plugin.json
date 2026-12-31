@@ -1,0 +1,19 @@
+{
+  "id": "builtin-summary",
+  "name": "AI 追番总结",
+  "version": "1.0.0",
+  "category": "mcp",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "scheduler:register",
+    "routes:register",
+    "ui:nav",
+    "network:http"
+  ],
+  "config_version": 1,
+  "description": "定时生成在追番剧的 AI 总结。",
+  "author": "SanaeMio",
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin"
+}

@@ -15,7 +15,7 @@
     // 通知类型 → 目标页面（未列出的类型跳转到同步记录）
     var NOTIFICATION_TARGETS = {
         summary_llm_failed: '/config#config-section-llm',
-        summary_job_failed: '/config#config-section-summary',
+        summary_job_failed: '/plugins/builtin-summary/',
         airing_today: '/dashboard#airing-calendar-row',
     };
 

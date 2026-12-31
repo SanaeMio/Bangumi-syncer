@@ -146,33 +146,6 @@ SECTIONS: dict[str, SectionMeta] = {
         name="sync",
         display_name="同步设置",
         order=20,
-        # llm_match_assist 开关需要保存后联动调度器启停：
-        # 关闭态下 BaseScheduler.start() 直接 return，只有 apply_config_after_save
-        # 能把它拉起。没有 scheduler_id 时保存配置不会触发该联动。
-        scheduler_id="llm_match",
-        # llm_match_cron 是内部调度机制，不在配置页暴露；仅提供环境变量
-        # 高级调优入口（LLM_MATCH_CRON 覆盖 [sync] llm_match_cron）。
-        env_overrides={"llm_match_cron": "LLM_MATCH_CRON"},
-        # 以下 llm_match_* 均为内部运维/专家参数，无配置页入口（原因见 manual_keys）。
-        # 注意登记形态：仅有活跃示例键（如 llm_match_retention_days）才可进 fields；
-        # 以注释示例出现的四个专家键若进 fields，会因
-        # TestConfigCoverage.test_schema_fields_exist_in_example_ini 失败。
-        manual_keys={
-            "llm_match_retention_days": "LLM 匹配结果保留策略参数（默认 30 天），"
-            "属内部运维项、一般无需修改；如需调整，编辑 config.ini 的 [sync] 段",
-            "llm_match_thinking_level": "LLM 匹配的思考强度等级（默认 medium，"
-            "可选 off / low / medium / high），专家项/内部运维参数，一般无需修改；"
-            "如需调整，编辑 config.ini 的 [sync] 段",
-            "llm_match_max_iterations": "单次 LLM 匹配最大迭代次数（默认空，"
-            "空时按思考强度自动映射），专家项/内部运维参数，一般无需修改；"
-            "如需调整，编辑 config.ini 的 [sync] 段",
-            "llm_match_recovery_timeout_s": "LLM 匹配恢复超时秒数（默认 120 秒），"
-            "专家项/内部运维参数，一般无需修改；如需调整，"
-            "编辑 config.ini 的 [sync] 段",
-            "llm_match_concurrency": "单轮 recover + pending 并发消费限额"
-            "（默认 3，最小 1），专家项/内部运维参数，一般无需修改；"
-            "如需调整，编辑 config.ini 的 [sync] 段",
-        },
         fields=(
             FieldMeta(name="movie_playback_start_mark_watching", default_true=True),
             FieldMeta(name="movie_mark_subject_completed", default_true=True),
@@ -186,8 +159,6 @@ SECTIONS: dict[str, SectionMeta] = {
                 name="match_confidence_threshold",
                 default=DEFAULT_MATCH_CONFIDENCE_THRESHOLD,
             ),
-            # LLM 匹配结果滑动窗口轮转天数（终态超窗 + 过期死行一并清理）
-            FieldMeta(name="llm_match_retention_days", default=30),
             # Bangumi API 限速（令牌桶）：每秒补充令牌数 / 突发容量。
             FieldMeta(name="api_rate_limit", default=1),
             FieldMeta(name="api_rate_burst", default=3),
@@ -248,71 +219,7 @@ SECTIONS: dict[str, SectionMeta] = {
             FieldMeta(name="mcp_base_url", default=""),
         ),
     ),
-    # ── 媒体源驱动（order 100-199）──
-    "feiniu": SectionMeta(
-        name="feiniu",
-        display_name="飞牛影视",
-        order=100,
-        scheduler_id="feiniu",
-        env_overrides={"db_path": "FEINIU_DB_PATH"},
-        fields=(
-            FieldMeta(name="enabled", loose_true=True),
-            FieldMeta(name="min_percent", default=85),
-            FieldMeta(name="limit", default=100),
-            FieldMeta(name="user_filter", default="all"),
-            FieldMeta(name="time_range", default="all"),
-            FieldMeta(name="sync_interval", default="*/15 * * * *"),
-        ),
-    ),
-    "fongmi": SectionMeta(
-        name="fongmi",
-        display_name="fongmi 局域网轮询",
-        order=110,
-        scheduler_id="fongmi",
-        env_overrides={
-            "enabled": "FONGMI_ENABLED",
-            "devices": "FONGMI_DEVICES",
-            "subnet": "FONGMI_SUBNET",
-            "auto_scan": "FONGMI_AUTO_SCAN",
-            "sync_interval": "FONGMI_SYNC_INTERVAL",
-            "min_percent": "FONGMI_MIN_PERCENT",
-        },
-        fields=(
-            FieldMeta(name="enabled", loose_true=True),
-            FieldMeta(name="auto_scan", loose_true=True),
-            FieldMeta(name="min_percent", default=80),
-            FieldMeta(name="sync_interval", default="*/3 * * * *"),
-        ),
-    ),
-    "trakt": SectionMeta(
-        name="trakt",
-        display_name="Trakt 同步",
-        order=120,
-        sensitive_fields=frozenset({"client_secret"}),
-        # 有独立的配置页面 /trakt/config（不在「配置管理」页内）
-        visible_in_ui=False,
-        hidden_reason="在左侧菜单「Trakt 同步」独立页面配置（/trakt/config）",
-        # trakt 调度器为 instance 类型，配置变更需重启或通过专用 API 生效
-    ),
     # ── Bangumi 容灾（order 200-299）──
-    "bangumi-data": SectionMeta(
-        name="bangumi-data",
-        display_name="Bangumi Data 离线匹配",
-        order=200,
-        manual_keys={
-            "http_proxy": "留空即自动沿用「高级配置」里的 HTTP 代理，一般无需单独设置",
-        },
-        fields=(
-            FieldMeta(name="enabled", default_true=True),
-            FieldMeta(name="use_cache", default_true=True),
-            FieldMeta(name="cache_ttl_days", default=7),
-            FieldMeta(
-                name="data_url",
-                default="https://unpkg.com/bangumi-data@0.3/dist/data.json",
-            ),
-            FieldMeta(name="local_cache_path", default="./bangumi_data_cache.json"),
-        ),
-    ),
     "bangumi-mapping": SectionMeta(
         name="bangumi-mapping",
         display_name="自定义映射",
@@ -320,38 +227,6 @@ SECTIONS: dict[str, SectionMeta] = {
         # 通过 /mappings 页面单独管理
         visible_in_ui=False,
         hidden_reason="在左侧菜单「映射管理」独立页面配置（/mappings）",
-    ),
-    "bangumi-archive": SectionMeta(
-        name="bangumi-archive",
-        display_name="Bangumi Archive",
-        order=220,
-        scheduler_id="bangumi_archive",
-        manual_keys={
-            "retry_interval": "导入失败后的重试间隔，默认 3600 秒，一般无需调整",
-        },
-        fields=(
-            FieldMeta(name="enabled", loose_true=True),
-            FieldMeta(name="ssl_verify", default_true=True),
-            FieldMeta(name="update_cron", default="0 8 * * 3"),
-            FieldMeta(name="data_dir", default="./data/archive"),
-            FieldMeta(name="min_disk_space_mb", default=3000),
-            # BK-tree 模糊匹配开关：默认关闭，开启后对归档标题构建 BK-tree
-            # 索引以支持编辑距离模糊查询，提升形近/缺字标题的召回率。
-            FieldMeta(name="use_bktree", loose_true=True),
-        ),
-    ),
-    "bangumi-replay": SectionMeta(
-        name="bangumi-replay",
-        display_name="Bangumi Replay 补发",
-        order=230,
-        scheduler_id="bangumi_replay",
-        fields=(
-            FieldMeta(name="enabled", default_true=True),
-            FieldMeta(name="api_probe_interval", default=300),
-            FieldMeta(name="replay_cron", default="*/10 * * * *"),
-            FieldMeta(name="replay_batch_size", default=20),
-            FieldMeta(name="max_attempts", default=50),
-        ),
     ),
     "matching": SectionMeta(
         name="matching",
@@ -418,14 +293,6 @@ SECTIONS: dict[str, SectionMeta] = {
         visible_in_ui=False,
         hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
     ),
-    "notify-in-app": SectionMeta(
-        name="notify-in-app",
-        display_name="站内信",
-        order=535,
-        fields=(FieldMeta(name="in_app_notification", default_true=True),),
-        visible_in_ui=False,
-        hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
-    ),
     "notify-rule": SectionMeta(
         name="notify-rule",
         display_name="通知规则",
@@ -433,19 +300,6 @@ SECTIONS: dict[str, SectionMeta] = {
         is_multi_instance=True,
         visible_in_ui=False,
         hidden_reason="在配置页「通知配置」卡片中管理（新建/编辑规则）",
-    ),
-    "notify-airing-today": SectionMeta(
-        name="notify-airing-today",
-        display_name="今日放送提醒",
-        order=545,
-        scheduler_id="airing_today",
-        # 该段驱动的通知类型：成功放送提醒 + 任务失败告警
-        notification_types=("airing_today", "scheduler_job_failed"),
-        fields=(
-            FieldMeta(name="enabled", default_true=True),
-            FieldMeta(name="cron", default="0 9 * * *"),
-            FieldMeta(name="only_watching", default_true=True),
-        ),
     ),
     # ── AI 总结（order 600-699，多实例）──
     "summary": SectionMeta(
@@ -455,7 +309,7 @@ SECTIONS: dict[str, SectionMeta] = {
         is_multi_instance=True,
         # 任务由「AI 追番总结」卡片经 /api/summary/jobs 增删改，不走内联表单
         visible_in_ui=False,
-        hidden_reason="在配置页「AI 追番总结」卡片中管理（经 /api/summary/jobs）",
+        hidden_reason="在插件中心「AI 追番总结」页管理（经 /api/summary/jobs）",
         # summary 调度器为 instance 类型，配置联动由 summary_jobs API 直调
         fields=(FieldMeta(name="thinking_level", default="off"),),
     ),
@@ -478,6 +332,30 @@ SECTIONS: dict[str, SectionMeta] = {
             FieldMeta(name="max_tokens", default=2000),
             FieldMeta(name="temperature", default=0.7),
             FieldMeta(name="timeout", default=60),
+        ),
+    ),
+    # ── 插件系统宿主（order 800）──
+    "plugins": SectionMeta(
+        name="plugins",
+        display_name="插件系统",
+        order=800,
+        sensitive_fields=frozenset({"github_token"}),
+        visible_in_ui=False,
+        hidden_reason="在「插件中心 → 插件设置」中管理",
+        env_overrides={
+            "enabled": "PLUGINS_ENABLED",
+            "github_token": "PLUGINS_GITHUB_TOKEN",
+            "allow_pip_install": "PLUGINS_ALLOW_PIP_INSTALL",
+            "dev_mode": "PLUGINS_DEV_MODE",
+        },
+        fields=(
+            FieldMeta(name="enabled", default_true=True),
+            FieldMeta(name="github_topic", default="bangumi-syncer-plugin"),
+            FieldMeta(name="registry_urls", default=""),
+            FieldMeta(name="github_token", default=""),
+            FieldMeta(name="marketplace_cache_ttl", default=3600),
+            FieldMeta(name="allow_pip_install", loose_true=True),
+            FieldMeta(name="dev_mode", loose_true=True),
         ),
     ),
     # ── 调度器全局（order 900）──
@@ -538,16 +416,41 @@ def account_section_prefixes() -> tuple[str, ...]:
     return tuple(s.name for s in SECTIONS.values() if s.is_account_section)
 
 
+_MIGRATED_BANGUMI_SECTIONS = (
+    "bangumi-data",
+    "bangumi-archive",
+    "bangumi-replay",
+)
+
+# 已迁入插件、schema 不再登记的 INI 段；残留文件与测试仍允许 -/_ 别名。
+MIGRATED_PLUGIN_SECTIONS = (
+    "feiniu",
+    "fongmi",
+    "trakt",
+    "bangumi-data",
+    "bangumi-archive",
+    "bangumi-replay",
+    "notify-airing-today",
+    "notify-in-app",
+)
+
+_MIGRATED_SENSITIVE: dict[str, frozenset[str]] = {
+    "trakt": frozenset({"client_secret"}),
+}
+
+
 def non_account_bangumi_sections() -> tuple[str, ...]:
     """以 bangumi- 开头但非多账号的系统功能段（替代 _BANGUMI_NON_ACCOUNT_SECTIONS）
 
     用于 get_bangumi_configs / get_all_config 收集多账号时排除这些段。
+    已迁入插件的段仍排除，避免账号迁移误删残留 INI。
     """
-    return tuple(
+    live = tuple(
         s.name
         for s in SECTIONS.values()
         if s.name.startswith("bangumi-") and not s.is_account_section
     )
+    return live + tuple(name for name in _MIGRATED_BANGUMI_SECTIONS if name not in live)
 
 
 def all_sensitive_fields() -> dict[str, frozenset[str]]:
@@ -564,6 +467,18 @@ def all_env_overrides() -> dict[tuple[str, str], str]:
     for s in SECTIONS.values():
         for option, env_var in s.env_overrides.items():
             result[(s.name, option)] = env_var
+    result.update(
+        {
+            ("feiniu", "db_path"): "FEINIU_DB_PATH",
+            ("fongmi", "enabled"): "FONGMI_ENABLED",
+            ("fongmi", "devices"): "FONGMI_DEVICES",
+            ("fongmi", "subnet"): "FONGMI_SUBNET",
+            ("fongmi", "auto_scan"): "FONGMI_AUTO_SCAN",
+            ("fongmi", "sync_interval"): "FONGMI_SYNC_INTERVAL",
+            ("fongmi", "min_percent"): "FONGMI_MIN_PERCENT",
+            ("sync", "llm_match_cron"): "LLM_MATCH_CRON",
+        }
+    )
     return result
 
 
@@ -601,6 +516,10 @@ def is_sensitive_field(section: str, option: str) -> bool:
     if section.startswith("bangumi-") and section not in non_account_bangumi_sections():
         if option in SECTIONS["bangumi"].sensitive_fields:
             return True
+    # 已迁入插件存储的敏感键仍按原规则掩码（MCP / get_all_config 兼容）
+    migrated = _MIGRATED_SENSITIVE.get(section)
+    if migrated and option in migrated:
+        return True
     return False
 
 

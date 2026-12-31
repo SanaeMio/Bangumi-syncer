@@ -97,4 +97,23 @@ def get_templates() -> Jinja2Templates:
                 return False
 
         env.globals["replay_enabled"] = replay_enabled
+
+        def nav_groups():
+            from .navigation_registry import nav_groups as _nav_groups
+
+            return _nav_groups()
+
+        env.globals["nav_groups"] = nav_groups
+
+        def in_app_inbox_enabled() -> bool:
+            try:
+                from app.plugins.manager import plugin_manager
+
+                if plugin_manager.get_runtime("builtin-notify-in-app") is None:
+                    return True
+                return plugin_manager.is_enabled("builtin-notify-in-app")
+            except Exception:
+                return True
+
+        env.globals["in_app_inbox_enabled"] = in_app_inbox_enabled
     return _templates

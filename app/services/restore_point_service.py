@@ -40,7 +40,7 @@ from ..core.logging import logger
 
 PRODUCT = "bangumi-syncer"
 PACKAGE_TYPE = f"{PRODUCT}-restore-point"
-RESTORE_POINT_FORMAT_VERSION = 1
+RESTORE_POINT_FORMAT_VERSION = 2
 
 MANIFEST_NAME = "manifest.json"
 CONFIG_MEMBER = "config/config.ini"
@@ -58,9 +58,18 @@ ALLOWED_MEMBERS = frozenset(
         MCP_PRIVATE_MEMBER,
         MCP_PUBLIC_MEMBER,
         BROWSER_PREFS_MEMBER,
+        "plugins/manifest.json",
     }
 )
+PLUGIN_MEMBER_PREFIX = "plugins/"
 EXPORTABLE_MEMBERS = ALLOWED_MEMBERS
+MAX_PLUGIN_PACKAGE_BYTES = 80 * 1024 * 1024
+
+
+def _member_allowed(name: str) -> bool:
+    return name in ALLOWED_MEMBERS or name.startswith(PLUGIN_MEMBER_PREFIX)
+
+
 REQUIRED_MEMBERS = frozenset({CONFIG_MEMBER, DB_MEMBER})
 
 MAX_RESTORE_POINT_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB
@@ -357,6 +366,21 @@ def collect_export_summary() -> dict[str, Any]:
             db_size += Path(str(db_path) + "-wal").stat().st_size
     except OSError:
         pass
+    plugins_summary: list[dict[str, Any]] = []
+    try:
+        from app.plugins.manager import plugin_manager
+
+        for row in plugin_manager.snapshot():
+            plugins_summary.append(
+                {
+                    "id": row["id"],
+                    "origin": row["origin"],
+                    "enabled": row["enabled"],
+                    "version": row["version"],
+                }
+            )
+    except Exception:
+        pass
     return {
         "app_version": get_version(),
         "config_sections": sections,
@@ -367,7 +391,57 @@ def collect_export_summary() -> dict[str, Any]:
         "sync_records": _db_scalar("SELECT COUNT(*) FROM sync_records"),
         "db_size_bytes": db_size,
         "env_override_names": _active_env_override_names(),
+        "plugins": plugins_summary,
     }
+
+
+def _restore_plugin_packages(extracted: Path) -> None:
+    packages = extracted / "plugins" / "packages"
+    if not packages.is_dir():
+        return
+    dest_root = Path("data/plugins")
+    dest_root.mkdir(parents=True, exist_ok=True)
+    from app.plugins.installer import extract_zip
+
+    for zip_path in packages.glob("*.zip"):
+        plugin_id = zip_path.stem
+        target = dest_root / plugin_id
+        if target.exists():
+            shutil.rmtree(target, ignore_errors=True)
+        try:
+            extract_zip(zip_path, target)
+        except Exception as exc:
+            logger.warning(f"导入社区插件包失败: {plugin_id} {exc}")
+
+
+def _stage_plugin_packages(stage_dir: Path) -> set[str]:
+    members: set[str] = set()
+    try:
+        from app.plugins.installer import package_community_zip
+        from app.plugins.manager import plugin_manager
+
+        items = []
+        for row in plugin_manager.snapshot():
+            if row.get("origin") != "community":
+                continue
+            dest = stage_dir / "plugins" / "packages" / f"{row['id']}.zip"
+            packed = package_community_zip(row["id"], dest)
+            if packed and packed.is_file():
+                if packed.stat().st_size > MAX_PLUGIN_PACKAGE_BYTES:
+                    packed.unlink(missing_ok=True)
+                    continue
+                members.add(f"plugins/packages/{row['id']}.zip")
+                items.append({"id": row["id"], "version": row.get("version")})
+        if items:
+            manifest_path = stage_dir / "plugins" / "manifest.json"
+            manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            manifest_path.write_text(
+                json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            members.add("plugins/manifest.json")
+    except Exception as exc:
+        logger.warning(f"导出社区插件包失败: {exc}")
+    return members
 
 
 def build_export(browser_preferences: Any = None) -> RestorePointBuildResult:
@@ -426,8 +500,10 @@ def build_export(browser_preferences: Any = None) -> RestorePointBuildResult:
             ),
         )
 
+        extra_plugin_members = _stage_plugin_packages(stage_dir)
+
         files_meta: dict[str, str] = {}
-        for member in sorted(EXPORTABLE_MEMBERS):
+        for member in sorted(set(EXPORTABLE_MEMBERS) | extra_plugin_members):
             file_path = stage_dir / member
             if file_path.is_file():
                 files_meta[member] = _sha256_file(file_path)
@@ -624,7 +700,7 @@ def inspect_upload(zip_path: Path) -> dict[str, Any]:
                 name = info.filename
                 if info.is_dir():
                     raise RestorePointError("还原点压缩包不允许包含目录条目")
-                if name not in ALLOWED_MEMBERS and name != MANIFEST_NAME:
+                if name != MANIFEST_NAME and not _member_allowed(name):
                     raise RestorePointError(f"还原点包含不允许的文件: {name}")
                 if name in file_infos:
                     raise RestorePointError(f"还原点包含重复条目: {name}")
@@ -671,7 +747,7 @@ def inspect_upload(zip_path: Path) -> dict[str, Any]:
             listed_members = set(files_meta)
             if actual_members != listed_members:
                 raise RestorePointError("还原点文件清单与实际内容不一致")
-            if any(m not in ALLOWED_MEMBERS for m in listed_members):
+            if any(not _member_allowed(m) for m in listed_members):
                 raise RestorePointError("还原点文件清单包含非法文件")
             for required in REQUIRED_MEMBERS:
                 if required not in listed_members:
@@ -924,6 +1000,15 @@ async def apply_import(import_id: str) -> dict[str, Any]:
                 await asyncio.to_thread(
                     database_manager.replace_database_file, extracted / DB_MEMBER
                 )
+                await asyncio.to_thread(_restore_plugin_packages, extracted)
+                try:
+                    from app.plugins.manager import plugin_manager
+                    from app.plugins.migration import migrate_ini_plugins_to_db
+
+                    migrate_ini_plugins_to_db()
+                    plugin_manager.reload_all()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"导入后重载插件失败: {e}")
 
                 report = await config_runtime.apply_full_reload(clear_sessions=True)
                 try:

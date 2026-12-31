@@ -69,6 +69,7 @@ CATEGORIES: dict[str, str] = {
     "scheduler": "调度任务",
     "bangumi_api": "Bangumi API",
     "system": "系统运维",
+    "plugin": "插件事件",
 }
 
 
@@ -500,6 +501,38 @@ _TYPES: dict[str, NotificationTypeMeta] = {
 
 
 # ── 派生查询接口 ──────────────────────────────────────────────────────────
+
+_PLUGIN_TYPE_IDS: set[str] = set()
+_PLUGIN_TYPES: dict[str, set[str]] = {}
+
+
+def register_type(meta: NotificationTypeMeta, *, plugin_id: str | None = None) -> None:
+    """动态登记通知类型（插件事件）。id 重复则覆盖。"""
+    _TYPES[meta.id] = meta
+    if plugin_id:
+        _PLUGIN_TYPE_IDS.add(meta.id)
+        _PLUGIN_TYPES.setdefault(plugin_id, set()).add(meta.id)
+
+
+def unregister_type(type_id: str) -> None:
+    """移除动态登记的通知类型。"""
+    if type_id in _PLUGIN_TYPE_IDS:
+        _TYPES.pop(type_id, None)
+        _PLUGIN_TYPE_IDS.discard(type_id)
+        for plugin_id, ids in list(_PLUGIN_TYPES.items()):
+            ids.discard(type_id)
+            if not ids:
+                _PLUGIN_TYPES.pop(plugin_id, None)
+
+
+def unregister_types_by_ids(type_ids: list[str]) -> None:
+    for type_id in type_ids:
+        unregister_type(type_id)
+
+
+def unregister_types_by_plugin(plugin_id: str) -> None:
+    for type_id in list(_PLUGIN_TYPES.pop(plugin_id, ())):
+        unregister_type(type_id)
 
 
 def get_type_meta(type_id: str) -> NotificationTypeMeta | None:

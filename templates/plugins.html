@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros/animated_icons.html" import anim_icon %}
+{% from "_macros/ui.html" import card_header %}
+{% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block title %}插件中心 - Bangumi Syncer{% endblock %}
+{% block page_title %}插件中心{% endblock %}
+{% block page_actions %}
+    <button type="button"
+            class="btn btn-outline-secondary btn-sm"
+            id="pluginSettingsBtn">插件设置</button>
+{% endblock %}
+{% block content %}
+    <div class="plugins-page" id="pluginsPage">
+        <ul class="nav nav-tabs plugins-tabs mb-3" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-tab="installed" type="button">已安装</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-tab="market" type="button">社区发现</button>
+            </li>
+        </ul>
+        <div class="plugins-toolbar d-flex flex-wrap gap-2 align-items-center mb-3">
+            <div class="plugins-cats" id="pluginCats"></div>
+            <div class="ms-auto d-flex gap-2">
+                <input type="search"
+                       class="form-control form-control-sm"
+                       id="pluginSearch"
+                       placeholder="搜索插件"
+                       aria-label="搜索插件">
+            </div>
+        </div>
+        <div id="pluginInstalled" class="plugins-grid"></div>
+        <div id="pluginMarket" class="plugins-grid d-none">
+            <div class="plugins-empty card">
+                <div class="card-body text-muted">
+                    <p class="mb-2">社区发现目前还没有第三方插件。你可以：</p>
+                    <ol class="mb-3">
+                        <li>
+                            让开发者给仓库加上 GitHub Topic <code>bangumi-syncer-plugin</code>，并在根目录放 <code>plugin.json</code>
+                        </li>
+                        <li>在插件设置里填写镜像索引地址</li>
+                        <li>
+                            直接安装 <code>github:所有者/仓库</code> 或上传 ZIP
+                        </li>
+                    </ol>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input class="form-control form-control-sm"
+                               id="pluginSource"
+                               placeholder="github:owner/repo#tag"
+                               style="max-width: 22rem">
+                        <button type="button" class="btn btn-primary btn-sm" id="pluginInstallSrc">安装</button>
+                        <label class="btn btn-outline-secondary btn-sm mb-0">
+                            上传 ZIP
+                            <input type="file" accept=".zip" class="d-none" id="pluginZip">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade"
+         id="pluginSettingsModal"
+         tabindex="-1"
+         aria-labelledby="pluginSettingsModalTitle"
+         aria-modal="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="pluginSettingsModalTitle">插件设置</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="pluginSettingsBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="pluginSettingsSave">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block scripts %}<script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>{% endblock %}

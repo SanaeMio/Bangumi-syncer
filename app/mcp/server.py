@@ -16,7 +16,13 @@ from app.core.security import security_manager
 from .consent import handle_consent
 from .keys import RSAKeyManager
 from .provider import REFRESH_TOKEN_TTL, BangumiOAuthProvider
-from .tools import get_current_config, get_logs, update_config
+from .tools import (
+    call_plugin_tool,
+    get_current_config,
+    get_logs,
+    list_plugin_tools,
+    update_config,
+)
 
 # RSA 密钥默认存放目录（相对 cwd 的项目数据目录）：Docker 镜像 WORKDIR=/app
 # 且已预建 /app/data，故容器内即 /app/data；该目录已加入 .gitignore。
@@ -105,6 +111,8 @@ def _register_tools(mcp: FastMCP) -> None:
     mcp.add_tool(get_logs)
     mcp.add_tool(get_current_config)
     mcp.add_tool(update_config)
+    mcp.add_tool(list_plugin_tools)
+    mcp.add_tool(call_plugin_tool)
 
 
 def create_mcp_server(
@@ -127,7 +135,7 @@ def create_mcp_server(
                   便于测试复用同一装配逻辑。
 
     Returns:
-        FastMCP 实例（已配置 auth、注册 /consent 路由、注册 3 个工具）。
+        FastMCP 实例（已配置 auth、注册 /consent 路由、注册 5 个工具）。
     """
     if provider is None:
         provider = _create_provider(base_url=base_url)
@@ -163,11 +171,14 @@ def create_mcp_app(
         - /authorize
         - /token
         - /consent
-        - /mcp（工具端点，含 3 个注册工具）
+        - /mcp（工具端点，含 5 个注册工具）
     """
     mcp = create_mcp_server(base_url=base_url, provider=provider)
+    global mcp_server
+    mcp_server = mcp
     return mcp.http_app(path="/mcp")
 
 
-# 模块级单例：供 app/main.py 直接导入
+# 模块级 FastMCP 引用：插件工具调度走注册表，不赌 http_app() 之后 add_tool。
+mcp_server: FastMCP | None = None
 mcp_app = create_mcp_app()

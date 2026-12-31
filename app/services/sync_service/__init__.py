@@ -2047,8 +2047,6 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
         from app.services.matching.context import MatchContext
         from app.services.matching.pipeline import MatchPipeline
         from app.services.matching.steps.api_search_main import APISearchStep
-        from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-        from app.services.matching.steps.bangumi_data import BangumiDataStep
         from app.services.matching.steps.custom_mapping import CustomMappingStep
         from app.services.matching.steps.normalize import NormalizeStep
 
@@ -2063,7 +2061,20 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             enable_real_action=enable_real_action,
         )
 
-        # 构建管道：Normalize → CustomMapping → BangumiData → ArchiveShortcut → APISearch
+        extra_steps = []
+        try:
+            from app.plugins.hooks import plugin_hooks
+
+            extra_steps = list(plugin_hooks.extra_match_steps())
+        except Exception:
+            extra_steps = []
+        if not extra_steps:
+            from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
+            from app.services.matching.steps.bangumi_data import BangumiDataStep
+
+            extra_steps = [BangumiDataStep(), ArchiveShortcutStep()]
+
+        # 构建管道：Normalize → CustomMapping → [匹配插件 Step] → APISearch
         # ArchiveShortcut 与 APISearchStep 同级：archive 开启且命中时设置 ctx.bgm_data，
         # APISearchStep 检测到已有数据后跳过 bgm_search()，直接走候选排序 + post_search 改选。
         # archive 关闭/未命中时 APISearchStep 正常走 API 搜索（托底）。
@@ -2071,8 +2082,7 @@ class SyncService(TaskManagerMixin, RetryMixin, SeasonInfoMixin, TitleNormalizeM
             [
                 NormalizeStep(),
                 CustomMappingStep(),
-                BangumiDataStep(),
-                ArchiveShortcutStep(),
+                *extra_steps,
                 APISearchStep(),
             ]
         )

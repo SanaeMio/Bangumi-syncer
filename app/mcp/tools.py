@@ -2,7 +2,8 @@
 MCP 工具函数（FastMCP 4 async tools）
 
 直接调用 BS 业务层（同进程），不再走 HTTP。
-提供 3 个工具：get_logs / get_current_config / update_config。
+提供 5 个工具：get_logs / get_current_config / update_config /
+list_plugin_tools / call_plugin_tool。
 """
 
 import asyncio
@@ -435,6 +436,24 @@ async def get_current_config() -> dict[str, Any]:
 
     data = config_manager.get_all_config()
     _mask_sensitive(data)
+    try:
+        from app.plugins.manager import plugin_manager
+        from app.plugins.store import plugin_store
+
+        plugins = {}
+        for row in plugin_manager.snapshot():
+            cfg = dict(row.get("config") or {})
+            rec = plugin_store.get_record(row["id"])
+            if rec:
+                cfg = dict(rec.config)
+            plugins[row["id"]] = {
+                "enabled": row.get("enabled"),
+                "version": row.get("version"),
+                "config": cfg,
+            }
+        data["plugins"] = plugins
+    except Exception:
+        pass
     return {"status": "success", "data": data}
 
 
@@ -492,10 +511,19 @@ async def update_config(
 
     # 校验段名合法性
     if not _is_valid_section(normalized):
-        valid_names = _valid_section_names()
-        raise ToolError(
-            f"未知配置段: {section}。合法段包括: {', '.join(sorted(valid_names))}"
-        )
+        try:
+            from app.plugins.compat import _LLM_KEYS, resolve_plugin_id
+
+            migrated = bool(resolve_plugin_id(normalized)) or (
+                normalized == "sync" and key in _LLM_KEYS
+            )
+        except Exception:
+            migrated = False
+        if not migrated:
+            valid_names = _valid_section_names()
+            raise ToolError(
+                f"未知配置段: {section}。合法段包括: {', '.join(sorted(valid_names))}"
+            )
 
     # 键名格式：连字符是段名分隔符，用于键名属拼写错误。
     # 若接受连字符变体（auth.secret-key），禁改清单按 (段,键) 精确比对
@@ -564,3 +592,33 @@ def _with_new_key_hint(existing_notice: str, section: str, key: str) -> str:
         "若属拼写错误，请用 get_current_config 复核该段的实际键名"
     )
     return f"{existing_notice}\n{hint}" if existing_notice else hint
+
+
+async def list_plugin_tools() -> dict[str, Any]:
+    """列出已启用插件登记的 MCP 工具。"""
+    _require_read_scope()
+    from app.mcp.plugin_registry import list_plugin_tools as _list
+
+    return {"status": "success", "data": _list()}
+
+
+async def call_plugin_tool(
+    name: str,
+    arguments: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """调用已启用插件登记的工具（名称须为 plugin_<id>_ 前缀）。"""
+    token = get_access_token()
+    if token is None:
+        raise ToolError("未找到访问令牌")
+    scopes = getattr(token, "scopes", [])
+    if "write" not in scopes and "read" not in scopes:
+        raise ToolError("权限不足")
+    from app.mcp.plugin_registry import dispatch_plugin_tool, get_plugin_tool
+
+    if get_plugin_tool(name) is None:
+        raise ToolError(f"未找到插件工具: {name}")
+    try:
+        data = await dispatch_plugin_tool(name, arguments)
+    except Exception as exc:
+        raise ToolError(f"插件工具执行失败: {exc}") from exc
+    return {"status": "success", "data": data}

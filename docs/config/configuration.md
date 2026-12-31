@@ -5,12 +5,12 @@ order: 22
 
 # 📋 配置管理
 
-打开 Web 界面左侧 **「配置管理」** 即可完成全部日常设置。本页严格按照 **配置页从上到下的 17 张卡片顺序**逐项说明，每项标注了它在 `config.ini` 中对应的键名，方便对照排查。
+打开 Web 界面左侧 **「配置管理」** 即可完成账号、同步、通知规则和匹配裁决等核心设置。数据源、离线库、通知渠道和追番总结请到 **「插件中心」**。本页按配置页从上到下的 **10 张卡片**逐项说明，每项标注了它在 `config.ini` 中对应的键名，方便对照排查。
 
 ::: tip 视图说明
-- 配置页右上角有一个 **「显示高级设置」** 开关：默认关闭时显示前 **6 张常用卡片**；开启后显示全部 **17 张卡片**以及部分卡片内的进阶选项。
+- 配置页右上角有一个 **「显示高级设置」** 开关：默认关闭时显示前 **6 张常用卡片**；开启后显示全部 **10 张卡片**以及部分卡片内的进阶选项。
 - 绝大多数修改会自动保存并即时热重载；极少数需要重启的项已在下文标注，并在页尾汇总。
-- 以下卡片已有独立专篇，本页仅作指引：[通知系统配置](./notification-configuration)、[离线数据库](./bangumi-archive)、[自动补发](./bangumi-replay)、[AI 追番总结与记忆](./summary-memory)、[MCP 接入](./mcp)、[自建 ECH DoH](./self-hosted-doh)。
+- 以下内容已有独立专篇，本页仅作指引：[插件中心](./plugins)、[通知系统配置](./notification-configuration)、[离线数据库](./bangumi-archive)、[自动补发](./bangumi-replay)、[AI 追番总结与记忆](./summary-memory)、[MCP 接入](./mcp)、[自建 ECH DoH](./self-hosted-doh)。
 :::
 
 ---
@@ -153,7 +153,7 @@ order: 22
 
 ## Bangumi-data配置
 
-`高级 · 需开启显示高级设置` · `[bangumi-data]`
+已迁入 **[插件中心](./plugins)**（`builtin-bangumi-data`）。旧版 `[bangumi-data]` 段会在启动时自动迁入插件配置。
 
 借助公开的番剧资料库加速片名匹配，减少在线 API 请求。
 
@@ -187,7 +187,7 @@ order: 22
 
 ## AI 追番总结
 
-`高级 · 需开启显示高级设置` · `[summary-*]`
+已迁入 **[插件中心](./plugins)**（`builtin-summary`）。任务仍经 `/api/summary/jobs` 管理。
 
 需先配置好上方的 **LLM 配置**。点击 **「新建任务」** 创建定时总结，可同时建多个独立任务：
 
@@ -208,7 +208,7 @@ order: 22
 
 ## 飞牛影视
 
-`高级 · 需开启显示高级设置` · `[feiniu]`
+已迁入 **[插件中心](./plugins)**（`builtin-feiniu`）。旧版 `[feiniu]` 段会在启动时自动迁入。
 
 从飞牛影视数据库同步观看记录，完整接入步骤见 [飞牛定时同步](/usage/feiniu)。
 
@@ -222,7 +222,7 @@ order: 22
 
 ## fongmi 局域网同步
 
-`高级 · 需开启显示高级设置` · `[fongmi]`
+已迁入 **[插件中心](./plugins)**（`builtin-fongmi`）。旧版 `[fongmi]` 段会在启动时自动迁入。
 
 定时轮询局域网内 fongmi 及其 fork 播放器的播放状态（不支持原版 TVBoxOSC）。完整接入步骤见 [fongmi 局域网同步](/usage/fongmi)。
 
@@ -239,19 +239,19 @@ order: 22
 
 ## 离线数据库
 
-`高级 · 需开启显示高级设置` · `[bangumi-archive]`
+已迁入 **[插件中心](./plugins)**（`builtin-bangumi-archive`）。旧版 `[bangumi-archive]` 段会在启动时自动迁入。
 
 把 Bangumi 官方全站快照导入本地 SQLite，优先查本地、大幅减少 API 请求。**开启后需前往左侧「离线数据」页手动触发首次导入**，全部字段说明见 [🗄️ Bangumi Archive 离线数据库](./bangumi-archive)。
 
 ## 自动补发
 
-`高级 · 需开启显示高级设置` · `[bangumi-replay]`
+已迁入 **[插件中心](./plugins)**（`builtin-bangumi-replay`）。旧版 `[bangumi-replay]` 段会在启动时自动迁入。
 
 默认开启。Bangumi API 暂时不可达时把已匹配的写操作放进「待同步队列」，恢复后自动补发。全部字段说明见 [🔄 Bangumi Replay 自动补发](./bangumi-replay)。
 
 ## 今日放送提醒
 
-`高级 · 需开启显示高级设置` · `[notify-airing-today]`
+已迁入 **[插件中心](./plugins)**（`builtin-airing-today`）。依赖离线数据库插件，开启时会提示一并启用。旧版 `[notify-airing-today]` 段会在启动时自动迁入。
 
 依赖 **离线数据库** 的放送日期数据，只有离线数据库开启并已导入数据时才会执行。
 

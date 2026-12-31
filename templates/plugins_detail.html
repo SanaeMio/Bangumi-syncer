@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block title %}{{ plugin_name }} - 插件中心{% endblock %}
+{% block page_title %}{{ plugin_name }}{% endblock %}
+{% block content %}
+    <div class="plugins-detail"
+         id="pluginDetail"
+         data-plugin-id="{{ plugin_id }}">
+        <p class="text-muted">加载中…</p>
+    </div>
+{% endblock %}
+{% block scripts %}<script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>{% endblock %}

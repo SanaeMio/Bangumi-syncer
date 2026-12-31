@@ -119,6 +119,55 @@ async def config_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "config.html", {"user": user})
 
 
+@router.get("/plugins", response_class=HTMLResponse)
+async def plugins_page(request: Request) -> HTMLResponse:
+    user = get_current_user_from_cookie(request)
+    if not user:
+        return _login_redirect(request)
+    return templates.TemplateResponse(request, "plugins.html", {"user": user})
+
+
+@router.get("/plugins/{plugin_id}", response_class=HTMLResponse)
+@router.get("/plugins/{plugin_id}/", response_class=HTMLResponse)
+async def plugin_detail_page(request: Request, plugin_id: str) -> HTMLResponse:
+    user = get_current_user_from_cookie(request)
+    if not user:
+        return _login_redirect(request)
+    from ..plugins.manager import plugin_manager
+
+    rt = plugin_manager.get_runtime(plugin_id)
+    if rt is None:
+        return templates.TemplateResponse(
+            request,
+            "plugin_disabled.html",
+            {
+                "user": user,
+                "plugin_id": plugin_id,
+                "plugin_name": plugin_id,
+                "missing": True,
+            },
+        )
+    if not rt.enabled:
+        return templates.TemplateResponse(
+            request,
+            "plugin_disabled.html",
+            {
+                "user": user,
+                "plugin_id": plugin_id,
+                "plugin_name": rt.manifest.name,
+                "missing": False,
+            },
+        )
+    template = "plugins_detail.html"
+    if plugin_id == "builtin-summary":
+        template = "config.html"
+    return templates.TemplateResponse(
+        request,
+        template,
+        {"user": user, "plugin_id": plugin_id, "plugin_name": rt.manifest.name},
+    )
+
+
 @router.get("/records", response_class=HTMLResponse)
 async def records_page(request: Request):
     """同步记录页面"""

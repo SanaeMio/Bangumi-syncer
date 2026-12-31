@@ -1,0 +1,18 @@
+{
+  "id": "builtin-bangumi-replay",
+  "name": "自动补发",
+  "version": "1.0.0",
+  "category": "utility",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "scheduler:register",
+    "routes:register",
+    "ui:nav"
+  ],
+  "config_version": 1,
+  "description": "Bangumi 暂时不可达时把同步任务排队，恢复后自动补发。",
+  "author": "SanaeMio",
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": true,
+  "entry": "plugin:Plugin"
+}

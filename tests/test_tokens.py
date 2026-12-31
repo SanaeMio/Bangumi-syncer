@@ -398,7 +398,7 @@ class TestA11yStaticScan:
                 )
         # 22 处模态框根节点：21 份页面 / 局部模板里的手写根节点（含制作地区人工纠正弹窗 _region_overrides_modal.html）+ 1 份 _macros/ui.html 的 modal 骨架。
         # 旧的备份 / 恢复 / 清理弹窗移除后由还原点导出导入弹窗接替；新增弹窗忘写 aria-labelledby 时上面的断言先拦，这里兜底防误删。
-        assert roots == 22, roots
+        assert roots == 23, roots
 
     def test_skip_link_and_main_ids(self):
         """base.html 与 login.html 都有 skip-link 与 main#mainContent tabindex=-1。"""

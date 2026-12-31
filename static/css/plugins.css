@@ -1,0 +1,68 @@
+.plugins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+    gap: 1rem;
+}
+
+.plugin-card {
+    border: 1px solid var(--app-border);
+    border-radius: 0.9rem;
+    background: var(--app-surface);
+    padding: 1rem 1.05rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-height: 11rem;
+}
+
+.plugin-card__name {
+    font-weight: 650;
+    font-size: 1.02rem;
+}
+
+.plugin-card__meta {
+    color: var(--app-text-dim);
+    font-size: 0.82rem;
+}
+
+.plugin-card__desc {
+    flex: 1;
+    font-size: 0.9rem;
+}
+
+.plugin-chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    padding: 0.15rem 0.7rem;
+    font-size: 0.82rem;
+    background: transparent;
+    color: inherit;
+}
+
+.plugin-chip.is-on {
+    border-color: var(--app-primary-solid);
+    background: var(--app-primary-soft);
+    color: var(--app-primary-icon);
+}
+
+.plugins-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.plugin-badge {
+    font-size: 0.72rem;
+    border-radius: 999px;
+    padding: 0.1rem 0.45rem;
+    background: var(--app-primary-soft);
+    color: var(--app-primary-icon);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plugin-card {
+        transition: none;
+    }
+}

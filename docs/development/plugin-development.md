@@ -1,0 +1,58 @@
+---
+title: 插件开发
+order: 85
+---
+
+# 插件开发
+
+社区插件与宿主运行在同一 Python 进程里，**不是沙箱**。只安装你信任的来源。公开稳定入口只有 `from app.plugins.sdk import ...`。
+
+## 清单 `plugin.json`
+
+必填：`id`、`name`、`version`、`category`、`api_version`、`permissions`、`config_version`。
+
+- `id`：小写字母开头，只能含小写字母、数字和连字符。内置插件以 `builtin-` 开头，社区插件不得占用。
+- `api_version`：默认 `>=1.0,<2.0`，相对宿主 `PLUGIN_API_VERSION = "1.0"`。
+- `category`：`data_source` / `matcher` / `notifier` / `dashboard` / `utility` / `mcp`（界面显示为数据源 / 匹配增强 / 通知渠道 / 看板视图 / 实用工具 / AI 扩展）。
+- `permissions`：安装前会用大白话展示；升级若新增高风险权限会再确认一次。
+- 可选：`depends_on`、`min_app_version`、`homepage`、`author`、`entry`（默认 `plugin:Plugin`）。
+
+## 生命周期
+
+`on_load` → `on_enable` → `on_config_changed` → `on_disable` → `on_unload`。
+
+启停失败会回收已登记的导航、卡片、路由、调度、钩子和 MCP 工具，不会留下半注册状态。
+
+## `PluginContext`
+
+| 门面 | 权限 | 用途 |
+| --- | --- | --- |
+| `ctx.ui` | `ui:nav` / `ui:card` | 侧栏与数据看板 |
+| `ctx.routes` | `routes:register` / `webhook:register` | 页面与 Webhook |
+| `ctx.scheduler` | `scheduler:register` | 定时任务（社区 job id 前缀 `plugin:{id}:`） |
+| `ctx.notify` | `notify:channel` / `notify:type` | 通知渠道或事件类型 |
+| `ctx.hooks` | `hook:sync` / `hook:match` | 同步钩子与匹配 Step |
+| `ctx.mcp` | `mcp:tool` | 工具名强制 `plugin_<id>_` 前缀 |
+| `ctx.storage` | `storage:kv` | 插件自己的 KV |
+| `ctx.http` | `network:http` | 出站 HTTP |
+| `ctx.sync` | `sync:submit` | 只能走 `submit_item` → `sync_custom_item` |
+
+禁止直接 `import app.core.database` 或 `app.services.sync_service` 内部符号。
+
+## 匹配插槽
+
+宿主固定顺序：`Normalize → CustomMapping → [matcher 插件 Step 按 priority] → APISearch`。
+
+- Bangumi Data 默认 priority `100`（终端命中）
+- 社区默认 `150`
+- Archive 默认 `200`（非终端）
+
+LLM 匹配不是 Step，挂在匹配失败后的入队钩子。
+
+## 安装与发布
+
+1. 仓库根目录放 `plugin.json`
+2. GitHub Topic 加上 `bangumi-syncer-plugin`
+3. 或提供 ZIP / `github:owner/repo#ref`
+
+ZIP 限制：压缩 20MiB、解压 60MiB、最多 1000 个文件；拒绝 Zip Slip 与符号链接。社区插件可独立升级、回滚；内置插件随宿主发版，只改某个内置包时请递增该包 `plugin.json` 的 `version`。

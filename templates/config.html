@@ -46,6 +46,17 @@
 {% endblock %}
 {% block content %}
     <div class="config-page config-page--basic">
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-3"
+             id="configPluginHint"
+             role="status">
+            <span>数据源、离线库、通知渠道和追番总结已移到「插件中心」。</span>
+            <a class="btn btn-sm btn-primary" href="{{ '/plugins' | p }}">打开插件中心</a>
+            <button type="button"
+                    class="btn btn-sm btn-link ms-auto"
+                    onclick="this.closest('.alert').remove(); localStorage.setItem('app-config-plugin-hint','0')">
+                不再提示
+            </button>
+        </div>
         <div class="row g-3">
             <div class="col-12 config-main-col">
                 <form id="config-form" class="config-form" autocomplete="off">
@@ -58,13 +69,11 @@
                     {% include "config/_blocked_keywords.html" %}
                     {% include "config/_multi_user.html" %}
                     {% include "config/_bangumi_oauth.html" %}
-                    {% include "config/_bangumi_data.html" %}
                     {% include "config/_llm.html" %}
-                    {% include "config/_summary.html" %}
-                    {% include "config/_feiniu.html" %}
-                    {% include "config/_fongmi.html" %}
-                    {% include "config/_bangumi_archive.html" %}
                     {% include "config/_matching.html" %}
+                    {% if plugin_id is defined and plugin_id == "builtin-summary" %}
+                        {% include "config/_summary.html" %}
+                    {% endif %}
                 </form>
             </div>
         </div>

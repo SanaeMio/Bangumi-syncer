@@ -30,76 +30,78 @@
             <span class="inbox-header-chip__label d-none d-md-inline">管理卡片</span>
         </span>
     </button>
-    <div class="dropdown inbox-dropdown flex-shrink-0" id="inboxDropdownWrap">
-        <button type="button"
-                class="inbox-header-chip"
-                id="inboxBellBtn"
-                data-bs-toggle="dropdown"
-                data-bs-auto-close="outside"
-                aria-expanded="false"
-                aria-label="收件箱"
-                title="公告与通知">
-            <span class="inbox-header-chip__track">
-                <span class="inbox-header-chip__icon" aria-hidden="true">{{ anim_icon("bell") }}</span>
-                <span class="inbox-header-chip__label d-none d-md-inline">收件箱</span>
-                <span class="inbox-header-chip__badge badge rounded-pill d-none"
-                      id="inboxBadge">0</span>
-            </span>
-        </button>
-        <div class="dropdown-menu dropdown-menu-end inbox-panel p-0"
-             id="inboxPanel">
-            <div class="inbox-panel__header px-3 pt-3 pb-2">
-                <div class="inbox-panel__alert alert alert-warning py-2 px-2 mb-2 small d-none"
-                     id="inboxRemoteAlert"
-                     role="alert">
-                    <i class="bi bi-cloud-slash me-1" aria-hidden="true"></i>
-                    <span id="inboxRemoteAlertText"></span>
-                </div>
-                <div class="d-flex align-items-center justify-content-between">
-                    <span class="fw-semibold">收件箱</span>
-                    <button type="button"
-                            class="btn btn-link btn-sm inbox-read-all-btn p-0"
-                            id="inboxReadAllBtn">全部已读</button>
-                </div>
-                <ul class="nav nav-tabs inbox-tabs mt-2" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active"
-                                id="inboxTabAnnouncements"
-                                data-bs-toggle="tab"
-                                data-bs-target="#inboxPaneAnnouncements"
-                                type="button"
-                                role="tab">
-                            公告<span class="inbox-tabs__count d-none" id="inboxTabAnnCount"></span>
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link"
-                                id="inboxTabNotifications"
-                                data-bs-toggle="tab"
-                                data-bs-target="#inboxPaneNotifications"
-                                type="button"
-                                role="tab">
-                            通知<span class="inbox-tabs__count d-none" id="inboxTabNotifCount"></span>
-                        </button>
-                    </li>
-                </ul>
-            </div>
-            <div class="tab-content inbox-panel__body">
-                <div class="tab-pane fade show active"
-                     id="inboxPaneAnnouncements"
-                     role="tabpanel">
-                    <div class="inbox-list" id="inboxAnnouncementsList">
-                        <div class="inbox-list__empty text-muted small px-3 py-4 text-center">加载中…</div>
+    {% if in_app_inbox_enabled() %}
+        <div class="dropdown inbox-dropdown flex-shrink-0" id="inboxDropdownWrap">
+            <button type="button"
+                    class="inbox-header-chip"
+                    id="inboxBellBtn"
+                    data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside"
+                    aria-expanded="false"
+                    aria-label="收件箱"
+                    title="公告与通知">
+                <span class="inbox-header-chip__track">
+                    <span class="inbox-header-chip__icon" aria-hidden="true">{{ anim_icon("bell") }}</span>
+                    <span class="inbox-header-chip__label d-none d-md-inline">收件箱</span>
+                    <span class="inbox-header-chip__badge badge rounded-pill d-none"
+                          id="inboxBadge">0</span>
+                </span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end inbox-panel p-0"
+                 id="inboxPanel">
+                <div class="inbox-panel__header px-3 pt-3 pb-2">
+                    <div class="inbox-panel__alert alert alert-warning py-2 px-2 mb-2 small d-none"
+                         id="inboxRemoteAlert"
+                         role="alert">
+                        <i class="bi bi-cloud-slash me-1" aria-hidden="true"></i>
+                        <span id="inboxRemoteAlertText"></span>
                     </div>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="fw-semibold">收件箱</span>
+                        <button type="button"
+                                class="btn btn-link btn-sm inbox-read-all-btn p-0"
+                                id="inboxReadAllBtn">全部已读</button>
+                    </div>
+                    <ul class="nav nav-tabs inbox-tabs mt-2" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active"
+                                    id="inboxTabAnnouncements"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#inboxPaneAnnouncements"
+                                    type="button"
+                                    role="tab">
+                                公告<span class="inbox-tabs__count d-none" id="inboxTabAnnCount"></span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link"
+                                    id="inboxTabNotifications"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#inboxPaneNotifications"
+                                    type="button"
+                                    role="tab">
+                                通知<span class="inbox-tabs__count d-none" id="inboxTabNotifCount"></span>
+                            </button>
+                        </li>
+                    </ul>
                 </div>
-                <div class="tab-pane fade" id="inboxPaneNotifications" role="tabpanel">
-                    <div class="inbox-list" id="inboxNotificationsList">
-                        <div class="inbox-list__empty text-muted small px-3 py-4 text-center">加载中…</div>
+                <div class="tab-content inbox-panel__body">
+                    <div class="tab-pane fade show active"
+                         id="inboxPaneAnnouncements"
+                         role="tabpanel">
+                        <div class="inbox-list" id="inboxAnnouncementsList">
+                            <div class="inbox-list__empty text-muted small px-3 py-4 text-center">加载中…</div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="inboxPaneNotifications" role="tabpanel">
+                        <div class="inbox-list" id="inboxNotificationsList">
+                            <div class="inbox-list__empty text-muted small px-3 py-4 text-center">加载中…</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
     <div class="app-version-banner app-version-banner--header-chip min-w-0 flex-shrink-0">
         <div class="app-version-banner__header-chip-track">
             <span class="app-version-banner__header-chip-icon app-version-banner__header-chip-icon--loading app-version-banner__header-chip-icon--spinning"

@@ -10,11 +10,11 @@ def _js(name: str) -> str:
 
 
 def test_notification_targets_map_known_types():
-    """放送提醒到仪表盘放送卡片，汇总失败到配置页对应节区。"""
+    """放送提醒到仪表盘放送卡片，汇总失败到追番总结插件页。"""
     js = _js("inbox.js")
     assert "airing_today: '/dashboard#airing-calendar-row'" in js
     assert "summary_llm_failed: '/config#config-section-llm'" in js
-    assert "summary_job_failed: '/config#config-section-summary'" in js
+    assert "summary_job_failed: '/plugins/builtin-summary/'" in js
 
 
 def test_notification_targets_fall_back_to_records():

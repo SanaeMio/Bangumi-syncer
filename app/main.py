@@ -34,6 +34,7 @@ from .api.logs import router as logs_router
 from .api.mappings import router as mappings_router
 from .api.notification import router as notification_router
 from .api.pages import router as pages_router
+from .api.plugins import router as plugins_router
 from .api.proxy import router as proxy_router
 from .api.region_overrides import router as region_overrides_router
 from .api.restore_point import router as restore_point_router
@@ -99,6 +100,18 @@ async def lifespan(app: FastAPI):
             startup_info.print_success(f"迁移了 {migrated} 个 bangumi 账号到数据库")
     except Exception as e:
         startup_info.print_error(f"迁移 bangumi 账号到数据库失败: {e}")
+
+    try:
+        from app.plugins.manager import plugin_manager
+        from app.plugins.router import plugin_router
+
+        plugin_router.attach(app)
+        plugin_manager.bootstrap()
+        startup_info.print_success(
+            f"已加载 {len(plugin_manager.list_manifests())} 个插件"
+        )
+    except Exception as e:
+        startup_info.print_error(f"加载插件失败: {e}")
 
     # 把历史 [sync] blocked_keywords 导入屏蔽关键词表（幂等：表非空则跳过）。
     # 黑名单已统一到 DB（WebUI 管理），此迁移保证老用户配置不丢失。
@@ -266,6 +279,7 @@ app.include_router(bgm_poster_router)
 app.include_router(mappings_router)
 app.include_router(logs_router)
 app.include_router(pages_router)
+app.include_router(plugins_router)
 app.include_router(health_router)
 app.include_router(app_release_router)
 app.include_router(proxy_router)

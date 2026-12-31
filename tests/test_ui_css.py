@@ -1674,6 +1674,9 @@ class TestSidebarNavSlider:
         # 折叠/展开各层回调与 resize 变化时仍需重新贴合
         assert "new ResizeObserver" in js
         assert "startSidebarFollow()" in js
+        assert "function syncItems(items)" in js
+        assert "window.SidebarNav" in js
+        assert "syncItems: syncItems" in js
 
     def test_head_script_sets_slider_state_before_css(self):
         """<head> 首屏脚本早于样式表就挂上 js-nav-slider，并按出发索引挂 arriving。"""
@@ -1725,28 +1728,18 @@ class TestSidebarNavSlider:
         """移动端折叠菜单按 PC 侧栏的分组与顺序排列，并保留用户菜单。"""
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
         mobile = base.split('id="mobileNav"', 1)[1].split("</nav>", 1)[0]
-        assert mobile.count('class="nav-section-label" role="presentation"') == 2
+        assert "for group in nav_groups()" in mobile
+        assert "group.label" in mobile
         sidebar = base.split('class="nav flex-column px-2 sidebar-nav"', 1)[1]
-        assert sidebar.count('class="nav-section-label" role="presentation"') == 2
-        order = [
-            mobile.index(label)
-            for label in (
-                "数据看板",
-                "配置管理",
-                "同步管理",
-                "同步记录",
-                "映射管理",
-                "候选确认",
-                "离线数据",
-                "待同步队列",
-                "Trakt 同步",
-                "调试管理",
-                "运行观测",
-                "调试工具",
-                "日志管理",
-            )
-        ]
-        assert order == sorted(order)
+        assert "for group in nav_groups()" in sidebar
+        from app.core.navigation_registry import GROUP_LABELS, registered_nav_items
+
+        titles = [item.title for item in registered_nav_items()]
+        assert "数据看板" in titles
+        assert "插件中心" in titles
+        assert "同步记录" in titles
+        assert GROUP_LABELS["sync"] == "同步管理"
+        assert GROUP_LABELS["debug"] == "调试管理"
         assert 'id="userDropdown"' in mobile
         assert "logout()" in mobile
 
@@ -2252,7 +2245,10 @@ class TestDashboardThemePolish:
         )
         assert "数据看板" in dashboard
         assert "仪表板" not in dashboard
-        assert '<span class="nav-link__text">数据看板</span>' in base
+        assert '<span class="nav-link__text">{{ item.title }}</span>' in base
+        from app.core.navigation_registry import registered_nav_items
+
+        assert any(item.title == "数据看板" for item in registered_nav_items())
         assert "返回数据看板" in base
         assert "仪表板" not in base
 
@@ -2464,6 +2460,7 @@ class TestDashboardThemePolish:
             "upgrade",
             "logout",
             "time-capsule",
+            "plugins",
         ):
             assert f'"{name}"' in macro, name
         assert "ico-part" in macro
@@ -2490,10 +2487,10 @@ class TestDashboardThemePolish:
 
         base = (_REPO_ROOT / "templates/base.html").read_text(encoding="utf-8")
         for icon in (
-            "anim_icon('home'",
-            "anim_icon('gear'",
+            "anim_icon(item.icon",
             "anim_icon('collapse'",
             "anim_icon('sun'",
+            "anim_icon('logout'",
         ):
             assert icon in base, icon
         assert 'class="bi bi-house-door' not in base
@@ -2555,6 +2552,10 @@ class TestDashboardThemePolish:
             "@keyframes ico-capsule-open-bottom {",
             "@keyframes ico-capsule-seam {",
             "@keyframes ico-capsule-spark {",
+            "@keyframes ico-plugin-tl {",
+            "@keyframes ico-plugin-br {",
+            "@keyframes ico-plugin-tr {",
+            "@keyframes ico-plugin-bl {",
         ):
             assert token in theme, token
         for removed in (
@@ -3246,7 +3247,6 @@ class TestConfigPagePolish:
             "_bangumi_oauth",
             "_bangumi_data",
             "_llm",
-            "_summary",
             "_feiniu",
             "_fongmi",
             "_bangumi_archive",

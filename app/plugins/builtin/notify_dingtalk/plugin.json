@@ -1,0 +1,17 @@
+{
+  "id": "builtin-notify-dingtalk",
+  "name": "钉钉通知",
+  "version": "1.0.0",
+  "category": "notifier",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "notify:channel",
+    "network:http"
+  ],
+  "config_version": 1,
+  "description": "把通知发到钉钉机器人。",
+  "author": "SanaeMio",
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin"
+}

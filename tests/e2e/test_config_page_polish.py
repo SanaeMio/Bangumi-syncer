@@ -184,17 +184,14 @@ def test_config_advanced_toggle_and_wide_layout(authed_page, base_url: str):
     assert "ech_ech_config" in serialized["dev"]
     assert "web" in serialized and "base_path" in serialized["web"]
     assert "llm" in serialized and "api_base" in serialized["llm"]
-    assert (
-        "bangumi_archive" in serialized and "enabled" in serialized["bangumi_archive"]
-    )
-    assert "notify_airing_today" in serialized
+    assert "matching" in serialized
 
     page.locator("#config-show-advanced").check()
     _wait_reveal_idle(page)
     ids = _visible_section_ids(page)
     assert all(section_id in ids for section_id in BASIC_IDS)
     assert "config-section-llm" in ids
-    assert "config-section-bangumi-archive" in ids
+    assert "config-section-matching" in ids
     assert len(ids) > len(BASIC_IDS)
     for visible_selector in (
         "#webhook-auth-enabled",
@@ -1829,16 +1826,16 @@ def test_config_notify_basic_tooltip_and_unified_card_buttons(
             });
         }"""
     )
-    assert len(metrics) >= 6, metrics
+    assert len(metrics) >= 5, metrics
     assert all(m["display"] in ("inline-flex", "flex") for m in metrics), metrics
     assert all(m["fontWeight"] == "600" for m in metrics), metrics
     assert all(m["radius"] == "999px" for m in metrics), metrics
     heights = [m["height"] for m in metrics]
     assert max(heights) - min(heights) <= 1, metrics
     assert all("transform" in m["transition"] for m in metrics), metrics
-    primary_texts = {"OAuth 授权", "新建配置", "新建任务", "添加关键词"}
+    primary_texts = {"OAuth 授权", "新建配置", "添加关键词"}
     primary = [m for m in metrics if m["text"] in primary_texts]
-    assert len(primary) == 4, metrics
+    assert len(primary) == 3, metrics
     assert len({m["backgroundColor"] for m in primary}) == 1, primary
     assert len({m["borderColor"] for m in primary}) == 1, primary
     assert len({m["color"] for m in primary}) == 1, primary
@@ -1851,7 +1848,7 @@ def test_config_notify_basic_tooltip_and_unified_card_buttons(
 def test_config_second_round_tooltips_titles_and_archive_warning(
     authed_page, base_url: str
 ):
-    """OAuth / fongmi / Archive 说明改问号悬停；Archive 警告保留；Replay 标题更新。"""
+    """OAuth 说明改问号悬停；数据源/离线库已迁到插件中心。"""
     page = authed_page
     page.set_viewport_size({"width": 1440, "height": 950})
     _open_config(page, base_url)
@@ -1872,33 +1869,14 @@ def test_config_second_round_tooltips_titles_and_archive_warning(
     expect(tooltip).to_contain_text("BANGUMI_OAUTH_CLIENT_ID")
     oauth_tip.evaluate("el => el.blur()")
 
-    fongmi = page.locator("#config-section-fongmi")
-    expect(fongmi).to_be_visible()
-    assert fongmi.locator(".alert-info").count() == 0
-    fongmi_title = (
-        fongmi.locator(".card-header .config-tooltip-trigger").get_attribute("title")
-        or ""
-    )
-    assert "http://设备IP:9978/media" in fongmi_title
-    assert "network_mode: host" in fongmi_title
-
-    archive = page.locator("#config-section-bangumi-archive")
-    expect(archive).to_be_visible()
-    assert archive.locator(".alert-info").count() == 0
-    warning = archive.locator(".alert-warning")
-    expect(warning).to_have_count(1)
-    expect(warning).to_contain_text("此功能占用的磁盘较大")
-    archive_title = (
-        archive.locator(".card-header .config-tooltip-trigger").get_attribute("title")
-        or ""
-    )
-    assert "大幅减少对bangumi的api请求" in archive_title
-    assert "3-8 分钟" in archive_title
-
-    replay = page.locator("#config-section-bangumi-replay")
-    expect(replay).to_be_visible()
-    assert replay.locator(".card-header-title").inner_text().strip() == "自动补发"
-    assert "待同步队列补发" not in page.locator("body").inner_text()
+    hint = page.locator("#configPluginHint")
+    expect(hint).to_be_visible()
+    assert "插件中心" in hint.inner_text()
+    matching = page.locator("#config-section-matching")
+    expect(matching).to_be_visible()
+    assert page.locator("#config-section-fongmi").count() == 0
+    assert page.locator("#config-section-bangumi-archive").count() == 0
+    assert page.locator("#config-section-bangumi-replay").count() == 0
 
     # 窄屏无横向溢出
     for width in (1024, 768, 390):

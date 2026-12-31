@@ -1,0 +1,34 @@
+"""插件中心页面与动效契约。"""
+
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parent.parent
+
+
+def test_plugins_page_has_tabs_and_empty_market():
+    html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
+    assert 'data-tab="installed"' in html
+    assert 'data-tab="market"' in html
+    assert "bangumi-syncer-plugin" in html
+    assert "plugins.css" in html
+    assert "plugins.js" in html
+    assert "社区发现目前还没有第三方插件" in html
+
+
+def test_plugins_js_and_css_exist():
+    assert (_REPO / "static/js/plugins.js").is_file()
+    css = (_REPO / "static/css/plugins.css").read_text(encoding="utf-8")
+    assert "prefers-reduced-motion" in css
+
+
+def test_plugin_disabled_guide_page():
+    html = (_REPO / "templates/plugin_disabled.html").read_text(encoding="utf-8")
+    assert "插件中心" in html
+
+
+def test_nav_registry_includes_plugin_center():
+    from app.core.navigation_registry import NAV_GROUPS, registered_nav_items
+
+    assert "plugins" in NAV_GROUPS
+    ids = {item.id for item in registered_nav_items()}
+    assert "plugins" in ids

@@ -96,60 +96,20 @@
                 </button>
                 <div class="collapse navbar-collapse" id="mobileNav">
                     <ul class="navbar-nav me-auto">
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
-                               href="{{ '/dashboard' | p }}">{{ anim_icon('home', 'me-2') }}数据看板</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
-                               href="{{ '/config' | p }}">{{ anim_icon('gear', 'me-2') }}配置管理</a>
-                        </li>
-                        <li class="nav-section-label" role="presentation">
-                            <span>同步管理</span>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
-                               href="{{ '/records' | p }}">{{ anim_icon('records', 'me-2') }}同步记录</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/mappings' %}active{% endif %}"
-                               href="{{ '/mappings' | p }}">{{ anim_icon('mappings', 'me-2') }}映射管理</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/pending-candidates' %}active{% endif %}"
-                               href="{{ '/pending-candidates' | p }}">{{ anim_icon('candidates', 'me-2') }}候选确认</a>
-                        </li>
-                        {% if archive_enabled() %}
-                            <li class="nav-item">
-                                <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
-                                   href="{{ '/bangumi-archive' | p }}">{{ anim_icon('archive', 'me-2') }}离线数据</a>
-                            </li>
-                        {% endif %}
-                        {% if replay_enabled() %}
-                            <li class="nav-item">
-                                <a class="nav-link {% if request.url.path == '/bangumi-replay' %}active{% endif %}"
-                                   href="{{ '/bangumi-replay' | p }}">{{ anim_icon('replay', 'me-2') }}待同步队列</a>
-                            </li>
-                        {% endif %}
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
-                               href="{{ '/trakt/config' | p }}">{{ anim_icon('trakt', 'me-2') }}Trakt 同步</a>
-                        </li>
-                        <li class="nav-section-label" role="presentation">
-                            <span>调试管理</span>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
-                               href="{{ '/agent-runs' | p }}">{{ anim_icon('activity', 'me-2') }}运行观测</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
-                               href="{{ '/debug' | p }}">{{ anim_icon('bug', 'me-2') }}调试工具</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
-                               href="{{ '/logs' | p }}">{{ anim_icon('logs', 'me-2') }}日志管理</a>
-                        </li>
+                        {% for group in nav_groups() %}
+                            {% if group.label %}
+                                <li class="nav-section-label" role="presentation">
+                                    <span>{{ group.label }}</span>
+                                </li>
+                            {% endif %}
+                            {% for item in group.items %}
+                                <li class="nav-item{% if item.extra_item_class %} {{ item.extra_item_class }}{% endif %}">
+                                    <a class="nav-link {% if request.url.path == item.href or request.url.path.endswith(item.href) %}active{% endif %}"
+                                       href="{{ item.href | p }}"
+                                       data-nav-id="{{ item.id }}">{{ anim_icon(item.icon, 'me-2') }}{{ item.title }}</a>
+                                </li>
+                            {% endfor %}
+                        {% endfor %}
                     </ul>
                     <ul class="navbar-nav">
                         <li class="nav-item dropdown">
@@ -196,93 +156,23 @@
                                     title="收起侧栏">{{ anim_icon('collapse', 'sidebar-brand__toggle-icon') }}</button>
                         </div>
                         <ul class="nav flex-column px-2 sidebar-nav">
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/dashboard' or request.url.path.endswith('/dashboard') %}active{% endif %}"
-                                   href="{{ '/dashboard' | p }}">
-                                    {{ anim_icon('home', 'me-2') }}
-                                    <span class="nav-link__text">数据看板</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/config' %}active{% endif %}"
-                                   href="{{ '/config' | p }}">
-                                    {{ anim_icon('gear', 'me-2') }}
-                                    <span class="nav-link__text">配置管理</span>
-                                </a>
-                            </li>
-                            <li class="nav-section-label" role="presentation">
-                                <span>同步管理</span>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/records' %}active{% endif %}"
-                                   href="{{ '/records' | p }}">
-                                    {{ anim_icon('records', 'me-2') }}
-                                    <span class="nav-link__text">同步记录</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/mappings' %}active{% endif %}"
-                                   href="{{ '/mappings' | p }}">
-                                    {{ anim_icon('mappings', 'me-2') }}
-                                    <span class="nav-link__text">映射管理</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/pending-candidates' %}active{% endif %}"
-                                   href="{{ '/pending-candidates' | p }}">
-                                    {{ anim_icon('candidates', 'me-2') }}
-                                    <span class="nav-link__text">候选确认</span>
-                                </a>
-                            </li>
-                            {% if archive_enabled() %}
-                                <li class="nav-item mb-1 sidebar-nav__archive">
-                                    <a class="nav-link {% if request.url.path == '/bangumi-archive' %}active{% endif %}"
-                                       href="{{ '/bangumi-archive' | p }}">
-                                        {{ anim_icon('archive', 'me-2') }}
-                                        <span class="nav-link__text">离线数据</span>
-                                    </a>
-                                </li>
-                            {% endif %}
-                            {% if replay_enabled() %}
-                                <li class="nav-item mb-1">
-                                    <a class="nav-link {% if request.url.path == '/bangumi-replay' %}active{% endif %}"
-                                       href="{{ '/bangumi-replay' | p }}">
-                                        {{ anim_icon('replay', 'me-2') }}
-                                        <span class="nav-link__text">待同步队列</span>
-                                    </a>
-                                </li>
-                            {% endif %}
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/trakt/config' %}active{% endif %}"
-                                   href="{{ '/trakt/config' | p }}">
-                                    {{ anim_icon('trakt', 'me-2') }}
-                                    <span class="nav-link__text">Trakt 同步</span>
-                                </a>
-                            </li>
-                            <li class="nav-section-label" role="presentation">
-                                <span>调试管理</span>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/agent-runs' %}active{% endif %}"
-                                   href="{{ '/agent-runs' | p }}">
-                                    {{ anim_icon('activity', 'me-2') }}
-                                    <span class="nav-link__text">运行观测</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/debug' %}active{% endif %}"
-                                   href="{{ '/debug' | p }}">
-                                    {{ anim_icon('bug', 'me-2') }}
-                                    <span class="nav-link__text">调试工具</span>
-                                </a>
-                            </li>
-                            <li class="nav-item mb-1">
-                                <a class="nav-link {% if request.url.path == '/logs' %}active{% endif %}"
-                                   href="{{ '/logs' | p }}">
-                                    {{ anim_icon('logs', 'me-2') }}
-                                    <span class="nav-link__text">日志管理</span>
-                                </a>
-                            </li>
+                            {% for group in nav_groups() %}
+                                {% if group.label %}
+                                    <li class="nav-section-label" role="presentation">
+                                        <span>{{ group.label }}</span>
+                                    </li>
+                                {% endif %}
+                                {% for item in group.items %}
+                                    <li class="{{ item.desktop_item_class }}{% if item.extra_item_class %} {{ item.extra_item_class }}{% endif %}">
+                                        <a class="nav-link {% if request.url.path == item.href or request.url.path.endswith(item.href) %}active{% endif %}"
+                                           href="{{ item.href | p }}"
+                                           data-nav-id="{{ item.id }}">
+                                            {{ anim_icon(item.icon, 'me-2') }}
+                                            <span class="nav-link__text">{{ item.title }}</span>
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            {% endfor %}
                         </ul>
                         <!-- 用户信息和登出 -->
                         <div class="px-2 mt-2 pt-3 border-top sidebar-user-block">
@@ -602,6 +492,9 @@
         <script defer src="{{ '/static/js/auth.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/theme.js' | static_v }}"></script>
         <script defer src="{{ '/static/js/sidebar.js' | static_v }}"></script>
+        {% if '/plugins' in request.url.path %}
+            <script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>
+        {% endif %}
         {% if request.url.path.endswith('/dashboard') %}
             <script defer src="{{ '/static/js/chart.js' | static_v }}"></script>
             {# records-detail.js 的候选表（renderMatchCandidatesTable）在 table-utils.js 里 #}

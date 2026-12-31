@@ -111,7 +111,11 @@ class TestChannelLoading:
         cfg.get_config_parser.return_value = parser
         cfg.get_section.side_effect = lambda s: sections.get(s, {})
 
-        count = svc.load_channels_from_config(cfg)
+        with patch(
+            "app.services.notification_service._notifier_plugin_enabled",
+            return_value=True,
+        ):
+            count = svc.load_channels_from_config(cfg)
         assert count == 4
         assert {ch.channel_id for ch in svc.channel_registry.all()} == {
             "notify-webhook-1",
@@ -141,7 +145,11 @@ class TestChannelLoading:
             raise RuntimeError("no in-app section")
 
         cfg.get_section.side_effect = get_section
-        assert svc.load_channels_from_config(cfg) == 1
+        with patch(
+            "app.services.notification_service._notifier_plugin_enabled",
+            return_value=True,
+        ):
+            assert svc.load_channels_from_config(cfg) == 1
         assert svc._in_app_channel is not None
         assert svc._in_app_channel.enabled is True
 

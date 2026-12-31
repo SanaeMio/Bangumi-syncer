@@ -128,8 +128,8 @@ async def test_get_config_schema(app_with_auth):
     # 默认值示例
     assert schema["config_defaults"]["llm"]["max_tokens"] == 2000
     # default_true / loose_true 字段使用下划线路径
-    assert "bangumi_data.enabled" in schema["default_true_fields"]
-    assert "feiniu.enabled" in schema["loose_true_fields"]
+    assert "plugins.enabled" in schema["default_true_fields"]
+    assert "matching.arbiter_enabled" in schema["loose_true_fields"]
 
 
 @pytest.mark.asyncio

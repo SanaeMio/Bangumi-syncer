@@ -1,0 +1,17 @@
+{
+  "id": "builtin-emby",
+  "name": "Emby",
+  "version": "1.0.0",
+  "category": "data_source",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "webhook:register",
+    "sync:submit"
+  ],
+  "config_version": 1,
+  "description": "接收 Emby Webhook，把播放进度同步到 Bangumi。",
+  "author": "SanaeMio",
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": true,
+  "entry": "plugin:Plugin"
+}

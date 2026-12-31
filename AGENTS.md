@@ -48,7 +48,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
 | `tests/test_skill_md_mcp_address_check.py` | 保护 `skills/bangumi-syncer/SKILL.md` 中的 MCP 地址检查与约束文案 |
 | `tests/eval/test_golden_replay.py` | L1 离线 VCR 回放（零网络、禁录），prompt / tools / 消息序列变动会触发指纹校验失败 |
 | `tests/e2e/` | Playwright E2E 须加 `-n 0 -m e2e --browser chromium`（关闭默认 xdist 并行） |
-| `tests/plugins/test_plugin_invariants.py` | 内置插件清单、默认启停、SDK 公开面、关闭即回收 |
+| `tests/plugins/` | 内置插件清单、默认启停、SDK 公开面、关闭即回收、Zip Slip、还原点 v2 |
 
 ## 新增配置项（强制三件套）
 

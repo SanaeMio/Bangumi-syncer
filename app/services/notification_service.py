@@ -46,6 +46,30 @@ from ..utils.notifier.template_manager import (
 )
 
 
+def _notifier_plugin_enabled(plugin_id: str) -> bool:
+    try:
+        from app.plugins.manager import plugin_manager
+
+        if plugin_manager.get_runtime(plugin_id) is None:
+            return True
+        return plugin_manager.is_enabled(plugin_id)
+    except Exception:
+        return True
+
+
+def _channels_from_plugin(plugin_id: str) -> list[dict[str, Any]]:
+    try:
+        from app.plugins.store import plugin_store
+
+        record = plugin_store.get_record(plugin_id)
+        if not record:
+            return []
+        channels = record.config.get("channels") or []
+        return [item for item in channels if isinstance(item, dict)]
+    except Exception:
+        return []
+
+
 class _SafeFormatDict(dict):
     """format_map 用的安全字典：缺失键返回空字符串而非抛 KeyError
 
@@ -170,53 +194,87 @@ class NotificationService:
         self.channel_registry.clear()
         count = 0
 
+        webhook_on = _notifier_plugin_enabled("builtin-notify-webhook")
+        email_on = _notifier_plugin_enabled("builtin-notify-email")
+        wecom_on = _notifier_plugin_enabled("builtin-notify-wecom")
+        dingtalk_on = _notifier_plugin_enabled("builtin-notify-dingtalk")
+        in_app_on = _notifier_plugin_enabled("builtin-notify-in-app")
+
         try:
             parser = config_manager.get_config_parser()
         except Exception as e:
             logger.warning(f"加载通知配置失败: {e}")
-            return 0
+            parser = None
 
-        for section in parser.sections():
-            if section.startswith("notify-webhook-"):
-                cfg = config_manager.get_section(section)
-                if not cfg.get("url"):
+        if parser is not None:
+            for section in parser.sections():
+                if section.startswith("notify-webhook-") and webhook_on:
+                    cfg = config_manager.get_section(section)
+                    if not cfg.get("url"):
+                        continue
+                    ch = WebhookChannel(channel_id=section, config=cfg)
+                    self.channel_registry.register(ch)
+                    count += 1
+                elif section.startswith("notify-email-") and email_on:
+                    cfg = config_manager.get_section(section)
+                    if not cfg.get("smtp_server"):
+                        continue
+                    ch = EmailChannel(channel_id=section, config=cfg)
+                    self.channel_registry.register(ch)
+                    count += 1
+                elif section.startswith("notify-wecom-") and wecom_on:
+                    cfg = config_manager.get_section(section)
+                    if not cfg.get("key"):
+                        continue
+                    ch = WeChatWorkChannel(channel_id=section, config=cfg)
+                    self.channel_registry.register(ch)
+                    count += 1
+                elif section.startswith("notify-dingtalk-") and dingtalk_on:
+                    cfg = config_manager.get_section(section)
+                    if not cfg.get("access_token"):
+                        continue
+                    ch = DingTalkChannel(channel_id=section, config=cfg)
+                    self.channel_registry.register(ch)
+                    count += 1
+
+        for plugin_id, enabled, factory, required in (
+            ("builtin-notify-webhook", webhook_on, WebhookChannel, "url"),
+            ("builtin-notify-email", email_on, EmailChannel, "smtp_server"),
+            ("builtin-notify-wecom", wecom_on, WeChatWorkChannel, "key"),
+            ("builtin-notify-dingtalk", dingtalk_on, DingTalkChannel, "access_token"),
+        ):
+            if not enabled:
+                continue
+            for cfg in _channels_from_plugin(plugin_id):
+                channel_id = str(cfg.get("_channel_id") or "")
+                if not channel_id or not cfg.get(required):
                     continue
-                ch = WebhookChannel(channel_id=section, config=cfg)
-                self.channel_registry.register(ch)
-                count += 1
-            elif section.startswith("notify-email-"):
-                cfg = config_manager.get_section(section)
-                if not cfg.get("smtp_server"):
+                if self.channel_registry.get(channel_id):
                     continue
-                ch = EmailChannel(channel_id=section, config=cfg)
-                self.channel_registry.register(ch)
-                count += 1
-            elif section.startswith("notify-wecom-"):
-                cfg = config_manager.get_section(section)
-                if not cfg.get("key"):
-                    continue
-                ch = WeChatWorkChannel(channel_id=section, config=cfg)
-                self.channel_registry.register(ch)
-                count += 1
-            elif section.startswith("notify-dingtalk-"):
-                cfg = config_manager.get_section(section)
-                if not cfg.get("access_token"):
-                    continue
-                ch = DingTalkChannel(channel_id=section, config=cfg)
-                self.channel_registry.register(ch)
+                self.channel_registry.register(
+                    factory(channel_id=channel_id, config=cfg)
+                )
                 count += 1
 
-        # 站内信作为一个特殊渠道注册（enabled 取决于配置）
-        in_app_cfg = {"in_app_notification": True}
-        try:
-            in_app_cfg = config_manager.get_section("notify-in-app") or in_app_cfg
-        except Exception:
-            pass
+        # 站内信：插件关闭则停写；否则读取 INI/插件配置开关。
+        in_app_cfg: dict[str, Any] = {"in_app_notification": True}
+        if parser is not None:
+            try:
+                loaded = config_manager.get_section("notify-in-app") or {}
+                if loaded:
+                    in_app_cfg = loaded
+            except Exception:
+                pass
+        if not in_app_on:
+            in_app_cfg = {**in_app_cfg, "in_app_notification": False}
         in_app = InAppChannel(channel_id="in_app", config=in_app_cfg)
         self._in_app_channel = in_app
         self.channel_registry.register(in_app)
 
-        logger.info(f"已加载 {count} 个外部通知渠道 + 1 个站内信渠道")
+        logger.info(
+            f"已加载 {count} 个外部通知渠道"
+            + (" + 1 个站内信渠道" if in_app_on else "")
+        )
         return count
 
     # ── 对外主入口 ──────────────────────────────────────────────────────
@@ -271,7 +329,7 @@ class NotificationService:
                 logger.debug(f"无通知规则，跳过 {notification_type} 外部渠道通知")
 
             # 2. 写站内信
-            if write_in_app:
+            if write_in_app and _notifier_plugin_enabled("builtin-notify-in-app"):
                 self._write_in_app_notification(
                     notification_type,
                     data,

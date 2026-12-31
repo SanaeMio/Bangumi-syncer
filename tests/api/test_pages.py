@@ -178,11 +178,10 @@ class TestPagesAuthenticated:
         assert 'id="inboxTabNotifCount"' in r.text
 
     def test_dashboard_airing_and_scheduler_cards_registered_hidden(self):
-        """放送日历与调度器状态卡已登记进注册表，但默认隐藏。
+        """调度器状态卡始终登记；放送日历仅在 Archive 插件启用时出现。
 
-        两张卡都在 DOM 里（自定义弹窗要能列出、用户可以自己打开），默认带
-        d-none；对应前端逻辑在卡片隐藏时不发 /api/airing-calendar 与
-        /api/scheduler/status 请求。
+        卡片在 DOM 里默认带 d-none；对应前端逻辑在卡片隐藏时不发
+        /api/airing-calendar 与 /api/scheduler/status 请求。
         """
         app = self._make_app()
         with patch.object(
@@ -192,15 +191,18 @@ class TestPagesAuthenticated:
             r = client.get("/dashboard", follow_redirects=False)
         assert r.status_code == 200
         body = r.text
-        for card_id in ("airing-calendar", "scheduler-status"):
-            marker = f'data-dashboard-card="{card_id}"'
-            assert marker in body, card_id
-            tag_start = body.rindex("<div", 0, body.index(marker))
-            assert "d-none" in body[tag_start : body.index(marker)], card_id
-        assert "我在追的放送" in body
+        marker = 'data-dashboard-card="scheduler-status"'
+        assert marker in body
+        tag_start = body.rindex("<div", 0, body.index(marker))
+        assert "d-none" in body[tag_start : body.index(marker)]
         assert "调度器状态" in body
-        assert "airing_calendar.js" in body
         assert "cron-desc.js" in body
+        if 'data-dashboard-card="airing-calendar"' in body:
+            airing = 'data-dashboard-card="airing-calendar"'
+            airing_start = body.rindex("<div", 0, body.index(airing))
+            assert "d-none" in body[airing_start : body.index(airing)]
+            assert "我在追的放送" in body
+            assert "airing_calendar.js" in body
 
     def test_config_authenticated(self):
         """已认证用户访问配置页"""
