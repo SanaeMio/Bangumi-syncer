@@ -7,37 +7,30 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem 0.85rem;
+    gap: var(--app-space-3) var(--app-space-4);
     flex-wrap: wrap;
-    margin-bottom: 0.7rem;
+    margin-bottom: var(--app-space-4);
 }
 
 .plugins-bar__tools {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: var(--app-space-2);
     margin-left: auto;
     min-width: 0;
 }
 
 .plugins-search {
-    width: 11.5rem;
+    width: 12rem;
     max-width: 42vw;
-}
-
-.plugins-settings-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    flex: none;
 }
 
 .plugins-switch {
     display: inline-flex;
-    padding: 0.14rem;
-    border-radius: 999px;
+    padding: 0.2rem;
+    border-radius: var(--app-radius-pill, 999px);
     background: color-mix(in srgb, var(--app-surface) 72%, var(--app-border));
-    gap: 0.08rem;
+    gap: 0.15rem;
     flex: none;
 }
 
@@ -45,10 +38,10 @@
     border: 0;
     background: transparent;
     color: var(--app-text-dim);
-    border-radius: 999px;
-    padding: 0.28rem 0.9rem;
-    font-size: 0.84rem;
-    font-weight: 600;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.32rem 0.95rem;
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-semibold);
     transition: background-color 0.2s var(--plugin-ease), color 0.2s var(--plugin-ease),
         box-shadow 0.2s var(--plugin-ease);
 }
@@ -60,7 +53,7 @@
 .plugins-switch__btn.is-on {
     background: var(--app-surface);
     color: var(--app-text);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--app-text) 10%, transparent);
+    box-shadow: var(--app-shadow-xs);
 }
 
 .plugins-page.is-market .plugins-cats {
@@ -70,17 +63,17 @@
 .plugins-cats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.32rem;
-    margin-bottom: 0.75rem;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-4);
 }
 
 .plugin-chip {
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--app-border);
-    border-radius: 999px;
-    padding: 0.1rem 0.62rem;
-    font-size: 0.76rem;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.18rem 0.7rem;
+    font-size: var(--app-fs-sm);
     background: transparent;
     color: inherit;
     transition: background-color 0.18s var(--plugin-ease), border-color 0.18s var(--plugin-ease),
@@ -100,7 +93,7 @@
 .plugins-board {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--app-space-6);
 }
 
 .plugins-section {
@@ -110,70 +103,67 @@
 .plugins-section__head {
     display: flex;
     align-items: baseline;
-    gap: 0.45rem;
-    margin: 0 0 0.5rem;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-3);
 }
 
 .plugins-section__title {
     font-family: var(--app-font-display, inherit);
-    font-size: 0.92rem;
-    font-weight: 700;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
     margin: 0;
 }
 
 .plugins-section__count {
-    font-size: 0.72rem;
+    font-size: var(--app-fs-xs);
     color: var(--app-text-dim);
 }
 
 .plugins-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17.2rem, 1fr));
-    gap: 0.65rem;
+    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+    gap: var(--app-space-4);
 }
 
 .plugin-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
     min-width: 0;
-    padding: 0.7rem 0.75rem 0.62rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--app-border);
-    background: var(--app-surface);
-    outline: none;
-    cursor: pointer;
-    text-align: left;
-    transition: border-color 0.16s var(--plugin-ease), box-shadow 0.16s var(--plugin-ease);
+    height: 100%;
+    cursor: default;
     animation: plugin-card-in 0.4s var(--plugin-ease) both;
     animation-delay: calc(min(var(--i, 0), 12) * 24ms);
 }
 
-.plugin-card:hover {
-    border-color: color-mix(in srgb, var(--app-text) 16%, var(--app-border));
-    box-shadow: 0 3px 12px color-mix(in srgb, var(--app-text) 7%, transparent);
+.plugin-card .plugin-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-3);
+    height: 100%;
 }
 
-.plugin-card:focus-visible {
+.plugin-card:hover {
+    border-color: color-mix(in srgb, var(--app-text) 16%, var(--app-border));
+}
+
+.plugin-card:focus-within {
     border-color: var(--app-primary-solid);
     box-shadow: 0 0 0 3px var(--app-primary-soft);
 }
 
 .plugin-card__top {
     display: flex;
-    align-items: center;
-    gap: 0.58rem;
+    align-items: flex-start;
+    gap: var(--app-space-3);
     min-width: 0;
 }
 
 .plugin-icon {
     flex: none;
-    width: 2.2rem;
-    height: 2.2rem;
-    border-radius: 0.58rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--app-radius-sm);
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--app-text) 11%, var(--app-surface));
+    background: color-mix(in srgb, var(--app-text) 8%, var(--app-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-text) 8%, transparent);
     overflow: hidden;
 }
@@ -196,13 +186,13 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.08rem;
+    gap: 0.15rem;
 }
 
 .plugin-card__name {
-    font-size: 0.9rem;
-    font-weight: 650;
-    line-height: 1.25;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-snug);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -211,9 +201,9 @@
 .plugin-card__by {
     display: flex;
     align-items: center;
-    gap: 0.24rem;
+    gap: var(--app-space-1);
     min-width: 0;
-    font-size: 0.7rem;
+    font-size: var(--app-fs-xs);
     color: var(--app-text-dim);
     white-space: nowrap;
 }
@@ -226,76 +216,48 @@
 
 .plugin-card__sum {
     margin: 0;
-    font-size: 0.78rem;
-    line-height: 1.4;
-    color: color-mix(in srgb, var(--app-text) 78%, var(--app-text-dim));
-    min-height: 2.8em;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-base);
+    color: var(--app-text-dim);
+    min-height: 2.6em;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    flex: 1;
 }
 
 .plugin-card__acts {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 0.2rem;
     margin-left: auto;
+    padding-top: 0.1rem;
 }
 
-.plugin-card__install {
-    border-radius: 999px;
-    padding: 0.18rem 0.7rem;
-    font-size: 0.75rem;
-    font-weight: 600;
+.plugin-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    margin-top: auto;
 }
 
 .plugin-switch {
-    --sw-w: 2.05rem;
-    --sw-h: 1.18rem;
-    width: var(--sw-w);
-    height: var(--sw-h);
-    border: 0;
-    border-radius: 999px;
-    padding: 0;
-    background: color-mix(in srgb, var(--app-text) 28%, var(--app-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-text) 16%, transparent);
-    position: relative;
-    flex: none;
+    min-height: 1.25rem;
+}
+
+.plugin-switch .form-check-input {
     cursor: pointer;
-    transition: background-color 0.18s var(--plugin-ease);
-}
-
-.plugin-switch.is-on {
-    background: var(--app-primary-solid);
-    box-shadow: none;
-}
-
-.plugin-switch::after {
-    content: "";
-    position: absolute;
-    top: 0.13rem;
-    left: 0.13rem;
-    width: 0.92rem;
-    height: 0.92rem;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--app-text) 18%, transparent);
-    transition: transform 0.18s var(--plugin-ease);
-}
-
-.plugin-switch.is-on::after {
-    transform: translateX(0.86rem);
+    margin-top: 0;
 }
 
 .plugin-origin {
     display: inline-flex;
     align-items: center;
-    font-size: 0.66rem;
+    font-size: var(--app-fs-xs);
     line-height: 1;
-    border-radius: 999px;
-    padding: 0.12rem 0.36rem;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.16rem 0.42rem;
     border: 1px solid var(--app-border);
     color: var(--app-text-dim);
 }
@@ -309,10 +271,10 @@
 .plugin-badge {
     display: inline-flex;
     align-items: center;
-    font-size: 0.66rem;
+    font-size: var(--app-fs-xs);
     line-height: 1;
-    border-radius: 999px;
-    padding: 0.12rem 0.36rem;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.16rem 0.42rem;
     border: 1px solid color-mix(in srgb, var(--app-primary-solid) 32%, var(--app-border));
     color: var(--app-primary-icon);
     background: var(--app-primary-soft);
@@ -326,32 +288,32 @@
 .plugins-market {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--app-space-4);
 }
 
 .plugins-hint {
     border: 1px dashed var(--app-border);
-    border-radius: 0.75rem;
-    padding: 0.9rem 1rem;
+    border-radius: var(--app-radius-sm);
+    padding: var(--app-space-5) var(--app-space-4);
     background: color-mix(in srgb, var(--app-surface) 80%, transparent);
 }
 
 .plugins-hint h2 {
-    font-size: 0.9rem;
-    font-weight: 650;
-    margin: 0 0 0.3rem;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
+    margin: 0 0 var(--app-space-2);
 }
 
 .plugins-hint p {
     margin: 0;
     color: var(--app-text-dim);
-    font-size: 0.84rem;
-    line-height: 1.5;
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-base);
 }
 
 .plugins-copy {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--app-space-2);
     align-items: stretch;
 }
 
@@ -361,39 +323,33 @@
 
 .plugin-sheet {
     border: 0;
-    border-radius: 1.1rem;
-    overflow: hidden;
 }
 
 .plugin-sheet__head {
-    display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1.05rem 1.15rem 0.8rem;
 }
 
 .plugin-sheet__brand {
     display: flex;
     align-items: flex-start;
-    gap: 0.7rem;
+    gap: var(--app-space-3);
     min-width: 0;
     flex: 1;
 }
 
 .plugin-sheet__head .plugin-icon {
-    width: 2.7rem;
-    height: 2.7rem;
-    border-radius: 0.7rem;
+    width: 2.75rem;
+    height: 2.75rem;
 }
 
 .plugin-sheet__title {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    font-size: 1.02rem;
-    font-weight: 700;
-    line-height: 1.3;
+    gap: var(--app-space-2);
+    font-size: var(--app-fs-lg);
+    font-weight: var(--app-fw-semibold);
+    line-height: var(--app-lh-snug);
     margin: 0;
 }
 
@@ -401,41 +357,30 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.28rem;
-    margin-top: 0.18rem;
-    font-size: 0.75rem;
+    gap: var(--app-space-1);
+    margin-top: 0.2rem;
+    font-size: var(--app-fs-sm);
     color: var(--app-text-dim);
 }
 
-.plugin-sheet__head-act {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex: none;
-}
-
-.plugin-sheet__body {
-    padding: 0 1.15rem 1rem;
-}
-
 .plugin-sheet__lead {
-    margin: 0 0 0.85rem;
-    font-size: 0.9rem;
-    line-height: 1.55;
+    margin: 0 0 var(--app-space-4);
+    font-size: var(--app-fs-base);
+    line-height: var(--app-lh-relaxed);
 }
 
 .plugin-sheet__stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border: 1px solid var(--app-border);
-    border-radius: 0.75rem;
+    border-radius: var(--app-radius-sm);
     overflow: hidden;
     background: color-mix(in srgb, var(--app-bg) 55%, var(--app-surface));
-    margin-bottom: 0.85rem;
+    margin-bottom: var(--app-space-4);
 }
 
 .plugin-sheet__stat {
-    padding: 0.62rem 0.75rem;
+    padding: var(--app-space-3);
     min-width: 0;
 }
 
@@ -445,15 +390,15 @@
 
 .plugin-sheet__stat span {
     display: block;
-    font-size: 0.68rem;
+    font-size: var(--app-fs-xs);
     color: var(--app-text-dim);
-    margin-bottom: 0.18rem;
+    margin-bottom: 0.2rem;
 }
 
 .plugin-sheet__stat b {
     display: block;
-    font-size: 0.82rem;
-    font-weight: 650;
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-semibold);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -462,8 +407,8 @@
 .plugin-sheet__chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-bottom: 0.9rem;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-4);
 }
 
 .plugin-sheet__chip {
@@ -471,9 +416,9 @@
     align-items: center;
     gap: 0.2rem;
     border: 1px solid var(--app-border);
-    border-radius: 999px;
-    padding: 0.16rem 0.55rem;
-    font-size: 0.72rem;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.2rem 0.6rem;
+    font-size: var(--app-fs-xs);
     color: inherit;
     text-decoration: none;
     background: var(--app-surface);
@@ -486,43 +431,43 @@
 
 .plugin-sheet__note {
     margin: 0;
-    font-size: 0.82rem;
+    font-size: var(--app-fs-sm);
     color: var(--app-text-dim);
 }
 
 .plugin-sheet__docs {
-    margin: 0.15rem 0 1rem;
+    margin: 0;
 }
 
 .plugin-sheet__tabs {
     display: inline-flex;
-    padding: 0.12rem;
-    margin-bottom: 0.7rem;
-    border-radius: 999px;
+    padding: 0.18rem;
+    margin-bottom: var(--app-space-3);
+    border-radius: var(--app-radius-pill, 999px);
     background: color-mix(in srgb, var(--app-surface) 72%, var(--app-border));
-    gap: 0.08rem;
+    gap: 0.15rem;
 }
 
 .plugin-sheet__tab {
     border: 0;
     background: transparent;
     color: var(--app-text-dim);
-    border-radius: 999px;
-    padding: 0.22rem 0.75rem;
-    font-size: 0.78rem;
-    font-weight: 600;
+    border-radius: var(--app-radius-pill, 999px);
+    padding: 0.28rem 0.8rem;
+    font-size: var(--app-fs-sm);
+    font-weight: var(--app-fw-semibold);
 }
 
 .plugin-sheet__tab.is-on {
     background: var(--app-surface);
     color: var(--app-text);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--app-text) 10%, transparent);
+    box-shadow: var(--app-shadow-xs);
 }
 
 .plugin-sheet__md {
-    font-size: 0.84rem;
-    line-height: 1.55;
-    color: color-mix(in srgb, var(--app-text) 86%, var(--app-text-dim));
+    font-size: var(--app-fs-sm);
+    line-height: var(--app-lh-relaxed);
+    color: var(--app-text);
     overflow-wrap: anywhere;
     max-height: 22rem;
     overflow: auto;
@@ -539,8 +484,8 @@
 .plugin-sheet__md h1,
 .plugin-sheet__md h2,
 .plugin-sheet__md h3 {
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: var(--app-fs-base);
+    font-weight: var(--app-fw-semibold);
     margin: 0.85em 0 0.4em;
 }
 
@@ -553,7 +498,7 @@
 .plugin-sheet__md img {
     max-width: 100%;
     height: auto;
-    border-radius: 0.4rem;
+    border-radius: var(--app-radius-xs);
 }
 
 .plugin-sheet__md a {
@@ -562,39 +507,26 @@
 
 .plugin-sheet__md pre {
     overflow: auto;
-    padding: 0.55rem 0.7rem;
-    border-radius: 0.45rem;
+    padding: var(--app-space-3);
+    border-radius: var(--app-radius-xs);
     background: color-mix(in srgb, var(--app-text) 6%, var(--app-surface));
-    font-size: 0.78rem;
+    font-size: var(--app-fs-sm);
 }
 
 .plugin-sheet__md table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.78rem;
+    font-size: var(--app-fs-sm);
 }
 
 .plugin-sheet__md th,
 .plugin-sheet__md td {
     border: 1px solid var(--app-border);
-    padding: 0.28rem 0.45rem;
+    padding: 0.3rem 0.5rem;
 }
 
 .plugin-sheet__foot {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.15rem 0.95rem;
-    border-top: 1px solid var(--app-border);
-}
-
-.plugin-sheet__disclaimer {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    font-size: 0.72rem;
-    color: var(--app-text-dim);
-    line-height: 1.4;
+    justify-content: flex-end;
 }
 
 @keyframes plugin-card-in {
@@ -665,8 +597,7 @@
     .plugins-section,
     .plugin-chip,
     .plugins-switch__btn,
-    .plugin-switch,
-    .plugin-switch::after {
+    .plugin-switch {
         animation: none;
         transition: none;
     }

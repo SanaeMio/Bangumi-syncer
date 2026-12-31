@@ -38,6 +38,8 @@ def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
     page = authed_page
     page.goto(f"{base_url}/plugins")
     page.wait_for_selector(".plugin-card", timeout=10000)
+    expect(page.locator("#pluginSettingsBtn")).to_be_hidden()
+    page.locator('[data-tab="market"]').click()
     expect(page.locator("#pluginSettingsBtn")).to_be_visible()
     page.locator("#pluginSettingsBtn").click()
     settings = page.locator("#pluginSettingsModal")
@@ -45,7 +47,6 @@ def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
     expect(settings.get_by_text("加载社区插件")).to_be_visible()
     settings.locator(".btn-close").click()
     expect(settings).to_be_hidden()
-    page.locator('[data-tab="market"]').click()
     expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
     page.locator("#pluginManualInstallBtn").click()
     install = page.locator("#pluginInstallModal")
@@ -60,6 +61,7 @@ def test_config_page_hints_plugin_center(authed_page, base_url: str):
     hint = page.locator("#configPluginHint")
     expect(hint).to_be_visible()
     expect(hint.get_by_role("link", name="打开插件中心")).to_be_visible()
+    expect(page.get_by_text("加载总结任务失败")).to_have_count(0)
 
 
 def test_plugin_cards_show_authors(authed_page, base_url: str):
@@ -78,10 +80,8 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     expect(plex.locator(".plugin-card__byline")).to_have_text("SanaeMio")
     expect(plex.locator(".plugin-origin")).to_have_text("内置")
 
-    trakt.locator(".plugin-card__name").click()
-    sheet = page.locator("#pluginSheetModal")
-    expect(sheet).to_be_visible()
-    sheet.get_by_role("button", name="打开工作台").click()
+    expect(trakt.get_by_role("link", name="配置")).to_be_visible()
+    trakt.get_by_role("link", name="配置").click()
     page.wait_for_url(re.compile(r".*/trakt/config/?$"), timeout=10000)
     expect(page.locator('.sidebar-nav [data-nav-id="config"]')).not_to_have_class(
         re.compile(r"\bactive\b")
@@ -92,11 +92,22 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
 
     page.goto(f"{base_url}/plugins")
     page.wait_for_selector(".plugin-card", timeout=10000)
+    plex = page.locator(".plugin-card").filter(has_text="Plex").first
+    plex.get_by_role("link", name="配置").click()
+    page.wait_for_url(re.compile(r".*/plugins/builtin-plex/config/?$"), timeout=10000)
+    expect(page.locator("#pluginConfigPage")).to_be_visible()
+    expect(page.locator('.sidebar-nav [data-nav-id="plugins"]')).to_have_class(
+        re.compile(r"\bactive\b")
+    )
+
+    page.goto(f"{base_url}/plugins")
+    page.wait_for_selector(".plugin-card", timeout=10000)
     in_app = page.locator(".plugin-card").filter(has_text="站内信").first
-    in_app.locator(".plugin-card__name").click()
+    expect(in_app.get_by_role("link", name="配置")).to_have_count(0)
+    in_app.get_by_role("button", name="详情").click()
     modal = page.locator("#pluginSheetModal")
     expect(modal).to_be_visible()
-    expect(modal.get_by_text("这个插件没有需要配置的选项")).to_be_visible()
+    expect(modal.get_by_text("这个插件没有需要配置的选项")).to_have_count(0)
     expect(modal.get_by_role("button", name="说明")).to_be_visible()
     expect(modal.get_by_role("button", name="更新日志")).to_be_visible()
     docs = modal.locator("#pluginSheetDocs")

@@ -40,6 +40,12 @@
         });
     }
 
+    function hrefFor(path) {
+        if (!path) return '';
+        if (path.charAt(0) !== '/') return path;
+        return typeof window.appUrl === 'function' ? window.appUrl(path) : path;
+    }
+
     function authorsOf(item) {
         if (Array.isArray(item.authors) && item.authors.length) return item.authors;
         if (typeof item.author === 'string' && item.author) return [item.author];
@@ -77,57 +83,79 @@
     }
 
     function searchQuery() {
-        return (document.getElementById('pluginSearch').value || '').trim().toLowerCase();
+        var el = document.getElementById('pluginSearch');
+        return el ? (el.value || '').trim().toLowerCase() : '';
     }
 
-    function cardHtml(item, index) {
-        var enabled = !!item.enabled;
+    function configHref(item) {
+        return item.config_url || '';
+    }
+
+    function cardMeta(item) {
         var byline = authorLine(item);
         var allAuthors = authorsOf(item).join('、');
         return (
-            '<article class="plugin-card" data-id="' + escapeHtml(item.id) +
-            '" tabindex="0" role="button" style="--i:' + index + '">' +
-            '<div class="plugin-card__top">' +
             iconHtml(item) +
             '<div class="plugin-card__who">' +
-            '<div class="plugin-card__name">' + escapeHtml(item.name) + '</div>' +
+            '<div class="plugin-card__name">' + escapeHtml(item.name || item.id || '') + '</div>' +
             '<div class="plugin-card__by">' + originHtml(item) +
-            '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
-            '<span>v' + escapeHtml(item.version || '') + '</span>' +
+            (item.version
+                ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
+                    '<span>v' + escapeHtml(item.version) + '</span>'
+                : '') +
+            (item.stars != null
+                ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
+                    '<span>★ ' + escapeHtml(String(item.stars)) + '</span>'
+                : '') +
             (byline
                 ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
                     '<span class="plugin-card__byline" title="' + escapeHtml(allAuthors) + '">' +
                     escapeHtml(byline) + '</span>'
                 : '') +
-            '</div></div>' +
+            '</div></div>'
+        );
+    }
+
+    function cardHtml(item, index) {
+        var enabled = !!item.enabled;
+        var cfg = configHref(item);
+        return (
+            '<article class="card shadow-sm plugin-card" data-id="' + escapeHtml(item.id) +
+            '" style="--i:' + index + '">' +
+            '<div class="card-body plugin-card__body">' +
+            '<div class="plugin-card__top">' +
+            cardMeta(item) +
             '<div class="plugin-card__acts">' +
-            '<button type="button" class="plugin-switch' + (enabled ? ' is-on' : '') +
-            '" data-act="toggle" role="switch" aria-checked="' + (enabled ? 'true' : 'false') +
-            '" aria-label="' + (enabled ? '停用' : '启用') + ' ' + escapeHtml(item.name || '') +
-            '"></button></div></div>' +
-            '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p></article>'
+            '<div class="form-check form-switch plugin-switch m-0">' +
+            '<input class="form-check-input" type="checkbox" role="switch" data-act="toggle"' +
+            (enabled ? ' checked' : '') +
+            ' aria-checked="' + (enabled ? 'true' : 'false') +
+            '" aria-label="' + (enabled ? '停用' : '启用') + ' ' +
+            escapeHtml(item.name || '') + '"></div></div></div>' +
+            '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p>' +
+            '<div class="plugin-card__foot">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="detail">详情</button>' +
+            (cfg
+                ? '<a class="btn btn-sm btn-outline-primary" href="' +
+                    escapeHtml(hrefFor(cfg)) + '" data-act="config">配置</a>'
+                : '') +
+            '</div></div></article>'
         );
     }
 
     function marketCardHtml(item, index) {
         var source = item.homepage || item.source_spec || '';
         return (
-            '<article class="plugin-card" data-source="' + escapeHtml(item.source_spec || source) +
-            '" tabindex="0" role="button" style="--i:' + index + '">' +
-            '<div class="plugin-card__top">' +
-            iconHtml(item) +
-            '<div class="plugin-card__who">' +
-            '<div class="plugin-card__name">' + escapeHtml(item.name || item.id || '') + '</div>' +
-            '<div class="plugin-card__by"><span class="plugin-origin">社区</span>' +
-            (item.stars != null
-                ? '<span class="plugin-card__dot" aria-hidden="true">·</span><span>★ ' +
-                    escapeHtml(String(item.stars)) + '</span>'
-                : '') +
-            '</div></div>' +
-            '<div class="plugin-card__acts">' +
-            '<button type="button" class="btn btn-sm btn-outline-primary plugin-card__install" data-act="install">安装</button>' +
-            '</div></div>' +
-            '<p class="plugin-card__sum">' + escapeHtml(item.description || '暂无简介') + '</p></article>'
+            '<article class="card shadow-sm plugin-card" data-source="' +
+            escapeHtml(item.source_spec || source) +
+            '" style="--i:' + index + '">' +
+            '<div class="card-body plugin-card__body">' +
+            '<div class="plugin-card__top">' + cardMeta(item) + '</div>' +
+            '<p class="plugin-card__sum">' + escapeHtml(item.description || '暂无简介') + '</p>' +
+            '<div class="plugin-card__foot">' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="detail">详情</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" data-act="install">安装</button>' +
+            '</div></div></article>'
         );
     }
 
@@ -204,7 +232,7 @@
         if (marketError && !marketItems.length) {
             empty.innerHTML = '<h2>暂时没能自动发现社区插件</h2><p>' +
                 escapeHtml(marketError) +
-                '。可以点「手动安装」粘贴仓库地址，或在「设置」里填写 GitHub 令牌后再试。</p>';
+                '。可以点「手动安装」粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>';
             return;
         }
         empty.innerHTML = '<h2>还没有公开的社区插件</h2><p>带 GitHub 主题 <code>' +
@@ -214,6 +242,7 @@
 
     function renderCats() {
         var wrap = document.getElementById('pluginCats');
+        if (!wrap) return;
         var present = {};
         items.forEach(function (item) { present[item.category] = true; });
         if (currentCat && !present[currentCat]) currentCat = '';
@@ -337,7 +366,8 @@
     }
 
     function hideSheet() {
-        sheetModal().hide();
+        var el = document.getElementById('pluginSheetModal');
+        if (el && window.bootstrap) sheetModal().hide();
     }
 
     function statCell(label, value) {
@@ -350,12 +380,12 @@
         return '<div class="plugin-sheet__stats">' + cells.join('') + '</div>';
     }
 
-    function sheetHead(item, actionHtml) {
+    function sheetHead(item) {
         var byline = authorLine(item);
         var home = item.homepage || item.source_spec || '';
         return (
             '<div class="plugin-sheet__brand">' + iconHtml(item) +
-            '<div><h5 class="plugin-sheet__title">' +
+            '<div><h5 class="modal-title plugin-sheet__title" id="pluginSheetTitle">' +
             escapeHtml(item.name || item.id || '插件') + originHtml(item) +
             '</h5><div class="plugin-sheet__by">' +
             (byline ? '<span>' + escapeHtml(byline) + '</span>' : '') +
@@ -364,20 +394,13 @@
                     '<span>' + escapeHtml(home.replace(/^https?:\/\//, '')) + '</span>'
                 : '') +
             '</div></div></div>' +
-            '<div class="plugin-sheet__head-act">' + (actionHtml || '') +
-            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>'
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>'
         );
     }
 
-    function bindConfigForm(id, fields) {
-        var form = document.getElementById('pluginConfigForm');
-        if (!form) return;
-        form.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            var save = document.getElementById('pluginConfigSave');
-            if (save) save.click();
-        });
-        form.addEventListener('click', function (ev) {
+    function bindCopy(root) {
+        if (!root) return;
+        root.addEventListener('click', function (ev) {
             var copyBtn = ev.target.closest('[data-copy]');
             if (!copyBtn) return;
             var input = copyBtn.parentElement.querySelector('[data-cfg]');
@@ -386,37 +409,11 @@
                 toast('已复制');
             });
         });
-        var save = document.getElementById('pluginConfigSave');
-        if (!save) return;
-        save.addEventListener('click', async function () {
-            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ config: collectConfig(form) })
-            });
-            toast('已保存');
-            hideSheet();
-            await load();
-        });
-    }
-
-    function bindUninstall(id) {
-        var btn = document.getElementById('pluginConfigUninstall');
-        if (!btn) return;
-        btn.addEventListener('click', async function () {
-            if (!window.confirm('确定卸载这个插件？配置会保留，方便再装。')) return;
-            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '?keep_data=true', {
-                method: 'DELETE'
-            });
-            toast('已卸载');
-            hideSheet();
-            await load();
-        });
     }
 
     function renderConfigFields(plugin, fields) {
         if (!fields.length) {
-            return '<p class="plugin-sheet__note">这个插件没有需要配置的选项。</p>';
+            return '<p class="text-muted mb-0">这个插件没有需要配置的选项。</p>';
         }
         var html = '<form id="pluginConfigForm">';
         fields.forEach(function (fieldMeta) {
@@ -434,7 +431,7 @@
 
     function chipLink(href, label) {
         if (!href) return '';
-        var url = href.charAt(0) === '/' ? (typeof window.appUrl === 'function' ? window.appUrl(href) : href) : href;
+        var url = href.charAt(0) === '/' ? hrefFor(href) : href;
         return '<a class="plugin-sheet__chip" href="' + escapeHtml(url) +
             '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
     }
@@ -508,7 +505,7 @@
         }
     }
 
-    async function openPluginConfig(id) {
+    async function openPluginDetail(id) {
         var listed = items.find(function (row) { return row.id === id; }) || { id: id };
         var data = {};
         try {
@@ -517,18 +514,7 @@
             data = { plugin: listed, schema: { fields: [] } };
         }
         var plugin = Object.assign({}, listed, data.plugin || {});
-        var allFields = (data.schema && data.schema.fields) || [];
-        var fields = allFields.filter(function (fieldMeta) {
-            return fieldMeta.type !== 'divider' && fieldMeta.type !== 'callout';
-        });
-        var editable = fields.some(function (fieldMeta) {
-            return fieldMeta.type !== 'readonly' && !fieldMeta.readonly;
-        });
-        var pageUrl = plugin.page_url || listed.page_url;
-        var action = pageUrl
-            ? '<button type="button" class="btn btn-sm btn-primary" data-act="workspace">打开工作台</button>'
-            : '';
-        document.getElementById('pluginSheetHead').innerHTML = sheetHead(plugin, action);
+        document.getElementById('pluginSheetHead').innerHTML = sheetHead(plugin);
         var chips = '';
         if (plugin.homepage) chips += chipLink(plugin.homepage, '主页');
         (plugin.permissions || []).forEach(function (perm) {
@@ -544,25 +530,13 @@
                 statCell('作者', authorsOf(plugin).join('、') || '—')
             ]) +
             (chips ? '<div class="plugin-sheet__chips">' + chips + '</div>' : '') +
-            docsSkeleton() +
-            (pageUrl ? '' : renderConfigFields(plugin, fields));
-        var footLeft = plugin.origin === 'community'
-            ? '<button type="button" class="btn btn-outline-danger" id="pluginConfigUninstall">卸载</button>'
-            : '<p class="plugin-sheet__disclaimer">点卡片可查看详情；开关在卡片右上角。</p>';
-        var footRight = pageUrl
-            ? '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>'
-            : (editable
-                ? '<button type="button" class="btn btn-primary" id="pluginConfigSave">保存</button>'
-                : '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>');
-        document.getElementById('pluginSheetFoot').innerHTML = footLeft +
-            '<div class="ms-auto d-flex gap-2">' + footRight + '</div>';
-        var workspace = document.querySelector('#pluginSheetHead [data-act="workspace"]');
-        if (workspace && pageUrl) {
-            workspace.addEventListener('click', function () {
-                window.location.assign(appUrl(pageUrl));
-            });
+            docsSkeleton();
+        var foot = [];
+        if (plugin.origin === 'community') {
+            foot.push('<button type="button" class="btn btn-outline-danger me-auto" id="pluginConfigUninstall">卸载</button>');
         }
-        if (!pageUrl) bindConfigForm(id, fields);
+        foot.push('<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>');
+        document.getElementById('pluginSheetFoot').innerHTML = foot.join('');
         bindUninstall(id);
         sheetModal().show();
         fillDocs({ id: id });
@@ -570,12 +544,8 @@
 
     function openMarketSheet(item) {
         var source = item.source_spec || item.homepage || '';
-        var action = source
-            ? '<button type="button" class="btn btn-sm btn-primary" data-act="install">安装</button>'
-            : '';
         document.getElementById('pluginSheetHead').innerHTML = sheetHead(
-            Object.assign({ origin: 'community', origin_label: '社区' }, item),
-            action
+            Object.assign({ origin: 'community', origin_label: '社区' }, item)
         );
         document.getElementById('pluginSheetBody').innerHTML =
             '<p class="plugin-sheet__lead">' +
@@ -587,9 +557,11 @@
                 statCell('主题', marketTopic)
             ]) + docsSkeleton();
         document.getElementById('pluginSheetFoot').innerHTML =
-            '<p class="plugin-sheet__disclaimer">社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>' +
+            (source
+                ? '<button type="button" class="btn btn-primary" data-act="install-sheet">安装</button>'
+                : '') +
             '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>';
-        var installBtn = document.querySelector('#pluginSheetHead [data-act="install"]');
+        var installBtn = document.querySelector('#pluginSheetFoot [data-act="install-sheet"]');
         if (installBtn && source) {
             installBtn.addEventListener('click', function () {
                 installFromSource(source).then(hideSheet).catch(function (err) {
@@ -599,6 +571,20 @@
         }
         sheetModal().show();
         if (source) fillDocs({ source: source });
+    }
+
+    function bindUninstall(id) {
+        var btn = document.getElementById('pluginConfigUninstall');
+        if (!btn) return;
+        btn.addEventListener('click', async function () {
+            if (!window.confirm('确定卸载这个插件？配置会保留，方便再装。')) return;
+            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '?keep_data=true', {
+                method: 'DELETE'
+            });
+            toast('已卸载');
+            hideSheet();
+            await load();
+        });
     }
 
     function permListHtml(challenge) {
@@ -722,7 +708,7 @@
     function openCard(card) {
         var id = card.getAttribute('data-id');
         if (id) {
-            openPluginConfig(id).catch(function (err) {
+            openPluginDetail(id).catch(function (err) {
                 toast(err.message, 'error');
             });
             return;
@@ -733,6 +719,19 @@
             return (row.source_spec || row.homepage) === source;
         }) || { source_spec: source, homepage: source, name: source };
         openMarketSheet(listed);
+    }
+
+    function setMarketTools(market) {
+        var page = document.getElementById('pluginsPage');
+        if (page) page.classList.toggle('is-market', market);
+        var manual = document.getElementById('pluginManualInstallBtn');
+        if (manual) manual.classList.toggle('d-none', !market);
+        var advanced = document.getElementById('pluginSettingsBtn');
+        if (advanced) advanced.classList.toggle('d-none', !market);
+        var search = document.getElementById('pluginSearch');
+        if (search) {
+            search.placeholder = market ? '搜索社区插件' : '搜索插件';
+        }
     }
 
     function bind() {
@@ -749,13 +748,7 @@
                 var market = tab.getAttribute('data-tab') === 'market';
                 document.getElementById('pluginInstalled').classList.toggle('d-none', market);
                 document.getElementById('pluginMarket').classList.toggle('d-none', !market);
-                page.classList.toggle('is-market', market);
-                var manual = document.getElementById('pluginManualInstallBtn');
-                if (manual) manual.classList.toggle('d-none', !market);
-                var search = document.getElementById('pluginSearch');
-                if (search) {
-                    search.placeholder = market ? '搜索社区插件' : '搜索插件';
-                }
+                setMarketTools(market);
                 if (market) loadMarket();
                 return;
             }
@@ -779,8 +772,17 @@
             }
             var btn = ev.target.closest('[data-act="toggle"]');
             if (btn) {
+                ev.preventDefault();
                 var toggleCard = btn.closest('[data-id]');
                 onToggle(toggleCard.getAttribute('data-id'));
+                return;
+            }
+            var detail = ev.target.closest('[data-act="detail"]');
+            if (detail) {
+                openCard(detail.closest('.plugin-card'));
+                return;
+            }
+            if (ev.target.closest('a, button, input, select, textarea, label, .form-check')) {
                 return;
             }
             var card = ev.target.closest('.plugin-card');
@@ -788,7 +790,7 @@
         });
         page.addEventListener('keydown', function (ev) {
             if (ev.key !== 'Enter' && ev.key !== ' ') return;
-            if (ev.target.closest('[data-act]')) return;
+            if (ev.target.closest('[data-act], a, button, input')) return;
             var card = ev.target.closest('.plugin-card');
             if (!card) return;
             ev.preventDefault();
@@ -832,6 +834,48 @@
         document.getElementById('pluginSettingsBtn').addEventListener('click', openSettings);
         document.getElementById('pluginSettingsSave').addEventListener('click', saveSettings);
         load().catch(function (err) { toast(err.message, 'error'); });
+    }
+
+    function bindPluginConfigPage() {
+        var root = document.getElementById('pluginConfigPage');
+        if (!root) return;
+        var id = root.getAttribute('data-plugin-id');
+        var wrap = document.getElementById('pluginConfigFields');
+        bindCopy(wrap);
+        wrap.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            document.getElementById('btnPluginConfigSave').click();
+        });
+
+        async function render() {
+            var data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
+            var plugin = data.plugin || {};
+            var fields = ((data.schema && data.schema.fields) || []).filter(function (fieldMeta) {
+                return fieldMeta.type !== 'divider' && fieldMeta.type !== 'callout';
+            });
+            wrap.innerHTML = renderConfigFields(plugin, fields);
+        }
+
+        document.getElementById('btnPluginConfigSave').addEventListener('click', async function () {
+            var form = document.getElementById('pluginConfigForm');
+            if (!form) return;
+            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ config: collectConfig(form) })
+            });
+            toast('已保存');
+        });
+        var reset = document.getElementById('btnPluginConfigReset');
+        if (reset) {
+            reset.addEventListener('click', function () {
+                render().catch(function (err) { toast(err.message, 'error'); });
+            });
+        }
+        render().catch(function (err) {
+            wrap.innerHTML = '<p class="text-muted mb-0">' +
+                escapeHtml(err.message || '加载失败') + '</p>';
+        });
     }
 
     async function openSettings() {
@@ -878,4 +922,5 @@
     }
 
     if (document.getElementById('pluginsPage')) bind();
+    if (document.getElementById('pluginConfigPage')) bindPluginConfigPage();
 })();

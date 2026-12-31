@@ -3,6 +3,7 @@
 // ========== LLM 配置 ==========
 
 async function loadLLMConfig() {
+  if (!document.getElementById('llm-api-base')) return
   try {
     const d = await apiFetch('/api/llm/conf')
     document.getElementById('llm-api-base').value = d.api_base || ''

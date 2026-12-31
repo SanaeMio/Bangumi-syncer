@@ -116,7 +116,15 @@ def nav_href_is_active(current_path: str, href: str) -> bool:
     if current == target:
         return True
     prefixed = _norm_nav_path(join_public(href))
-    return current == prefixed
+    if current == prefixed:
+        return True
+    plugins_root = _norm_nav_path(join_public("/plugins"))
+    if target in {_norm_nav_path("/plugins"), plugins_root} and current.endswith(
+        "/config"
+    ):
+        root = plugins_root if current.startswith(plugins_root + "/") else "/plugins"
+        return current.startswith(root + "/")
+    return False
 
 
 def nav_groups(current_path: str | None = None) -> list[NavGroupView]:

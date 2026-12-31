@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block title %}{{ plugin_name }} · 配置 - Bangumi Syncer{% endblock %}
+{% block page_title %}{{ plugin_name }}{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ '/plugins' | p }}">返回插件中心</a>
+{% endblock %}
+{% block content %}
+    <div id="pluginConfigPage"
+         data-plugin-id="{{ plugin_id }}"
+         data-plugin-enabled="{{ '1' if plugin_enabled else '0' }}">
+        {% if not plugin_enabled %}<div class="alert alert-warning" role="status">该插件当前未启用。仍可修改配置，启用后才会生效。</div>{% endif %}
+        <div class="card shadow-sm">
+            <div class="card-body" id="pluginConfigFields">
+                <p class="text-muted mb-0">正在加载配置…</p>
+            </div>
+            <div class="card-footer d-flex gap-2 justify-content-end">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        id="btnPluginConfigReset">重置</button>
+                <button type="button" class="btn btn-primary" id="btnPluginConfigSave">保存</button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block scripts %}<script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>{% endblock %}

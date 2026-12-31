@@ -106,6 +106,20 @@ def _feature_pages() -> dict[str, dict[str, str]]:
     return pages
 
 
+def _config_url_for(plugin_id: str, page_url: str) -> str:
+    """独立工作台优先；否则有可编辑/只读配置项时走通用配置页。"""
+    page_url = (page_url or "").strip()
+    if page_url:
+        return page_url
+    schema = plugin_manager.schema_for(plugin_id)
+    if schema is None:
+        return ""
+    for field in schema.fields:
+        if field.type not in {"divider", "callout"}:
+            return f"/plugins/{plugin_id}/config"
+    return ""
+
+
 def _decorate_item(
     item: dict[str, Any], pages: dict[str, dict[str, str]] | None = None
 ) -> dict[str, Any]:
@@ -114,6 +128,8 @@ def _decorate_item(
     item["page_url"] = page.get("url", "")
     item["page_title"] = page.get("title", "")
     item["origin_label"] = "内置" if item.get("origin") == "builtin" else "社区"
+    item["config_url"] = _config_url_for(str(item.get("id") or ""), item["page_url"])
+    item["has_config"] = bool(item["config_url"])
     return item
 
 

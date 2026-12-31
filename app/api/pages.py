@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ..core.app_version import get_display_version
@@ -125,6 +125,44 @@ async def plugins_page(request: Request) -> HTMLResponse:
     if not user:
         return _login_redirect(request)
     return templates.TemplateResponse(request, "plugins.html", {"user": user})
+
+
+@router.get("/plugins/{plugin_id}/config", response_class=HTMLResponse)
+async def plugin_config_page(request: Request, plugin_id: str) -> Response:
+    """插件通用配置页。有独立工作台的改走原页面；没有配置项则 404。"""
+    user = get_current_user_from_cookie(request)
+    if not user:
+        return _login_redirect(request)
+    from ..core.navigation_registry import registered_nav_items
+    from ..plugins.manager import plugin_manager
+
+    pid = (plugin_id or "").strip()
+    rt = plugin_manager.get_runtime(pid)
+    if rt is None:
+        raise HTTPException(status_code=404, detail="插件不存在")
+    page_url = ""
+    for item in registered_nav_items():
+        if item.plugin_id == pid:
+            page_url = (item.href or "").strip()
+            break
+    if page_url:
+        return redirect_public(page_url)
+    schema = plugin_manager.schema_for(pid)
+    fields = []
+    if schema is not None:
+        fields = [f for f in schema.fields if f.type not in {"divider", "callout"}]
+    if not fields:
+        raise HTTPException(status_code=404, detail="该插件没有配置项")
+    return templates.TemplateResponse(
+        request,
+        "plugin_config.html",
+        {
+            "user": user,
+            "plugin_id": pid,
+            "plugin_name": rt.manifest.name,
+            "plugin_enabled": bool(rt.enabled),
+        },
+    )
 
 
 @router.get("/plugins/{plugin_id}", response_class=HTMLResponse)

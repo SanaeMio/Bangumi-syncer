@@ -21,18 +21,15 @@
                 <button type="button"
                         class="btn btn-sm btn-outline-secondary d-none"
                         id="pluginManualInstallBtn">手动安装</button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary d-none"
+                        id="pluginSettingsBtn"
+                        title="社区发现用的 GitHub 主题与令牌">高级</button>
                 <input type="search"
                        class="form-control form-control-sm plugins-search"
                        id="pluginSearch"
                        placeholder="搜索插件"
                        aria-label="搜索插件">
-                <button type="button"
-                        class="btn btn-sm btn-outline-secondary plugins-settings-btn"
-                        id="pluginSettingsBtn"
-                        title="插件系统设置：社区加载、GitHub 主题与令牌等">
-                    <i class="bi bi-gear" aria-hidden="true"></i>
-                    <span>设置</span>
-                </button>
             </div>
         </div>
         <div class="plugins-cats" id="pluginCats"></div>
@@ -85,10 +82,13 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="pluginSettingsModalTitle">插件系统设置</h5>
+                    <h5 class="modal-title" id="pluginSettingsModalTitle">社区发现设置</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body" id="pluginSettingsBody"></div>
+                <div class="modal-body">
+                    <p class="text-muted">这些选项只影响社区插件的发现和安装，日常使用内置插件不必改。</p>
+                    <div id="pluginSettingsBody"></div>
+                </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" id="pluginSettingsSave">保存</button>
                 </div>
@@ -102,11 +102,15 @@
          aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content plugin-sheet">
-                <div class="plugin-sheet__head" id="pluginSheetHead">
-                    <h5 class="plugin-sheet__title" id="pluginSheetTitle">插件详情</h5>
+                <div class="modal-header plugin-sheet__head" id="pluginSheetHead">
+                    <h5 class="modal-title plugin-sheet__title" id="pluginSheetTitle">插件详情</h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="关闭"></button>
                 </div>
-                <div class="plugin-sheet__body" id="pluginSheetBody"></div>
-                <div class="plugin-sheet__foot" id="pluginSheetFoot"></div>
+                <div class="modal-body plugin-sheet__body" id="pluginSheetBody"></div>
+                <div class="modal-footer plugin-sheet__foot" id="pluginSheetFoot"></div>
             </div>
         </div>
     </div>

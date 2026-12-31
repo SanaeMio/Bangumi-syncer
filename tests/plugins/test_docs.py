@@ -143,4 +143,6 @@ def test_every_builtin_ships_readme_and_changelog():
             missing.append(f"{manifest.id}/CHANGELOG.md")
         else:
             assert manifest.version in out["changelog_html"]
+            assert "参考实现" not in out["changelog_html"]
+            assert "plugin.json" not in out["changelog_html"]
     assert missing == []

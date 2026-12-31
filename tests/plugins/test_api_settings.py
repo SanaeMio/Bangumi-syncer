@@ -29,6 +29,18 @@ def plugins_client():
     app.dependency_overrides.clear()
 
 
+def test_list_exposes_config_urls(plugins_client):
+    resp = plugins_client.get("/api/plugins")
+    assert resp.status_code == 200
+    by_id = {item["id"]: item for item in resp.json()["items"]}
+    assert by_id["builtin-trakt"]["config_url"] == "/trakt/config"
+    assert by_id["builtin-summary"]["config_url"] == "/plugins/builtin-summary/"
+    assert by_id["builtin-plex"]["config_url"] == "/plugins/builtin-plex/config"
+    assert by_id["builtin-plex"]["has_config"] is True
+    assert by_id["builtin-notify-in-app"]["config_url"] == ""
+    assert by_id["builtin-notify-in-app"]["has_config"] is False
+
+
 def test_host_settings_skip_empty_github_token(plugins_client):
     config_manager.set("plugins", "github_token", "secret-token")
     config_manager.save_config()

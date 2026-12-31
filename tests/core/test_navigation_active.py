@@ -23,11 +23,21 @@ def test_nav_active_strips_trailing_slash(monkeypatch):
     assert nav_href_is_active("/plugins/builtin-summary/", "/plugins/builtin-summary/")
 
 
+def test_plugin_config_page_highlights_plugin_center(monkeypatch):
+    monkeypatch.setattr("app.core.public_url.get_public_base_path", lambda: "")
+    assert nav_href_is_active("/plugins/builtin-plex/config", "/plugins")
+    assert not nav_href_is_active("/plugins/builtin-summary/", "/plugins")
+    assert not nav_href_is_active("/trakt/config", "/plugins")
+    assert not nav_href_is_active("/plugins/builtin-plex/config", "/config")
+
+
 def test_nav_active_with_public_prefix(monkeypatch):
     monkeypatch.setattr("app.core.public_url.get_public_base_path", lambda: "/Bangumi")
     assert nav_href_is_active("/Bangumi/trakt/config", "/trakt/config")
     assert not nav_href_is_active("/Bangumi/trakt/config", "/config")
     assert nav_href_is_active("/Bangumi/config", "/config")
+    assert nav_href_is_active("/Bangumi/plugins/builtin-plex/config", "/plugins")
+    assert not nav_href_is_active("/Bangumi/plugins/builtin-summary", "/plugins")
 
 
 def test_nav_groups_keeps_hidden_item_on_its_page():

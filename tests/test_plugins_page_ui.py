@@ -19,9 +19,12 @@ def test_plugins_page_has_tabs_and_empty_market():
     assert 'id="pluginSheetModal"' in html
     assert 'id="pluginSheetTitle"' in html
     assert 'id="pluginSettingsBtn"' in html
-    assert "插件系统设置" in html
+    assert "社区发现设置" in html
     assert ">系统<" not in html
     assert "plugins-install" not in html
+    assert "高级" in html
+    assert "pluginSettingsBtn" in html
+    assert "d-none" in html
 
 
 def test_plugins_js_and_css_exist():
@@ -32,6 +35,7 @@ def test_plugins_js_and_css_exist():
     assert "plugin-origin" in css
     assert "plugin-card__byline" in css
     assert "plugin-card__sum" in css
+    assert "plugin-card__foot" in css
     assert "plugins-hint" in css
     assert "plugins-switch" in css
     assert "plugin-icon" in css
@@ -41,10 +45,10 @@ def test_plugins_js_and_css_exist():
     html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
     assert "plugins-market" in html
     assert "plugins-switch" in html
-    assert "openPluginConfig" in js
+    assert "openPluginDetail" in js
     assert "openMarketSheet" in js
     assert "plugin-sheet" in css
-    assert "打开工作台" in js
+    assert "配置" in js
     assert "fillDocs" in js
     assert "plugin-sheet__tab" in css
     assert "更新日志" in js
@@ -54,6 +58,19 @@ def test_plugins_js_and_css_exist():
     assert "plugins-section" in js
     assert "等" in js and "人" in js
     assert "pluginInstallModal" in js
+    assert "bindPluginConfigPage" in js
+    assert 'data-act="config"' in js
+    assert 'data-act="detail"' in js
+    assert "打开工作台" not in js
+
+
+def test_plugin_config_page_template():
+    html = (_REPO / "templates/plugin_config.html").read_text(encoding="utf-8")
+    assert 'id="pluginConfigPage"' in html
+    assert 'id="pluginConfigFields"' in html
+    assert 'id="btnPluginConfigSave"' in html
+    assert "返回插件中心" in html
+    assert "plugins.js" in html
 
 
 def test_plugins_js_not_loaded_from_base_template():
@@ -78,3 +95,8 @@ def test_nav_registry_includes_plugin_center():
     assert "plugins" in NAV_GROUPS
     ids = {item.id for item in registered_nav_items()}
     assert "plugins" in ids
+
+
+def test_summary_jobs_skip_when_list_missing():
+    js = (_REPO / "static/js/config/summary.js").read_text(encoding="utf-8")
+    assert "if (!document.getElementById('summary-jobs-list')) return" in js
