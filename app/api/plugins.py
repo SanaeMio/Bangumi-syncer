@@ -119,7 +119,7 @@ def _decorate_item(
 
 @router.get("")
 async def list_plugins(_user=Depends(get_current_user_flexible)) -> dict[str, Any]:
-    plugin_manager.discover()
+    await plugin_manager.discover()
     pages = _feature_pages()
     items = [_decorate_item(item, pages) for item in plugin_manager.snapshot()]
     return {
@@ -176,9 +176,14 @@ async def update_host_settings(
     body: HostSettingsBody, _user=Depends(get_current_user_flexible)
 ) -> dict[str, Any]:
     from ..core.config import config_manager
+    from ..core.config_secret_crypto import is_sensitive_ini_field
 
     mapping = body.model_dump(exclude_none=True)
     for key, value in mapping.items():
+        if is_sensitive_ini_field("plugins", key) and (
+            value is None or str(value).strip() == "" or str(value).startswith("***")
+        ):
+            continue
         config_manager.set("plugins", key, value)
     return await host_settings(_user)
 
@@ -249,14 +254,14 @@ async def set_enabled(
         enabled: list[str] = []
         if body.enabled:
             if body.with_deps:
-                enabled = plugin_manager.enable_with_deps(plugin_id)
+                enabled = await plugin_manager.enable_with_deps(plugin_id)
             elif not plugin_manager.is_enabled(plugin_id):
-                plugin_manager.enable(plugin_id)
+                await plugin_manager.enable(plugin_id)
                 enabled = [plugin_id]
         else:
             for dep in plugin_manager.dependents(plugin_id):
-                plugin_manager.disable(dep)
-            plugin_manager.disable(plugin_id)
+                await plugin_manager.disable(dep)
+            await plugin_manager.disable(plugin_id)
     except Exception as exc:
         raise HTTPException(400, str(exc)) from exc
     return {
@@ -330,7 +335,7 @@ async def install_plugin(
         ):
             return JSONResponse(_permission_challenge(manifest), status_code=409)
         manifest = install_from_zip(tmp_path, replace=False)
-        plugin_manager.discover()
+        await plugin_manager.discover()
         return {"ok": True, "id": manifest.id, "name": manifest.name, "nav": _nav()}
     except PluginInstallError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -353,14 +358,16 @@ async def install_zip(
     ]
     tmp_path: Path | None = None
     try:
+        from ..plugins.installer import MAX_ZIP_COMPRESSED, read_bounded_upload
+
         with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-            tmp.write(await file.read())
+            tmp.write(await read_bounded_upload(file, MAX_ZIP_COMPRESSED))
             tmp_path = Path(tmp.name)
         manifest = _preview_zip_manifest(tmp_path)
         if not _permissions_acked(manifest, confirm_permissions, accepted):
             return JSONResponse(_permission_challenge(manifest), status_code=409)
         manifest = install_from_zip(Path(tmp_path), replace=False)
-        plugin_manager.discover()
+        await plugin_manager.discover()
         return {"ok": True, "id": manifest.id, "name": manifest.name, "nav": _nav()}
     except PluginInstallError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -378,7 +385,7 @@ async def rollback_plugin(
         raise HTTPException(400, "内置插件不能回滚")
     try:
         rollback(plugin_id)
-        plugin_manager.reload(plugin_id)
+        await plugin_manager.reload(plugin_id)
     except PluginInstallError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"ok": True, "nav": _nav()}
@@ -394,7 +401,7 @@ async def uninstall_plugin(
     if rt.origin != PluginOrigin.community:
         raise HTTPException(400, "内置插件只能停用，不能卸载")
     if rt.enabled:
-        plugin_manager.disable(plugin_id)
+        await plugin_manager.disable(plugin_id)
     uninstall(plugin_id, keep_data=keep_data)
-    plugin_manager.discover()
+    await plugin_manager.discover()
     return {"ok": True, "nav": _nav()}

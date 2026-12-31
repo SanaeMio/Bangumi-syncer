@@ -1006,7 +1006,7 @@ async def apply_import(import_id: str) -> dict[str, Any]:
                     from app.plugins.migration import migrate_ini_plugins_to_db
 
                     migrate_ini_plugins_to_db()
-                    plugin_manager.reload_all()
+                    await plugin_manager.reload_all()
                 except Exception as e:  # noqa: BLE001
                     logger.warning(f"导入后重载插件失败: {e}")
 

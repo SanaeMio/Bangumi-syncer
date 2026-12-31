@@ -355,7 +355,7 @@
         var home = item.homepage || item.source_spec || '';
         return (
             '<div class="plugin-sheet__brand">' + iconHtml(item) +
-            '<div><h5 class="plugin-sheet__title" id="pluginSheetTitle">' +
+            '<div><h5 class="plugin-sheet__title">' +
             escapeHtml(item.name || item.id || '插件') + originHtml(item) +
             '</h5><div class="plugin-sheet__by">' +
             (byline ? '<span>' + escapeHtml(byline) + '</span>' : '') +
@@ -840,7 +840,7 @@
             field('enabled', '加载社区插件', data.enabled, 'checkbox') +
             field('github_topic', 'GitHub 主题', data.github_topic) +
             field('registry_urls', '索引地址', data.registry_urls) +
-            field('github_token', 'GitHub 令牌', '') +
+            field('github_token', 'GitHub 令牌', data.github_token === '***' ? '' : (data.github_token || ''), 'password') +
             field('marketplace_cache_ttl', '缓存秒数', data.marketplace_cache_ttl) +
             field('allow_pip_install', '允许安装依赖', data.allow_pip_install, 'checkbox') +
             field('dev_mode', '开发者模式', data.dev_mode, 'checkbox');
@@ -855,8 +855,9 @@
             return '<label class="form-check mb-2"><input class="form-check-input" type="checkbox" data-set="' +
                 escapeHtml(name) + '"' + (value ? ' checked' : '') + '> ' + escapeHtml(label) + '</label>';
         }
+        var inputType = type === 'password' ? 'password' : 'text';
         return '<label class="form-label">' + escapeHtml(label) +
-            '</label><input class="form-control mb-2" data-set="' +
+            '</label><input class="form-control mb-2" type="' + inputType + '" data-set="' +
             escapeHtml(name) + '" value="' + escapeHtml(value == null ? '' : value) + '">';
     }
 

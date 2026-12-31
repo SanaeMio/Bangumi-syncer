@@ -19,10 +19,26 @@ MAX_ZIP_COMPRESSED = 20 * 1024 * 1024
 MAX_ZIP_UNCOMPRESSED = 60 * 1024 * 1024
 MAX_ZIP_FILES = 1000
 BACKUP_KEEP = 2
+_READ_CHUNK = 1024 * 1024
 
 
 class PluginInstallError(ValueError):
     pass
+
+
+async def read_bounded_upload(upload, max_bytes: int = MAX_ZIP_COMPRESSED) -> bytes:
+    """分块读取上传体，超过上限即中断，避免先读入超大文件。"""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(_READ_CHUNK)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise PluginInstallError("压缩包超过 20MiB 上限")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def backup_dir(plugin_id: str) -> Path:

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import threading
 from typing import Any
 
 from app.core.logging import logger
@@ -27,9 +25,6 @@ from app.plugins.policy import blank_secret_config, resolve_plugin_icon
 from app.plugins.router import plugin_router
 from app.plugins.sdk import PluginBase, PluginContext, PluginError
 from app.plugins.store import plugin_store
-
-_ENABLE_LOCKS: dict[str, asyncio.Lock] = {}
-_THREAD_LOCK = threading.Lock()
 
 
 class PluginRuntime:
@@ -67,10 +62,10 @@ class PluginManager:
         record = plugin_store.get_record(plugin_id)
         return bool(record and record.enabled)
 
-    def bootstrap(self) -> None:
+    async def bootstrap(self) -> None:
         if self._started:
             return
-        self.discover()
+        await self.discover()
         try:
             from app.plugins.migration import migrate_ini_plugins_to_db
 
@@ -82,7 +77,7 @@ class PluginManager:
             record = plugin_store.get_record(plugin_id)
             if record and record.enabled:
                 try:
-                    self.enable(plugin_id, persist=False)
+                    await self.enable(plugin_id, persist=False)
                 except Exception as exc:
                     logger.error(f"启用插件失败: {plugin_id} {exc}")
                     rt.error = str(exc)
@@ -102,7 +97,7 @@ class PluginManager:
         rt.origin = origin
         rt.package_dir = path
 
-    def discover(self) -> None:
+    async def discover(self) -> None:
         seen: set[str] = set()
         for manifest, path in discover_builtin():
             seen.add(manifest.id)
@@ -129,7 +124,7 @@ class PluginManager:
                 continue
             if rt.enabled:
                 try:
-                    self.disable(plugin_id, persist=False)
+                    await self.disable(plugin_id, persist=False)
                 except Exception as exc:
                     logger.error(f"回收已消失的插件失败: {plugin_id} {exc}")
             self._runtimes.pop(plugin_id, None)
@@ -173,7 +168,7 @@ class PluginManager:
             )
         return instance
 
-    def enable(self, plugin_id: str, *, persist: bool = True) -> None:
+    async def enable(self, plugin_id: str, *, persist: bool = True) -> None:
         rt = self._runtimes.get(plugin_id)
         if rt is None:
             raise PluginError(f"未找到插件 {plugin_id}")
@@ -182,8 +177,6 @@ class PluginManager:
         missing = self.missing_dependencies(plugin_id)
         if missing:
             raise PluginError("请先启用依赖插件: " + ", ".join(missing))
-        instance = None
-        ctx = None
         try:
             instance = self._load_instance(rt)
             ctx = rt.ctx
@@ -195,10 +188,10 @@ class PluginManager:
                 plugin_store.set_enabled(plugin_id, True)
             plugin_health.set(PluginHealth(plugin_id=plugin_id, ok=True))
         except Exception:
-            self._recycle(plugin_id)
+            await self._recycle(plugin_id)
             raise
 
-    def disable(self, plugin_id: str, *, persist: bool = True) -> None:
+    async def disable(self, plugin_id: str, *, persist: bool = True) -> None:
         rt = self._runtimes.get(plugin_id)
         if rt is None:
             return
@@ -208,24 +201,24 @@ class PluginManager:
         except Exception as exc:
             logger.error(f"插件停用回调失败: {plugin_id} {exc}")
         finally:
-            self._recycle(plugin_id)
+            await self._recycle(plugin_id)
             rt.enabled = False
             if persist:
                 plugin_store.set_enabled(plugin_id, False)
 
-    def reload(self, plugin_id: str) -> None:
+    async def reload(self, plugin_id: str) -> None:
         enabled = self.is_enabled(plugin_id)
         if enabled:
-            self.disable(plugin_id, persist=False)
-            self.enable(plugin_id, persist=False)
+            await self.disable(plugin_id, persist=False)
+            await self.enable(plugin_id, persist=False)
 
-    def reload_all(self) -> None:
+    async def reload_all(self) -> None:
         enabled_ids = [pid for pid, rt in self._runtimes.items() if rt.enabled]
         for plugin_id in enabled_ids:
-            self.disable(plugin_id, persist=False)
+            await self.disable(plugin_id, persist=False)
         self._runtimes.clear()
         self._started = False
-        self.bootstrap()
+        await self.bootstrap()
 
     def apply_config(self, plugin_id: str, config: dict[str, Any]) -> dict[str, Any]:
         rt = self._runtimes.get(plugin_id)
@@ -270,17 +263,17 @@ class PluginManager:
                     found.append(pid)
         return found
 
-    def enable_with_deps(self, plugin_id: str) -> list[str]:
+    async def enable_with_deps(self, plugin_id: str) -> list[str]:
         enabled: list[str] = []
         rt = self._runtimes.get(plugin_id)
         if rt is None:
             raise PluginError(f"未找到插件 {plugin_id}")
         for dep in rt.manifest.depends_on:
             if not self.is_enabled(dep.plugin_id):
-                self.enable(dep.plugin_id)
+                await self.enable(dep.plugin_id)
                 enabled.append(dep.plugin_id)
         if not self.is_enabled(plugin_id):
-            self.enable(plugin_id)
+            await self.enable(plugin_id)
             enabled.append(plugin_id)
         return enabled
 
@@ -344,7 +337,7 @@ class PluginManager:
                 return None
         return instance.config_schema
 
-    def _recycle(self, plugin_id: str) -> None:
+    async def _recycle(self, plugin_id: str) -> None:
         from app.core.dashboard_registry import unregister_cards_by_plugin
         from app.core.navigation_registry import unregister_nav_by_plugin
         from app.core.notification_registry import unregister_types_by_plugin
@@ -380,12 +373,7 @@ class PluginManager:
         for sid in list(scheduler_registry.all_scheduler_ids()):
             if sid.startswith(prefix) or sid == plugin_id or sid == alias:
                 try:
-                    runner = scheduler_registry.get(sid)
-                    stop = getattr(runner, "stop", None)
-                    if callable(stop):
-                        result = stop()
-                        if hasattr(result, "__await__"):
-                            pass
+                    await scheduler_registry.stop_one(sid)
                 except Exception:
                     pass
                 scheduler_registry.unregister(sid)

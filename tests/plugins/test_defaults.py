@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.plugins.loader import discover_builtin
 from app.plugins.models import PluginOrigin
 from app.plugins.sdk import PLUGIN_API_VERSION
@@ -34,21 +36,22 @@ DEFAULT_OFF = {
 }
 
 
-def test_discover_preserves_enabled_runtime():
+@pytest.mark.asyncio
+async def test_discover_preserves_enabled_runtime():
     from app.plugins.manager import PluginManager
 
     mgr = PluginManager()
-    mgr.discover()
+    await mgr.discover()
     plugin_id = "builtin-custom"
     try:
-        mgr.enable(plugin_id, persist=False)
+        await mgr.enable(plugin_id, persist=False)
         assert mgr.is_enabled(plugin_id)
         instance = mgr.get_runtime(plugin_id).instance
-        mgr.discover()
+        await mgr.discover()
         assert mgr.is_enabled(plugin_id)
         assert mgr.get_runtime(plugin_id).instance is instance
     finally:
-        mgr.disable(plugin_id, persist=False)
+        await mgr.disable(plugin_id, persist=False)
 
 
 def test_eighteen_builtin_plugins():

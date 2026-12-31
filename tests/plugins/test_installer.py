@@ -8,7 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from app.plugins.installer import PluginInstallError, extract_zip
+from app.plugins.installer import (
+    MAX_ZIP_COMPRESSED,
+    PluginInstallError,
+    extract_zip,
+    read_bounded_upload,
+)
 
 
 def _zip_bytes(entries: dict[str, bytes]) -> bytes:
@@ -17,6 +22,22 @@ def _zip_bytes(entries: dict[str, bytes]) -> bytes:
         for name, data in entries.items():
             zf.writestr(name, data)
     return buf.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_read_bounded_upload_rejects_oversized():
+    class _Upload:
+        def __init__(self) -> None:
+            self._sent = False
+
+        async def read(self, size: int = -1) -> bytes:
+            if self._sent:
+                return b""
+            self._sent = True
+            return b"x" * (MAX_ZIP_COMPRESSED + 1)
+
+    with pytest.raises(PluginInstallError, match="20MiB"):
+        await read_bounded_upload(_Upload())
 
 
 def test_rejects_zip_slip(tmp_path: Path):

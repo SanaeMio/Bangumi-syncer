@@ -166,11 +166,12 @@ def write_plugin_value(section: str, key: str, value: Any) -> bool:
         if key == "llm_match_assist":
             from app.core.config import to_bool
             from app.plugins.manager import plugin_manager
+            from app.plugins.runtime_sync import run_plugin_coro
 
             if to_bool(value, False):
-                plugin_manager.enable("builtin-llm-match")
+                run_plugin_coro(plugin_manager.enable("builtin-llm-match"))
             else:
-                plugin_manager.disable("builtin-llm-match")
+                run_plugin_coro(plugin_manager.disable("builtin-llm-match"))
         return True
     plugin_id = resolve_plugin_id(section)
     if plugin_id is None:
@@ -196,11 +197,12 @@ def write_plugin_value(section: str, key: str, value: Any) -> bool:
     if key == "enabled":
         from app.core.config import to_bool
         from app.plugins.manager import plugin_manager
+        from app.plugins.runtime_sync import run_plugin_coro
 
         if to_bool(value, False):
-            plugin_manager.enable(plugin_id)
+            run_plugin_coro(plugin_manager.enable(plugin_id))
         else:
-            plugin_manager.disable(plugin_id)
+            run_plugin_coro(plugin_manager.disable(plugin_id))
         return True
     current[key] = value
     plugin_store.set_config(plugin_id, current, enabled=None)

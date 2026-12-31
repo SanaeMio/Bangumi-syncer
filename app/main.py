@@ -109,7 +109,7 @@ async def lifespan(app: FastAPI):
         from app.plugins.router import plugin_router
 
         plugin_router.attach(app)
-        plugin_manager.bootstrap()
+        await plugin_manager.bootstrap()
         startup_info.print_success(
             f"已加载 {len(plugin_manager.list_manifests())} 个插件"
         )

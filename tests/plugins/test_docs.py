@@ -118,7 +118,9 @@ def test_docs_http_routes():
         assert bad.status_code == 400
         missing = client.get("/api/plugins/no-such-plugin/docs")
         assert missing.status_code == 404
-        plugin_manager.discover()
+        import asyncio
+
+        asyncio.run(plugin_manager.discover())
         ok = client.get("/api/plugins/builtin-notify-in-app/docs")
         assert ok.status_code == 200
         body = ok.json()
