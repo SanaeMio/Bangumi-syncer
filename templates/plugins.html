@@ -1,61 +1,79 @@
 {% extends "base.html" %}
-{% from "_macros/animated_icons.html" import anim_icon %}
-{% from "_macros/ui.html" import card_header %}
 {% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block title %}插件中心 - Bangumi Syncer{% endblock %}
 {% block page_title %}插件中心{% endblock %}
-{% block page_actions %}
-    <button type="button"
-            class="btn btn-outline-secondary btn-sm"
-            id="pluginSettingsBtn">系统</button>
-{% endblock %}
 {% block content %}
     <div class="plugins-page" id="pluginsPage">
-        <div class="plugins-switch" role="tablist" aria-label="插件范围">
-            <button class="plugins-switch__btn is-on"
-                    data-tab="installed"
-                    type="button"
-                    role="tab"
-                    aria-selected="true">已安装</button>
-            <button class="plugins-switch__btn"
-                    data-tab="market"
-                    type="button"
-                    role="tab"
-                    aria-selected="false">社区发现</button>
-        </div>
-        <div class="plugins-toolbar d-flex flex-wrap gap-2 align-items-center mb-3">
-            <div class="plugins-cats" id="pluginCats"></div>
-            <div class="ms-auto d-flex gap-2">
+        <div class="plugins-bar">
+            <div class="plugins-switch" role="tablist" aria-label="插件范围">
+                <button class="plugins-switch__btn is-on"
+                        data-tab="installed"
+                        type="button"
+                        role="tab"
+                        aria-selected="true">已安装</button>
+                <button class="plugins-switch__btn"
+                        data-tab="market"
+                        type="button"
+                        role="tab"
+                        aria-selected="false">社区发现</button>
+            </div>
+            <div class="plugins-bar__tools">
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary d-none"
+                        id="pluginManualInstallBtn">手动安装</button>
                 <input type="search"
-                       class="form-control form-control-sm"
+                       class="form-control form-control-sm plugins-search"
                        id="pluginSearch"
                        placeholder="搜索插件"
                        aria-label="搜索插件">
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary plugins-settings-btn"
+                        id="pluginSettingsBtn"
+                        title="插件系统设置：社区加载、GitHub 主题与令牌等">
+                    <i class="bi bi-gear" aria-hidden="true"></i>
+                    <span>设置</span>
+                </button>
             </div>
         </div>
+        <div class="plugins-cats" id="pluginCats"></div>
         <div id="pluginInstalled" class="plugins-board"></div>
         <div id="pluginMarket" class="plugins-market d-none">
-            <div class="plugins-install card">
-                <div class="card-body">
-                    <h2 class="h6 mb-2">从 GitHub 安装</h2>
-                    <p class="text-muted mb-3">把仓库地址贴进来即可。社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>
-                    <div class="d-flex flex-wrap gap-2 align-items-center">
-                        <input class="form-control plugins-install__url"
-                               id="pluginSource"
-                               placeholder="https://github.com/所有者/仓库"
-                               aria-label="GitHub 仓库地址">
-                        <button type="button" class="btn btn-primary" id="pluginInstallSrc">安装</button>
-                        <label class="btn btn-outline-secondary mb-0">
-                            上传 ZIP
-                            <input type="file" accept=".zip" class="d-none" id="pluginZip">
-                        </label>
-                    </div>
-                </div>
-            </div>
             <div id="pluginMarketList"></div>
             <div id="pluginMarketEmpty" class="plugins-hint">
                 <h2>正在查找社区插件…</h2>
                 <p>按 GitHub 主题检索公开仓库。</p>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade"
+         id="pluginInstallModal"
+         tabindex="-1"
+         aria-labelledby="pluginInstallModalTitle"
+         aria-modal="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="pluginInstallModalTitle">手动安装</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted mb-3">把 GitHub 仓库地址贴进来即可。社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>
+                    <label class="form-label" for="pluginSource">仓库地址</label>
+                    <input class="form-control mb-3"
+                           id="pluginSource"
+                           placeholder="https://github.com/所有者/仓库"
+                           aria-label="GitHub 仓库地址">
+                    <label class="btn btn-outline-secondary mb-0">
+                        上传 ZIP
+                        <input type="file" accept=".zip" class="d-none" id="pluginZip">
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="pluginInstallSrc">安装</button>
+                </div>
             </div>
         </div>
     </div>
@@ -67,7 +85,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="pluginSettingsModalTitle">插件系统</h5>
+                    <h5 class="modal-title" id="pluginSettingsModalTitle">插件系统设置</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body" id="pluginSettingsBody"></div>
@@ -78,18 +96,15 @@
         </div>
     </div>
     <div class="modal fade"
-         id="pluginConfigModal"
+         id="pluginSheetModal"
          tabindex="-1"
-         aria-labelledby="pluginConfigTitle"
+         aria-labelledby="pluginSheetTitle"
          aria-modal="true">
-        <div class="modal-dialog modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="pluginConfigTitle">插件配置</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body" id="pluginConfigBody"></div>
-                <div class="modal-footer" id="pluginConfigFooter"></div>
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content plugin-sheet">
+                <div class="plugin-sheet__head" id="pluginSheetHead"></div>
+                <div class="plugin-sheet__body" id="pluginSheetBody"></div>
+                <div class="plugin-sheet__foot" id="pluginSheetFoot"></div>
             </div>
         </div>
     </div>

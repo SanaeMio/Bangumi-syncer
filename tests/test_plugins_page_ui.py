@@ -11,10 +11,16 @@ def test_plugins_page_has_tabs_and_empty_market():
     assert 'data-tab="market"' in html
     assert "plugins.css" in html
     assert "plugins.js" in html
-    assert "从 GitHub 安装" in html
+    assert 'id="pluginManualInstallBtn"' in html
+    assert "手动安装" in html
+    assert 'id="pluginInstallModal"' in html
     assert "https://github.com/所有者/仓库" in html
     assert 'id="pluginMarketEmpty"' in html
-    assert 'id="pluginConfigModal"' in html
+    assert 'id="pluginSheetModal"' in html
+    assert 'id="pluginSettingsBtn"' in html
+    assert "插件系统设置" in html
+    assert ">系统<" not in html
+    assert "plugins-install" not in html
 
 
 def test_plugins_js_and_css_exist():
@@ -28,15 +34,22 @@ def test_plugins_js_and_css_exist():
     assert "plugins-hint" in css
     assert "plugins-switch" in css
     assert "plugin-icon" in css
+    assert "plugin-switch" in css
     assert "plugins-section" in css
+    assert "plugins-bar" in css
     html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
     assert "plugins-market" in html
     assert "plugins-switch" in html
     assert "openPluginConfig" in js
-    assert 'data-act="config"' in js
+    assert "openMarketSheet" in js
+    assert "plugin-sheet" in css
+    assert "打开工作台" in js
     assert "iconHtml" in js
+    assert "apple-touch-icon.png" in js
+    assert "plugin-switch" in js
     assert "plugins-section" in js
     assert "等" in js and "人" in js
+    assert "pluginInstallModal" in js
 
 
 def test_plugins_js_not_loaded_from_base_template():

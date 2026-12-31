@@ -1,5 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-hidden="true">
-  <ellipse cx="32" cy="22" rx="16" ry="7" fill="#F09199"/>
-  <path fill="#F09199" d="M16 22v18c0 4 7 8 16 8s16-4 16-8V22"/>
-  <path fill="#F09199" d="M16 32c0 4 7 8 16 8s16-4 16-8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-hidden="true">
+  <ellipse cx="12" cy="6.2" rx="7.2" ry="2.5" fill="#F09199"/>
+  <path fill="#F09199" d="M4.8 6.2v3.4c0 1.4 3.2 2.5 7.2 2.5s7.2-1.1 7.2-2.5V6.2"/>
+  <ellipse cx="12" cy="9.6" rx="7.2" ry="2.5" fill="#E07078"/>
+  <path fill="#E07078" d="M4.8 9.6v3.5c0 1.4 3.2 2.5 7.2 2.5s7.2-1.1 7.2-2.5V9.6"/>
+  <ellipse cx="12" cy="13.1" rx="7.2" ry="2.5" fill="#F09199"/>
+  <path fill="#F09199" d="M4.8 13.1v3.6c0 1.4 3.2 2.5 7.2 2.5s7.2-1.1 7.2-2.5v-3.6"/>
+  <ellipse cx="12" cy="16.7" rx="7.2" ry="2.5" fill="#E07078"/>
 </svg>

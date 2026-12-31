@@ -54,15 +54,20 @@
         return names.slice(0, 2).join('、') + ' 等' + (names.length - 2) + '人';
     }
 
+    function logoSrc() {
+        return typeof window.appUrl === 'function'
+            ? window.appUrl('/static/apple-touch-icon.png')
+            : '/static/apple-touch-icon.png';
+    }
+
     function iconHtml(item) {
         var url = item.icon_url || '';
-        if (url && url.charAt(0) === '/' && url.charAt(1) !== '/') {
-            var src = typeof window.appUrl === 'function' ? window.appUrl(url) : url;
-            return '<div class="plugin-icon"><img class="plugin-icon__img" alt="" src="' +
-                escapeHtml(src) + '"></div>';
-        }
-        var letter = escapeHtml((item.name || item.id || '?').charAt(0));
-        return '<div class="plugin-icon"><span class="plugin-icon__fallback">' + letter + '</span></div>';
+        var custom = url && url.charAt(0) === '/' && url.charAt(1) !== '/';
+        var src = custom
+            ? (typeof window.appUrl === 'function' ? window.appUrl(url) : url)
+            : logoSrc();
+        return '<div class="plugin-icon"><img class="plugin-icon__img' +
+            (custom ? '' : ' is-logo') + '" alt="" src="' + escapeHtml(src) + '"></div>';
     }
 
     function originHtml(item) {
@@ -81,7 +86,7 @@
         var allAuthors = authorsOf(item).join('、');
         return (
             '<article class="plugin-card" data-id="' + escapeHtml(item.id) +
-            '" style="--i:' + index + '">' +
+            '" tabindex="0" role="button" style="--i:' + index + '">' +
             '<div class="plugin-card__top">' +
             iconHtml(item) +
             '<div class="plugin-card__who">' +
@@ -94,18 +99,13 @@
                     '<span class="plugin-card__byline" title="' + escapeHtml(allAuthors) + '">' +
                     escapeHtml(byline) + '</span>'
                 : '') +
-            '</div></div></div>' +
-            '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p>' +
-            '<div class="plugin-card__meta">' +
-            (enabled
-                ? '<span class="plugin-badge">已启用</span>'
-                : '<span class="plugin-badge is-off">已关闭</span>') +
+            '</div></div>' +
             '<div class="plugin-card__acts">' +
-            '<button type="button" class="btn btn-sm ' +
-            (enabled ? 'btn-outline-secondary' : 'btn-primary') +
-            '" data-act="toggle">' + (enabled ? '停用' : '启用') + '</button>' +
-            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="config">配置</button>' +
-            '</div></div></article>'
+            '<button type="button" class="plugin-switch' + (enabled ? ' is-on' : '') +
+            '" data-act="toggle" role="switch" aria-checked="' + (enabled ? 'true' : 'false') +
+            '" aria-label="' + (enabled ? '停用' : '启用') + ' ' + escapeHtml(item.name || '') +
+            '"></button></div></div>' +
+            '<p class="plugin-card__sum">' + escapeHtml(item.description || '') + '</p></article>'
         );
     }
 
@@ -113,10 +113,9 @@
         var source = item.homepage || item.source_spec || '';
         return (
             '<article class="plugin-card" data-source="' + escapeHtml(item.source_spec || source) +
-            '" style="--i:' + index + '">' +
+            '" tabindex="0" role="button" style="--i:' + index + '">' +
             '<div class="plugin-card__top">' +
-            '<div class="plugin-icon"><span class="plugin-icon__fallback">' +
-            escapeHtml((item.name || '?').charAt(0)) + '</span></div>' +
+            iconHtml(item) +
             '<div class="plugin-card__who">' +
             '<div class="plugin-card__name">' + escapeHtml(item.name || item.id || '') + '</div>' +
             '<div class="plugin-card__by"><span class="plugin-origin">社区</span>' +
@@ -126,10 +125,9 @@
                 : '') +
             '</div></div>' +
             '<div class="plugin-card__acts">' +
-            '<button type="button" class="btn btn-sm btn-primary" data-act="install">安装</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-primary plugin-card__install" data-act="install">安装</button>' +
             '</div></div>' +
-            '<p class="plugin-card__sum">' + escapeHtml(item.description || '暂无简介') + '</p>' +
-            '</article>'
+            '<p class="plugin-card__sum">' + escapeHtml(item.description || '暂无简介') + '</p></article>'
         );
     }
 
@@ -190,8 +188,6 @@
             var hay = ((item.name || '') + (item.description || '') + (item.id || '')).toLowerCase();
             return hay.indexOf(q) >= 0;
         });
-        var toolbar = document.querySelector('.plugins-toolbar');
-        if (toolbar) toolbar.classList.toggle('has-listings', rows.length > 0);
         if (rows.length) {
             empty.classList.add('d-none');
             list.innerHTML = '<div class="plugins-grid">' +
@@ -208,12 +204,12 @@
         if (marketError && !marketItems.length) {
             empty.innerHTML = '<h2>暂时没能自动发现社区插件</h2><p>' +
                 escapeHtml(marketError) +
-                '。你可以在上方粘贴仓库地址安装，或稍后在「系统」里填写 GitHub 令牌后再试。</p>';
+                '。可以点「手动安装」粘贴仓库地址，或在「设置」里填写 GitHub 令牌后再试。</p>';
             return;
         }
         empty.innerHTML = '<h2>还没有公开的社区插件</h2><p>带 GitHub 主题 <code>' +
             escapeHtml(marketTopic) +
-            '</code> 的仓库会出现在这里。现在可以先把仓库地址贴到上方安装，或给自己的仓库加上这个主题。</p>';
+            '</code> 的仓库会出现在这里。也可以点「手动安装」粘贴地址，或给自己的仓库加上这个主题。</p>';
     }
 
     function renderCats() {
@@ -334,106 +330,203 @@
         return config;
     }
 
+    function sheetModal() {
+        return window.bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('pluginSheetModal')
+        );
+    }
+
+    function hideSheet() {
+        sheetModal().hide();
+    }
+
+    function statCell(label, value) {
+        return '<div class="plugin-sheet__stat"><span>' + escapeHtml(label) +
+            '</span><b title="' + escapeHtml(value) + '">' + escapeHtml(value || '—') +
+            '</b></div>';
+    }
+
+    function sheetStats(cells) {
+        return '<div class="plugin-sheet__stats">' + cells.join('') + '</div>';
+    }
+
+    function sheetHead(item, actionHtml) {
+        var byline = authorLine(item);
+        var home = item.homepage || item.source_spec || '';
+        return (
+            '<div class="plugin-sheet__brand">' + iconHtml(item) +
+            '<div><h5 class="plugin-sheet__title" id="pluginSheetTitle">' +
+            escapeHtml(item.name || item.id || '插件') + originHtml(item) +
+            '</h5><div class="plugin-sheet__by">' +
+            (byline ? '<span>' + escapeHtml(byline) + '</span>' : '') +
+            (home
+                ? (byline ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' : '') +
+                    '<span>' + escapeHtml(home.replace(/^https?:\/\//, '')) + '</span>'
+                : '') +
+            '</div></div></div>' +
+            '<div class="plugin-sheet__head-act">' + (actionHtml || '') +
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>'
+        );
+    }
+
+    function bindConfigForm(id, fields) {
+        var form = document.getElementById('pluginConfigForm');
+        if (!form) return;
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var save = document.getElementById('pluginConfigSave');
+            if (save) save.click();
+        });
+        form.addEventListener('click', function (ev) {
+            var copyBtn = ev.target.closest('[data-copy]');
+            if (!copyBtn) return;
+            var input = copyBtn.parentElement.querySelector('[data-cfg]');
+            if (!input || !navigator.clipboard) return;
+            navigator.clipboard.writeText(input.value || '').then(function () {
+                toast('已复制');
+            });
+        });
+        var save = document.getElementById('pluginConfigSave');
+        if (!save) return;
+        save.addEventListener('click', async function () {
+            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ config: collectConfig(form) })
+            });
+            toast('已保存');
+            hideSheet();
+            await load();
+        });
+    }
+
+    function bindUninstall(id) {
+        var btn = document.getElementById('pluginConfigUninstall');
+        if (!btn) return;
+        btn.addEventListener('click', async function () {
+            if (!window.confirm('确定卸载这个插件？配置会保留，方便再装。')) return;
+            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '?keep_data=true', {
+                method: 'DELETE'
+            });
+            toast('已卸载');
+            hideSheet();
+            await load();
+        });
+    }
+
+    function renderConfigFields(plugin, fields) {
+        if (!fields.length) {
+            return '<p class="plugin-sheet__note">这个插件没有需要配置的选项。</p>';
+        }
+        var html = '<form id="pluginConfigForm">';
+        fields.forEach(function (fieldMeta) {
+            var val = (plugin.config || {})[fieldMeta.name];
+            if (val == null) val = fieldMeta.default;
+            var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
+            var hint = fieldMeta.description
+                ? '<div class="form-text">' + escapeHtml(fieldMeta.description) + '</div>'
+                : '';
+            html += '<div class="mb-3"><label class="form-label">' + label + '</label>' +
+                fieldInput(fieldMeta, val) + hint + '</div>';
+        });
+        return html + '</form>';
+    }
+
+    function chipLink(href, label) {
+        if (!href) return '';
+        var url = href.charAt(0) === '/' ? (typeof window.appUrl === 'function' ? window.appUrl(href) : href) : href;
+        return '<a class="plugin-sheet__chip" href="' + escapeHtml(url) +
+            '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
+    }
+
     async function openPluginConfig(id) {
-        var listed = items.find(function (row) { return row.id === id; }) || {};
-        if (listed.page_url) {
-            window.location.assign(appUrl(listed.page_url));
-            return;
+        var listed = items.find(function (row) { return row.id === id; }) || { id: id };
+        var data = {};
+        try {
+            data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
+        } catch (err) {
+            data = { plugin: listed, schema: { fields: [] } };
         }
-        var data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
-        var plugin = data.plugin || {};
-        if (plugin.page_url) {
-            window.location.assign(appUrl(plugin.page_url));
-            return;
-        }
+        var plugin = Object.assign({}, listed, data.plugin || {});
         var allFields = (data.schema && data.schema.fields) || [];
         var fields = allFields.filter(function (fieldMeta) {
             return fieldMeta.type !== 'divider' && fieldMeta.type !== 'callout';
         });
-        var title = document.getElementById('pluginConfigTitle');
-        var body = document.getElementById('pluginConfigBody');
-        var footer = document.getElementById('pluginConfigFooter');
-        title.textContent = (plugin.name || id) + ' 配置';
-        if (!fields.length) {
-            body.innerHTML = '<p class="mb-0 text-muted">这个插件没有需要配置的选项。</p>';
-            footer.innerHTML =
-                (plugin.origin === 'community'
-                    ? '<button type="button" class="btn btn-outline-danger me-auto" id="pluginConfigUninstall">卸载</button>'
-                    : '') +
-                '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>';
-        } else {
-            body.innerHTML = '<form id="pluginConfigForm"></form>';
-            var form = document.getElementById('pluginConfigForm');
-            fields.forEach(function (fieldMeta) {
-                var val = (plugin.config || {})[fieldMeta.name];
-                if (val == null) val = fieldMeta.default;
-                var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
-                var hint = fieldMeta.description
-                    ? '<div class="form-text">' + escapeHtml(fieldMeta.description) + '</div>'
-                    : '';
-                form.insertAdjacentHTML(
-                    'beforeend',
-                    '<div class="mb-3"><label class="form-label">' + label + '</label>' +
-                    fieldInput(fieldMeta, val) + hint + '</div>'
-                );
-            });
-            form.addEventListener('submit', function (ev) {
-                ev.preventDefault();
-                var save = document.getElementById('pluginConfigSave');
-                if (save) save.click();
-            });
-            form.addEventListener('click', function (ev) {
-                var copyBtn = ev.target.closest('[data-copy]');
-                if (!copyBtn) return;
-                var input = copyBtn.parentElement.querySelector('[data-cfg]');
-                if (!input || !navigator.clipboard) return;
-                navigator.clipboard.writeText(input.value || '').then(function () {
-                    toast('已复制');
-                });
-            });
-            var editable = fields.some(function (fieldMeta) {
-                return fieldMeta.type !== 'readonly' && !fieldMeta.readonly;
-            });
-            footer.innerHTML =
-                (plugin.origin === 'community'
-                    ? '<button type="button" class="btn btn-outline-danger me-auto" id="pluginConfigUninstall">卸载</button>'
-                    : '') +
-                (editable
-                    ? '<button type="button" class="btn btn-primary" id="pluginConfigSave">保存</button>'
-                    : '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>');
-            if (editable) {
-                document.getElementById('pluginConfigSave').addEventListener('click', async function () {
-                    var formEl = document.getElementById('pluginConfigForm');
-                    await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ config: collectConfig(formEl) })
-                    });
-                    toast('已保存');
-                    window.bootstrap.Modal.getOrCreateInstance(
-                        document.getElementById('pluginConfigModal')
-                    ).hide();
-                    await load();
-                });
-            }
-        }
-        var uninstallBtn = document.getElementById('pluginConfigUninstall');
-        if (uninstallBtn) {
-            uninstallBtn.addEventListener('click', async function () {
-                if (!window.confirm('确定卸载这个插件？配置会保留，方便再装。')) return;
-                await apiFetch('/api/plugins/' + encodeURIComponent(id) + '?keep_data=true', {
-                    method: 'DELETE'
-                });
-                toast('已卸载');
-                window.bootstrap.Modal.getOrCreateInstance(
-                    document.getElementById('pluginConfigModal')
-                ).hide();
-                await load();
+        var editable = fields.some(function (fieldMeta) {
+            return fieldMeta.type !== 'readonly' && !fieldMeta.readonly;
+        });
+        var pageUrl = plugin.page_url || listed.page_url;
+        var action = pageUrl
+            ? '<button type="button" class="btn btn-sm btn-primary" data-act="workspace">打开工作台</button>'
+            : '';
+        document.getElementById('pluginSheetHead').innerHTML = sheetHead(plugin, action);
+        var chips = '';
+        if (plugin.homepage) chips += chipLink(plugin.homepage, '主页');
+        (plugin.permissions || []).forEach(function (perm) {
+            chips += '<span class="plugin-sheet__chip">' +
+                escapeHtml(permissionLabels[perm] || perm) + '</span>';
+        });
+        document.getElementById('pluginSheetBody').innerHTML =
+            '<p class="plugin-sheet__lead">' + escapeHtml(plugin.description || '') + '</p>' +
+            sheetStats([
+                statCell('版本', plugin.version ? 'v' + plugin.version : ''),
+                statCell('分类', cats[plugin.category] || plugin.category_label || plugin.category || ''),
+                statCell('来源', plugin.origin_label || (plugin.origin === 'builtin' ? '内置' : '社区')),
+                statCell('作者', authorsOf(plugin).join('、') || '—')
+            ]) +
+            (chips ? '<div class="plugin-sheet__chips">' + chips + '</div>' : '') +
+            (pageUrl ? '' : renderConfigFields(plugin, fields));
+        var footLeft = plugin.origin === 'community'
+            ? '<button type="button" class="btn btn-outline-danger" id="pluginConfigUninstall">卸载</button>'
+            : '<p class="plugin-sheet__disclaimer">点卡片可查看详情；开关在卡片右上角。</p>';
+        var footRight = pageUrl
+            ? '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>'
+            : (editable
+                ? '<button type="button" class="btn btn-primary" id="pluginConfigSave">保存</button>'
+                : '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>');
+        document.getElementById('pluginSheetFoot').innerHTML = footLeft +
+            '<div class="ms-auto d-flex gap-2">' + footRight + '</div>';
+        var workspace = document.querySelector('#pluginSheetHead [data-act="workspace"]');
+        if (workspace && pageUrl) {
+            workspace.addEventListener('click', function () {
+                window.location.assign(appUrl(pageUrl));
             });
         }
-        window.bootstrap.Modal.getOrCreateInstance(
-            document.getElementById('pluginConfigModal')
-        ).show();
+        if (!pageUrl) bindConfigForm(id, fields);
+        bindUninstall(id);
+        sheetModal().show();
+    }
+
+    function openMarketSheet(item) {
+        var source = item.source_spec || item.homepage || '';
+        var action = source
+            ? '<button type="button" class="btn btn-sm btn-primary" data-act="install">安装</button>'
+            : '';
+        document.getElementById('pluginSheetHead').innerHTML = sheetHead(
+            Object.assign({ origin: 'community', origin_label: '社区' }, item),
+            action
+        );
+        document.getElementById('pluginSheetBody').innerHTML =
+            '<p class="plugin-sheet__lead">' +
+            escapeHtml(item.description || '暂无简介') + '</p>' +
+            sheetStats([
+                statCell('来源', '社区'),
+                statCell('星标', item.stars != null ? String(item.stars) : '—'),
+                statCell('仓库', source.replace(/^https?:\/\//, '') || '—'),
+                statCell('主题', marketTopic)
+            ]);
+        document.getElementById('pluginSheetFoot').innerHTML =
+            '<p class="plugin-sheet__disclaimer">社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>' +
+            '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>';
+        var installBtn = document.querySelector('#pluginSheetHead [data-act="install"]');
+        if (installBtn && source) {
+            installBtn.addEventListener('click', function () {
+                installFromSource(source).then(hideSheet).catch(function (err) {
+                    toast(err.message, 'error');
+                });
+            });
+        }
+        sheetModal().show();
     }
 
     function permListHtml(challenge) {
@@ -509,7 +602,16 @@
         }
         applyNav(data.nav);
         toast('安装成功');
+        hideInstallModal();
+        hideSheet();
         await load();
+    }
+
+    function hideInstallModal() {
+        var el = document.getElementById('pluginInstallModal');
+        if (el && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(el).hide();
+        }
     }
 
     async function installZip(file, challenge) {
@@ -535,12 +637,30 @@
         }
         applyNav(data.nav);
         toast('安装成功');
+        hideInstallModal();
+        hideSheet();
         await load();
     }
 
     function isMarket() {
         var on = document.querySelector('.plugins-switch__btn.is-on');
         return on && on.getAttribute('data-tab') === 'market';
+    }
+
+    function openCard(card) {
+        var id = card.getAttribute('data-id');
+        if (id) {
+            openPluginConfig(id).catch(function (err) {
+                toast(err.message, 'error');
+            });
+            return;
+        }
+        var source = card.getAttribute('data-source');
+        if (!source) return;
+        var listed = marketItems.find(function (row) {
+            return (row.source_spec || row.homepage) === source;
+        }) || { source_spec: source, homepage: source, name: source };
+        openMarketSheet(listed);
     }
 
     function bind() {
@@ -557,8 +677,9 @@
                 var market = tab.getAttribute('data-tab') === 'market';
                 document.getElementById('pluginInstalled').classList.toggle('d-none', market);
                 document.getElementById('pluginMarket').classList.toggle('d-none', !market);
-                var toolbar = document.querySelector('.plugins-toolbar');
-                if (toolbar) toolbar.classList.toggle('is-market', market);
+                page.classList.toggle('is-market', market);
+                var manual = document.getElementById('pluginManualInstallBtn');
+                if (manual) manual.classList.toggle('d-none', !market);
                 var search = document.getElementById('pluginSearch');
                 if (search) {
                     search.placeholder = market ? '搜索社区插件' : '搜索插件';
@@ -584,19 +705,22 @@
                 }
                 return;
             }
-            var cfg = ev.target.closest('[data-act="config"]');
-            if (cfg) {
-                var cfgCard = cfg.closest('[data-id]');
-                openPluginConfig(cfgCard.getAttribute('data-id')).catch(function (err) {
-                    toast(err.message, 'error');
-                });
-                return;
-            }
             var btn = ev.target.closest('[data-act="toggle"]');
             if (btn) {
-                var card = btn.closest('[data-id]');
-                onToggle(card.getAttribute('data-id'));
+                var toggleCard = btn.closest('[data-id]');
+                onToggle(toggleCard.getAttribute('data-id'));
+                return;
             }
+            var card = ev.target.closest('.plugin-card');
+            if (card) openCard(card);
+        });
+        page.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            if (ev.target.closest('[data-act]')) return;
+            var card = ev.target.closest('.plugin-card');
+            if (!card) return;
+            ev.preventDefault();
+            openCard(card);
         });
         document.getElementById('pluginSearch').addEventListener('input', function () {
             if (isMarket()) renderMarket();
@@ -627,6 +751,11 @@
                 toast(err.message, 'error');
             }
             ev.target.value = '';
+        });
+        document.getElementById('pluginManualInstallBtn').addEventListener('click', function () {
+            window.bootstrap.Modal.getOrCreateInstance(
+                document.getElementById('pluginInstallModal')
+            ).show();
         });
         document.getElementById('pluginSettingsBtn').addEventListener('click', openSettings);
         document.getElementById('pluginSettingsSave').addEventListener('click', saveSettings);

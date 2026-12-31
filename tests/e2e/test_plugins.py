@@ -22,7 +22,7 @@ def test_plugins_page_lists_builtin_and_toggles_feiniu(authed_page, base_url: st
     card = page.locator(".plugin-card").filter(has_text="飞牛影视").first
     toggle = card.locator('[data-act="toggle"]')
     expect(toggle).to_be_visible()
-    before = toggle.inner_text().strip()
+    before = toggle.get_attribute("aria-checked") == "true"
     with page.expect_response(
         lambda r: (
             "/api/plugins/builtin-feiniu/enable" in r.url and r.request.method == "POST"
@@ -31,12 +31,26 @@ def test_plugins_page_lists_builtin_and_toggles_feiniu(authed_page, base_url: st
     ) as resp_info:
         toggle.click()
     assert resp_info.value.ok
-    if before == "启用":
-        expect(toggle).to_have_text("停用")
-        expect(card.locator(".plugin-badge")).to_have_text("已启用")
-    else:
-        expect(toggle).to_have_text("启用")
-        expect(card.locator(".plugin-badge")).to_have_text("已关闭")
+    expect(toggle).to_have_attribute("aria-checked", "false" if before else "true")
+
+
+def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
+    page = authed_page
+    page.goto(f"{base_url}/plugins")
+    page.wait_for_selector(".plugin-card", timeout=10000)
+    expect(page.locator("#pluginSettingsBtn")).to_be_visible()
+    page.locator("#pluginSettingsBtn").click()
+    settings = page.locator("#pluginSettingsModal")
+    expect(settings).to_be_visible()
+    expect(settings.get_by_text("加载社区插件")).to_be_visible()
+    settings.locator(".btn-close").click()
+    expect(settings).to_be_hidden()
+    page.locator('[data-tab="market"]').click()
+    expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
+    page.locator("#pluginManualInstallBtn").click()
+    install = page.locator("#pluginInstallModal")
+    expect(install).to_be_visible()
+    expect(install.locator("#pluginSource")).to_be_visible()
 
 
 def test_config_page_hints_plugin_center(authed_page, base_url: str):
@@ -64,14 +78,23 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     expect(plex.locator(".plugin-card__byline")).to_have_text("SanaeMio")
     expect(plex.locator(".plugin-origin")).to_have_text("内置")
 
-    trakt.locator('[data-act="config"]').click()
+    trakt.locator(".plugin-card__name").click()
+    sheet = page.locator("#pluginSheetModal")
+    expect(sheet).to_be_visible()
+    sheet.get_by_role("button", name="打开工作台").click()
     page.wait_for_url(re.compile(r".*/trakt/config/?$"), timeout=10000)
+    expect(page.locator('.sidebar-nav [data-nav-id="config"]')).not_to_have_class(
+        re.compile(r"\bactive\b")
+    )
+    trakt_nav = page.locator('.sidebar-nav [data-nav-id="trakt"]')
+    if trakt_nav.count():
+        expect(trakt_nav).to_have_class(re.compile(r"\bactive\b"))
 
     page.goto(f"{base_url}/plugins")
     page.wait_for_selector(".plugin-card", timeout=10000)
     in_app = page.locator(".plugin-card").filter(has_text="站内信").first
-    in_app.locator('[data-act="config"]').click()
-    modal = page.locator("#pluginConfigModal")
+    in_app.locator(".plugin-card__name").click()
+    modal = page.locator("#pluginSheetModal")
     expect(modal).to_be_visible()
     expect(modal.get_by_text("这个插件没有需要配置的选项")).to_be_visible()
 

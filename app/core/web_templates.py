@@ -105,6 +105,13 @@ def get_templates() -> Jinja2Templates:
 
         env.globals["nav_groups"] = nav_groups
 
+        def nav_href_is_active(current_path: str, href: str) -> bool:
+            from .navigation_registry import nav_href_is_active as _nav_active
+
+            return _nav_active(current_path, href)
+
+        env.globals["nav_href_is_active"] = nav_href_is_active
+
         def in_app_inbox_enabled() -> bool:
             try:
                 from app.plugins.manager import plugin_manager

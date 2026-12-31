@@ -287,6 +287,13 @@ class TestPagesAuthenticated:
             client = TestClient(app)
             r = client.get("/trakt/config", follow_redirects=False)
         assert r.status_code == 200
+        html = r.text
+        marker = 'data-nav-id="config"'
+        if marker in html:
+            start = html.rfind("<a ", 0, html.index(marker))
+            cls = re.search(r'class="([^"]*)"', html[start : html.index(marker)])
+            assert cls is not None
+            assert "active" not in cls.group(1).split()
 
 
 class TestPagesGuestAndRedirects:

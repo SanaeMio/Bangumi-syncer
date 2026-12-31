@@ -104,7 +104,7 @@
                             {% endif %}
                             {% for item in group.items %}
                                 <li class="nav-item{% if item.extra_item_class %} {{ item.extra_item_class }}{% endif %}">
-                                    <a class="nav-link {% if request.url.path == item.href or request.url.path.endswith(item.href) %}active{% endif %}"
+                                    <a class="nav-link {% if nav_href_is_active(request.url.path, item.href) %}active{% endif %}"
                                        href="{{ item.href | p }}"
                                        data-nav-id="{{ item.id }}">{{ anim_icon(item.icon, 'me-2') }}{{ item.title }}</a>
                                 </li>
@@ -164,7 +164,7 @@
                                 {% endif %}
                                 {% for item in group.items %}
                                     <li class="{{ item.desktop_item_class }}{% if item.extra_item_class %} {{ item.extra_item_class }}{% endif %}">
-                                        <a class="nav-link {% if request.url.path == item.href or request.url.path.endswith(item.href) %}active{% endif %}"
+                                        <a class="nav-link {% if nav_href_is_active(request.url.path, item.href) %}active{% endif %}"
                                            href="{{ item.href | p }}"
                                            data-nav-id="{{ item.id }}">
                                             {{ anim_icon(item.icon, 'me-2') }}

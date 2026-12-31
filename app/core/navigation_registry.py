@@ -94,6 +94,31 @@ def registered_nav_items() -> tuple[NavItem, ...]:
     return tuple(_ITEMS[i] for i in _ORDER if i in _ITEMS)
 
 
+def _norm_nav_path(path: str) -> str:
+    raw = (path or "/").split("?", 1)[0].split("#", 1)[0].strip()
+    if not raw.startswith("/"):
+        raw = "/" + raw
+    if len(raw) > 1:
+        raw = raw.rstrip("/")
+    return raw or "/"
+
+
+def nav_href_is_active(current_path: str, href: str) -> bool:
+    """判断侧栏条目是否应对应当前页。
+
+    精确对齐路径，避免 ``/trakt/config`` 因后缀匹配误亮 ``/config``。
+    同时兼容反代子路径：当前 URL 带公开前缀时也能对上未加前缀的 ``href``。
+    """
+    from app.core.public_url import join_public
+
+    current = _norm_nav_path(current_path)
+    target = _norm_nav_path(href)
+    if current == target:
+        return True
+    prefixed = _norm_nav_path(join_public(href))
+    return current == prefixed
+
+
 def nav_groups() -> list[NavGroupView]:
     """可见分组（空组不返回，因而眉标自动隐藏）。"""
     buckets: dict[str, list[NavItem]] = {g: [] for g in NAV_GROUPS}
@@ -330,6 +355,7 @@ __all__ = [
     "NavItem",
     "get_nav",
     "nav_groups",
+    "nav_href_is_active",
     "nav_summary",
     "register_nav",
     "registered_nav_items",
