@@ -97,6 +97,12 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     modal = page.locator("#pluginSheetModal")
     expect(modal).to_be_visible()
     expect(modal.get_by_text("这个插件没有需要配置的选项")).to_be_visible()
+    expect(modal.get_by_role("button", name="说明")).to_be_visible()
+    expect(modal.get_by_role("button", name="更新日志")).to_be_visible()
+    docs = modal.locator("#pluginSheetDocs")
+    expect(docs).to_contain_text("顶栏")
+    modal.get_by_role("button", name="更新日志").click()
+    expect(docs).to_contain_text("1.0.0")
 
 
 def test_disabled_plugin_page_guides_back(authed_page, base_url: str):

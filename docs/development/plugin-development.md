@@ -57,5 +57,8 @@ LLM 匹配不是 Step，挂在匹配失败后的入队钩子。
 1. 仓库根目录放 `plugin.json`
 2. GitHub Topic 加上 `bangumi-syncer-plugin`
 3. 或在插件中心「社区发现」粘贴 GitHub 仓库地址，或上传 ZIP
+4. 建议在根目录放 `README.md`（详情「说明」）和 `CHANGELOG.md`（详情「更新日志」）。没有 changelog 时，插件中心会用该仓库的 GitHub Release 列表顶上。Markdown 会按发行说明同一套白名单清洗后再展示。
 
-ZIP 限制：压缩 20MiB、解压 60MiB、最多 1000 个文件；拒绝 Zip Slip 与符号链接。社区插件可独立升级、回滚；内置插件随宿主发版，只改某个内置包时请递增该包 `plugin.json` 的 `version`。
+内置插件在 `app/plugins/builtin/<name>/` 根目录带了这两份文件，可直接当社区插件的样例：说明里写清用途、权限、配置键和接入步骤，更新日志用 Keep a Changelog，版本号与 `plugin.json` 的 `version` 一致。
+
+ZIP 限制：压缩 20MiB、解压 60MiB、最多 1000 个文件；拒绝 Zip Slip 与符号链接。`README.md` / `CHANGELOG.md` 只允许出现在包根目录（禁止路径穿越），单文件不超过 256KiB。社区插件可独立升级、回滚；内置插件随宿主发版，只改某个内置包时请递增该包 `plugin.json` 的 `version`，并在对应 `CHANGELOG.md` 顶部追加一节。

@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ..core.navigation_registry import nav_summary
+from ..plugins.docs import docs_from_package, docs_from_source_spec
 from ..plugins.installer import (
     PluginInstallError,
     extra_high_risk,
@@ -137,6 +138,16 @@ async def marketplace(
     return list_marketplace(force=force)
 
 
+@router.get("/marketplace/docs")
+async def marketplace_docs(
+    source: str = "", _user=Depends(get_current_user_flexible)
+) -> dict[str, Any]:
+    try:
+        return docs_from_source_spec(source)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.get("/settings")
 async def host_settings(_user=Depends(get_current_user_flexible)) -> dict[str, Any]:
     from ..core.config import config_manager
@@ -192,6 +203,16 @@ async def get_plugin(
         "dependents": plugin_manager.dependents(plugin_id),
         "nav": _nav(),
     }
+
+
+@router.get("/{plugin_id}/docs")
+async def plugin_docs(
+    plugin_id: str, _user=Depends(get_current_user_flexible)
+) -> dict[str, Any]:
+    rt = plugin_manager.get_runtime(plugin_id)
+    if rt is None:
+        raise HTTPException(404, "未找到插件")
+    return docs_from_package(Path(rt.package_dir), origin=rt.origin)
 
 
 @router.get("/{plugin_id}/icon")

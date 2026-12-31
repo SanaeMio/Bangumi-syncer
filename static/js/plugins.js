@@ -439,6 +439,75 @@
             '" target="_blank" rel="noopener">' + escapeHtml(label) + '</a>';
     }
 
+    function docsSkeleton() {
+        return (
+            '<div class="plugin-sheet__docs">' +
+            '<div class="plugin-sheet__tabs" role="tablist">' +
+            '<button type="button" class="plugin-sheet__tab is-on" data-docs-tab="readme">说明</button>' +
+            '<button type="button" class="plugin-sheet__tab" data-docs-tab="changelog">更新日志</button>' +
+            '</div>' +
+            '<div class="plugin-sheet__md markdown-body" id="pluginSheetDocs">正在加载说明…</div></div>'
+        );
+    }
+
+    function renderDocsPane(pane, payload, kind) {
+        if (!pane) return;
+        if (kind === 'changelog') {
+            if (payload.changelog_html) {
+                pane.innerHTML = payload.changelog_html;
+                return;
+            }
+            var hint = escapeHtml(payload.changelog_hint || '暂无更新日志。');
+            var link = payload.changelog_link || {};
+            var extra = link.href
+                ? ' <a href="' + escapeHtml(link.href) +
+                    '" target="_blank" rel="noopener">' +
+                    escapeHtml(link.label || '查看') + '</a>'
+                : '';
+            pane.innerHTML = '<p class="plugin-sheet__note">' + hint + extra + '</p>';
+            return;
+        }
+        if (payload.readme_html) {
+            pane.innerHTML = payload.readme_html;
+            return;
+        }
+        pane.innerHTML = '<p class="plugin-sheet__note">' +
+            escapeHtml(payload.readme_hint || '没有单独的说明。') + '</p>';
+    }
+
+    function bindDocsTabs(payload) {
+        var tabs = document.querySelectorAll('#pluginSheetModal [data-docs-tab]');
+        var pane = document.getElementById('pluginSheetDocs');
+        function show(kind) {
+            tabs.forEach(function (el) {
+                el.classList.toggle('is-on', el.getAttribute('data-docs-tab') === kind);
+            });
+            renderDocsPane(pane, payload, kind);
+        }
+        tabs.forEach(function (el) {
+            el.addEventListener('click', function () {
+                show(el.getAttribute('data-docs-tab'));
+            });
+        });
+        show('readme');
+    }
+
+    async function fillDocs(query) {
+        var pane = document.getElementById('pluginSheetDocs');
+        try {
+            var url = query.id
+                ? '/api/plugins/' + encodeURIComponent(query.id) + '/docs'
+                : '/api/plugins/marketplace/docs?source=' +
+                    encodeURIComponent(query.source || '');
+            bindDocsTabs(await apiFetch(url));
+        } catch (err) {
+            if (pane) {
+                pane.innerHTML = '<p class="plugin-sheet__note">' +
+                    escapeHtml(err.message || '说明加载失败') + '</p>';
+            }
+        }
+    }
+
     async function openPluginConfig(id) {
         var listed = items.find(function (row) { return row.id === id; }) || { id: id };
         var data = {};
@@ -475,6 +544,7 @@
                 statCell('作者', authorsOf(plugin).join('、') || '—')
             ]) +
             (chips ? '<div class="plugin-sheet__chips">' + chips + '</div>' : '') +
+            docsSkeleton() +
             (pageUrl ? '' : renderConfigFields(plugin, fields));
         var footLeft = plugin.origin === 'community'
             ? '<button type="button" class="btn btn-outline-danger" id="pluginConfigUninstall">卸载</button>'
@@ -495,6 +565,7 @@
         if (!pageUrl) bindConfigForm(id, fields);
         bindUninstall(id);
         sheetModal().show();
+        fillDocs({ id: id });
     }
 
     function openMarketSheet(item) {
@@ -514,7 +585,7 @@
                 statCell('星标', item.stars != null ? String(item.stars) : '—'),
                 statCell('仓库', source.replace(/^https?:\/\//, '') || '—'),
                 statCell('主题', marketTopic)
-            ]);
+            ]) + docsSkeleton();
         document.getElementById('pluginSheetFoot').innerHTML =
             '<p class="plugin-sheet__disclaimer">社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>' +
             '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>';
@@ -527,6 +598,7 @@
             });
         }
         sheetModal().show();
+        if (source) fillDocs({ source: source });
     }
 
     function permListHtml(challenge) {

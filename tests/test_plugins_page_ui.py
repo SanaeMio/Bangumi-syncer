@@ -44,6 +44,9 @@ def test_plugins_js_and_css_exist():
     assert "openMarketSheet" in js
     assert "plugin-sheet" in css
     assert "打开工作台" in js
+    assert "fillDocs" in js
+    assert "plugin-sheet__tab" in css
+    assert "更新日志" in js
     assert "iconHtml" in js
     assert "apple-touch-icon.png" in js
     assert "plugin-switch" in js

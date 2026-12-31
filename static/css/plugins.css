@@ -490,6 +490,96 @@
     color: var(--app-text-dim);
 }
 
+.plugin-sheet__docs {
+    margin: 0.15rem 0 1rem;
+}
+
+.plugin-sheet__tabs {
+    display: inline-flex;
+    padding: 0.12rem;
+    margin-bottom: 0.7rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--app-surface) 72%, var(--app-border));
+    gap: 0.08rem;
+}
+
+.plugin-sheet__tab {
+    border: 0;
+    background: transparent;
+    color: var(--app-text-dim);
+    border-radius: 999px;
+    padding: 0.22rem 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.plugin-sheet__tab.is-on {
+    background: var(--app-surface);
+    color: var(--app-text);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--app-text) 10%, transparent);
+}
+
+.plugin-sheet__md {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--app-text) 86%, var(--app-text-dim));
+    overflow-wrap: anywhere;
+    max-height: 22rem;
+    overflow: auto;
+}
+
+.plugin-sheet__md > *:first-child {
+    margin-top: 0;
+}
+
+.plugin-sheet__md > *:last-child {
+    margin-bottom: 0;
+}
+
+.plugin-sheet__md h1,
+.plugin-sheet__md h2,
+.plugin-sheet__md h3 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0.85em 0 0.4em;
+}
+
+.plugin-sheet__md p,
+.plugin-sheet__md ul,
+.plugin-sheet__md ol {
+    margin: 0.4em 0;
+}
+
+.plugin-sheet__md img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.4rem;
+}
+
+.plugin-sheet__md a {
+    color: var(--app-primary-icon);
+}
+
+.plugin-sheet__md pre {
+    overflow: auto;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--app-text) 6%, var(--app-surface));
+    font-size: 0.78rem;
+}
+
+.plugin-sheet__md table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.plugin-sheet__md th,
+.plugin-sheet__md td {
+    border: 1px solid var(--app-border);
+    padding: 0.28rem 0.45rem;
+}
+
 .plugin-sheet__foot {
     display: flex;
     align-items: center;

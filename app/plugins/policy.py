@@ -12,6 +12,7 @@ from app.plugins.models import PluginManifest
 
 _ICON_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 _ICON_SUFFIXES = {".svg", ".png", ".webp"}
+_DOC_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 _GH_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 _GH_REF = re.compile(r"^[A-Za-z0-9._/#-]+$")
 
@@ -84,6 +85,19 @@ def resolve_plugin_icon(package_dir: Path, manifest: PluginManifest) -> Path | N
     if not target.is_relative_to(root) or not target.is_file():
         return None
     return target
+
+
+def resolve_plugin_doc(package_dir: Path, names: tuple[str, ...]) -> Path | None:
+    """只允许插件包根目录下的 Markdown 文件名，禁止路径穿越。"""
+    root = package_dir.resolve()
+    for name in names:
+        text = (name or "").strip()
+        if not text or "/" in text or "\\" in text or not _DOC_NAME.fullmatch(text):
+            continue
+        target = (root / text).resolve()
+        if target.is_relative_to(root) and target.is_file():
+            return target
+    return None
 
 
 def mask_plugin_config(config: dict[str, Any]) -> dict[str, Any]:
