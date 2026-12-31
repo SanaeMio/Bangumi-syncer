@@ -17,6 +17,7 @@ def test_plugins_page_has_tabs_and_empty_market():
     assert "https://github.com/所有者/仓库" in html
     assert 'id="pluginMarketEmpty"' in html
     assert 'id="pluginSheetModal"' in html
+    assert 'id="pluginSheetTitle"' in html
     assert 'id="pluginSettingsBtn"' in html
     assert "插件系统设置" in html
     assert ">系统<" not in html
