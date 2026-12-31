@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from playwright.sync_api import expect
@@ -64,13 +65,15 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     expect(plex.locator(".plugin-origin")).to_have_text("内置")
 
     trakt.locator('[data-act="config"]').click()
+    page.wait_for_url(re.compile(r".*/trakt/config/?$"), timeout=10000)
+
+    page.goto(f"{base_url}/plugins")
+    page.wait_for_selector(".plugin-card", timeout=10000)
+    in_app = page.locator(".plugin-card").filter(has_text="站内信").first
+    in_app.locator('[data-act="config"]').click()
     modal = page.locator("#pluginConfigModal")
     expect(modal).to_be_visible()
-    expect(modal.get_by_text("Trakt 配置")).to_be_visible()
-    expect(modal.get_by_text("SanaeMio、LFlops 等2人")).to_be_visible()
-    expect(modal.get_by_role("link", name="打开 Trakt 同步")).to_be_visible()
-    expect(modal.get_by_text("账号授权、手动同步和过滤规则")).to_be_visible()
-    expect(modal.locator(".form-label", has_text="Client ID")).to_be_visible()
+    expect(modal.get_by_text("这个插件没有需要配置的选项")).to_be_visible()
 
 
 def test_disabled_plugin_page_guides_back(authed_page, base_url: str):

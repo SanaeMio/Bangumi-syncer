@@ -4,11 +4,6 @@ from app.plugins.sdk import PluginBase, PluginConfigSchema, PluginContext, Plugi
 class Plugin(PluginBase):
     config_schema = PluginConfigSchema(
         fields=[
-            PluginField(
-                name="ops_hint",
-                type="callout",
-                description="账号授权、手动同步和过滤规则在「Trakt 同步」页。",
-            ),
             PluginField(name="client_id", type="string", label="Client ID", default=""),
             PluginField(
                 name="client_secret", type="secret", label="Client Secret", default=""

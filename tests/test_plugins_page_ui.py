@@ -13,6 +13,7 @@ def test_plugins_page_has_tabs_and_empty_market():
     assert "plugins.js" in html
     assert "从 GitHub 安装" in html
     assert "https://github.com/所有者/仓库" in html
+    assert 'id="pluginMarketEmpty"' in html
     assert 'id="pluginConfigModal"' in html
 
 
@@ -23,6 +24,8 @@ def test_plugins_js_and_css_exist():
     assert "prefers-reduced-motion" in css
     assert "plugin-origin" in css
     assert "plugin-card__byline" in css
+    assert "plugin-card__sum" in css
+    assert "plugins-hint" in css
     assert "plugins-switch" in css
     assert "plugin-icon" in css
     assert "plugins-section" in css

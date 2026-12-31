@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-hidden="true">
-  <rect width="64" height="64" rx="16" fill="#F09199"/>
-  <ellipse cx="32" cy="22" rx="16" ry="7" fill="#fff"/>
-  <path fill="#fff" d="M16 22v18c0 4 7 8 16 8s16-4 16-8V22"/>
+  <ellipse cx="32" cy="22" rx="16" ry="7" fill="#F09199"/>
+  <path fill="#F09199" d="M16 22v18c0 4 7 8 16 8s16-4 16-8V22"/>
   <path fill="#F09199" d="M16 32c0 4 7 8 16 8s16-4 16-8"/>
 </svg>

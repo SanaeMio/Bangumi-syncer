@@ -92,7 +92,6 @@ def test_trakt_schema_covers_app_credentials():
     from app.plugins.builtin.trakt.plugin import Plugin
 
     names = [field.name for field in Plugin.config_schema.fields]
-    assert "ops_hint" in names
     assert "client_id" in names
     assert "client_secret" in names
     assert "redirect_uri" in names

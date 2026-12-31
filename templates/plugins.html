@@ -35,12 +35,12 @@
         </div>
         <div id="pluginInstalled" class="plugins-board"></div>
         <div id="pluginMarket" class="plugins-market d-none">
-            <div class="plugins-empty card">
+            <div class="plugins-install card">
                 <div class="card-body">
                     <h2 class="h6 mb-2">从 GitHub 安装</h2>
-                    <p class="text-muted mb-3">把仓库地址贴进来即可。需要信任这个来源：社区插件和主程序跑在同一进程。</p>
+                    <p class="text-muted mb-3">把仓库地址贴进来即可。社区插件和主程序跑在同一进程，请只安装你信任的来源。</p>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
-                        <input class="form-control plugins-empty__url"
+                        <input class="form-control plugins-install__url"
                                id="pluginSource"
                                placeholder="https://github.com/所有者/仓库"
                                aria-label="GitHub 仓库地址">
@@ -51,6 +51,11 @@
                         </label>
                     </div>
                 </div>
+            </div>
+            <div id="pluginMarketList"></div>
+            <div id="pluginMarketEmpty" class="plugins-hint">
+                <h2>正在查找社区插件…</h2>
+                <p>按 GitHub 主题检索公开仓库。</p>
             </div>
         </div>
     </div>

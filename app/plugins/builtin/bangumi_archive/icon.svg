@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-hidden="true">
-  <rect width="64" height="64" rx="16" fill="#F09199"/>
-  <path fill="#fff" d="M16 20h32l-3 28H19L16 20z"/>
+  <path fill="#F09199" d="M16 20h32l-3 28H19L16 20z"/>
   <path fill="#F09199" d="M22 20V16h20v4"/>
   <rect x="27" y="30" width="10" height="4" rx="2" fill="#F09199"/>
 </svg>
