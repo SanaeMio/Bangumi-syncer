@@ -1,6 +1,8 @@
 name-template: '🌟 v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 categories:
+  - title: '插件更新'
+    label: 'plugin'
   - title: '✨ 新功能'
     label: 'feat'
   - title: '🐛 Bug修复'

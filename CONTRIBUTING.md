@@ -92,6 +92,8 @@ PR 标题统一采用 Conventional Commits 格式：`<type>(<scope>): <中文简
 | `chore` | `chore` | 构建 / 依赖 / 杂项 |
 
 - `scope` 可选，填写受影响的小写模块名（如 `trakt`、`matching`、`ui`、`config`）；跨模块可省略。
+- 仅改动**单个插件**时，scope 写成 `plugin/<插件名>`（如 `fix(plugin/feiniu): 修复时间戳解析`），并额外贴上 `plugin` 标签，以便发布草稿归入「插件更新」。改插件宿主框架时用 `plugins`（如 `feat(plugins): 支持社区插件回滚`）。
+- 若 PR 只改某个内置插件的功能或修复，请同步递增对应 `app/plugins/builtin/<name>/plugin.json` 的 `version`。
 - 破坏性变更在 `type` 后加 `!`（如 `feat(sync)!: ...`），并在 PR 描述中说明影响与迁移方式。
 
 ## 安全与敏感信息
