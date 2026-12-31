@@ -95,11 +95,34 @@ def _preview_zip_manifest(zip_path: Path):
         return extract_zip(zip_path, Path(tmp) / "pkg")
 
 
+def _feature_pages() -> dict[str, dict[str, str]]:
+    from ..core.navigation_registry import registered_nav_items
+
+    pages: dict[str, dict[str, str]] = {}
+    for item in registered_nav_items():
+        if item.plugin_id:
+            pages[item.plugin_id] = {"url": item.href, "title": item.title}
+    return pages
+
+
+def _decorate_item(
+    item: dict[str, Any], pages: dict[str, dict[str, str]] | None = None
+) -> dict[str, Any]:
+    pages = pages if pages is not None else _feature_pages()
+    page = pages.get(str(item.get("id") or ""), {})
+    item["page_url"] = page.get("url", "")
+    item["page_title"] = page.get("title", "")
+    item["origin_label"] = "内置" if item.get("origin") == "builtin" else "社区"
+    return item
+
+
 @router.get("")
 async def list_plugins(_user=Depends(get_current_user_flexible)) -> dict[str, Any]:
     plugin_manager.discover()
+    pages = _feature_pages()
+    items = [_decorate_item(item, pages) for item in plugin_manager.snapshot()]
     return {
-        "items": plugin_manager.snapshot(),
+        "items": items,
         "categories": {k.value: v for k, v in CATEGORY_LABELS.items()},
         "category_order": [item.value for item in CATEGORY_ORDER],
         "permission_labels": {k.value: v for k, v in PERMISSION_LABELS.items()},
@@ -160,6 +183,8 @@ async def get_plugin(
     row = next(
         (item for item in plugin_manager.snapshot() if item["id"] == plugin_id), None
     )
+    if row:
+        _decorate_item(row)
     return {
         "plugin": row,
         "schema": schema.model_dump() if schema else {"version": 1, "fields": []},
@@ -267,7 +292,9 @@ async def install_plugin(
 ) -> dict[str, Any]:
     spec = parse_source_spec(body.source)
     if spec.get("kind") != "github":
-        raise HTTPException(400, "目前支持 github:所有者/仓库#版本")
+        raise HTTPException(
+            400, "请填写 GitHub 仓库地址，例如 https://github.com/所有者/仓库"
+        )
     tmp_path: Path | None = None
     try:
         blob = download_github_zip(

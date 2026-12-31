@@ -66,12 +66,36 @@ def test_builtin_ids_and_api_version():
         assert satisfies_range(PLUGIN_API_VERSION, manifest.api_version)
         expected = manifest.id in DEFAULT_ON
         assert manifest.default_enabled is expected, manifest.id
+        assert manifest.version == "1.0.0", manifest.id
 
 
 def test_builtin_packages_live_under_app_plugins():
     root = Path("app/plugins/builtin").resolve()
     for _manifest, path in discover_builtin():
         assert path.resolve().is_relative_to(root)
+
+
+def test_decorate_item_origin_label():
+    from app.api.plugins import _decorate_item
+
+    assert (
+        _decorate_item({"id": "builtin-x", "origin": "builtin"})["origin_label"]
+        == "内置"
+    )
+    assert (
+        _decorate_item({"id": "community-x", "origin": "community"})["origin_label"]
+        == "社区"
+    )
+
+
+def test_trakt_schema_covers_app_credentials():
+    from app.plugins.builtin.trakt.plugin import Plugin
+
+    names = [field.name for field in Plugin.config_schema.fields]
+    assert "ops_hint" in names
+    assert "client_id" in names
+    assert "client_secret" in names
+    assert "redirect_uri" in names
 
 
 def test_community_cannot_use_builtin_prefix():

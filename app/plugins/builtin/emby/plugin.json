@@ -1,7 +1,7 @@
 {
   "id": "builtin-emby",
   "name": "Emby",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "data_source",
   "api_version": ">=1.0,<2.0",
   "permissions": [

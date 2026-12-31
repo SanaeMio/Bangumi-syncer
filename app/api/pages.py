@@ -129,7 +129,7 @@ async def plugins_page(request: Request) -> HTMLResponse:
 
 @router.get("/plugins/{plugin_id}", response_class=HTMLResponse)
 @router.get("/plugins/{plugin_id}/", response_class=HTMLResponse)
-async def plugin_detail_page(request: Request, plugin_id: str) -> HTMLResponse:
+async def plugin_detail_page(request: Request, plugin_id: str) -> Response:
     user = get_current_user_from_cookie(request)
     if not user:
         return _login_redirect(request)
@@ -158,14 +158,13 @@ async def plugin_detail_page(request: Request, plugin_id: str) -> HTMLResponse:
                 "missing": False,
             },
         )
-    template = "plugins_detail.html"
     if plugin_id == "builtin-summary":
-        template = "config.html"
-    return templates.TemplateResponse(
-        request,
-        template,
-        {"user": user, "plugin_id": plugin_id, "plugin_name": rt.manifest.name},
-    )
+        return templates.TemplateResponse(
+            request,
+            "config.html",
+            {"user": user, "plugin_id": plugin_id, "plugin_name": rt.manifest.name},
+        )
+    return redirect_public("/plugins")
 
 
 @router.get("/records", response_class=HTMLResponse)

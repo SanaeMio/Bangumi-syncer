@@ -1,7 +1,7 @@
 {
   "id": "builtin-llm-match",
   "name": "LLM 智能匹配",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "mcp",
   "api_version": ">=1.0,<2.0",
   "permissions": [

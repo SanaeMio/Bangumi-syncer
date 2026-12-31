@@ -1,7 +1,7 @@
 {
   "id": "builtin-bangumi-data",
   "name": "Bangumi Data",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "matcher",
   "api_version": ">=1.0,<2.0",
   "permissions": [

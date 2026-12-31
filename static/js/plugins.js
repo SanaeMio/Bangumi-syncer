@@ -41,25 +41,12 @@
         return [];
     }
 
-    function authorChipsHtml(names, opts) {
-        opts = opts || {};
+    function authorLine(item) {
+        var names = authorsOf(item);
+        if (item.author_label) return item.author_label;
         if (!names.length) return '';
-        var limit = opts.limit;
-        var shown = (limit && names.length > limit) ? names.slice(0, limit) : names;
-        var rest = (limit && names.length > limit) ? names.slice(limit) : [];
-        var chips = shown.map(function (name) {
-            return '<span class="plugin-author">' + escapeHtml(name) + '</span>';
-        });
-        if (rest.length) {
-            chips.push(
-                '<span class="plugin-author plugin-author--more" title="' +
-                escapeHtml(rest.join('、')) + '">等' + rest.length + '人</span>'
-            );
-        }
-        var label = opts.labeled
-            ? '<span class="plugin-authors__label">作者</span>'
-            : '';
-        return '<div class="plugin-authors">' + label + chips.join('') + '</div>';
+        if (names.length <= 2) return names.join('、');
+        return names.slice(0, 2).join('、') + ' 等' + (names.length - 2) + '人';
     }
 
     function iconHtml(item) {
@@ -73,12 +60,20 @@
         return '<div class="plugin-icon"><span class="plugin-icon__fallback">' + letter + '</span></div>';
     }
 
+    function originHtml(item) {
+        var builtin = item.origin === 'builtin';
+        return '<span class="plugin-origin' + (builtin ? ' is-builtin' : '') + '">' +
+            escapeHtml(item.origin_label || (builtin ? '内置' : '社区')) + '</span>';
+    }
+
     function cardHtml(item, index) {
         var enabled = !!item.enabled;
         var badge = enabled
             ? '<span class="plugin-badge">已启用</span>'
             : '<span class="plugin-badge is-off">已关闭</span>';
         var delay = Math.min(index, 12) * 0.04;
+        var byline = authorLine(item);
+        var allAuthors = authorsOf(item).join('、');
         return (
             '<article class="plugin-card" data-id="' + escapeHtml(item.id) +
             '" style="animation-delay:' + delay + 's">' +
@@ -88,17 +83,21 @@
             '<div class="d-flex align-items-start gap-2">' +
             '<div class="plugin-card__name">' + escapeHtml(item.name) + '</div>' + badge +
             '</div>' +
-            '<div class="plugin-card__meta">' + escapeHtml(cats[item.category] || item.category) +
-            ' · v' + escapeHtml(item.version) + '</div>' +
-            '</div></div>' +
-            authorChipsHtml(authorsOf(item), { limit: 2 }) +
+            '<div class="plugin-card__meta">' + originHtml(item) +
+            '<span>v' + escapeHtml(item.version || '') + '</span>' +
+            (byline
+                ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
+                    '<span class="plugin-card__byline" title="' + escapeHtml(allAuthors) + '">' +
+                    escapeHtml(byline) + '</span>'
+                : '') +
+            '</div></div></div>' +
             '<div class="plugin-card__desc">' + escapeHtml(item.description || '') + '</div>' +
             '<div class="plugin-card__actions">' +
             '<button type="button" class="btn btn-sm ' +
             (enabled ? 'btn-outline-secondary' : 'btn-primary') +
             '" data-act="toggle">' + (enabled ? '停用' : '启用') + '</button>' +
-            '<a class="btn btn-sm btn-outline-secondary" href="' + appUrl('/plugins/' + item.id) +
-            '">详情</a></div></article>'
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="config">配置</button>' +
+            '</div></article>'
         );
     }
 
@@ -110,6 +109,13 @@
             var hay = (item.name + item.description + item.id + authorsOf(item).join(' '))
                 .toLowerCase();
             return hay.indexOf(q) >= 0;
+        });
+    }
+
+    function sortCards(rows) {
+        return rows.slice().sort(function (a, b) {
+            if (!!a.enabled !== !!b.enabled) return a.enabled ? -1 : 1;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
         });
     }
 
@@ -127,7 +133,7 @@
         });
         var index = 0;
         order.forEach(function (key) {
-            var rows = byCat[key];
+            var rows = sortCards(byCat[key]);
             html.push(
                 '<section class="plugins-section" data-section="' + escapeHtml(key) + '">' +
                 '<div class="plugins-section__head">' +
@@ -187,6 +193,162 @@
             return;
         }
         await toggle(id, !item.enabled, false);
+    }
+
+    function fieldInput(fieldMeta, value) {
+        var name = escapeHtml(fieldMeta.name || '');
+        var type = fieldMeta.type || 'string';
+        if (type === 'boolean') {
+            return '<input type="checkbox" class="form-check-input" data-cfg="' + name + '"' +
+                (value ? ' checked' : '') + '>';
+        }
+        if (type === 'textarea' || type === 'json' || type === 'object_list') {
+            var text = value;
+            if (text && typeof text === 'object') {
+                try { text = JSON.stringify(text, null, 2); } catch (e) { text = ''; }
+            }
+            return '<textarea class="form-control" data-cfg="' + name + '" rows="5">' +
+                escapeHtml(text == null ? '' : text) + '</textarea>';
+        }
+        if (type === 'secret') {
+            return '<input class="form-control" type="password" autocomplete="new-password" data-cfg="' +
+                name + '" value="" placeholder="已保存则留空">';
+        }
+        if (type === 'select' && Array.isArray(fieldMeta.options) && fieldMeta.options.length) {
+            return '<select class="form-select" data-cfg="' + name + '">' +
+                fieldMeta.options.map(function (opt) {
+                    var val = opt.value == null ? opt : opt.value;
+                    var label = opt.label == null ? val : opt.label;
+                    var selected = String(val) === String(value) ? ' selected' : '';
+                    return '<option value="' + escapeHtml(val) + '"' + selected + '>' +
+                        escapeHtml(label) + '</option>';
+                }).join('') + '</select>';
+        }
+        if (type === 'readonly') {
+            return '<input class="form-control" data-cfg="' + name + '" value="' +
+                escapeHtml(value == null ? '' : value) + '" readonly>';
+        }
+        return '<input class="form-control" data-cfg="' + name + '" value="' +
+            escapeHtml(value == null ? '' : value) + '">';
+    }
+
+    function collectConfig(box) {
+        var config = {};
+        box.querySelectorAll('[data-cfg]').forEach(function (el) {
+            var key = el.getAttribute('data-cfg');
+            if (el.type === 'checkbox') {
+                config[key] = el.checked;
+                return;
+            }
+            config[key] = el.value;
+        });
+        return config;
+    }
+
+    async function openPluginConfig(id) {
+        var data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
+        var plugin = data.plugin || {};
+        var allFields = (data.schema && data.schema.fields) || [];
+        var fields = allFields.filter(function (fieldMeta) {
+            return fieldMeta.type !== 'divider' && fieldMeta.type !== 'callout';
+        });
+        var title = document.getElementById('pluginConfigTitle');
+        var body = document.getElementById('pluginConfigBody');
+        var footer = document.getElementById('pluginConfigFooter');
+        title.textContent = (plugin.name || id) + ' 配置';
+        var byline = authorLine(plugin);
+        var notes = allFields.filter(function (fieldMeta) {
+            return fieldMeta.type === 'callout' && (fieldMeta.description || fieldMeta.label);
+        }).map(function (fieldMeta) {
+            return '<div class="alert alert-light border py-2 px-3 small mb-3">' +
+                escapeHtml(fieldMeta.description || fieldMeta.label) + '</div>';
+        }).join('');
+        if (plugin.page_url && !notes) {
+            notes = '<div class="alert alert-light border py-2 px-3 small mb-3">账号授权、手动同步等操作在「' +
+                escapeHtml(plugin.page_title || '功能页') + '」。</div>';
+        }
+        var head =
+            '<div class="plugins-detail__hero mb-3">' + iconHtml(plugin) +
+            '<div><div class="plugin-card__meta mb-1">' + originHtml(plugin) +
+            '<span>v' + escapeHtml(plugin.version || '') + '</span>' +
+            (byline
+                ? '<span class="plugin-card__dot" aria-hidden="true">·</span>' +
+                    '<span class="plugin-card__byline">' + escapeHtml(byline) + '</span>'
+                : '') +
+            '</div></div></div>' +
+            '<p class="text-muted small">' + escapeHtml(plugin.description || '') + '</p>' + notes;
+        if (!fields.length) {
+            body.innerHTML = head + (plugin.page_url
+                ? ''
+                : '<p class="mb-0">这个插件没有额外选项。</p>');
+        } else {
+            body.innerHTML = head + '<form id="pluginConfigForm"></form>';
+            var form = document.getElementById('pluginConfigForm');
+            fields.forEach(function (fieldMeta) {
+                var val = (plugin.config || {})[fieldMeta.name];
+                if (val == null) val = fieldMeta.default;
+                var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
+                var hint = fieldMeta.description
+                    ? '<div class="form-text">' + escapeHtml(fieldMeta.description) + '</div>'
+                    : '';
+                form.insertAdjacentHTML(
+                    'beforeend',
+                    '<div class="mb-3"><label class="form-label">' + label + '</label>' +
+                    fieldInput(fieldMeta, val) + hint + '</div>'
+                );
+            });
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                document.getElementById('pluginConfigSave').click();
+            });
+        }
+        var actions = '';
+        if (plugin.origin === 'community') {
+            actions += '<button type="button" class="btn btn-outline-danger me-auto" id="pluginConfigUninstall">卸载</button>';
+        }
+        if (plugin.page_url) {
+            actions += '<a class="btn btn-outline-secondary" href="' +
+                appUrl(plugin.page_url) + '">' +
+                escapeHtml(plugin.page_title ? '打开 ' + plugin.page_title : '打开功能页') +
+                '</a>';
+        }
+        if (fields.length) {
+            actions += '<button type="button" class="btn btn-primary" id="pluginConfigSave">保存</button>';
+        }
+        footer.innerHTML = actions ||
+            '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>';
+        if (fields.length) {
+            document.getElementById('pluginConfigSave').addEventListener('click', async function () {
+                var formEl = document.getElementById('pluginConfigForm');
+                await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ config: collectConfig(formEl) })
+                });
+                toast('已保存');
+                window.bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById('pluginConfigModal')
+                ).hide();
+                await load();
+            });
+        }
+        var uninstallBtn = document.getElementById('pluginConfigUninstall');
+        if (uninstallBtn) {
+            uninstallBtn.addEventListener('click', async function () {
+                if (!window.confirm('确定卸载这个插件？配置会保留，方便再装。')) return;
+                await apiFetch('/api/plugins/' + encodeURIComponent(id) + '?keep_data=true', {
+                    method: 'DELETE'
+                });
+                toast('已卸载');
+                window.bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById('pluginConfigModal')
+                ).hide();
+                await load();
+            });
+        }
+        window.bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('pluginConfigModal')
+        ).show();
     }
 
     function permListHtml(challenge) {
@@ -297,8 +459,10 @@
         page.addEventListener('click', function (ev) {
             var tab = ev.target.closest('[data-tab]');
             if (tab) {
-                document.querySelectorAll('.plugins-tabs .nav-link').forEach(function (el) {
-                    el.classList.toggle('active', el === tab);
+                document.querySelectorAll('.plugins-switch__btn').forEach(function (el) {
+                    var on = el === tab;
+                    el.classList.toggle('is-on', on);
+                    el.setAttribute('aria-selected', on ? 'true' : 'false');
                 });
                 var market = tab.getAttribute('data-tab') === 'market';
                 document.getElementById('pluginInstalled').classList.toggle('d-none', market);
@@ -314,6 +478,14 @@
                 renderInstalled();
                 return;
             }
+            var cfg = ev.target.closest('[data-act="config"]');
+            if (cfg) {
+                var cfgCard = cfg.closest('[data-id]');
+                openPluginConfig(cfgCard.getAttribute('data-id')).catch(function (err) {
+                    toast(err.message, 'error');
+                });
+                return;
+            }
             var btn = ev.target.closest('[data-act="toggle"]');
             if (btn) {
                 var card = btn.closest('[data-id]');
@@ -321,13 +493,20 @@
             }
         });
         document.getElementById('pluginSearch').addEventListener('input', renderInstalled);
-        document.getElementById('pluginInstallSrc').addEventListener('click', async function () {
+        async function runInstall() {
             var source = document.getElementById('pluginSource').value.trim();
             if (!source) return;
             try {
                 await installFromSource(source);
             } catch (err) {
                 toast(err.message, 'error');
+            }
+        }
+        document.getElementById('pluginInstallSrc').addEventListener('click', runInstall);
+        document.getElementById('pluginSource').addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                runInstall();
             }
         });
         document.getElementById('pluginZip').addEventListener('change', async function (ev) {
@@ -387,80 +566,5 @@
         ).hide();
     }
 
-    async function bindDetail() {
-        var root = document.getElementById('pluginDetail');
-        if (!root) return;
-        var id = root.getAttribute('data-plugin-id');
-        var data = await apiFetch('/api/plugins/' + encodeURIComponent(id));
-        var plugin = data.plugin || {};
-        var fields = (data.schema && data.schema.fields) || [];
-        var perms = (plugin.permissions || []).map(function (p) {
-            return permissionLabels[p] || p;
-        }).join('、');
-        root.innerHTML =
-            '<div class="card mb-3"><div class="card-body">' +
-            '<div class="plugins-detail__hero mb-3">' + iconHtml(plugin) +
-            '<div><h2 class="h5 mb-1">' + escapeHtml(plugin.name || id) + '</h2>' +
-            '<div class="plugin-card__meta">' + escapeHtml(cats[plugin.category] || plugin.category || '') +
-            ' · v' + escapeHtml(plugin.version || '') + '</div></div></div>' +
-            '<p>' + escapeHtml(plugin.description || '') + '</p>' +
-            authorChipsHtml(authorsOf(plugin), { labeled: true }) +
-            '<p class="text-muted small mt-2 mb-3">权限：' + escapeHtml(perms || '无') + '</p>' +
-            '<button type="button" class="btn btn-sm btn-primary" id="detailToggle">' +
-            (plugin.enabled ? '停用' : '启用') + '</button></div></div>' +
-            '<div class="card"><form class="card-body" id="pluginFields"></form></div>';
-        var box = document.getElementById('pluginFields');
-        fields.forEach(function (fieldMeta) {
-            if (fieldMeta.type === 'divider' || fieldMeta.type === 'callout') return;
-            var val = (plugin.config || {})[fieldMeta.name];
-            if (val == null) val = fieldMeta.default;
-            var name = escapeHtml(fieldMeta.name || '');
-            var label = escapeHtml(fieldMeta.label || fieldMeta.name || '');
-            var input = '<input class="form-control" data-cfg="' + name + '" value="' +
-                escapeHtml(val == null ? '' : val) + '">';
-            if (fieldMeta.type === 'boolean') {
-                input = '<input type="checkbox" class="form-check-input" data-cfg="' + name + '"' +
-                    (val ? ' checked' : '') + '>';
-            }
-            if (fieldMeta.type === 'textarea') {
-                input = '<textarea class="form-control" data-cfg="' + name + '">' +
-                    escapeHtml(val == null ? '' : val) + '</textarea>';
-            }
-            if (fieldMeta.type === 'secret') {
-                input = '<input class="form-control" type="password" autocomplete="new-password" data-cfg="' +
-                    name + '" value="" placeholder="已保存则留空">';
-            }
-            box.insertAdjacentHTML('beforeend', '<div class="mb-3"><label class="form-label">' +
-                label + '</label>' + input + '</div>');
-        });
-        box.insertAdjacentHTML('beforeend',
-            '<button type="button" class="btn btn-primary" id="savePluginCfg">保存配置</button>');
-        document.getElementById('detailToggle').addEventListener('click', function () {
-            toggle(id, !plugin.enabled, true).then(function () { location.reload(); });
-        });
-        box.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            document.getElementById('savePluginCfg').click();
-        });
-        document.getElementById('savePluginCfg').addEventListener('click', async function () {
-            var config = {};
-            box.querySelectorAll('[data-cfg]').forEach(function (el) {
-                config[el.getAttribute('data-cfg')] = el.type === 'checkbox' ? el.checked : el.value;
-            });
-            await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/config', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ config: config })
-            });
-            toast('已保存');
-        });
-    }
-
     if (document.getElementById('pluginsPage')) bind();
-    if (document.getElementById('pluginDetail')) {
-        apiFetch('/api/plugins').then(function (data) {
-            permissionLabels = data.permission_labels || {};
-            return bindDetail();
-        }).catch(function (err) { toast(err.message, 'error'); });
-    }
 })();

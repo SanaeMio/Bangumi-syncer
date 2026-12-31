@@ -1,7 +1,7 @@
 {
   "id": "builtin-notify-wecom",
   "name": "企业微信通知",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "notifier",
   "api_version": ">=1.0,<2.0",
   "permissions": [

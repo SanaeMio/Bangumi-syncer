@@ -17,7 +17,7 @@ order: 85
 - `api_version`：默认 `>=1.0,<2.0`，相对宿主 `PLUGIN_API_VERSION = "1.0"`。
 - `category`：`data_source` / `matcher` / `notifier` / `dashboard` / `utility` / `mcp`（界面显示为数据源 / 匹配增强 / 通知渠道 / 看板视图 / 实用工具 / AI 扩展）。
 - `permissions`：安装前会用大白话展示；升级若新增高风险权限会再确认一次。
-- 可选：`depends_on`、`min_app_version`、`homepage`、`icon`（插件目录内的 `icon.svg` / `png` / `webp`，禁止远程 URL）、`authors`（字符串或字符串数组；旧字段 `author` 仍可用）、`entry`（默认 `plugin:Plugin`）。卡片最多展示前两位作者，其余收成「等 N 人」；详情页列出全部。
+- 可选：`depends_on`、`min_app_version`、`homepage`、`icon`（插件目录内的 `icon.svg` / `png` / `webp`，禁止远程 URL）、`authors`（字符串或字符串数组；旧字段 `author` 仍可用）、`entry`（默认 `plugin:Plugin`）。卡片把作者压进版本那一行（前两位，其余收成「等 N 人」）。
 - 社区插件通过 `ctx.routes.include()` 挂载的页面强制在 `/plugin-runtime/<id>`，Webhook 强制在 `/Webhook/<id>`，不能占用 `/api` 或站点根路径。安装前会核对权限清单。
 
 ## 生命周期
@@ -56,6 +56,6 @@ LLM 匹配不是 Step，挂在匹配失败后的入队钩子。
 
 1. 仓库根目录放 `plugin.json`
 2. GitHub Topic 加上 `bangumi-syncer-plugin`
-3. 或提供 ZIP / `github:owner/repo#ref`
+3. 或在插件中心「社区发现」粘贴 GitHub 仓库地址，或上传 ZIP
 
 ZIP 限制：压缩 20MiB、解压 60MiB、最多 1000 个文件；拒绝 Zip Slip 与符号链接。社区插件可独立升级、回滚；内置插件随宿主发版，只改某个内置包时请递增该包 `plugin.json` 的 `version`。

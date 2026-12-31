@@ -158,8 +158,26 @@ def _fetch_registry(url: str) -> list[dict[str, Any]]:
     return [item for item in data if isinstance(item, dict)]
 
 
+def _github_spec(owner: str, repo: str, ref: str, raw: str) -> dict[str, str]:
+    from app.plugins.policy import validate_github_source
+
+    name = (repo or "").strip().removesuffix(".git")
+    try:
+        validate_github_source(owner, name, ref or "HEAD")
+    except ValueError:
+        return {"kind": "unknown", "raw": raw}
+    return {"kind": "github", "owner": owner, "repo": name, "ref": ref or "HEAD"}
+
+
 def parse_source_spec(spec: str) -> dict[str, str]:
+    """识别 github:owner/repo、https://github.com/owner/repo 或 owner/repo。"""
+    import re
+    from urllib.parse import unquote, urlparse
+
     text = (spec or "").strip()
+    raw = text
+    if not text:
+        return {"kind": "unknown", "raw": raw}
     if text.startswith("github:"):
         rest = text[7:]
         ref = "HEAD"
@@ -167,16 +185,25 @@ def parse_source_spec(spec: str) -> dict[str, str]:
         if "#" in rest:
             repo, ref = rest.split("#", 1)
         owner, _, name = repo.partition("/")
-        try:
-            from app.plugins.policy import validate_github_source
-
-            validate_github_source(owner, name, ref or "HEAD")
-        except ValueError:
-            return {"kind": "unknown", "raw": text}
-        return {"kind": "github", "owner": owner, "repo": name, "ref": ref or "HEAD"}
+        return _github_spec(owner, name, ref, raw)
+    parsed = urlparse(text if "://" in text else f"https://{text}")
+    host = (parsed.hostname or "").lower()
+    if host in {"github.com", "www.github.com"}:
+        parts = [p for p in unquote(parsed.path or "").strip("/").split("/") if p]
+        if len(parts) >= 2:
+            ref = "HEAD"
+            if len(parts) >= 4 and parts[2] in {"tree", "releases", "commit"}:
+                ref = "/".join(parts[3:]) or "HEAD"
+            elif parsed.fragment:
+                ref = parsed.fragment
+            return _github_spec(parts[0], parts[1], ref, raw)
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:#[A-Za-z0-9._/#-]+)?", text):
+        repo, _, ref = text.partition("#")
+        owner, _, name = repo.partition("/")
+        return _github_spec(owner, name, ref or "HEAD", raw)
     if text.startswith(("http://", "https://")):
         return {"kind": "url", "url": text}
-    return {"kind": "unknown", "raw": text}
+    return {"kind": "unknown", "raw": raw}
 
 
 def download_github_zip(owner: str, repo: str, ref: str = "HEAD") -> bytes:

@@ -53,28 +53,24 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     page.wait_for_selector(".plugin-card", timeout=10000)
     trakt = page.locator(".plugin-card").filter(has_text="Trakt").first
     expect(trakt.locator(".plugin-icon img")).to_be_visible()
-    expect(trakt.locator(".plugin-author", has_text="SanaeMio")).to_be_visible()
-    expect(trakt.locator(".plugin-author", has_text="LFlops")).to_be_visible()
-    expect(trakt.locator(".plugin-author--more")).to_have_text("等2人")
-    expect(trakt.locator(".plugin-author--more")).to_have_attribute(
-        "title", "wan0ge、kasuha07"
+    expect(trakt.locator(".plugin-origin")).to_have_text("内置")
+    expect(trakt.locator(".plugin-card__byline")).to_have_text("SanaeMio、LFlops 等2人")
+    expect(trakt.locator(".plugin-card__byline")).to_have_attribute(
+        "title", "SanaeMio、LFlops、wan0ge、kasuha07"
     )
 
     plex = page.locator(".plugin-card").filter(has_text="Plex").first
-    expect(plex.locator(".plugin-author")).to_have_count(1)
-    expect(plex.locator(".plugin-author")).to_have_text("SanaeMio")
+    expect(plex.locator(".plugin-card__byline")).to_have_text("SanaeMio")
+    expect(plex.locator(".plugin-origin")).to_have_text("内置")
 
-    page.request.post(
-        f"{base_url}/api/plugins/builtin-trakt/enable",
-        headers={"Content-Type": "application/json"},
-        data=json.dumps({"enabled": True}),
-    )
-    page.goto(f"{base_url}/plugins/builtin-trakt/")
-    page.wait_for_selector(".plugin-authors", timeout=10000)
-    detail = page.locator(".plugin-authors")
-    expect(detail.get_by_text("作者")).to_be_visible()
-    expect(detail.locator(".plugin-author", has_text="wan0ge")).to_be_visible()
-    expect(detail.locator(".plugin-author--more")).to_have_count(0)
+    trakt.locator('[data-act="config"]').click()
+    modal = page.locator("#pluginConfigModal")
+    expect(modal).to_be_visible()
+    expect(modal.get_by_text("Trakt 配置")).to_be_visible()
+    expect(modal.get_by_text("SanaeMio、LFlops 等2人")).to_be_visible()
+    expect(modal.get_by_role("link", name="打开 Trakt 同步")).to_be_visible()
+    expect(modal.get_by_text("账号授权、手动同步和过滤规则")).to_be_visible()
+    expect(modal.locator(".form-label", has_text="Client ID")).to_be_visible()
 
 
 def test_disabled_plugin_page_guides_back(authed_page, base_url: str):

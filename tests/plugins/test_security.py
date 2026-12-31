@@ -149,6 +149,17 @@ def test_github_source_rejects_odd_names():
 
     assert parse_source_spec("github:../etc/passwd")["kind"] == "unknown"
     assert parse_source_spec("github:ok/repo#v1")["kind"] == "github"
+    parsed = parse_source_spec("https://github.com/ok/repo")
+    assert parsed == {
+        "kind": "github",
+        "owner": "ok",
+        "repo": "repo",
+        "ref": "HEAD",
+    }
+    parsed = parse_source_spec("github.com/ok/repo.git")
+    assert parsed["kind"] == "github" and parsed["repo"] == "repo"
+    parsed = parse_source_spec("ok/repo#v1.2")
+    assert parsed["ref"] == "v1.2"
 
 
 def test_registry_url_blocks_private():

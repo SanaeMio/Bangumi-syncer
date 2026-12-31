@@ -1,7 +1,7 @@
 {
   "id": "builtin-notify-email",
   "name": "邮件通知",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "notifier",
   "api_version": ">=1.0,<2.0",
   "permissions": [

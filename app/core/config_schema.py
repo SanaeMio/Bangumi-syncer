@@ -341,7 +341,7 @@ SECTIONS: dict[str, SectionMeta] = {
         order=800,
         sensitive_fields=frozenset({"github_token"}),
         visible_in_ui=False,
-        hidden_reason="在「插件中心 → 插件设置」中管理",
+        hidden_reason="在「插件中心 → 系统」中管理",
         env_overrides={
             "enabled": "PLUGINS_ENABLED",
             "github_token": "PLUGINS_GITHUB_TOKEN",

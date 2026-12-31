@@ -9,10 +9,11 @@ def test_plugins_page_has_tabs_and_empty_market():
     html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
     assert 'data-tab="installed"' in html
     assert 'data-tab="market"' in html
-    assert "bangumi-syncer-plugin" in html
     assert "plugins.css" in html
     assert "plugins.js" in html
-    assert "社区发现目前还没有第三方插件" in html
+    assert "从 GitHub 安装" in html
+    assert "https://github.com/所有者/仓库" in html
+    assert 'id="pluginConfigModal"' in html
 
 
 def test_plugins_js_and_css_exist():
@@ -20,13 +21,16 @@ def test_plugins_js_and_css_exist():
     css = (_REPO / "static/css/plugins.css").read_text(encoding="utf-8")
     js = (_REPO / "static/js/plugins.js").read_text(encoding="utf-8")
     assert "prefers-reduced-motion" in css
-    assert "plugin-author" in css
-    assert "plugin-author--more" in css
+    assert "plugin-origin" in css
+    assert "plugin-card__byline" in css
+    assert "plugins-switch" in css
     assert "plugin-icon" in css
     assert "plugins-section" in css
     html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
     assert "plugins-market" in html
-    assert "authorChipsHtml" in js
+    assert "plugins-switch" in html
+    assert "openPluginConfig" in js
+    assert 'data-act="config"' in js
     assert "iconHtml" in js
     assert "plugins-section" in js
     assert "等" in js and "人" in js

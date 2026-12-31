@@ -3,11 +3,35 @@
     --plugin-dur: 0.42s;
 }
 
-.plugins-tabs .nav-link {
+.plugins-switch {
+    display: inline-flex;
+    padding: 0.22rem;
+    margin-bottom: 1rem;
     border-radius: 999px;
-    padding: 0.4rem 0.95rem;
-    transition: background-color 0.2s var(--plugin-ease), color 0.2s var(--plugin-ease),
-        transform 0.2s var(--plugin-ease);
+    background: color-mix(in srgb, var(--app-surface) 70%, var(--app-border));
+    gap: 0.15rem;
+}
+
+.plugins-switch__btn {
+    border: 0;
+    background: transparent;
+    color: var(--app-text-dim);
+    border-radius: 999px;
+    padding: 0.38rem 1.05rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background-color 0.22s var(--plugin-ease), color 0.22s var(--plugin-ease),
+        box-shadow 0.22s var(--plugin-ease);
+}
+
+.plugins-switch__btn:hover {
+    color: var(--app-text);
+}
+
+.plugins-switch__btn.is-on {
+    background: var(--app-surface);
+    color: var(--app-text);
+    box-shadow: 0 1px 6px color-mix(in srgb, var(--app-text) 10%, transparent);
 }
 
 .plugins-toolbar {
@@ -85,7 +109,7 @@
 
 .plugins-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
     gap: 1rem;
 }
 
@@ -96,8 +120,8 @@
     padding: 1rem 1.05rem 0.95rem;
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    min-height: 12.2rem;
+    gap: 0.5rem;
+    min-height: 10.4rem;
     box-shadow: 0 1px 0 color-mix(in srgb, var(--app-border) 65%, transparent);
     transition: transform 0.28s var(--plugin-ease), box-shadow 0.28s var(--plugin-ease),
         border-color 0.22s var(--plugin-ease);
@@ -114,6 +138,11 @@
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
+    min-width: 0;
+}
+
+.plugin-card__top > .flex-grow-1 {
+    min-width: 0;
 }
 
 .plugin-icon {
@@ -150,7 +179,46 @@
 
 .plugin-card__meta {
     color: var(--app-text-dim);
-    font-size: 0.82rem;
+    font-size: 0.78rem;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.28rem 0.45rem;
+    min-width: 0;
+}
+
+.plugin-card__dot {
+    flex: 0 0 auto;
+    opacity: 0.45;
+}
+
+.plugin-card__byline {
+    color: var(--app-text-dim);
+    font-size: 0.78rem;
+    line-height: 1.2;
+    min-width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plugin-origin {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    font-size: 0.68rem;
+    line-height: 1;
+    border-radius: 999px;
+    padding: 0.16rem 0.42rem;
+    border: 1px solid var(--app-border);
+    color: var(--app-text-dim);
+}
+
+.plugin-origin.is-builtin {
+    border-color: color-mix(in srgb, var(--app-primary-solid) 35%, var(--app-border));
+    color: var(--app-primary-icon);
+    background: var(--app-primary-soft);
 }
 
 .plugin-card__desc {
@@ -211,9 +279,10 @@
 }
 
 .plugin-badge.is-off {
-    background: color-mix(in srgb, var(--app-text) 10%, var(--app-surface));
-    color: var(--app-text);
-    border: 1px solid color-mix(in srgb, var(--app-text) 28%, var(--app-border));
+    background: color-mix(in srgb, var(--app-text) 8%, var(--app-surface));
+    color: color-mix(in srgb, var(--app-text) 88%, var(--app-text-dim));
+    border: 1px solid color-mix(in srgb, var(--app-text) 42%, var(--app-border));
+    font-weight: 600;
 }
 
 .plugins-detail__hero {
@@ -226,6 +295,19 @@
     width: 3.4rem;
     height: 3.4rem;
     border-radius: 0.95rem;
+}
+
+.plugins-market {
+    display: block;
+}
+
+.plugins-empty {
+    width: 100%;
+}
+
+.plugins-empty__url {
+    flex: 1 1 16rem;
+    min-width: 0;
 }
 
 @keyframes plugin-card-in {
@@ -252,11 +334,11 @@
     }
 }
 
-.plugins-market {
-    display: block;
-}
-
 @media (max-width: 991.98px) {
+    .plugins-empty .d-flex {
+        width: 100%;
+    }
+
     .plugins-toolbar {
         position: static;
         background: transparent;
@@ -271,13 +353,22 @@
         width: 100%;
         max-width: none;
     }
+
+    .plugins-switch {
+        width: 100%;
+    }
+
+    .plugins-switch__btn {
+        flex: 1;
+        text-align: center;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .plugin-card,
     .plugins-section,
     .plugin-chip,
-    .plugins-tabs .nav-link {
+    .plugins-switch__btn {
         animation: none;
         transition: none;
     }

@@ -1,7 +1,7 @@
 {
   "id": "builtin-custom",
   "name": "自定义 Webhook",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "category": "data_source",
   "api_version": ">=1.0,<2.0",
   "permissions": [
