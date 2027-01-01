@@ -89,6 +89,7 @@ def test_plugins_js_and_css_exist():
     assert "plugins-head__extra" in css
     assert 'id="pluginCats"' in html
     assert ".plugins-page.is-market .plugins-cats" in css
+    assert "padding-left: 0 !important" in css
     assert "playPaneEnter" not in js
     assert "catThumbReady" in js
     assert ".form-control.plugins-search__input" in css
