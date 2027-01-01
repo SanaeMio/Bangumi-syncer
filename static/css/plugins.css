@@ -11,6 +11,10 @@
     gap: var(--app-space-2) var(--app-space-3);
     padding-top: 0.85rem !important;
     padding-bottom: 0.55rem !important;
+    margin-bottom: 0.5rem !important;
+}
+
+.app-main:has(.plugins-page.is-market) > .app-page-header {
     margin-bottom: 0.7rem !important;
 }
 
@@ -187,17 +191,19 @@
 .plugins-cats {
     display: flex;
     align-items: center;
-    flex: 1 1 6rem;
+    width: 100%;
     min-width: 0;
     height: var(--plugin-ctrl-h);
+    max-height: var(--plugin-ctrl-h);
+    margin: 0 0 var(--app-space-3);
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
     touch-action: pan-x;
-    transition: opacity 0.24s var(--plugin-ease), flex-basis 0.3s var(--plugin-ease),
-        max-width 0.3s var(--plugin-ease), margin 0.3s var(--plugin-ease);
+    transition: opacity 0.24s var(--plugin-ease), max-height 0.3s var(--plugin-ease),
+        margin 0.3s var(--plugin-ease);
 }
 
 .plugins-cats.is-overflow {
@@ -218,15 +224,15 @@
     display: none;
 }
 
-.plugins-head.is-market .plugins-cats {
-    flex: 0 0 0;
-    max-width: 0;
-    margin-left: 0;
-    margin-right: 0;
+.plugins-page.is-market .plugins-cats {
+    max-height: 0;
+    height: 0;
+    margin: 0;
     opacity: 0;
     overflow: hidden;
     pointer-events: none;
     mask-image: none;
+    -webkit-mask-image: none;
 }
 
 .plugins-cats__thumb {
@@ -930,9 +936,7 @@ a.plugin-sheet__chip:focus-visible {
     .plugins-head {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas:
-            "switch search"
-            "cats cats";
+        grid-template-areas: "switch search";
         align-items: center;
         gap: var(--app-space-2);
         width: 100%;
@@ -964,10 +968,6 @@ a.plugin-sheet__chip:focus-visible {
     }
 
     .plugins-cats {
-        grid-area: cats;
-        flex: none;
-        width: 100%;
-        max-width: 100%;
         -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
         mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
     }
@@ -983,10 +983,6 @@ a.plugin-sheet__chip:focus-visible {
         justify-content: flex-end;
         max-width: 100%;
         min-width: 0;
-    }
-
-    .plugins-head.is-market .plugins-cats {
-        display: none;
     }
 
     .plugins-search .form-control.plugins-search__input {
