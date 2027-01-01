@@ -20,6 +20,9 @@
     var boardPainted = false;
     var toggling = {};
     var boardStoreKey = 'bgs.pluginBoard';
+    var paneTimer = 0;
+    var catThumbReady = false;
+    var catThumbTimer = 0;
 
     function toast(msg, type) {
         if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
@@ -230,11 +233,48 @@
             window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
-    function playPaneEnter(el) {
-        if (!el || !motionOk()) return;
-        el.classList.remove('is-enter');
-        void el.offsetWidth;
-        el.classList.add('is-enter');
+    function swapPanes(fromEl, toEl) {
+        if (!toEl || fromEl === toEl) return;
+        if (paneTimer) {
+            window.clearTimeout(paneTimer);
+            paneTimer = 0;
+        }
+        if (fromEl) fromEl.classList.remove('is-enter', 'is-leave');
+        toEl.classList.remove('is-enter', 'is-leave');
+        var stage = document.getElementById('pluginsStage');
+        if (!fromEl || !motionOk()) {
+            if (fromEl) fromEl.classList.add('d-none');
+            toEl.classList.remove('d-none');
+            if (stage) {
+                stage.style.height = '';
+                stage.classList.remove('is-swap');
+            }
+            return;
+        }
+        var fromH = fromEl.getBoundingClientRect().height;
+        if (stage) {
+            stage.style.height = fromH + 'px';
+            stage.classList.add('is-swap');
+        }
+        toEl.classList.remove('d-none');
+        toEl.classList.add('is-enter');
+        var toH = toEl.getBoundingClientRect().height;
+        fromEl.classList.add('is-leave');
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                if (stage) stage.style.height = toH + 'px';
+            });
+        });
+        paneTimer = window.setTimeout(function () {
+            fromEl.classList.add('d-none');
+            fromEl.classList.remove('is-leave');
+            toEl.classList.remove('is-enter');
+            if (stage) {
+                stage.style.height = '';
+                stage.classList.remove('is-swap');
+            }
+            paneTimer = 0;
+        }, 340);
     }
 
     function cardRects(root) {
@@ -312,6 +352,19 @@
         if (boardPainted) {
             board.classList.add('is-ready');
             playCardFlip(board, before);
+            board.querySelectorAll('.plugin-card[data-id]').forEach(function (el) {
+                if (before && !before[el.getAttribute('data-id')]) {
+                    el.classList.add('is-fresh');
+                    el.addEventListener('animationend', function onEnd() {
+                        el.classList.remove('is-fresh');
+                        el.removeEventListener('animationend', onEnd);
+                    });
+                }
+            });
+        } else if (motionOk()) {
+            window.setTimeout(function () { board.classList.add('is-ready'); }, 520);
+        } else {
+            board.classList.add('is-ready');
         }
         boardPainted = true;
     }
@@ -340,7 +393,7 @@
             return;
         }
         if (q && marketItems.length) {
-            empty.innerHTML = '<h2>没有符合条件的社区插件</h2><p>试试换个关键词，或点右上角「手动安装」粘贴仓库地址。</p>' +
+            empty.innerHTML = '<h2>没有符合条件的社区插件</h2><p>试试换个关键词，或点「手动安装」粘贴仓库地址。</p>' +
                 '<div class="plugins-hint__acts">' +
                 '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="clear-filter">清除筛选</button>' +
                 '</div>';
@@ -349,12 +402,12 @@
         if (marketError && !marketItems.length) {
             empty.innerHTML = '<h2>暂时没能自动发现社区插件</h2><p>' +
                 escapeHtml(marketError) +
-                '。可以点右上角「手动安装」粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>';
+                '。可以点「手动安装」粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>';
             return;
         }
         empty.innerHTML = '<h2>还没有公开的社区插件</h2><p>带 GitHub 主题 <code>' +
             escapeHtml(marketTopic) +
-            '</code> 的仓库会出现在这里。也可以给自己的仓库加上这个主题，或点右上角「手动安装」。</p>';
+            '</code> 的仓库会出现在这里。也可以给自己的仓库加上这个主题，或点「手动安装」。</p>';
     }
 
     function renderCats() {
@@ -364,11 +417,54 @@
         items.forEach(function (item) { present[item.category] = true; });
         if (currentCat && !present[currentCat]) currentCat = '';
         var keys = [''].concat(catOrder.filter(function (key) { return present[key]; }));
-        wrap.innerHTML = keys.map(function (key) {
-            var label = key ? cats[key] : '全部';
-            return '<button type="button" class="plugin-chip' + (currentCat === key ? ' is-on' : '') +
-                '" data-cat="' + key + '">' + label + '</button>';
-        }).join('');
+        var existing = wrap.querySelectorAll('.plugin-chip');
+        var same = existing.length === keys.length;
+        if (same) {
+            existing.forEach(function (el, i) {
+                if (el.getAttribute('data-cat') !== keys[i]) same = false;
+            });
+        }
+        if (!same) {
+            catThumbReady = false;
+            wrap.innerHTML = '<div class="plugins-cats__track">' +
+                '<span class="plugins-cats__thumb" aria-hidden="true"></span>' +
+                keys.map(function (key) {
+                    var label = key ? cats[key] : '全部';
+                    return '<button type="button" class="plugin-chip' +
+                        (currentCat === key ? ' is-on' : '') +
+                        '" data-cat="' + key + '">' + label + '</button>';
+                }).join('') +
+                '</div>';
+        } else {
+            existing.forEach(function (el, i) {
+                el.classList.toggle('is-on', currentCat === keys[i]);
+            });
+        }
+        requestAnimationFrame(function () {
+            requestAnimationFrame(syncCatThumb);
+        });
+    }
+
+    function syncCatThumb() {
+        var wrap = document.getElementById('pluginCats');
+        if (!wrap) return;
+        var thumb = wrap.querySelector('.plugins-cats__thumb');
+        var on = wrap.querySelector('.plugin-chip.is-on');
+        wrap.classList.toggle('is-overflow', wrap.scrollWidth > wrap.clientWidth + 1);
+        if (!thumb || !on) return;
+        var apply = function () {
+            thumb.style.width = on.offsetWidth + 'px';
+            thumb.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+        };
+        if (!catThumbReady || !motionOk()) {
+            thumb.style.transition = 'none';
+            apply();
+            void thumb.offsetWidth;
+            thumb.style.transition = '';
+            catThumbReady = true;
+            return;
+        }
+        apply();
     }
 
     async function load() {
@@ -622,7 +718,7 @@
             html += '</div>';
         }
         if (managed.length) {
-            html += '<p class="form-text">部分列表项请到对应工作台或「配置管理」里修改。</p>';
+            html += '<p class="form-text">部分列表项由插件自己的配置页维护。</p>';
         }
         return html + '</form>';
     }
@@ -637,7 +733,8 @@
     function docsSkeleton() {
         return (
             '<div class="plugin-sheet__docs">' +
-            '<div class="plugin-sheet__tabs" role="tablist">' +
+            '<div class="plugin-sheet__tabs" role="tablist" data-on="readme">' +
+            '<span class="plugin-sheet__thumb" aria-hidden="true"></span>' +
             '<button type="button" class="plugin-sheet__tab is-on" data-docs-tab="readme">说明</button>' +
             '<button type="button" class="plugin-sheet__tab" data-docs-tab="changelog">更新日志</button>' +
             '</div>' +
@@ -677,7 +774,14 @@
             tabs.forEach(function (el) {
                 el.classList.toggle('is-on', el.getAttribute('data-docs-tab') === kind);
             });
+            var tablist = document.querySelector('#pluginSheetModal .plugin-sheet__tabs');
+            if (tablist) tablist.setAttribute('data-on', kind);
             renderDocsPane(pane, payload, kind);
+            if (pane && motionOk()) {
+                pane.classList.remove('is-swap');
+                void pane.offsetWidth;
+                pane.classList.add('is-swap');
+            }
         }
         tabs.forEach(function (el) {
             el.addEventListener('click', function () {
@@ -927,30 +1031,53 @@
     function setMarketTools(market) {
         var page = document.getElementById('pluginsPage');
         if (page) page.classList.toggle('is-market', market);
+        var head = document.getElementById('pluginsHead');
+        if (head) head.classList.toggle('is-market', market);
+        var sw = document.querySelector('.plugins-switch');
+        if (sw) sw.setAttribute('data-on', market ? 'market' : 'installed');
+        var extra = document.querySelector('.plugins-head__extra');
+        if (extra) extra.setAttribute('aria-hidden', market ? 'false' : 'true');
         var manual = document.getElementById('pluginManualInstallBtn');
         if (manual) {
-            manual.classList.toggle('d-none', !market);
             manual.classList.toggle('btn-primary', market);
             manual.classList.toggle('btn-outline-secondary', !market);
+            manual.tabIndex = market ? 0 : -1;
         }
         var advanced = document.getElementById('pluginSettingsBtn');
-        if (advanced) advanced.classList.toggle('d-none', !market);
+        if (advanced) advanced.tabIndex = market ? 0 : -1;
         var search = document.getElementById('pluginSearch');
         if (search) {
             search.placeholder = market ? '搜索社区插件' : '搜索插件';
+        }
+        if (catThumbTimer) {
+            window.clearTimeout(catThumbTimer);
+            catThumbTimer = 0;
+        }
+        if (!market) {
+            requestAnimationFrame(function () {
+                requestAnimationFrame(syncCatThumb);
+            });
+            catThumbTimer = window.setTimeout(function () {
+                syncCatThumb();
+                catThumbTimer = 0;
+            }, 320);
         }
     }
 
     function bind() {
         var page = document.getElementById('pluginsPage');
         if (!page) return;
-        page.addEventListener('change', function (ev) {
+        var root = page.closest('main') || page;
+        window.addEventListener('resize', function () {
+            if (!isMarket()) syncCatThumb();
+        });
+        root.addEventListener('change', function (ev) {
             var btn = ev.target.closest('[data-act="toggle"]');
             if (!btn) return;
             var toggleCard = btn.closest('[data-id]');
             if (toggleCard) onToggle(toggleCard.getAttribute('data-id'), btn);
         });
-        page.addEventListener('click', function (ev) {
+        root.addEventListener('click', function (ev) {
             var tab = ev.target.closest('[data-tab]');
             if (tab) {
                 document.querySelectorAll('.plugins-switch__btn').forEach(function (el) {
@@ -961,9 +1088,7 @@
                 var market = tab.getAttribute('data-tab') === 'market';
                 var installed = document.getElementById('pluginInstalled');
                 var marketEl = document.getElementById('pluginMarket');
-                installed.classList.toggle('d-none', market);
-                marketEl.classList.toggle('d-none', !market);
-                playPaneEnter(market ? marketEl : installed);
+                swapPanes(market ? installed : marketEl, market ? marketEl : installed);
                 setMarketTools(market);
                 if (market) loadMarket();
                 return;
@@ -1013,7 +1138,7 @@
             var card = ev.target.closest('.plugin-card');
             if (card) openCard(card);
         });
-        page.addEventListener('keydown', function (ev) {
+        root.addEventListener('keydown', function (ev) {
             if (ev.key !== 'Enter' && ev.key !== ' ') return;
             if (ev.target.closest('[data-act], a, button, input')) return;
             var card = ev.target.closest('.plugin-card');

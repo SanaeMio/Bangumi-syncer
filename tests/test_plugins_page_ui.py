@@ -41,7 +41,12 @@ def test_plugins_js_and_css_exist():
     assert "plugin-icon" in css
     assert "plugin-switch" in css
     assert "plugins-section" in css
-    assert "plugins-bar" in css
+    assert "plugins-head" in css
+    assert "plugins-switch__thumb" in css
+    assert "plugins-stage" in css
+    assert "plugins-cats__thumb" in css
+    assert "plugins-cats__track" in css
+    assert "plugin-pane-in" in css
     html = (_REPO / "templates/plugins.html").read_text(encoding="utf-8")
     assert "plugins-market" in html
     assert "plugins-switch" in html
@@ -76,9 +81,18 @@ def test_plugins_js_and_css_exist():
     assert "打开工作台" not in js
     assert ">详情<" not in js
     assert "正在加载插件" in html
-    assert "playPaneEnter" in js
+    assert "swapPanes" in js
+    assert "syncCatThumb" in js
+    assert "plugins-head" in html
+    assert "pluginsHead" in html
+    assert "plugins-head__extra" in html
+    assert "plugins-head__extra" in css
+    assert "playPaneEnter" not in js
+    assert "catThumbReady" in js
+    assert ".form-control.plugins-search__input" in css
     assert "applyPluginQuery" in js
-    assert "右上角「手动安装」" in js
+    assert "点「手动安装」" in js
+    assert "右上角「手动安装」" not in js
     assert "marketEmptyActs" not in js
 
 

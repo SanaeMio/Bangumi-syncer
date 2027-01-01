@@ -2,47 +2,64 @@
 {% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
 {% block title %}插件中心 - Bangumi Syncer{% endblock %}
 {% block page_title %}插件中心{% endblock %}
-{% block content %}
-    <div class="plugins-page" id="pluginsPage">
-        <div class="plugins-bar">
-            <div class="plugins-switch" role="tablist" aria-label="插件范围">
-                <button class="plugins-switch__btn is-on"
-                        data-tab="installed"
-                        type="button"
-                        role="tab"
-                        aria-selected="true">已安装</button>
-                <button class="plugins-switch__btn"
-                        data-tab="market"
-                        type="button"
-                        role="tab"
-                        aria-selected="false">社区发现</button>
-            </div>
-            <div class="plugins-bar__tools">
+{% block page_actions %}
+    <div class="plugins-head" id="pluginsHead">
+        <div class="plugins-switch"
+             role="tablist"
+             aria-label="插件范围"
+             data-on="installed">
+            <span class="plugins-switch__thumb" aria-hidden="true"></span>
+            <button class="plugins-switch__btn is-on"
+                    data-tab="installed"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="pluginInstalled">已安装</button>
+            <button class="plugins-switch__btn"
+                    data-tab="market"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="pluginMarket">社区发现</button>
+        </div>
+        <div class="plugins-cats" id="pluginCats"></div>
+        <div class="plugins-head__tools">
+            <div class="plugins-head__extra" aria-hidden="true">
                 <button type="button"
-                        class="btn btn-sm btn-outline-secondary d-none"
-                        id="pluginManualInstallBtn">手动安装</button>
+                        class="btn btn-sm btn-outline-secondary"
+                        id="pluginManualInstallBtn"
+                        tabindex="-1">手动安装</button>
                 <button type="button"
-                        class="btn btn-sm btn-outline-secondary d-none"
+                        class="btn btn-sm btn-outline-secondary"
                         id="pluginSettingsBtn"
+                        tabindex="-1"
                         title="社区发现用的 GitHub 主题与令牌">高级</button>
+            </div>
+            <label class="plugins-search">
+                <i class="bi bi-search plugins-search__icon" aria-hidden="true"></i>
                 <input type="search"
-                       class="form-control form-control-sm plugins-search"
+                       class="form-control plugins-search__input"
                        id="pluginSearch"
                        placeholder="搜索插件"
                        aria-label="搜索插件">
-            </div>
+            </label>
         </div>
-        <div class="plugins-cats" id="pluginCats"></div>
-        <div id="pluginInstalled" class="plugins-board">
-            <div class="plugins-hint">
-                <h2>正在加载插件…</h2>
+    </div>
+{% endblock %}
+{% block content %}
+    <div class="plugins-page" id="pluginsPage">
+        <div class="plugins-stage" id="pluginsStage">
+            <div id="pluginInstalled" class="plugins-board">
+                <div class="plugins-hint">
+                    <h2>正在加载插件…</h2>
+                </div>
             </div>
-        </div>
-        <div id="pluginMarket" class="plugins-market d-none">
-            <div id="pluginMarketList"></div>
-            <div id="pluginMarketEmpty" class="plugins-hint">
-                <h2>正在查找社区插件…</h2>
-                <p>按 GitHub 主题检索公开仓库。</p>
+            <div id="pluginMarket" class="plugins-market d-none">
+                <div id="pluginMarketList"></div>
+                <div id="pluginMarketEmpty" class="plugins-hint">
+                    <h2>正在查找社区插件…</h2>
+                    <p>按 GitHub 主题检索公开仓库。</p>
+                </div>
             </div>
         </div>
     </div>
