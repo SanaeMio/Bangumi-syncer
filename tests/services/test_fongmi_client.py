@@ -2,12 +2,12 @@
 
 import pytest
 
-from app.services.fongmi.client import (
+from app.plugins.builtin.fongmi.client import (
     media_is_complete,
     media_to_record,
     parse_episode_info,
 )
-from app.services.fongmi.models import FongmiDevice
+from app.plugins.builtin.fongmi.models import FongmiDevice
 
 _LONG_MIN = -9223372036854775808
 
@@ -216,7 +216,7 @@ def test_detect_media_type_from_media(url, artist, expect_movie, why):
     故必须从文件名推断。旧实现只做关键词扫描（``_is_movie``），
     准确率低；现改为结构化信号优先。
     """
-    from app.services.fongmi.client import detect_media_type_from_media
+    from app.plugins.builtin.fongmi.client import detect_media_type_from_media
 
     got = detect_media_type_from_media(url, artist or None)
     assert got == ("movie" if expect_movie else "episode"), why
@@ -256,7 +256,7 @@ def test_media_to_record_episode_not_movie():
 
 def test_media_to_debug_dict_includes_is_movie():
     """调试输出应包含 is_movie 字段"""
-    from app.services.fongmi.client import media_to_debug_dict
+    from app.plugins.builtin.fongmi.client import media_to_debug_dict
 
     media = {
         "title": "鬼灭之刃 剧场版",
@@ -273,7 +273,7 @@ def test_media_to_debug_dict_includes_is_movie():
 
 def test_detect_media_type_duration_signals():
     """时长证据：≥70 分钟判 movie、<70 分钟证伪年份推断、未知时退回命名习惯"""
-    from app.services.fongmi.client import (
+    from app.plugins.builtin.fongmi.client import (
         _MOVIE_MIN_DURATION_MS,
         detect_media_type_from_media,
     )
@@ -303,7 +303,7 @@ def test_detect_media_type_duration_signals():
     assert detect_media_type_from_media("http://x/OVA.2016.mkv", "") == "movie"
     assert detect_media_type_from_media("http://x/OVA.2016.mkv", "", None) == "movie"
     # 非法 duration（bool / 0 / 负数 / 直播 LONG_MIN / 非数值）一律视为未知
-    from app.services.fongmi.client import _LONG_MIN
+    from app.plugins.builtin.fongmi.client import _LONG_MIN
 
     for bad in (True, 0, -1, _LONG_MIN, "7200000"):
         assert (

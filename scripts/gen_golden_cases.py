@@ -51,7 +51,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-# 注意：golden_helpers 会间接 import app.utils.bangumi_data（模块级单例，构造时
+# 注意：golden_helpers 会间接 import app.plugins.builtin.bangumi_data.data（模块级单例，构造时
 # 读配置、检查缓存）。L2 模式需要在 import 之前先把 CONFIG_FILE 指向临时配置，
 # 因此这里**故意**不在顶层 import helpers，改由各模式函数内部按需导入。
 
@@ -158,7 +158,7 @@ def _pick(pool: list[Any], want: int, rnd: random.Random) -> list[Any]:
     return [pool[i] for i in sorted(rnd.sample(range(len(pool)), want))]
 
 
-# S12 构造守卫用到的常量：与 app/utils/bangumi_data/matching.py 对齐
+# S12 构造守卫用到的常量：与 app/plugins/builtin/bangumi_data/matching.py 对齐
 # （_DATE_PREFERENCE_WINDOW_DAYS / _EXACT_MATCH_DATE_TOLERANCE_DAYS），改动那边需同步
 _S12_PREF_WINDOW = 90
 _S12_GUARD_DAYS = 180
@@ -547,7 +547,7 @@ def _prepare_l2_config(
 ) -> Path:
     """为 L2 准备临时配置，返回临时目录
 
-    必须在 import 任何 app 模块**之前**调用：``app.utils.bangumi_data`` 等
+    必须在 import 任何 app 模块**之前**调用：``app.plugins.builtin.bangumi_data.data`` 等
     单例在 import 期就读取 CONFIG_FILE 完成构造，之后再改环境变量无效。
 
     这一点在测试里尤其关键 —— ``tests/conftest.py`` 会把 CONFIG_FILE 指向
@@ -594,15 +594,17 @@ def gen_l2(n: int, seed: int, out: Path | None = None) -> int:
     from golden_helpers import L2_CASES_PATH  # noqa: PLC0415
 
     from app.models.sync import CustomItem
-    from app.services.sync_service import SyncService
-    from app.services.sync_service.match_trace import MatchTrace
-    from app.utils.bangumi_api import BangumiApi
-    from app.utils.bangumi_api._archive_shortcut import (
+    from app.plugins.builtin.bangumi_archive.api_shortcut import (
         ArchiveShortcut,
         archive_shortcut,
     )
-    from app.utils.bangumi_archive._archive import bangumi_archive
-    from app.utils.bangumi_archive._title_index import archive_title_index
+    from app.plugins.builtin.bangumi_archive.archive._archive import bangumi_archive
+    from app.plugins.builtin.bangumi_archive.archive._title_index import (
+        archive_title_index,
+    )
+    from app.services.sync_service import SyncService
+    from app.services.sync_service.match_trace import MatchTrace
+    from app.utils.bangumi_api import BangumiApi
 
     def _blocked(*_a, **_k):
         raise RuntimeError("NETWORK_BLOCKED")

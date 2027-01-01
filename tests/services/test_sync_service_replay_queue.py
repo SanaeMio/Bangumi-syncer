@@ -215,7 +215,7 @@ class TestEnqueuePendingSyncUserName:
         with (
             patch("app.core.database.database_manager") as mock_db,
             patch(
-                "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
             SyncService._enqueue_pending_sync(
@@ -245,7 +245,9 @@ class TestEnqueuePendingSyncUserName:
 
         with (
             patch("app.core.database.database_manager") as mock_db,
-            patch("app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"),
+            patch(
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
+            ),
         ):
             SyncService._enqueue_pending_sync(
                 subject_id=1,
@@ -268,7 +270,7 @@ class TestEnqueuePendingSyncUserName:
         with (
             patch("app.core.database.database_manager") as mock_db,
             patch(
-                "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
             mock_sched.trigger_immediate_run.side_effect = RuntimeError("boom")
@@ -599,7 +601,7 @@ class TestFindMatchingSubjectQuickDegrade:
             patch("app.core.database.database_manager") as mock_core_db,
             patch("app.services.sync_service.notification_service") as mock_notify,
             patch(
-                "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
             mock_db.log_sync_record.return_value = 77
@@ -649,7 +651,9 @@ class TestFindMatchingSubjectQuickDegrade:
             patch("app.services.sync_service.database_manager") as mock_db,
             patch("app.core.database.database_manager") as mock_core_db,
             patch("app.services.sync_service.notification_service"),
-            patch("app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"),
+            patch(
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
+            ),
         ):
             mock_db.log_sync_record.return_value = 88
             subject_id, _, err_resp, _ = svc._find_matching_subject(
@@ -673,7 +677,9 @@ class TestFindMatchingSubjectQuickDegrade:
             patch.object(svc, "_get_bangumi_api_for_user", return_value=bgm),
             patch.object(svc, "_find_subject_id") as mock_find,
             patch("app.services.sync_service.is_replay_enabled", return_value=True),
-            patch("app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"),
+            patch(
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
+            ),
             # 匹配失败分支会写同步记录 / 发通知，mock 避免真实 I/O
             patch("app.services.sync_service.database_manager"),
             patch("app.services.sync_service.notification_service"),
@@ -731,7 +737,7 @@ class TestFindMatchingSubjectQuickDegrade:
             patch("app.core.database.database_manager"),
             patch("app.services.sync_service.notification_service"),
             patch(
-                "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+                "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
             ) as mock_sched,
         ):
             mock_db.log_sync_record.return_value = 99

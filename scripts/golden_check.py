@@ -48,7 +48,7 @@ COMPARE_FIELDS = ("subject_id", "match_method", "ambiguous")
 def _prepare_config() -> Path:
     """把 CONFIG_FILE 指向基于 config.example.ini 的临时配置
 
-    必须在 import 任何 app 模块**之前**调用：``app.utils.bangumi_data`` 等
+    必须在 import 任何 app 模块**之前**调用：``app.plugins.builtin.bangumi_data.data`` 等
     单例在 import 期就读取 CONFIG_FILE 完成构造，之后再改环境变量无效。
 
     用 example 而非用户的 config.ini，保证检查结果可复现、不受本地开关

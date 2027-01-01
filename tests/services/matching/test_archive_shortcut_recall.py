@@ -9,10 +9,10 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from app.models.sync import CustomItem
+from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
+from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
 from app.services.matching.context import MatchContext
-from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
 from app.services.sync_service.match_trace import MatchTrace
-from app.utils.bangumi_api._archive_shortcut import ShortcutResult
 
 REAL_ROW = {"id": 434076, "name": "凡人修仙传", "name_cn": "凡人修仙传", "type": 6}
 ANIME_ROW = {

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from apscheduler.triggers.cron import CronTrigger
 
-from app.services.feiniu.scheduler import FeiniuScheduler
+from app.plugins.builtin.feiniu.scheduler import FeiniuScheduler
 
 
 def test_default_feiniu_cron_trigger():
@@ -30,7 +30,7 @@ def test_parse_cron_valid_five_fields():
 @pytest.mark.asyncio
 async def test_feiniu_start_when_disabled_returns_true_without_scheduler():
     with patch(
-        "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+        "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
         return_value={"enabled": False},
     ):
         s = FeiniuScheduler()
@@ -51,7 +51,7 @@ async def test_feiniu_start_stop_with_real_db_file(tmp_path):
     db.write_bytes(b"x")
     with (
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
             return_value={
                 "enabled": True,
                 "db_path": str(db),
@@ -59,7 +59,7 @@ async def test_feiniu_start_stop_with_real_db_file(tmp_path):
             },
         ),
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 30},
         ),
     ):
@@ -102,7 +102,7 @@ async def test_feiniu_start_when_running_but_disabled_removes_job():
 async def test_feiniu_start_constructor_raises_returns_false():
     with (
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
             return_value={
                 "enabled": True,
                 "db_path": "/fake/trim.db",
@@ -136,7 +136,7 @@ async def test_feiniu_reload_job_if_running_calls_schedule(tmp_path):
     db = tmp_path / "t.db"
     db.write_bytes(b"a")
     with patch(
-        "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+        "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
         return_value={
             "enabled": True,
             "db_path": str(db),
@@ -158,7 +158,7 @@ async def test_feiniu_apply_config_after_save_starts_when_enabled(tmp_path):
     db = tmp_path / "a.db"
     db.write_bytes(b"b")
     with patch(
-        "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+        "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
         return_value={
             "enabled": True,
             "db_path": str(db),
@@ -174,7 +174,7 @@ async def test_feiniu_apply_config_after_save_starts_when_enabled(tmp_path):
 @pytest.mark.asyncio
 async def test_feiniu_apply_config_after_save_stops_when_disabled():
     with patch(
-        "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+        "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
         return_value={"enabled": False},
     ):
         s = FeiniuScheduler()
@@ -196,7 +196,7 @@ async def test_feiniu_run_sync_job_timeout(tmp_path):
     db.write_bytes(b"c")
     with (
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
             return_value={
                 "enabled": True,
                 "db_path": str(db),
@@ -204,15 +204,15 @@ async def test_feiniu_run_sync_job_timeout(tmp_path):
             },
         ),
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 1},
         ),
         patch(
-            "app.services.feiniu.scheduler.asyncio.wait_for",
+            "app.plugins.builtin.feiniu.scheduler.asyncio.wait_for",
             side_effect=_timeout_and_close,
         ),
         patch(
-            "app.services.feiniu.scheduler.feiniu_sync_service.run_sync",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_sync_service.run_sync",
             side_effect=hang,
         ),
     ):
@@ -225,7 +225,7 @@ async def test_feiniu_apply_config_refreshes_job_when_scheduler_running(tmp_path
     db = tmp_path / "c.db"
     db.write_bytes(b"z")
     with patch(
-        "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+        "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
         return_value={
             "enabled": True,
             "db_path": str(db),
@@ -248,7 +248,7 @@ async def test_feiniu_run_sync_job_sync_raises(tmp_path):
     db.write_bytes(b"d")
     with (
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_feiniu_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_feiniu_config",
             return_value={
                 "enabled": True,
                 "db_path": str(db),
@@ -256,11 +256,11 @@ async def test_feiniu_run_sync_job_sync_raises(tmp_path):
             },
         ),
         patch(
-            "app.services.feiniu.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.feiniu.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 60},
         ),
         patch(
-            "app.services.feiniu.scheduler.feiniu_sync_service.run_sync",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_sync_service.run_sync",
             new_callable=AsyncMock,
             side_effect=ValueError("sync err"),
         ),

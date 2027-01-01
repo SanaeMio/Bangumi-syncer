@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.client import TraktAuthError
-from app.services.trakt.models import (
+from app.plugins.builtin.trakt.client import TraktAuthError
+from app.plugins.builtin.trakt.models import (
     TraktCollectionItem,
     TraktHistoryItem,
     TraktRatingItem,
     TraktSyncResult,
 )
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _make_service():
@@ -80,7 +80,9 @@ class TestSyncUserTraktData:
     @pytest.mark.asyncio
     async def test_no_config(self):
         service = _make_service()
-        with patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+        ) as mock_auth:
             mock_auth.get_user_trakt_config.return_value = None
             result = await service.sync_user_trakt_data("user1")
             assert result.success is False
@@ -89,7 +91,9 @@ class TestSyncUserTraktData:
     @pytest.mark.asyncio
     async def test_no_access_token(self):
         service = _make_service()
-        with patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+        ) as mock_auth:
             cfg = MagicMock()
             cfg.access_token = None
             mock_auth.get_user_trakt_config.return_value = cfg
@@ -102,9 +106,13 @@ class TestSyncUserTraktData:
         """bearer 模式：走正常同步，client 以 auth_type=bearer 创建"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager"),
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager"),
             patch.object(
                 service,
                 "_sync_watched_history",
@@ -132,7 +140,9 @@ class TestSyncUserTraktData:
     @pytest.mark.asyncio
     async def test_token_expired_refresh_fail(self):
         service = _make_service()
-        with patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+        ) as mock_auth:
             cfg = MagicMock()
             cfg.access_token = "tok"
             cfg.is_token_expired.return_value = True
@@ -145,7 +155,9 @@ class TestSyncUserTraktData:
     @pytest.mark.asyncio
     async def test_token_expired_refresh_success_none_config(self):
         service = _make_service()
-        with patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+        ) as mock_auth:
             cfg = MagicMock()
             cfg.access_token = "tok"
             cfg.is_token_expired.return_value = True
@@ -158,8 +170,12 @@ class TestSyncUserTraktData:
     async def test_create_client_fail(self):
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
         ):
             cfg = MagicMock()
             cfg.access_token = "tok"
@@ -175,8 +191,12 @@ class TestSyncUserTraktData:
         """覆盖 lines 174-176: 外层 try/except"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
             patch.object(
                 service,
                 "_sync_watched_history",
@@ -200,9 +220,13 @@ class TestSyncUserTraktData:
         """同步中 401：刷新凭证 + 重建客户端后重试成功"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager"),
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager"),
             patch.object(
                 service, "_sync_watched_history", new_callable=AsyncMock
             ) as mock_sync,
@@ -235,8 +259,12 @@ class TestSyncUserTraktData:
         """同步中 401 且刷新失败：返回明确错误"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
             patch.object(
                 service, "_sync_watched_history", new_callable=AsyncMock
             ) as mock_sync,
@@ -263,8 +291,12 @@ class TestSyncUserTraktData:
         """刷新后重试仍 401：只重试一次，返回明确错误"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
             patch.object(
                 service, "_sync_watched_history", new_callable=AsyncMock
             ) as mock_sync,
@@ -291,9 +323,13 @@ class TestSyncUserTraktData:
         """创建客户端时 401：同样触发刷新重建后重试"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager"),
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager"),
             patch.object(
                 service, "_sync_watched_history", new_callable=AsyncMock
             ) as mock_sync,
@@ -331,10 +367,14 @@ class TestSyncUserTraktData:
         """
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager"),
-            patch("app.services.trakt.sync_service.notify_source_event"),
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager"),
+            patch("app.plugins.builtin.trakt.sync_service.notify_source_event"),
         ):
             cfg = MagicMock()
             cfg.auth_type = "oauth"
@@ -363,11 +403,15 @@ class TestSyncUserTraktData:
         """bearer 模式 401：走 /oauth/token 旋转刷新（refresh_user_bearer）"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager"),
             patch(
-                "app.services.trakt.sync_service.refresh_user_bearer",
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager"),
+            patch(
+                "app.plugins.builtin.trakt.sync_service.refresh_user_bearer",
                 new_callable=AsyncMock,
             ) as mock_refresh,
             patch.object(
@@ -431,7 +475,7 @@ class TestSyncWatchedHistory:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
             patch.object(
                 service,
                 "_convert_trakt_history_to_custom_item",
@@ -442,7 +486,7 @@ class TestSyncWatchedHistory:
                     episode=1,
                 ),
             ),
-            patch("app.services.trakt.sync_service.sync_service") as mock_sync,
+            patch("app.plugins.builtin.trakt.sync_service.sync_service") as mock_sync,
         ):
             mock_db.get_trakt_synced_set.return_value = set()
             mock_sync.sync_custom_item_async = AsyncMock(return_value="task1")
@@ -458,7 +502,9 @@ class TestSyncWatchedHistory:
         item = _make_episode_item()
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
-        with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.database_manager"
+        ) as mock_db:
             mock_db.get_trakt_synced_set.return_value = {
                 (item.trakt_item_id, item.watched_timestamp)
             }
@@ -476,8 +522,10 @@ class TestSyncWatchedHistory:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
-            patch("app.services.trakt.sync_service.notification_service") as mock_ns,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.notification_service"
+            ) as mock_ns,
             patch.object(
                 service,
                 "_convert_trakt_history_to_custom_item",
@@ -510,8 +558,10 @@ class TestSyncWatchedHistory:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
-            patch("app.services.trakt.sync_service.notification_service") as mock_ns,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.notification_service"
+            ) as mock_ns,
         ):
             mock_db.get_trakt_synced_set.return_value = set()
             result = await service._sync_watched_history(
@@ -530,7 +580,7 @@ class TestSyncWatchedHistory:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
             patch.object(
                 service,
                 "_convert_trakt_history_to_custom_item",
@@ -541,7 +591,7 @@ class TestSyncWatchedHistory:
                     episode=1,
                 ),
             ),
-            patch("app.services.trakt.sync_service.sync_service") as mock_sync,
+            patch("app.plugins.builtin.trakt.sync_service.sync_service") as mock_sync,
         ):
             mock_db.get_trakt_synced_set.return_value = set()
             mock_sync.sync_custom_item_async = AsyncMock(
@@ -565,8 +615,10 @@ class TestSyncWatchedHistory:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
-            patch("app.services.trakt.sync_service.notification_service") as mock_ns,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.notification_service"
+            ) as mock_ns,
         ):
             mock_db.get_trakt_synced_set.return_value = set()
             result = await service._sync_watched_history(
@@ -747,7 +799,7 @@ class TestConvertTraktHistoryToCustomItem:
         """bangumi_data 未收录时降级使用 Trakt 自带标题"""
         service = _make_service()
         item = _make_episode_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = service._convert_trakt_history_to_custom_item("u", item)
             assert result is not None
@@ -757,7 +809,7 @@ class TestConvertTraktHistoryToCustomItem:
         """覆盖 line 396: episode.first_aired"""
         service = _make_service()
         item = _make_episode_item(ep_first_aired="2024-05-01T00:00:00Z")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "标题"
             result = service._convert_trakt_history_to_custom_item("u", item)
             assert result is not None
@@ -767,7 +819,7 @@ class TestConvertTraktHistoryToCustomItem:
         """show.first_aired 作为 release_date"""
         service = _make_service()
         item = _make_episode_item(show_first_aired="2024-03-01T00:00:00Z")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "标题"
             result = service._convert_trakt_history_to_custom_item("u", item)
             assert result is not None
@@ -777,7 +829,7 @@ class TestConvertTraktHistoryToCustomItem:
         """覆盖 lines 403-06: 从 watched_at 提取日期"""
         service = _make_service()
         item = _make_episode_item(watched_at="2024-07-15T18:30:00Z")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "标题"
             result = service._convert_trakt_history_to_custom_item("u", item)
             assert result is not None
@@ -787,7 +839,7 @@ class TestConvertTraktHistoryToCustomItem:
         """release_date 降级链优先用 bangumi_data 的 begin 日期"""
         service = _make_service()
         item = _make_episode_item(show_tmdb="94664", ep_season=3)
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "無職転生Ⅲ"
             mock_bd.get_begin_by_tmdb_id.return_value = "2026-07-04T11:00:00.000Z"
             result = service._convert_trakt_history_to_custom_item("u", item)
@@ -807,7 +859,7 @@ class TestConvertTraktHistoryToCustomItem:
             show=show,
             episode=episode,
         )
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "タイトル"
             mock_bd.get_begin_by_tmdb_id.return_value = ""
             result = service._convert_trakt_history_to_custom_item("u", item)
@@ -818,7 +870,7 @@ class TestConvertTraktHistoryToCustomItem:
         """覆盖 lines 420-422: 转换异常"""
         service = _make_service()
         item = _make_episode_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.side_effect = RuntimeError("err")
             result = service._convert_trakt_history_to_custom_item("u", item)
             assert result is None
@@ -844,7 +896,7 @@ class TestTraktMovieHistoryToCustomItem:
         """TMDB movie/xxx 查到标题"""
         service = _make_service()
         item = _make_movie_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "电影标题"
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -855,7 +907,7 @@ class TestTraktMovieHistoryToCustomItem:
         """movie/xxx 查不到，用 str(tmdb) 查"""
         service = _make_service()
         item = _make_movie_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.side_effect = [None, "Fallback标题"]
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -865,7 +917,7 @@ class TestTraktMovieHistoryToCustomItem:
         """TMDB 全查不到，用 movie.title"""
         service = _make_service()
         item = _make_movie_item(title="直接标题")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -893,7 +945,7 @@ class TestTraktMovieHistoryToCustomItem:
         """全无标题返回 None"""
         service = _make_service()
         item = _make_movie_item(title="")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is None
@@ -902,7 +954,7 @@ class TestTraktMovieHistoryToCustomItem:
         """覆盖 year 分支"""
         service = _make_service()
         item = _make_movie_item(released=None, year=2023)
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "标题"
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -914,7 +966,7 @@ class TestTraktMovieHistoryToCustomItem:
         item = _make_movie_item(
             released=None, year=None, watched_at="2024-08-20T10:00:00Z"
         )
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "标题"
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -927,7 +979,7 @@ class TestTraktMovieHistoryToCustomItem:
             title="Kamen Rider ZEZTZ", original_title="仮面ライダーゼッツ"
         )
         item.movie["zh_title"] = "假面骑士 ZEZTZ"
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = service._trakt_movie_history_to_custom_item("u", item)
             assert result is not None
@@ -963,8 +1015,10 @@ class TestTraktPreconvertFailure:
         service = _make_service()
         item = _make_episode_item()
         with (
-            patch("app.services.trakt.sync_service.notification_service") as mock_ns,
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
         ):
             service._report_preconvert_failure("uid", item, "测试失败")
             mock_ns.notify.assert_called_once()
@@ -990,9 +1044,11 @@ class TestTraktPreconvertFailure:
         mock_client = AsyncMock()
         mock_client.get_all_watched_history = AsyncMock(return_value=[item])
         with (
-            patch("app.services.trakt.sync_service.bangumi_data") as mock_bd,
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
-            patch("app.services.trakt.sync_service.notification_service") as mock_ns,
+            patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.notification_service"
+            ) as mock_ns,
         ):
             mock_bd.get_title_by_tmdb_id.return_value = None
             mock_db.get_trakt_synced_set.return_value = set()
@@ -1011,7 +1067,9 @@ class TestRecordSyncHistory:
     def test_record_success(self):
         service = _make_service()
         item = _make_episode_item()
-        with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.database_manager"
+        ) as mock_db:
             mock_db.save_trakt_sync_history.return_value = True
             service._record_sync_history("u", item, "task1")
             mock_db.save_trakt_sync_history.assert_called_once()
@@ -1019,14 +1077,18 @@ class TestRecordSyncHistory:
     def test_record_save_fail(self):
         service = _make_service()
         item = _make_episode_item()
-        with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.database_manager"
+        ) as mock_db:
             mock_db.save_trakt_sync_history.return_value = False
             service._record_sync_history("u", item, "task1")
 
     def test_record_exception(self):
         service = _make_service()
         item = _make_episode_item()
-        with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+        with patch(
+            "app.plugins.builtin.trakt.sync_service.database_manager"
+        ) as mock_db:
             mock_db.save_trakt_sync_history.side_effect = RuntimeError("db err")
             service._record_sync_history("u", item, "task1")
 
@@ -1081,7 +1143,8 @@ class TestStartUserSyncTask:
         with (
             patch.object(service, "sync_user_trakt_data", side_effect=fake_sync),
             patch(
-                "app.services.trakt.sync_service.asyncio.sleep", new_callable=AsyncMock
+                "app.plugins.builtin.trakt.sync_service.asyncio.sleep",
+                new_callable=AsyncMock,
             ),
         ):
             first_id = await service.start_user_sync_task("u")
@@ -1117,9 +1180,13 @@ class TestStartUserSyncTask:
         """拉取历史失败时不得推进 last_sync_time 游标"""
         service = _make_service()
         with (
-            patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-            patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-            patch("app.services.trakt.sync_service.database_manager") as mock_db,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+            ) as mock_auth,
+            patch(
+                "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+            ) as mock_factory,
+            patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
         ):
             cfg = MagicMock()
             cfg.auth_type = "oauth"
@@ -1233,7 +1300,7 @@ def test_trakt_history_item_watched_timestamp_bad_uses_time():
         show=None,
         episode=None,
     )
-    with patch("app.services.trakt.models.time.time", return_value=12_345.6):
+    with patch("app.plugins.builtin.trakt.models.time.time", return_value=12_345.6):
         assert item.watched_timestamp == 12345
 
 

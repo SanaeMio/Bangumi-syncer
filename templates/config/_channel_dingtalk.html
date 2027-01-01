@@ -1,0 +1,100 @@
+<div class="channel-pane">
+    <div class="channel-pane__header">
+        <div class="channel-pane__heading">
+            <span class="channel-pane__icon" aria-hidden="true">
+                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+            </span>
+            <h5 class="channel-pane__title">钉钉配置列表</h5>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-primary channel-pane__add"
+                onclick="showAddDingTalkEditor()">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+        </button>
+    </div>
+    <div id="channel-dingtalk-list" class="channel-pane__list">
+        <div class="channel-pane__loading">
+            <div class="spinner-border spinner-border-sm"
+                 role="status"
+                 aria-hidden="true"></div>
+            <p class="text-muted">加载中...</p>
+        </div>
+    </div>
+    <div id="channel-dingtalk-editor"
+         class="channel-editor"
+         style="display: none">
+        <h5 class="channel-editor__title fw-semibold">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i><span id="inline-dingtalk-title">添加钉钉配置</span>
+        </h5>
+        <form id="inline-dingtalk-form"
+              class="channel-editor__form"
+              autocomplete="off">
+            <input type="hidden" id="inline-dingtalk-id" />
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="inline-dingtalk-enabled"
+                           checked />
+                    <label class="form-check-label fw-semibold" for="inline-dingtalk-enabled">启用此配置</label>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-dingtalk-access-token" class="form-label fw-semibold">
+                    Access Token <span class="text-danger">*</span>
+                </label>
+                <input type="text"
+                       class="form-control"
+                       id="inline-dingtalk-access-token"
+                       required
+                       placeholder="钉钉机器人 access_token"
+                       autocomplete="off"
+                       data-1p-ignore
+                       data-lpignore="true"
+                       data-bwignore
+                       data-protonpass-ignore
+                       data-form-type="other" />
+                <div class="form-text">支持直接填写token或完整的Webhook URL</div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-dingtalk-secret" class="form-label fw-semibold">Secret（可选）</label>
+                <input type="password"
+                       class="form-control"
+                       id="inline-dingtalk-secret"
+                       placeholder="加签密钥，留空不启用签名"
+                       autocomplete="off"
+                       data-1p-ignore
+                       data-lpignore="true"
+                       data-bwignore
+                       data-protonpass-ignore
+                       data-form-type="other" />
+            </div>
+            <div class="mb-3">
+                <label for="inline-dingtalk-msg-type" class="form-label fw-semibold">消息类型</label>
+                <select class="form-select" id="inline-dingtalk-msg-type" autocomplete="off">
+                    <option value="text">文本</option>
+                    <option value="markdown">Markdown</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="inline-dingtalk-template" class="form-label fw-semibold">
+                    <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
+                </label>
+                <textarea class="form-control"
+                          id="inline-dingtalk-template"
+                          rows="5"
+                          placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
+                          autocomplete="off"></textarea>
+                <div class="form-text">留空使用默认格式；可填写完整钉钉请求体 JSON</div>
+            </div>
+            <div class="channel-editor__actions">
+                <button type="button" class="btn btn-primary" onclick="saveDingTalkInline()">
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                </button>
+                <button type="button"
+                        class="btn btn-secondary"
+                        onclick="hideDingTalkEditor()">取消</button>
+            </div>
+        </form>
+    </div>
+</div>

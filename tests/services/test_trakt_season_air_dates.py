@@ -19,9 +19,9 @@ import httpx
 import pytest
 import respx
 
-from app.services.trakt.client import TraktClient
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.client import TraktClient
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _episode_item(
@@ -77,7 +77,7 @@ def _collect(
     custom_mappings: dict | None = None,
 ) -> list[tuple[str, int]]:
     """调用收集逻辑（bangumi-data 视为取不到日期）。"""
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
         bd.resolve_tmdb_episode.return_value = None
         bd.get_begin_by_tmdb_id.return_value = ""
         bd.get_title_by_tmdb_id.return_value = "Friends"
@@ -99,7 +99,7 @@ class TestCollectSeasonAirDateTasks:
 
     def test_bangumi_data_date_avoids_request(self):
         """bangumi-data 能给出日期时不请求（零请求优先）。"""
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = "2026-07-05T08:00:00.000Z"
             bd.get_title_by_tmdb_id.return_value = "Friends"
@@ -110,9 +110,9 @@ class TestCollectSeasonAirDateTasks:
 
     def test_episode_range_begin_avoids_request(self):
         """bangumi-data 集级起点能给出日期时同样不请求。"""
-        from app.utils.bangumi_data.index import TmdbEpisodeMatch
+        from app.plugins.builtin.bangumi_data.data.index import TmdbEpisodeMatch
 
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = TmdbEpisodeMatch(
                 subject_id="638497",
                 title="正反対な君と僕(第2期)",
@@ -281,7 +281,7 @@ class TestFetchSeasonAirDatesBatch:
     @pytest.mark.asyncio
     async def test_auth_error_propagates(self):
         """401 向上传播，触发整体 token 刷新重试。"""
-        from app.services.trakt.client import TraktAuthError
+        from app.plugins.builtin.trakt.client import TraktAuthError
 
         item = _episode_item()
         client = MagicMock()
@@ -363,7 +363,7 @@ class TestSeasonAirDateInConversion:
             return_value=[{"number": 6, "first_aired": "1999-10-07T00:00:00.000Z"}]
         )
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = ""
             bd.get_title_by_tmdb_id.return_value = "Friends"
@@ -380,7 +380,7 @@ class TestSeasonAirDateInConversion:
         client = MagicMock()
         client.get_season_episodes = AsyncMock(return_value=[])
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = "2026-07-05T08:00:00.000Z"
             bd.get_title_by_tmdb_id.return_value = "Friends"
@@ -397,7 +397,7 @@ class TestSeasonAirDateInConversion:
         client = MagicMock()
         client.get_season_episodes = AsyncMock(return_value=[])
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = ""
             bd.get_title_by_tmdb_id.return_value = "Friends"
@@ -415,7 +415,7 @@ class TestSeasonAirDateInConversion:
         """
         item = _episode_item(episode_first_aired="1999-10-07T01:00:00.000Z")
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "Friends"
             custom_item = svc._convert_trakt_history_to_custom_item("u", item, {})
         assert custom_item.release_date == "1999-10-07"
@@ -425,7 +425,7 @@ class TestSeasonAirDateInConversion:
         """show.first_aired 同样只取日期部分。"""
         item = _episode_item(show_first_aired="1999-09-23T01:00:00.000Z")
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "Friends"
             custom_item = svc._convert_trakt_history_to_custom_item("u", item, {})
         assert custom_item.release_date == "1999-09-23"
@@ -502,7 +502,7 @@ class TestRealRecordShape:
     def test_record_without_first_aired_uses_trakt_season(self):
         """记录缺 first_aired 且本地无日期时按 Trakt 季取数。"""
         item = self._polar_opposites_record()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = ""
             tasks = TraktSyncService()._collect_season_air_date_tasks(
@@ -513,7 +513,7 @@ class TestRealRecordShape:
     def test_extra_provider_ids_do_not_affect_collection(self):
         """show.ids 里的其它 provider id 不影响收集结果。"""
         item = self._polar_opposites_record()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.resolve_tmdb_episode.return_value = None
             bd.get_begin_by_tmdb_id.return_value = ""
             tasks = TraktSyncService()._collect_season_air_date_tasks(
@@ -527,7 +527,7 @@ class TestClientGetSeasonEpisodes:
 
     @pytest.fixture
     def mock_config(self):
-        with patch("app.services.trakt.client.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_cm:
             mock_cm.get_trakt_config.return_value = {"client_id": "test_client_id"}
             yield mock_cm
 
@@ -598,7 +598,9 @@ class TestClientGetSeasonEpisodes:
         )
 
         client = TraktClient(access_token="test_token")
-        with patch("app.services.trakt.client.asyncio.sleep", new_callable=AsyncMock):
+        with patch(
+            "app.plugins.builtin.trakt.client.asyncio.sleep", new_callable=AsyncMock
+        ):
             async with client:
                 result = await client.get_season_episodes("1657", 6)
 

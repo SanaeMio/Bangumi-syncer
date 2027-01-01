@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.utils.bangumi_archive import _title_index as ti
+from app.plugins.builtin.bangumi_archive.archive import _title_index as ti
 
 
 class _FakeIndex(ti.ArchiveTitleIndex):

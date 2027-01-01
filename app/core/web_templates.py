@@ -78,7 +78,7 @@ def get_templates() -> Jinja2Templates:
         # 注入 archive_enabled 函数供 base.html 侧边栏条件显示（避免在每个页面 context 中显式传递）
         def archive_enabled() -> bool:
             try:
-                from ..utils.bangumi_archive import bangumi_archive
+                from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
 
                 return bool(bangumi_archive.enabled)
             except Exception:
@@ -97,4 +97,30 @@ def get_templates() -> Jinja2Templates:
                 return False
 
         env.globals["replay_enabled"] = replay_enabled
+
+        def nav_groups(current_path: str | None = None):
+            from .navigation_registry import nav_groups as _nav_groups
+
+            return _nav_groups(current_path)
+
+        env.globals["nav_groups"] = nav_groups
+
+        def nav_href_is_active(current_path: str, href: str) -> bool:
+            from .navigation_registry import nav_href_is_active as _nav_active
+
+            return _nav_active(current_path, href)
+
+        env.globals["nav_href_is_active"] = nav_href_is_active
+
+        def in_app_inbox_enabled() -> bool:
+            try:
+                from app.plugins.manager import plugin_manager
+
+                if plugin_manager.get_runtime("builtin-notify-in-app") is None:
+                    return True
+                return plugin_manager.is_enabled("builtin-notify-in-app")
+            except Exception:
+                return True
+
+        env.globals["in_app_inbox_enabled"] = in_app_inbox_enabled
     return _templates

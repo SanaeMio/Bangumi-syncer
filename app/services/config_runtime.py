@@ -241,7 +241,7 @@ class ConfigRuntime:
 
         if "dev" in categories:
             try:
-                from ..utils.bangumi_archive import bangumi_archive
+                from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
 
                 await asyncio.to_thread(bangumi_archive.reload_config)
             except Exception as e:  # noqa: BLE001
@@ -252,7 +252,7 @@ class ConfigRuntime:
         # 5. summary 任务调度
         if "summary" in categories:
             try:
-                from .summary.scheduler import summary_scheduler
+                from app.plugins.builtin.summary.scheduler import summary_scheduler
 
                 await summary_scheduler.apply_config_after_save()
             except Exception as e:  # noqa: BLE001
@@ -287,7 +287,9 @@ class ConfigRuntime:
                     config_manager.get("feiniu", "enabled", fallback=False), False
                 )
                 if prev_enabled != new_enabled:
-                    from .feiniu.sync_service import feiniu_sync_service
+                    from app.plugins.builtin.feiniu.sync_service import (
+                        feiniu_sync_service,
+                    )
 
                     if new_enabled:
                         await asyncio.to_thread(
@@ -366,7 +368,7 @@ class ConfigRuntime:
                 logger.warning(f"通知渠道重载失败: {e}")
 
             try:
-                from ..utils.bangumi_archive import bangumi_archive
+                from app.plugins.builtin.bangumi_archive.archive import bangumi_archive
 
                 await asyncio.to_thread(
                     _run, "Archive 重载", bangumi_archive.reload_config

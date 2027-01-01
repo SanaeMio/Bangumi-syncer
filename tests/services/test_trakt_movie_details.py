@@ -12,9 +12,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.client import TraktAuthError
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.client import TraktAuthError
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _movie_item(
@@ -177,7 +177,7 @@ class TestMovieConversion:
     async def test_spider_man_gets_exact_release_date(self):
         """蜘蛛侠案例：released 回填后 release_date 取到准确上映日。"""
         item = _movie_item(released="2021-12-17")
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.release_date == "2021-12-17"
@@ -186,7 +186,7 @@ class TestMovieConversion:
     async def test_year_fallback_when_no_released(self):
         """无 released 时仍按 year 兜底。"""
         item = _movie_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.release_date == "2021-01-01"
@@ -199,7 +199,7 @@ class TestMovieConversion:
             original_title="スパイダーマン: ノー・ウェイ・ホーム",
             zh_title="蜘蛛侠：英雄无归",
         )
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.title == "スパイダーマン: ノー・ウェイ・ホーム"
@@ -209,7 +209,7 @@ class TestMovieConversion:
     async def test_english_title_is_last_fallback(self):
         """只有英文名时 title 用英文名，ori_title 不重复。"""
         item = _movie_item()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.title == "Spider-Man: No Way Home"
@@ -222,7 +222,7 @@ class TestMovieConversion:
         client = MagicMock()
         client.get_translations = AsyncMock(return_value={"ja": "另一个原名"})
         svc = TraktSyncService()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "本地条目名"
             tasks = svc._collect_translation_tasks([item])
             await svc._fetch_translations_batch(tasks, client, [item])

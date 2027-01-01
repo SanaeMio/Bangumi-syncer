@@ -856,7 +856,7 @@ class TestStdlibLoggingBridge:
             try:
                 raise RuntimeError("桥接异常")
             except RuntimeError:
-                logging.getLogger("app.services.summary.service").exception(
+                logging.getLogger("app.plugins.builtin.summary.service").exception(
                     "总结任务失败"
                 )
         finally:

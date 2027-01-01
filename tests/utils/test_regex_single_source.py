@@ -10,8 +10,11 @@
 
 from __future__ import annotations
 
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+    _DECOR_YEAR_RE,
+    strip_year_suffix,
+)
 from app.utils import log_grouping, title_patterns
-from app.utils.bangumi_archive._title_normalize import _DECOR_YEAR_RE, strip_year_suffix
 from app.utils.media_type_detector import (
     OAD_EXACT_RE,
     OVA_EXACT_RE,
@@ -32,7 +35,7 @@ class TestYearSingleSource:
         assert strip_year_suffix("Name 2021") == "Name "
 
     def test_movie_year_derives_from_token(self):
-        from app.services.fongmi.client import _MOVIE_YEAR_RE
+        from app.plugins.builtin.fongmi.client import _MOVIE_YEAR_RE
 
         assert YEAR_TOKEN in _MOVIE_YEAR_RE.pattern
         # 行为：要求文件名边界，避免把长数字串里的片段当年份

@@ -11,10 +11,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.models.memory import MemoryEntry
+from app.plugins.builtin.summary.memory.service import MemoryService
+from app.plugins.builtin.summary.models import SummaryJobConfig, SummaryRecord
+from app.plugins.builtin.summary.service import SummaryService, _utc_to_local_date
 from app.services.llm.models import ChatResponse, StreamChunk, Usage
-from app.services.memory.service import MemoryService
-from app.services.summary.models import SummaryJobConfig, SummaryRecord
-from app.services.summary.service import SummaryService, _utc_to_local_date
 
 # ── helpers ────────────────────────────────────────────────────────────
 
@@ -185,9 +185,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -211,9 +211,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -236,9 +236,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -252,7 +252,7 @@ class TestGenerateSummary:
     @pytest.mark.asyncio
     async def test_include_consumed_true_when_memory_on(self):
         """memory_limit>0 时传 include_consumed=True（消费排除所需）。"""
-        from app.services.summary.service import SummaryService
+        from app.plugins.builtin.summary.service import SummaryService
 
         svc = SummaryService()
         config = _make_config(user_name="dad", memory_limit=5)
@@ -260,9 +260,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -276,7 +276,7 @@ class TestGenerateSummary:
     @pytest.mark.asyncio
     async def test_include_consumed_false_when_memory_off(self):
         """memory_limit=0（默认）时传 include_consumed=False（轻量查询）。"""
-        from app.services.summary.service import SummaryService
+        from app.plugins.builtin.summary.service import SummaryService
 
         svc = SummaryService()
         config = _make_config(user_name="dad")  # memory_limit 默认 0
@@ -284,9 +284,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -306,9 +306,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -331,9 +331,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -355,9 +355,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -421,9 +421,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(_mock_chat_response())
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -450,9 +450,9 @@ class TestGenerateSummary:
         mock_llm_client = _mock_stream_client(expected_response)
 
         with (
-            patch("app.services.summary.service.database_manager") as mock_db,
+            patch("app.plugins.builtin.summary.service.database_manager") as mock_db,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm_client,
             ),
         ):
@@ -482,7 +482,7 @@ class TestExecuteJob:
     def _patch_llm(response: ChatResponse):
         mock_client = _mock_stream_client(response)
         return patch(
-            "app.services.summary.service.get_llm_client",
+            "app.plugins.builtin.summary.service.get_llm_client",
             return_value=mock_client,
         ), mock_client
 
@@ -499,7 +499,9 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -520,7 +522,9 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -545,7 +549,9 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-12", "2026-07-15"),
             ),
             self._patch_llm(response)[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -573,7 +579,9 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -593,7 +601,7 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -607,8 +615,10 @@ class TestExecuteJob:
 
         with (
             patch.object(svc, "_query_records", side_effect=RuntimeError("LLM down")),
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             await svc.execute_job(config)
 
@@ -638,11 +648,13 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_client,
             ),
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             await svc.execute_job(config)
 
@@ -674,8 +686,10 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             svc.memory.extract_and_store = AsyncMock(
                 side_effect=RuntimeError("db locked")
@@ -707,8 +721,10 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             mock_ns.notify.side_effect = RuntimeError("notify down")
             await svc.execute_job(config)
@@ -730,8 +746,10 @@ class TestExecuteJob:
                 svc, "_query_records", return_value=([], "2026-07-14", "2026-07-15")
             ),
             TestExecuteJob._patch_llm(empty)[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             await svc.execute_job(config)
 
@@ -762,7 +780,9 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             self._patch_llm(response)[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -804,7 +824,7 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -845,7 +865,7 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -870,7 +890,7 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
             patch.object(svc, "memory") as mock_memory,
         ):
             mock_memory.recent.return_value = []
@@ -896,8 +916,10 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
-            patch("app.services.summary.service.logger") as mock_logger,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
+            patch("app.plugins.builtin.summary.service.logger") as mock_logger,
         ):
             await svc.execute_job(config)
 
@@ -924,7 +946,7 @@ class TestExecuteJob:
                     usage=Usage(prompt_tokens=1, completion_tokens=2, total_tokens=3),
                 )
             )[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -953,7 +975,7 @@ class TestExecuteJob:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -995,7 +1017,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1035,7 +1057,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1069,7 +1091,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1119,13 +1141,13 @@ class TestExecuteJob:
         _llm_patch, _mock_client = self._patch_llm(_mock_chat_response("主总结正文"))
 
         with (
-            patch("app.services.summary.service.database_manager", db),
+            patch("app.plugins.builtin.summary.service.database_manager", db),
             _llm_patch,
             patch(
-                "app.services.memory.extractor.get_llm_client",
+                "app.plugins.builtin.summary.memory.extractor.get_llm_client",
                 return_value=failing_summary_client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1148,13 +1170,13 @@ class TestExecuteJob:
         # 第二次执行：真实 _query_records（含消费回填）→ 这批记录被排除
         _llm_patch2, mock_client2 = self._patch_llm(_mock_chat_response("第二次总结"))
         with (
-            patch("app.services.summary.service.database_manager", db),
+            patch("app.plugins.builtin.summary.service.database_manager", db),
             _llm_patch2,
             patch(
-                "app.services.memory.extractor.get_llm_client",
+                "app.plugins.builtin.summary.memory.extractor.get_llm_client",
                 return_value=failing_summary_client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1181,7 +1203,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
             patch.object(svc, "memory") as mock_memory,
         ):
             mock_memory.recent.return_value = []
@@ -1211,7 +1233,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1235,7 +1257,7 @@ class TestExecuteJob:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1423,12 +1445,14 @@ class TestIncrementalWindow:
                 ],
             ),
             patch(
-                "app.services.summary.service._utc_to_local_date",
+                "app.plugins.builtin.summary.service._utc_to_local_date",
                 partial(_utc_to_local_date, tz=timezone.utc),
             ),
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1460,12 +1484,14 @@ class TestIncrementalWindow:
                 ],
             ),
             patch(
-                "app.services.summary.service._utc_to_local_date",
+                "app.plugins.builtin.summary.service._utc_to_local_date",
                 partial(_utc_to_local_date, tz=timezone(timedelta(hours=8))),
             ),
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1504,12 +1530,14 @@ class TestIncrementalWindow:
                 ],
             ),
             patch(
-                "app.services.summary.service._utc_to_local_date",
+                "app.plugins.builtin.summary.service._utc_to_local_date",
                 partial(_utc_to_local_date, tz=timezone.utc),
             ),
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1544,12 +1572,14 @@ class TestIncrementalWindow:
                 ],
             ) as mock_recent,
             patch(
-                "app.services.summary.service._utc_to_local_date",
+                "app.plugins.builtin.summary.service._utc_to_local_date",
                 partial(_utc_to_local_date, tz=timezone.utc),
             ),
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1577,7 +1607,9 @@ class TestIncrementalWindow:
             ],
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1603,7 +1635,9 @@ class TestIncrementalWindow:
             ],
         ):
             config = _make_config(memory_limit=5, lookback_days=7)
-            with patch("app.services.summary.service.database_manager") as mock_db:
+            with patch(
+                "app.plugins.builtin.summary.service.database_manager"
+            ) as mock_db:
                 mock_db.get_records_in_date_range.return_value = []
                 records, date_from, date_to = svc._query_records(
                     config, incremental=True
@@ -1617,7 +1651,7 @@ class TestIncrementalWindow:
         svc, db = self._svc(temp_dir)
         config = _make_config(memory_limit=5, lookback_days=7)
 
-        with patch("app.services.summary.service.database_manager") as mock_db:
+        with patch("app.plugins.builtin.summary.service.database_manager") as mock_db:
             mock_db.get_records_in_date_range.return_value = []
             records, date_from, date_to = svc._query_records(config, incremental=True)
 
@@ -1639,7 +1673,7 @@ class TestIncrementalWindow:
         )
         config = _make_config(memory_limit=0, lookback_days=7)
 
-        with patch("app.services.summary.service.database_manager") as mock_db:
+        with patch("app.plugins.builtin.summary.service.database_manager") as mock_db:
             mock_db.get_records_in_date_range.return_value = []
             records, date_from, date_to = svc._query_records(config, incremental=True)
 
@@ -1660,7 +1694,7 @@ class TestIncrementalWindow:
                 svc, "_query_records", return_value=([], "2026-07-14", "2026-07-15")
             ) as mock_query,
             _llm_patch,
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             await svc.execute_job(config)
 
@@ -1678,7 +1712,7 @@ class TestIncrementalWindow:
                 svc, "_query_records", return_value=([], "2026-07-14", "2026-07-15")
             ) as mock_query,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=mock_llm,
             ),
         ):
@@ -1704,7 +1738,9 @@ class TestEmptyContentWithModel:
                 svc, "_query_records", return_value=([], "2026-07-14", "2026-07-15")
             ),
             TestExecuteJob._patch_llm(empty)[0],
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             await svc.execute_job(config)
 
@@ -1731,7 +1767,7 @@ class TestRelatedIndependentOfMemoryLimit:
                 return_value=(records, "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
             patch.object(svc, "memory") as mock_memory,
         ):
             mock_memory.recent.return_value = []
@@ -1794,10 +1830,12 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=client,
             ),
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
         ):
             first = asyncio.create_task(svc.execute_job(config))
             await started.wait()  # 第一个已进入 chat（登记已持有）
@@ -1829,10 +1867,12 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ) as mock_query,
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=client,
             ),
-            patch("app.services.summary.service.notification_service") as mock_ns,
+            patch(
+                "app.plugins.builtin.summary.service.notification_service"
+            ) as mock_ns,
             patch.object(svc, "memory") as mock_memory,
         ):
             mock_memory.recent.return_value = []
@@ -1864,7 +1904,7 @@ class TestConcurrentExecutionGuard:
 
         with (
             patch.object(svc, "_query_records", side_effect=RuntimeError("boom")),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             first = await svc.execute_job(config)
 
@@ -1878,7 +1918,7 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             second = await svc.execute_job(config)
 
@@ -1899,10 +1939,10 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             task = asyncio.create_task(svc.execute_job(config))
             await started.wait()
@@ -1920,7 +1960,7 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             TestExecuteJob._patch_llm(_mock_chat_response())[0],
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             assert await svc.execute_job(config) is True
 
@@ -1940,10 +1980,10 @@ class TestConcurrentExecutionGuard:
                 return_value=(_records(), "2026-07-14", "2026-07-15"),
             ),
             patch(
-                "app.services.summary.service.get_llm_client",
+                "app.plugins.builtin.summary.service.get_llm_client",
                 return_value=client,
             ),
-            patch("app.services.summary.service.notification_service"),
+            patch("app.plugins.builtin.summary.service.notification_service"),
         ):
             task_a = asyncio.create_task(svc.execute_job(config_a))
             await started_a.wait()  # job_a 持登记并阻塞

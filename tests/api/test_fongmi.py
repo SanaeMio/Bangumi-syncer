@@ -7,8 +7,9 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import deps, fongmi
-from app.services.fongmi.sync_service import FongmiSyncResult
+from app.api import deps
+from app.plugins.builtin.fongmi import api as fongmi
+from app.plugins.builtin.fongmi.sync_service import FongmiSyncResult
 
 # 保存原始 wait_for：测试内 patch 全局 asyncio.wait_for 时用它做真实超时，
 # 使被取消的协程被真实实现回收，避免残留未 await 协程。
@@ -54,7 +55,7 @@ def app_fongmi():
 
 @pytest.mark.asyncio
 async def test_fongmi_status_returns_config(app_fongmi):
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg(
             enabled=True,
             devices="192.168.1.10:9978",
@@ -80,7 +81,7 @@ async def test_fongmi_status_returns_config(app_fongmi):
 
 @pytest.mark.asyncio
 async def test_fongmi_status_disabled_by_default(app_fongmi):
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg()
         transport = ASGITransport(app=app_fongmi)
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -93,7 +94,7 @@ async def test_fongmi_status_disabled_by_default(app_fongmi):
 
 @pytest.mark.asyncio
 async def test_fongmi_manual_sync_disabled(app_fongmi):
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg(enabled=False)
         transport = ASGITransport(app=app_fongmi)
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -112,10 +113,11 @@ async def test_fongmi_manual_sync_success(app_fongmi):
         error_count=0,
         discovered_devices=2,
     )
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg(enabled=True)
         with patch(
-            "app.api.fongmi.fongmi_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.fongmi.api.fongmi_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.return_value = result
             transport = ASGITransport(app=app_fongmi)
@@ -143,10 +145,11 @@ async def test_fongmi_manual_sync_result_error_status(app_fongmi):
         error_count=0,
         discovered_devices=0,
     )
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg(enabled=True)
         with patch(
-            "app.api.fongmi.fongmi_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.fongmi.api.fongmi_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.return_value = result
             transport = ASGITransport(app=app_fongmi)
@@ -160,10 +163,11 @@ async def test_fongmi_manual_sync_result_error_status(app_fongmi):
 
 @pytest.mark.asyncio
 async def test_fongmi_manual_sync_raises_500(app_fongmi):
-    with patch("app.api.fongmi.config_manager") as m:
+    with patch("app.plugins.builtin.fongmi.api.config_manager") as m:
         m.get_fongmi_config.return_value = _fongmi_cfg(enabled=True)
         with patch(
-            "app.api.fongmi.fongmi_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.fongmi.api.fongmi_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.side_effect = RuntimeError("network down")
             transport = ASGITransport(app=app_fongmi)
@@ -184,7 +188,8 @@ async def test_fongmi_debug_scan_success(app_fongmi):
         "media": [],
     }
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_scan", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_scan",
+        new_callable=AsyncMock,
     ) as ds:
         ds.return_value = scan_data
         transport = ASGITransport(app=app_fongmi)
@@ -204,11 +209,14 @@ async def test_fongmi_debug_scan_timeout(app_fongmi):
         await asyncio.sleep(60)
 
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_scan", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_scan",
+        new_callable=AsyncMock,
     ) as ds:
         ds.side_effect = _hang
         # 缩短 wait_for 超时以加速测试（真实 wait_for 会回收被取消的协程）
-        with patch("app.api.fongmi.asyncio.wait_for", _wait_for_short_timeout):
+        with patch(
+            "app.plugins.builtin.fongmi.api.asyncio.wait_for", _wait_for_short_timeout
+        ):
             transport = ASGITransport(app=app_fongmi)
             async with AsyncClient(transport=transport, base_url="http://test") as ac:
                 r = await ac.post("/api/fongmi/debug/scan")
@@ -219,7 +227,8 @@ async def test_fongmi_debug_scan_timeout(app_fongmi):
 @pytest.mark.asyncio
 async def test_fongmi_debug_scan_exception(app_fongmi):
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_scan", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_scan",
+        new_callable=AsyncMock,
     ) as ds:
         ds.side_effect = RuntimeError("scan boom")
         transport = ASGITransport(app=app_fongmi)
@@ -236,7 +245,8 @@ async def test_fongmi_debug_sync_one_success(app_fongmi):
         "after": {"message": "已标记看过 第3集", "episode": 3},
     }
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_sync_one", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_sync_one",
+        new_callable=AsyncMock,
     ) as ds:
         ds.return_value = sync_data
         transport = ASGITransport(app=app_fongmi)
@@ -267,10 +277,13 @@ async def test_fongmi_debug_sync_one_timeout(app_fongmi):
         await asyncio.sleep(60)
 
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_sync_one", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_sync_one",
+        new_callable=AsyncMock,
     ) as ds:
         ds.side_effect = _hang
-        with patch("app.api.fongmi.asyncio.wait_for", _wait_for_short_timeout):
+        with patch(
+            "app.plugins.builtin.fongmi.api.asyncio.wait_for", _wait_for_short_timeout
+        ):
             transport = ASGITransport(app=app_fongmi)
             async with AsyncClient(transport=transport, base_url="http://test") as ac:
                 r = await ac.post(
@@ -284,7 +297,8 @@ async def test_fongmi_debug_sync_one_timeout(app_fongmi):
 @pytest.mark.asyncio
 async def test_fongmi_debug_sync_one_exception(app_fongmi):
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_sync_one", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_sync_one",
+        new_callable=AsyncMock,
     ) as ds:
         ds.side_effect = RuntimeError("bangumi 502")
         transport = ASGITransport(app=app_fongmi)
@@ -312,7 +326,8 @@ async def test_fongmi_debug_sync_one_default_port(app_fongmi):
     """未传 device_port 时使用默认 9978。"""
     sync_data = {"after": {"message": "ok"}}
     with patch(
-        "app.api.fongmi.fongmi_sync_service.debug_sync_one", new_callable=AsyncMock
+        "app.plugins.builtin.fongmi.api.fongmi_sync_service.debug_sync_one",
+        new_callable=AsyncMock,
     ) as ds:
         ds.return_value = sync_data
         transport = ASGITransport(app=app_fongmi)

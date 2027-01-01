@@ -107,9 +107,11 @@ class TestDashboardRegistry:
         assert by_id["sync-heatmap"].height_presets == (row(5),)
         assert by_id["sync-daily-trend"].width_presets == (4, 6, 12)
         assert by_id["sync-daily-trend"].height_presets == (row(7), row(10))
-        for card_id in ("airing-calendar", "scheduler-status"):
-            assert by_id[card_id].width_presets == (4, 6, 12)
-            assert by_id[card_id].height_presets == (row(8), row(10))
+        assert by_id["scheduler-status"].width_presets == (4, 6, 12)
+        assert by_id["scheduler-status"].height_presets == (row(8), row(10))
+        if "airing-calendar" in by_id:
+            assert by_id["airing-calendar"].width_presets == (4, 6, 12)
+            assert by_id["airing-calendar"].height_presets == (row(8), row(10))
 
     def test_builtin_heights_follow_row_grid_formula(self):
         """内置卡的高度全部能由整数行换算，行高 48px，实际高度 = 行数 × 48 - 间距。"""
@@ -140,13 +142,17 @@ class TestDashboardRegistry:
             assert card.default_visible is False, card.id
 
     def test_airing_and_scheduler_registered_but_hidden(self):
-        """放送日历、调度器状态已登记（可在自定义里打开），但默认不占首屏。"""
+        """调度器状态始终登记；放送日历由 Archive 插件登记，默认都不占首屏。"""
         by_id = {card.id: card for card in CARDS}
-        for card_id in ("airing-calendar", "scheduler-status"):
-            card = by_id[card_id]
-            assert card.group == "activity"
-            assert card.default_visible is False
-            assert (TEMPLATES_DIR / card.template).is_file(), card.template
+        card = by_id["scheduler-status"]
+        assert card.group == "activity"
+        assert card.default_visible is False
+        assert (TEMPLATES_DIR / card.template).is_file(), card.template
+        if "airing-calendar" in by_id:
+            airing = by_id["airing-calendar"]
+            assert airing.group == "activity"
+            assert airing.default_visible is False
+            assert (TEMPLATES_DIR / airing.template).is_file()
 
     def test_content_driven_cards_mark_fit_height(self):
         """列表 / 热力图按内容长高，图表与统计卡保持固定高度。"""
@@ -207,6 +213,23 @@ class TestRegisterCard:
         finally:
             unregister_card("plugin-demo")
         assert registry.get_card("plugin-demo") is None
+
+    def test_community_card_html_is_sanitized(self):
+        card = DashboardCard(
+            id="plugin-xss",
+            title="xss",
+            description="社区卡片应去掉脚本。",
+            render=lambda: (
+                '<div class="ok"><img src=x onerror=alert(1)>'
+                "<script>alert(1)</script>hello</div>"
+            ),
+            plugin_id="community-demo",
+        )
+        html = card.safe_render_html()
+        assert "<script" not in html
+        assert "onerror" not in html
+        assert "<img" not in html
+        assert "hello" in html
 
     def test_duplicate_id_rejected(self):
         card = DashboardCard(

@@ -103,7 +103,7 @@ sync_custom_item(item, source)
 | `async_http_layer.py` | 异步请求层 `AsyncHttpLayer`（供 Agent 只读工具调用，与同步路径共享同一令牌桶；每次请求临时创建 `AsyncHttpClient` 以避免跨 event loop 问题） |
 | `rate_limit.py` | 进程级令牌桶 `RateLimiter`（`[sync] api_rate_limit` 默认 `1/s`，上限 `10/s`；`api_rate_burst` 默认 `3`）。支持 `acquire` / `acquire_async` 预扣预约；429 冻结冷却 `60→120→240…`（上限 `3600s`），预约超 `timeout`（默认 `30s`）快速失败抛 `RateLimitTimeoutError` |
 | `failure.py` | 失败分类单一来源 `FailureKind`：`RATE_LIMITED`（429 / 限速超时，不熔断）、`UNREACHABLE`（连接失败/超时/5xx，触发熔断，默认 300s，由 `[bangumi-replay] api_probe_interval` 覆盖）、`CLIENT_ERROR`（其他 4xx / 业务异常，原样上抛） |
-| `_archive_shortcut.py` | 本地归档短路器（条目、章节、关联、续作链与标题检索）；未命中或关闭时回源 API |
+| `app/plugins/builtin/bangumi_archive/api_shortcut.py` | 本地归档短路器（条目、章节、关联、续作链与标题检索）；未命中或关闭时回源 API |
 | `collection.py` | 写操作与 Replay 降级：API 不可达或限速时抛出 `_PendingSyncQueued`，上层写入 `pending_sync_queue` 供恢复后补发（仅 `is_replay_enabled()` 为真时启用短路/入队） |
 | `subject_validation.py` | `validate_subject_id()` 共享校验（优先 Archive 短路，未命中回源 API，仅放行动画 `2` 与三次元 `6`；无账号或网络异常时降级放行以免阻塞编辑） |
 

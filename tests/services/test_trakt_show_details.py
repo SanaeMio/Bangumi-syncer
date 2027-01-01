@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _show_item(
@@ -71,7 +71,7 @@ class TestShowConversion:
             original_title="Re:ゼロから始める異世界生活",
             zh_title="从零开始的异世界生活",
         )
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.title == "Re:ゼロから始める異世界生活"
@@ -81,7 +81,7 @@ class TestShowConversion:
     async def test_local_mapping_wins(self):
         """本地映射命中时以其标题为准，ori_title 不重复。"""
         item = _show_item(original_title="原名", zh_title="译名")
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "本地剧集名"
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.title == "本地剧集名"
@@ -91,7 +91,7 @@ class TestShowConversion:
     async def test_first_aired_is_release_date(self):
         """episode.first_aired 作为发行日期。"""
         item = _show_item(first_aired="2020-09-10T01:00:00.000Z")
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = None
             out = TraktSyncService()._convert_trakt_history_to_custom_item("u", item)
         assert out.release_date == "2020-09-10"

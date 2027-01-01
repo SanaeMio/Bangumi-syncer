@@ -8,7 +8,8 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import bangumi_replay as api, deps
+from app.api import deps
+from app.plugins.builtin.bangumi_replay import api
 
 
 @pytest.fixture
@@ -71,7 +72,7 @@ class TestReplayApiBranches:
     @pytest.mark.asyncio
     async def test_status_queue_and_item_errors(self, app_auth):
         with patch(
-            "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+            "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
         ) as sched:
             sched.get_status.side_effect = RuntimeError("status boom")
             async with _client(app_auth) as ac:
@@ -199,7 +200,7 @@ class TestReplayApiBranches:
         assert r500.status_code == 500
 
         with patch(
-            "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+            "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
         ) as sched:
             sched._probe_api = AsyncMock(return_value=False)
             async with _client(app_auth) as ac:
@@ -209,7 +210,7 @@ class TestReplayApiBranches:
         assert "不可达" in probe.json()["data"]["message"]
 
         with patch(
-            "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler"
+            "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler"
         ) as sched:
             sched._probe_api = AsyncMock(side_effect=RuntimeError("probe boom"))
             async with _client(app_auth) as ac:

@@ -2183,6 +2183,77 @@ html.js-nav-slider .sidebar-nav .nav-link.active:hover {
     }
 }
 
+.anim-icon--plugins .ico-plugin-tl,
+.anim-icon--plugins .ico-plugin-br,
+.anim-icon--plugins .ico-plugin-tr,
+.anim-icon--plugins .ico-plugin-bl {
+    transform-origin: 50% 50%;
+}
+
+.nav-link:hover .anim-icon--plugins .ico-plugin-tl,
+.nav-link:focus-visible .anim-icon--plugins .ico-plugin-tl {
+    animation: ico-plugin-tl 0.7s var(--app-ease-smooth);
+}
+
+.nav-link:hover .anim-icon--plugins .ico-plugin-br,
+.nav-link:focus-visible .anim-icon--plugins .ico-plugin-br {
+    animation: ico-plugin-br 0.7s var(--app-ease-smooth) 40ms;
+}
+
+.nav-link:hover .anim-icon--plugins .ico-plugin-tr,
+.nav-link:focus-visible .anim-icon--plugins .ico-plugin-tr {
+    animation: ico-plugin-tr 0.66s var(--app-ease-smooth) 20ms;
+}
+
+.nav-link:hover .anim-icon--plugins .ico-plugin-bl,
+.nav-link:focus-visible .anim-icon--plugins .ico-plugin-bl {
+    animation: ico-plugin-bl 0.66s var(--app-ease-smooth) 55ms;
+}
+
+@keyframes ico-plugin-tl {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    40% {
+        transform: translate(-0.6px, -0.6px);
+    }
+}
+
+@keyframes ico-plugin-br {
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    40% {
+        transform: translate(0.6px, 0.6px);
+    }
+}
+
+@keyframes ico-plugin-tr {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    45% {
+        transform: rotate(8deg);
+    }
+}
+
+@keyframes ico-plugin-bl {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    45% {
+        transform: rotate(-8deg);
+    }
+}
+
 /* 时间胶囊：胶囊上下两半沿轴线轻轻开合、接缝淡出，星屑错峰弹亮 */
 .anim-icon--time-capsule .ico-capsule-spark {
     opacity: 0.55;

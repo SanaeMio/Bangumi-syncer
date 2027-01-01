@@ -13,8 +13,8 @@ from unittest.mock import ANY, AsyncMock, MagicMock, patch
 import pytest
 
 from app.models.agent import AgentRunRecord
-from app.services import llm_match_scheduler
-from app.services.llm_match_scheduler import LlmMatchScheduler
+from app.plugins.builtin.llm_match import scheduler
+from app.plugins.builtin.llm_match.scheduler import LlmMatchScheduler
 
 # ---------------------------------------------------------------------------
 # 辅助
@@ -24,9 +24,9 @@ from app.services.llm_match_scheduler import LlmMatchScheduler
 @pytest.fixture(autouse=True)
 def _clean_active_runs():
     """每测试前后清空模块级 active run 集合，避免跨测试状态污染。"""
-    llm_match_scheduler._clear_active_runs()
+    scheduler._clear_active_runs()
     yield
-    llm_match_scheduler._clear_active_runs()
+    scheduler._clear_active_runs()
 
 
 def _run_model(**overrides) -> AgentRunRecord:
@@ -85,14 +85,14 @@ def _make_dbm(repo: MagicMock) -> MagicMock:
 def test_is_enabled_switch_off_returns_false():
     sched = LlmMatchScheduler()
     cm = _make_config(enabled=False, api_key="")
-    with patch("app.services.llm_match_scheduler.config_manager", cm):
+    with patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm):
         assert sched._is_enabled() is False
 
 
 def test_is_enabled_switch_on_and_llm_present_returns_true():
     sched = LlmMatchScheduler()
     cm = _make_config(enabled=True, api_key="sk-xxx")
-    with patch("app.services.llm_match_scheduler.config_manager", cm):
+    with patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm):
         assert sched._is_enabled() is True
 
 
@@ -101,8 +101,8 @@ def test_is_enabled_switch_on_but_llm_missing_returns_false_and_logs():
     cm = _make_config(enabled=True, api_key="")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         assert sched._is_enabled() is False
     log.info.assert_called_with("LLM 配置缺失，匹配增强已禁用")
@@ -111,7 +111,7 @@ def test_is_enabled_switch_on_but_llm_missing_returns_false_and_logs():
 def test_get_driver_config_returns_cron():
     sched = LlmMatchScheduler()
     cm = _make_config(cron="*/5 * * * *")
-    with patch("app.services.llm_match_scheduler.config_manager", cm):
+    with patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm):
         cfg = sched._get_driver_config()
     assert cfg["sync_interval"] == "*/5 * * * *"
 
@@ -132,8 +132,8 @@ def test_get_driver_config_empty_cron_fails_loud():
     cm = _make_config(cron="")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._get_driver_config()
@@ -153,8 +153,8 @@ def test_get_driver_config_blank_cron_fails_loud():
     cm = _make_config(cron="   ")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._get_driver_config()
@@ -174,8 +174,8 @@ def test_get_driver_config_invalid_cron_fails_loud_and_logs_raw_value():
     cm = _make_config(cron="not a cron")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._get_driver_config()
@@ -192,8 +192,8 @@ def test_get_driver_config_out_of_range_field_fails_loud():
     cm = _make_config(cron="99 99 99 99 99")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._get_driver_config()
@@ -212,8 +212,8 @@ def test_schedule_or_refresh_job_invalid_cron_does_not_register():
     sched.scheduler.running = True
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._schedule_or_refresh_job()
@@ -229,8 +229,8 @@ def test_schedule_or_refresh_job_empty_cron_does_not_register():
     sched.scheduler.running = True
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         with pytest.raises(ValueError):
             sched._schedule_or_refresh_job()
@@ -246,8 +246,8 @@ def test_schedule_or_refresh_job_valid_cron_registers_job():
     sched.scheduler.running = True
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         sched._schedule_or_refresh_job()
 
@@ -261,9 +261,9 @@ def test_disabled_run_sync_job_returns_early():
     cm = _make_config(enabled=False)
     repo = _make_repo()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
     ):
@@ -287,12 +287,12 @@ def test_cleanup_deletes_expired_terminal_and_logs():
     repo.cleanup_expired.return_value = 3
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         import asyncio
 
@@ -309,12 +309,12 @@ def test_cleanup_no_log_when_nothing_expired():
     repo.cleanup_expired.return_value = 0
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         import asyncio
 
@@ -338,12 +338,12 @@ def test_run_round_marks_residual_running_spans_and_logs():
     repo.mark_residual_running_spans.return_value = 2
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         import asyncio
 
@@ -360,12 +360,12 @@ def test_run_round_residual_span_failure_is_ignored():
     repo.mark_residual_running_spans.side_effect = RuntimeError("db boom")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         import asyncio
 
@@ -387,9 +387,9 @@ def test_recovery_missing_sync_record_marks_failed():
         {"run_id": "r1", "task_type": "match", "sync_record_id": 42}
     ]
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value=None),
@@ -422,13 +422,15 @@ def test_recovery_present_sync_record_continues():
         {"run_id": "r1", "task_type": "match", "sync_record_id": 42}
     ]
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             new=AsyncMock(),
@@ -455,13 +457,13 @@ def test_recover_run_calls_continue_run_single_entry():
     cont = AsyncMock()
     with (
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value=sync_record),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=fake_bgm),
+        patch("app.plugins.builtin.llm_match.assist.build_bgm", return_value=fake_bgm),
         patch(
-            "app.services.llm_match_scheduler.get_notification_service",
+            "app.plugins.builtin.llm_match.scheduler.get_notification_service",
             return_value=fake_svc,
         ),
         patch(
@@ -494,13 +496,15 @@ def test_process_pending_calls_llm_assist_run_per_item():
     repo.list_pending.return_value = runs
     run_mock = AsyncMock(return_value="succeeded")
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         import asyncio
@@ -522,13 +526,15 @@ def test_process_pending_respects_batch_limit_five():
     ]
     run_mock = AsyncMock(return_value="succeeded")
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         import asyncio
@@ -548,13 +554,15 @@ def test_run_exception_increments_attempts():
     ]
     run_mock = AsyncMock(side_effect=Exception("boom"))
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         import asyncio
@@ -575,13 +583,15 @@ def test_run_exception_attempts_reach_three_single_point_no_double_mark_failed()
     repo.increment_attempts.return_value = 3
     run_mock = AsyncMock(side_effect=Exception("boom"))
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         import asyncio
@@ -605,13 +615,15 @@ def test_exception_in_one_run_does_not_stop_others():
     # 第一条抛错，第二条成功；两条都应被处理
     run_mock = AsyncMock(side_effect=[Exception("boom"), "succeeded"])
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         import asyncio
@@ -640,13 +652,15 @@ def test_process_run_passes_thinking_level_from_config():
     }
     run_mock = AsyncMock(return_value="succeeded")
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         asyncio.run(sched._process_run(run))
@@ -670,16 +684,18 @@ def test_process_run_passes_notification_service_to_scenario_runtime_run():
     run_mock = AsyncMock(return_value="succeeded")
     fake_svc = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
         patch(
-            "app.services.llm_match_scheduler.get_notification_service",
+            "app.plugins.builtin.llm_match.scheduler.get_notification_service",
             return_value=fake_svc,
         ),
     ):
@@ -703,11 +719,11 @@ def test_recovery_scan_skips_active_run():
     repo.list_stale_processing.return_value = [
         {"run_id": "A", "task_type": "match", "sync_record_id": 42}
     ]
-    llm_match_scheduler._active_run_ids.add("A")
+    scheduler._active_run_ids.add("A")
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_recover_run", new=AsyncMock()) as recover,
@@ -724,14 +740,18 @@ def test_recover_run_passes_caller_timestamp_to_refresh():
     cm = _make_config()
     repo = _make_repo()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.time.time", return_value=1700000000),
+        patch(
+            "app.plugins.builtin.llm_match.scheduler.time.time", return_value=1700000000
+        ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             new=AsyncMock(),
@@ -773,14 +793,18 @@ def test_concurrent_recover_same_run_only_one_acquires():
         await tasks
 
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.time.time", return_value=1700000001),
+        patch(
+            "app.plugins.builtin.llm_match.scheduler.time.time", return_value=1700000001
+        ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             side_effect=_gated_continue,
@@ -792,7 +816,7 @@ def test_concurrent_recover_same_run_only_one_acquires():
     repo.refresh_started_at.assert_called_once_with(
         "A", 1700000001, expected_started_at=0
     )
-    assert "A" not in llm_match_scheduler._active_run_ids
+    assert "A" not in scheduler._active_run_ids
 
 
 def test_recover_run_cas_loser_skips_continuation_and_releases_active():
@@ -803,14 +827,18 @@ def test_recover_run_cas_loser_skips_continuation_and_releases_active():
     repo.refresh_started_at.return_value = False
     cont = AsyncMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.time.time", return_value=1700000009),
+        patch(
+            "app.plugins.builtin.llm_match.scheduler.time.time", return_value=1700000009
+        ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             new=cont,
@@ -827,7 +855,7 @@ def test_recover_run_cas_loser_skips_continuation_and_releases_active():
         "A", 1700000009, expected_started_at=111
     )
     cont.assert_not_awaited()
-    assert "A" not in llm_match_scheduler._active_run_ids, "CAS 失败后必须释放执行权"
+    assert "A" not in scheduler._active_run_ids, "CAS 失败后必须释放执行权"
 
 
 def test_recover_run_releases_after_unexpected_exception():
@@ -837,15 +865,19 @@ def test_recover_run_releases_after_unexpected_exception():
     repo = _make_repo()
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
-        patch("app.services.llm_match_scheduler.time.time", return_value=1700000002),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
+        patch(
+            "app.plugins.builtin.llm_match.scheduler.time.time", return_value=1700000002
+        ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             new=AsyncMock(side_effect=RuntimeError("boom")),
@@ -858,9 +890,9 @@ def test_recover_run_releases_after_unexpected_exception():
     assert any("boom" in m for m in errors), f"兜底应记 error，实际 {errors}"
     # 计数在 continue_run 内部完成，调度器兜底不得重复计数
     repo.increment_attempts.assert_not_called()
-    assert "A" not in llm_match_scheduler._active_run_ids, "异常后必须释放执行权"
+    assert "A" not in scheduler._active_run_ids, "异常后必须释放执行权"
     # 释放后可再次取得执行权（下一轮可恢复）
-    assert llm_match_scheduler._try_acquire_run("A") is True
+    assert scheduler._try_acquire_run("A") is True
 
 
 def test_process_run_skips_active_run():
@@ -868,12 +900,12 @@ def test_process_run_skips_active_run():
     sched = LlmMatchScheduler()
     cm = _make_config()
     repo = _make_repo()
-    llm_match_scheduler._active_run_ids.add("A")
+    scheduler._active_run_ids.add("A")
     run_mock = AsyncMock(return_value="succeeded")
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 42, "title": "x"}),
@@ -882,7 +914,7 @@ def test_process_run_skips_active_run():
         asyncio.run(sched._process_run(_run_model(run_id="A", sync_record_id=42)))
 
     run_mock.assert_not_awaited()
-    assert "A" in llm_match_scheduler._active_run_ids, "跳过时不应误删他人持有的执行权"
+    assert "A" in scheduler._active_run_ids, "跳过时不应误删他人持有的执行权"
 
 
 # ---------------------------------------------------------------------------
@@ -913,9 +945,9 @@ def test_stale_and_pending_share_concurrency_limit():
         processed.append(run.run_id)
 
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_recover_run", side_effect=_fn),
@@ -960,9 +992,9 @@ def test_recover_and_pending_consume_concurrently():
             pending_entered.set()
 
         with (
-            patch("app.services.llm_match_scheduler.config_manager", cm),
+            patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
             patch(
-                "app.services.llm_match_scheduler.get_database_manager",
+                "app.plugins.builtin.llm_match.scheduler.get_database_manager",
                 return_value=_make_dbm(repo),
             ),
             patch.object(sched, "_recover_run", side_effect=_recover),
@@ -995,12 +1027,12 @@ def test_consume_exception_isolated_and_logged_error():
 
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
         patch.object(sched, "_process_run", side_effect=_fn),
     ):
         asyncio.run(sched._run_sync_job())
@@ -1037,9 +1069,9 @@ def _measure_peak_concurrency(concurrency_value: int, n_pending: int = 3) -> int
         state["current"] -= 1
 
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_process_run", side_effect=_fn),
@@ -1076,12 +1108,12 @@ def _run_job_with_logger(repo: MagicMock) -> MagicMock:
     cm = _make_config()
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         asyncio.run(sched._run_sync_job())
     return log
@@ -1143,13 +1175,13 @@ def test_process_run_skips_run_without_sync_record_id(empty_id):
     run_mock = AsyncMock(return_value="succeeded")
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
-        patch("app.services.llm_match_scheduler._try_acquire_run", acquire_spy),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler._try_acquire_run", acquire_spy),
         patch("app.services.agent.run.registry.ScenarioRuntime.run", run_mock),
     ):
         asyncio.run(sched._process_run(_run_model(run_id="a", sync_record_id=empty_id)))
@@ -1172,13 +1204,13 @@ def test_recover_run_skips_run_without_sync_record_id(empty_id):
     acquire_spy = MagicMock(return_value=True)
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
-        patch("app.services.llm_match_scheduler._try_acquire_run", acquire_spy),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler._try_acquire_run", acquire_spy),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.continue_run",
             new=AsyncMock(),
@@ -1190,7 +1222,7 @@ def test_recover_run_skips_run_without_sync_record_id(empty_id):
     acquire_spy.assert_not_called()
     repo.refresh_started_at.assert_not_called()
     repo.mark_failed.assert_not_called()
-    assert "A" not in llm_match_scheduler._active_run_ids
+    assert "A" not in scheduler._active_run_ids
     infos = [str(c.args[0]) for c in log.info.call_args_list]
     assert any("sync_record_id" in m for m in infos), (
         f"跳过时应记 info 说明原因，实际 {infos}"
@@ -1247,9 +1279,9 @@ def test_run_sync_job_converts_rows_to_agent_run_record():
         seen.append(run)
 
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_recover_run", side_effect=_capture),
@@ -1279,12 +1311,12 @@ def test_run_sync_job_skips_unparseable_row_and_logs_error():
 
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
         patch.object(sched, "_process_run", side_effect=_capture),
     ):
         asyncio.run(sched._run_sync_job())
@@ -1301,7 +1333,7 @@ def test_build_bgm_exception_log_redacts_secret_keeps_user_and_type():
     **归属变更**：bgm 构造已从调度器下沉到匹配场景（``llm_assist.build_bgm``），
     通用调度器不再接触凭据；脱敏责任随之迁到场景侧。
     """
-    from app.services.matching import llm_assist
+    from app.plugins.builtin.llm_match import assist
 
     log = MagicMock()
     secret = "SECRET-ACCESS-TOKEN-abc123"
@@ -1315,17 +1347,17 @@ def test_build_bgm_exception_log_redacts_secret_keeps_user_and_type():
     }
     with (
         patch(
-            "app.services.matching.llm_assist.get_primary_bangumi_config",
+            "app.plugins.builtin.llm_match.assist.get_primary_bangumi_config",
             return_value={"username": "u1", "access_token": secret},
         ),
-        patch("app.services.matching.llm_assist.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.assist.config_manager", cm),
         patch(
-            "app.services.matching.llm_assist.BangumiApi",
+            "app.plugins.builtin.llm_match.assist.BangumiApi",
             side_effect=ValueError(f"invalid access_token={secret}"),
         ),
-        patch("app.services.matching.llm_assist.logger", log),
+        patch("app.plugins.builtin.llm_match.assist.logger", log),
     ):
-        result = llm_assist.build_bgm("alice")
+        result = assist.build_bgm("alice")
 
     assert result is None
     log.warning.assert_called_once()
@@ -1351,8 +1383,8 @@ def test_run_sync_job_passes_dynamic_run_timeout_to_round():
     spy = MagicMock(return_value=570.0)
     round_mock = AsyncMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.compute_match_run_timeout", spy),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout", spy),
         patch.object(sched, "_run_round", round_mock),
     ):
         asyncio.run(sched._run_sync_job())
@@ -1372,8 +1404,8 @@ def test_run_sync_job_llm_timeout_invalid_falls_back_to_60():
     cm.get_llm_config.return_value = {"api_key": "k", "timeout": "not-a-number"}
     spy = MagicMock(return_value=570.0)
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.compute_match_run_timeout", spy),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout", spy),
         patch.object(sched, "_run_round", AsyncMock()),
     ):
         asyncio.run(sched._run_sync_job())
@@ -1390,10 +1422,10 @@ def test_run_sync_job_llm_timeout_getter_exception_falls_back_to_60():
     spy = MagicMock(return_value=570.0)
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
-        patch("app.services.llm_match_scheduler.compute_match_run_timeout", spy),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout", spy),
         patch.object(sched, "_run_round", AsyncMock()),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
     ):
         asyncio.run(sched._run_sync_job())
 
@@ -1419,18 +1451,20 @@ def test_per_run_timeout_cancels_hang_releases_active_and_isolates():
 
     log = MagicMock()
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
         patch(
-            "app.services.llm_match_scheduler.compute_match_run_timeout",
+            "app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout",
             return_value=0.05,
         ),
         patch.object(sched, "_get_sync_record", return_value={"id": 1, "title": "t"}),
-        patch("app.services.matching.llm_assist.build_bgm", return_value=MagicMock()),
+        patch(
+            "app.plugins.builtin.llm_match.assist.build_bgm", return_value=MagicMock()
+        ),
         patch(
             "app.services.agent.run.registry.ScenarioRuntime.run",
             side_effect=_run_side_effect,
@@ -1440,7 +1474,7 @@ def test_per_run_timeout_cancels_hang_releases_active_and_isolates():
 
     assert "hang" not in finished, "hang run 不应完成"
     assert "ok" in finished, "同批其他 run 应正常完成（隔离）"
-    assert "hang" not in llm_match_scheduler._active_run_ids, (
+    assert "hang" not in scheduler._active_run_ids, (
         "超时取消后 finally 必须释放执行权，否则恢复扫描永久跳过"
     )
     errors = [str(c.args[0]) for c in log.error.call_args_list]
@@ -1464,20 +1498,21 @@ def test_per_run_timeout_leaves_run_processing_then_recovery_continues():
     def _common_patchers():
         """每轮新建 patcher（_patch 对象不可跨 with 复用）。"""
         return [
-            patch("app.services.llm_match_scheduler.config_manager", cm),
+            patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
             patch(
-                "app.services.llm_match_scheduler.get_database_manager",
+                "app.plugins.builtin.llm_match.scheduler.get_database_manager",
                 return_value=_make_dbm(repo),
             ),
             patch(
-                "app.services.llm_match_scheduler.compute_match_run_timeout",
+                "app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout",
                 return_value=0.05,
             ),
             patch.object(
                 sched, "_get_sync_record", return_value={"id": 1, "title": "t"}
             ),
             patch(
-                "app.services.matching.llm_assist.build_bgm", return_value=MagicMock()
+                "app.plugins.builtin.llm_match.assist.build_bgm",
+                return_value=MagicMock(),
             ),
         ]
 
@@ -1497,7 +1532,7 @@ def test_per_run_timeout_leaves_run_processing_then_recovery_continues():
 
     repo.mark_failed.assert_not_called()
     repo.increment_attempts.assert_not_called()
-    assert "hang" not in llm_match_scheduler._active_run_ids
+    assert "hang" not in scheduler._active_run_ids
 
     # 第二轮：run 仍为 processing → 恢复扫描捞起 → continue_run 续跑
     repo.list_pending.return_value = []
@@ -1527,13 +1562,13 @@ def test_tick_timeout_cancels_hanging_round_and_returns():
             state["cancelled"] = True  # 证明取消传播到内部（未被吞）
 
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.compute_match_run_timeout",
+            "app.plugins.builtin.llm_match.scheduler.compute_match_run_timeout",
             return_value=0.05,
         ),
-        patch("app.services.llm_match_scheduler.TICK_TIMEOUT_BUFFER", 0.1),
-        patch("app.services.llm_match_scheduler.logger", log),
+        patch("app.plugins.builtin.llm_match.scheduler.TICK_TIMEOUT_BUFFER", 0.1),
+        patch("app.plugins.builtin.llm_match.scheduler.logger", log),
         patch.object(sched, "_run_round", new=_hang_round),
     ):
         asyncio.run(sched._run_sync_job())
@@ -1554,9 +1589,9 @@ def test_recovery_missing_sync_record_notifies_agent_run_failed():
         {"run_id": "r1", "task_type": "match", "sync_record_id": 42}
     ]
     with (
-        patch("app.services.llm_match_scheduler.config_manager", cm),
+        patch("app.plugins.builtin.llm_match.scheduler.config_manager", cm),
         patch(
-            "app.services.llm_match_scheduler.get_database_manager",
+            "app.plugins.builtin.llm_match.scheduler.get_database_manager",
             return_value=_make_dbm(repo),
         ),
         patch.object(sched, "_get_sync_record", return_value=None),

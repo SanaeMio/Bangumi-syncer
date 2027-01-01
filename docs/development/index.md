@@ -24,6 +24,7 @@ order: 100
 | [🧾 日志分级约定](./logging) | 统一格式、中文模块标签、级别判据与静态守卫 |
 | [🧪 测试与 CI](./testing) | 测试目录、手动脚本、E2E 与 GitHub Actions 工作流 |
 | [🧩 新驱动接入指南](./new-driver-guide) | Webhook / 拉取型驱动从零接入模板与避坑清单 |
+| [🔌 插件开发](./plugin-development) | `plugin.json`、SDK 契约、匹配插槽、安装与权限 |
 | [📧 Trakt 邮箱登录协议](./trakt-login-protocol) | OTP + PKCE 换取 Bearer 凭证协议与安全要点 |
 
 ---

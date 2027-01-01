@@ -190,7 +190,9 @@ class RetryMixin:
         # 调度器未启动 / 队列未启用时 trigger_immediate_run 内部会自动跳过，
         # 失败也无所谓——下一轮 cron 会兜底。
         try:
-            from ..bangumi_replay_scheduler import bangumi_replay_scheduler
+            from app.plugins.builtin.bangumi_replay.scheduler import (
+                bangumi_replay_scheduler,
+            )
 
             bangumi_replay_scheduler.trigger_immediate_run()
         except Exception:

@@ -1,6 +1,6 @@
 """测试 SummaryJobConfig 数据类和 from_config_dict 构造函数。"""
 
-from app.services.summary.models import SummaryJobConfig
+from app.plugins.builtin.summary.models import SummaryJobConfig
 
 # ── from_config_dict ──────────────────────────────────────────────────
 

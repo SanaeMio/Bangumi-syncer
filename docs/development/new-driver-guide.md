@@ -11,15 +11,15 @@ order: 13
 
 | 类型 | 数据流 | 推荐参考 |
 | --- | --- | --- |
-| **Webhook 推送型** | 媒体服务器 `POST` → `_dispatch_media_server_webhook` → `extractor` → `sync_custom_item()` | `app/services/custom/`（最简，约 80 行）、`app/services/emby/`（标准 Webhook） |
-| **主动拉取型** | `BaseScheduler` → `reader`/`client` → `run_sync()` → `sync_custom_item()` | `app/services/feiniu/`（读 SQLite）、`app/services/fongmi/`（轮询）、`app/services/trakt/`（OAuth） |
+| **Webhook 推送型** | 媒体服务器 `POST` → `_dispatch_media_server_webhook` → `extractor` → `sync_custom_item()` | `app/plugins/builtin/custom/`（最简，约 80 行）、`app/plugins/builtin/emby/`（标准 Webhook） |
+| **主动拉取型** | `BaseScheduler` → `reader`/`client` → `run_sync()` → `sync_custom_item()` | `app/plugins/builtin/feiniu/`（读 SQLite）、`app/plugins/builtin/fongmi/`（轮询）、`app/plugins/builtin/trakt/`（OAuth） |
 
 ## 接入步骤（以 `mydriver` 为例）
 
 ### 1. 创建子包
 
 ```text
-app/services/mydriver/
+app/plugins/builtin/mydriver/
 ├── __init__.py
 ├── models.py          # 原始报文/记录模型
 ├── extractor.py       # Webhook 型；拉取型改为 reader.py / client.py

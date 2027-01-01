@@ -4,8 +4,7 @@
 将原 ``database.py`` God Class 拆分为 ``database/`` 子包：
 - :mod:`connection`   : :class:`DatabaseConnection`（连接、锁、schema 迁移）
 - :mod:`sync_records` : :class:`SyncRecordsRepository`
-- :mod:`trakt`        : :class:`TraktRepository`
-- :mod:`feiniu`       : :class:`FeiniuRepository`
+- Trakt / 飞牛仓储由对应内置插件提供（:class:`TraktRepository` / :class:`FeiniuRepository`）
 - :mod:`inbox`        : :class:`InboxRepository`
 
 :class:`DatabaseManager` 作为 facade，持有 connection + 各 repository 实例，
@@ -17,6 +16,9 @@
 import sqlite3
 from typing import Any
 
+from app.plugins.builtin.feiniu.database import FeiniuRepository
+from app.plugins.builtin.trakt.database import TraktRepository
+
 from ..logging import logger as logger
 from .accounts import BangumiAccountRepository, OAuthStateRepository
 from .agent_memory import AgentMemoryRepository
@@ -27,14 +29,18 @@ from .connection import (
     INBOX_ERROR_BACKFILL_META_KEY as INBOX_ERROR_BACKFILL_META_KEY,
     DatabaseConnection,
 )
-from .feiniu import FeiniuRepository
 from .inbox import InboxRepository
 from .llm_usage import LLMUsageRepository
 from .pending_candidates import PendingCandidatesRepository
 from .pending_sync_queue import PendingSyncQueueRepository
+from .plugins import (
+    PluginRepository,
+    register_schema_hook as register_schema_hook,
+    run_schema_hooks as run_schema_hooks,
+    unregister_schema_hook as unregister_schema_hook,
+)
 from .region_overrides import SubjectRegionOverrideRepository
 from .sync_records import SyncRecordsRepository
-from .trakt import TraktRepository
 
 
 class DatabaseManager:
@@ -70,6 +76,7 @@ class DatabaseManager:
         self._blocked_rules = BlockedRuleRepository(self._connection)
         # 条目制作地区手动纠正（Layer 0 覆写，内存缓存 O(1) 读取）
         self._region_overrides = SubjectRegionOverrideRepository(self._connection)
+        self.plugins = PluginRepository(self._connection)
         # 公开别名（消费标记写/清归 memory 域，业务层经此只读访问同步记录）
         self.sync_records = self._sync
         # 原 ``_init_database`` 末尾的 backfill 调用移到此处：
@@ -107,13 +114,22 @@ class DatabaseManager:
         self._connection.replace_database_file(source_path)
         # blocked_rules / llm_usage / region_overrides 的表在 repository 构造时创建，
         # 不经过 connection._init_database；替换旧版本快照后需要重新确保表存在。
-        for repo in (self._blocked_rules, self.llm_usage, self._region_overrides):
+        for repo in (
+            self._blocked_rules,
+            self.llm_usage,
+            self._region_overrides,
+            self.plugins,
+        ):
             ensure = getattr(repo, "_ensure_table", None)
             if callable(ensure):
                 try:
                     ensure()
                 except Exception as e:  # noqa: BLE001
                     logger.warning(f"替换数据库后确保表结构失败（可忽略）: {e}")
+        try:
+            run_schema_hooks()
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"替换数据库后执行插件表钩子失败（可忽略）: {e}")
         self._region_overrides.invalidate_cache()
 
     def _get_connection(self) -> sqlite3.Connection:

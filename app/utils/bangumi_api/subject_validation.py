@@ -24,14 +24,14 @@ SUBJECT_TYPE_REAL = 6
 def _get_archive_shortcut():
     """延迟获取 archive 短路器
 
-    刻意**不**在模块顶层 ``from ._archive_shortcut import archive_shortcut``：
-    那样会把对象引用绑定到本模块，``patch`` 原模块属性将不再生效
-    （测试里 ``patch("app.utils.bangumi_api._archive_shortcut.archive_shortcut")``
+    刻意**不**在模块顶层绑定 ``archive_shortcut`` 对象：
+    那样会让 ``patch`` 原模块属性不再生效
+    （测试里 ``patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut")``
     会静默失效，导致用例互相污染）。每次经属性访问即可保持可打桩。
     """
-    from . import _archive_shortcut
+    from app.plugins.builtin.bangumi_archive import api_shortcut
 
-    return _archive_shortcut.archive_shortcut
+    return api_shortcut.archive_shortcut
 
 
 def _get_accounts():

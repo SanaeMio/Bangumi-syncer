@@ -20,8 +20,68 @@
 
 from __future__ import annotations
 
+import html as html_lib
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from html.parser import HTMLParser
+
+_CARD_TAGS = frozenset(
+    {
+        "div",
+        "span",
+        "p",
+        "strong",
+        "em",
+        "b",
+        "i",
+        "ul",
+        "ol",
+        "li",
+        "h3",
+        "h4",
+        "small",
+        "br",
+    }
+)
+_CLASS_OK = re.compile(r"^[A-Za-z0-9 _-]+$")
+
+
+class _CardHtmlSanitizer(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in _CARD_TAGS:
+            return
+        safe: list[str] = []
+        for key, value in attrs:
+            if key == "class" and value and _CLASS_OK.fullmatch(value):
+                safe.append(f'class="{html_lib.escape(value, quote=True)}"')
+        joined = (" " + " ".join(safe)) if safe else ""
+        if tag == "br":
+            self._parts.append("<br>")
+            return
+        self._parts.append(f"<{tag}{joined}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _CARD_TAGS and tag != "br":
+            self._parts.append(f"</{tag}>")
+
+    def handle_data(self, data: str) -> None:
+        self._parts.append(html_lib.escape(data))
+
+    def result(self) -> str:
+        return "".join(self._parts)
+
+
+def _sanitize_card_html(raw: str) -> str:
+    parser = _CardHtmlSanitizer()
+    parser.feed(raw or "")
+    parser.close()
+    return parser.result()
+
 
 #: 栅格列数，与 ``static/css/dashboard.css`` 的 ``--dg-cols``、
 #: ``static/js/dashboard-cards.js`` 的 ``COLUMNS`` 保持一致。
@@ -51,8 +111,8 @@ DEFAULT_CARD_HEIGHT = height_for_rows(3)
 #: 卡片高度本身只取 `DashboardCard.height_presets` 里的档位（由整数行换算而来）。
 HEIGHT_STEP = 8
 
-#: 卡片分组：统计 / LLM 用量 / 活动可视化。仅用于默认可见性与样式归类。
-GROUPS = ("stats", "llm", "activity")
+#: 卡片分组：统计 / LLM 用量 / 活动可视化 / 插件。仅用于默认可见性与样式归类。
+GROUPS = ("stats", "llm", "activity", "plugin")
 
 
 @dataclass(frozen=True)
@@ -90,6 +150,9 @@ class DashboardCard:
     fit_height: bool = False
     group: str = "stats"
     default_visible: bool = True
+    plugin_id: str | None = None
+    assets_css: tuple[str, ...] = ()
+    assets_js: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.id or self.id != self.id.lower():
@@ -128,12 +191,34 @@ class DashboardCard:
 
         if (self.template is None) == (self.render is None):
             raise ValueError(f"{self.id}: template 与 render 必须二选一")
+        for asset in (*self.assets_css, *self.assets_js):
+            if ".." in asset.replace("\\", "/") or asset.startswith("/"):
+                raise ValueError(f"{self.id}: 插件资产路径必须是插件目录内相对路径")
 
     def render_html(self) -> str | None:
         """返回卡片本体的 HTML（模板型卡片返回 ``None``，由模板 include 渲染）。"""
         if self.render is None:
             return None
         return self.render()
+
+    def safe_render_html(self) -> str:
+        """插件卡片渲染失败时降级，不拖垮整个看板。"""
+        import html as html_lib
+
+        try:
+            raw = self.render_html() or ""
+            if self.plugin_id and not str(self.plugin_id).startswith("builtin-"):
+                return _sanitize_card_html(raw)
+            return raw
+        except Exception:
+            from .logging import logger
+
+            logger.error(f"仪表盘卡片渲染失败: {self.id}")
+            title = html_lib.escape(self.title)
+            return (
+                '<div class="card-body text-muted small">'
+                f"卡片「{title}」暂时无法显示</div>"
+            )
 
 
 @dataclass(frozen=True)
@@ -167,6 +252,25 @@ def register_card(card: DashboardCard) -> DashboardCard:
 def unregister_card(card_id: str) -> None:
     """移除登记（主要供插件热卸载与测试使用）。"""
     _CARDS.pop(card_id, None)
+
+
+def unregister_cards_by_plugin(plugin_id: str) -> None:
+    """回收某插件登记的全部卡片。"""
+    for card_id in [cid for cid, card in _CARDS.items() if card.plugin_id == plugin_id]:
+        unregister_card(card_id)
+
+
+def registered_card_assets() -> dict[str, list[str]]:
+    """返回已登记插件卡片声明的同源 CSS/JS（相对 ``/plugins/{id}/static/``）。"""
+    css: list[str] = []
+    js: list[str] = []
+    for card in _CARDS.values():
+        if not card.plugin_id:
+            continue
+        prefix = f"/plugins/{card.plugin_id}/static/"
+        css.extend(prefix + path.lstrip("/") for path in card.assets_css)
+        js.extend(prefix + path.lstrip("/") for path in card.assets_js)
+    return {"css": css, "js": js}
 
 
 def get_card(card_id: str) -> DashboardCard | None:
@@ -343,21 +447,6 @@ def _register_builtin_cards() -> None:
     )
     register_card(
         DashboardCard(
-            id="airing-calendar",
-            title="我在追的放送",
-            description="未来 30 天在追番剧的放送日程（需启用 Archive 离线库）。",
-            template="dashboard/cards/airing_calendar.html",
-            group="activity",
-            width=6,
-            height=height_for_rows(8),
-            width_presets=(4, 6, 12),
-            height_presets=(height_for_rows(8), height_for_rows(10)),
-            min_width=3,
-            default_visible=False,
-        )
-    )
-    register_card(
-        DashboardCard(
             id="scheduler-status",
             title="调度器状态",
             description="各调度器任务的下次运行时间。",
@@ -391,6 +480,8 @@ __all__ = [
     "height_for_rows",
     "layout_height",
     "register_card",
+    "registered_card_assets",
     "registered_cards",
     "unregister_card",
+    "unregister_cards_by_plugin",
 ]

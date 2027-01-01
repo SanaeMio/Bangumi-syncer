@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from app.core.database import DatabaseManager, set_database_manager
 from app.core.logging import logger
+from app.plugins.builtin.llm_match import assist
 from app.services.agent.execution.tools import ToolRegistry
 from app.services.llm.models import (
     ChatResponse,
@@ -34,7 +35,6 @@ from app.services.llm.models import (
     ToolUseBlock,
     Usage,
 )
-from app.services.matching import llm_assist
 from app.services.notification_service import NotificationService
 
 CASSETTE_SCHEMA_VERSION = 1
@@ -593,9 +593,9 @@ async def run_case(
     with tools_cm:
         # bgm 构造已下沉到场景侧 ``llm_assist.build_bgm``：评测要控制客户端
         # （replay 传 None / live 传真实 BangumiApi），故仅在构造 ctx 期间替换它。
-        with patch.object(llm_assist, "build_bgm", return_value=bgm):
-            ctx = llm_assist.make_match_ctx(sync_record)
-        status = await llm_assist.get_scenario_runtime().run(
+        with patch.object(assist, "build_bgm", return_value=bgm):
+            ctx = assist.make_match_ctx(sync_record)
+        status = await assist.get_scenario_runtime().run(
             run_id,
             ctx=ctx,
             thinking_level=thinking_level,

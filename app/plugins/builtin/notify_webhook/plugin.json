@@ -1,0 +1,21 @@
+{
+  "id": "builtin-notify-webhook",
+  "name": "Webhook 通知",
+  "version": "1.0.0",
+  "category": "notifier",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "notify:channel",
+    "network:http"
+  ],
+  "config_version": 1,
+  "description": "把通知推送到自定义 Webhook 地址。",
+  "authors": [
+    "SanaeMio",
+    "jacksen168sub"
+  ],
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
+}

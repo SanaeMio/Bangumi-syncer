@@ -18,7 +18,7 @@ from app.models.summary import (
     SummaryJobTestResponse,
     SummaryJobUpdate,
 )
-from app.services.summary.models import SummaryResult
+from app.plugins.builtin.summary.models import SummaryResult
 
 # ========== LLMConfigResponse ==========
 
@@ -1156,7 +1156,7 @@ class TestListSummaryJobs:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1166,7 +1166,7 @@ class TestListSummaryJobs:
 
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
-        with patch("app.api.summary_jobs.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
             mock_cm.get_summary_configs.return_value = [
                 {
                     "id": 1,
@@ -1213,7 +1213,7 @@ class TestListSummaryJobs:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1223,7 +1223,7 @@ class TestListSummaryJobs:
 
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
-        with patch("app.api.summary_jobs.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
             mock_cm.get_summary_configs.return_value = [
                 {
                     "id": 1,
@@ -1255,7 +1255,7 @@ class TestListSummaryJobs:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1265,7 +1265,7 @@ class TestListSummaryJobs:
 
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
-        with patch("app.api.summary_jobs.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
             mock_cm.get_summary_configs.return_value = []
             async with AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://test"
@@ -1286,7 +1286,7 @@ class TestCreateSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1297,8 +1297,10 @@ class TestCreateSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch(
+                "app.plugins.builtin.summary.api.summary_scheduler"
+            ) as mock_scheduler,
         ):
             mock_scheduler.apply_config_after_save = AsyncMock()
 
@@ -1329,7 +1331,7 @@ class TestUpdateSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1340,8 +1342,10 @@ class TestUpdateSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch(
+                "app.plugins.builtin.summary.api.summary_scheduler"
+            ) as mock_scheduler,
         ):
             mock_scheduler.apply_config_after_save = AsyncMock()
 
@@ -1371,7 +1375,7 @@ class TestDeleteSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1382,9 +1386,11 @@ class TestDeleteSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-            patch("app.api.summary_jobs.memory_service") as mock_memory,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch(
+                "app.plugins.builtin.summary.api.summary_scheduler"
+            ) as mock_scheduler,
+            patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
         ):
             mock_scheduler.apply_config_after_save = AsyncMock()
 
@@ -1415,9 +1421,11 @@ class TestDeleteSummaryJob:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 mock_memory.clear_task.side_effect = RuntimeError("db down")
@@ -1445,9 +1453,11 @@ class TestDeleteSummaryJob:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 # 第一次 clear 抛异常，第二次成功
@@ -1473,9 +1483,11 @@ class TestDeleteSummaryJob:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 # 把 memory_service.clear_task 挂到 config_manager 上以统一记录调用顺序
@@ -1502,7 +1514,7 @@ class TestTestSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
         from app.services.llm.models import Usage
 
         app = FastAPI()
@@ -1514,8 +1526,8 @@ class TestTestSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_service") as mock_service,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch("app.plugins.builtin.summary.api.summary_service") as mock_service,
         ):
             mock_cm.get_summary_configs.return_value = [
                 {
@@ -1564,7 +1576,7 @@ class TestTestSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1574,7 +1586,7 @@ class TestTestSummaryJob:
 
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
-        with patch("app.api.summary_jobs.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
             mock_cm.get_summary_configs.return_value = [
                 {
                     "id": 1,
@@ -1603,7 +1615,7 @@ class TestTestSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
         from app.services.llm.models import Usage
 
         app = FastAPI()
@@ -1615,8 +1627,8 @@ class TestTestSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_service") as mock_service,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch("app.plugins.builtin.summary.api.summary_service") as mock_service,
         ):
             mock_cm.get_summary_configs.return_value = [
                 {
@@ -1664,7 +1676,7 @@ class TestTriggerSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1675,8 +1687,8 @@ class TestTriggerSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_service") as mock_service,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch("app.plugins.builtin.summary.api.summary_service") as mock_service,
         ):
             mock_cm.get_summary_configs.return_value = [
                 {
@@ -1709,7 +1721,7 @@ class TestTriggerSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1720,8 +1732,8 @@ class TestTriggerSummaryJob:
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
         with (
-            patch("app.api.summary_jobs.config_manager") as mock_cm,
-            patch("app.api.summary_jobs.summary_service") as mock_service,
+            patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+            patch("app.plugins.builtin.summary.api.summary_service") as mock_service,
         ):
             mock_cm.get_summary_configs.return_value = [
                 {
@@ -1755,7 +1767,7 @@ class TestTriggerSummaryJob:
         from httpx import ASGITransport, AsyncClient
 
         from app.api.deps import get_current_user_flexible
-        from app.api.summary_jobs import router
+        from app.plugins.builtin.summary.api import router
 
         app = FastAPI()
         app.include_router(router)
@@ -1765,7 +1777,7 @@ class TestTriggerSummaryJob:
 
         app.dependency_overrides[get_current_user_flexible] = mock_auth
 
-        with patch("app.api.summary_jobs.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
             mock_cm.get_summary_configs.return_value = []
             async with AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://test"
@@ -1818,7 +1830,7 @@ def _make_summary_app():
     from fastapi import FastAPI
 
     from app.api.deps import get_current_user_flexible
-    from app.api.summary_jobs import router
+    from app.plugins.builtin.summary.api import router
 
     app = FastAPI()
     app.include_router(router)
@@ -1862,7 +1874,7 @@ class TestSummaryLimitValidation:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 response = await client.post(
                     "/api/summary/jobs", json={"memory_limit": -1}
                 )
@@ -1879,7 +1891,7 @@ class TestSummaryLimitValidation:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 response = await client.post(
                     "/api/summary/jobs", json={"related_limit": 1001}
                 )
@@ -1897,8 +1909,10 @@ class TestSummaryLimitValidation:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 response = await client.post(
@@ -1921,7 +1935,7 @@ class TestSummaryLimitValidation:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 response = await client.put(
                     "/api/summary/jobs/foo", json={"memory_limit": -1}
                 )
@@ -1938,7 +1952,7 @@ class TestSummaryLimitValidation:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 response = await client.put(
                     "/api/summary/jobs/foo", json={"related_limit": 1001}
                 )
@@ -1958,7 +1972,7 @@ class TestClearMemoryApi:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 response = await client.post(
                     "/api/summary/jobs/daily/clear-memory", json={}
@@ -1976,8 +1990,8 @@ class TestClearMemoryApi:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_memory.clear_task.return_value = 42
@@ -2001,7 +2015,7 @@ class TestClearMemoryApi:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 mock_cm.get_summary_configs.return_value = []
                 response = await client.post(
                     "/api/summary/jobs/nonexist/clear-memory", json={"confirm": True}
@@ -2020,8 +2034,8 @@ class TestClearMemoryApi:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_memory.clear_task.side_effect = RuntimeError("db down")
@@ -2044,9 +2058,11 @@ class TestRenameMemoryLinkage:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_sched,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_sched,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_sched.apply_config_after_save = AsyncMock()
@@ -2071,9 +2087,11 @@ class TestRenameMemoryLinkage:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_sched,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_sched,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_sched.apply_config_after_save = AsyncMock()
@@ -2102,9 +2120,11 @@ class TestRenameMemoryLinkage:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_sched,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_sched,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_sched.apply_config_after_save = AsyncMock()
@@ -2138,9 +2158,11 @@ class TestRenameMemoryLinkage:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.memory_service") as mock_memory,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_sched,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.memory_service") as mock_memory,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_sched,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_sched.apply_config_after_save = AsyncMock()
@@ -2170,9 +2192,11 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-                patch("app.api.summary_jobs.memory_service"),
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.memory_service"),
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 mock_cm.reload_config.side_effect = RuntimeError("reload boom")
@@ -2193,9 +2217,11 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
-                patch("app.api.summary_jobs.memory_service"),
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.memory_service"),
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock(
                     side_effect=RuntimeError("apply boom")
@@ -2217,8 +2243,10 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_scheduler.apply_config_after_save = AsyncMock()
@@ -2242,8 +2270,10 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_cm.get_summary_configs.return_value = [{"name": "daily"}]
                 mock_scheduler.apply_config_after_save = AsyncMock(
@@ -2268,8 +2298,10 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 mock_cm.reload_config.side_effect = RuntimeError("reload boom")
@@ -2292,8 +2324,10 @@ class TestSummaryJobRuntimeSyncDegradation:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock(
                     side_effect=RuntimeError("apply boom")
@@ -2320,9 +2354,9 @@ class TestMemoryStatsApi:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
                 patch(
-                    "app.api.summary_jobs.database_manager.memory.get_recent",
+                    "app.plugins.builtin.summary.api.database_manager.memory.get_recent",
                     return_value=[],
                 ) as mock_recent,
             ):
@@ -2359,9 +2393,9 @@ class TestMemoryStatsApi:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
                 patch(
-                    "app.api.summary_jobs.database_manager.memory.get_recent",
+                    "app.plugins.builtin.summary.api.database_manager.memory.get_recent",
                     return_value=entries,
                 ),
             ):
@@ -2396,9 +2430,9 @@ class TestMemoryStatsApi:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
                 patch(
-                    "app.api.summary_jobs.database_manager.memory.get_recent",
+                    "app.plugins.builtin.summary.api.database_manager.memory.get_recent",
                     return_value=entries,
                 ),
             ):
@@ -2423,7 +2457,7 @@ class TestMemoryStatsApi:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 mock_cm.get_summary_configs.return_value = []
                 response = await client.get("/api/summary/jobs/nope/memory-stats")
                 assert response.status_code == 404
@@ -2445,9 +2479,9 @@ class TestMemoryStatsEstimateM11:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
                 patch(
-                    "app.api.summary_jobs.database_manager.memory.get_recent",
+                    "app.plugins.builtin.summary.api.database_manager.memory.get_recent",
                     return_value=entries,
                 ),
             ):
@@ -2502,8 +2536,10 @@ class TestSummaryThinkingLevelAPIFlow:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 response = await client.post(
@@ -2524,8 +2560,10 @@ class TestSummaryThinkingLevelAPIFlow:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_scheduler") as mock_scheduler,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_scheduler"
+                ) as mock_scheduler,
             ):
                 mock_scheduler.apply_config_after_save = AsyncMock()
                 response = await client.put(
@@ -2544,7 +2582,7 @@ class TestSummaryThinkingLevelAPIFlow:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 mock_cm.get_summary_configs.return_value = [
                     {"name": "TLJob", "thinking_level": "low"}
                 ]
@@ -2612,8 +2650,10 @@ class TestTestSummaryJobStream:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_service") as mock_service,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_service"
+                ) as mock_service,
             ):
                 mock_cm.get_summary_configs.return_value = [_job_config_dict()]
                 mock_service.generate_summary_stream = _fake_stream
@@ -2652,8 +2692,10 @@ class TestTestSummaryJobStream:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_service") as mock_service,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_service"
+                ) as mock_service,
             ):
                 mock_cm.get_summary_configs.return_value = [_job_config_dict()]
                 mock_service.generate_summary_stream = _fake_stream
@@ -2683,8 +2725,10 @@ class TestTestSummaryJobStream:
             base_url="http://test",
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_service") as mock_service,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_service"
+                ) as mock_service,
             ):
                 mock_cm.get_summary_configs.return_value = [_job_config_dict()]
                 mock_service.generate_summary_stream = _fake_stream
@@ -2709,7 +2753,7 @@ class TestTestSummaryJobStream:
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with patch("app.api.summary_jobs.config_manager") as mock_cm:
+            with patch("app.plugins.builtin.summary.api.config_manager") as mock_cm:
                 mock_cm.get_summary_configs.return_value = [
                     _job_config_dict("Other Job")
                 ]
@@ -2730,8 +2774,10 @@ class TestTestSummaryJobStream:
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
             with (
-                patch("app.api.summary_jobs.config_manager") as mock_cm,
-                patch("app.api.summary_jobs.summary_service") as mock_service,
+                patch("app.plugins.builtin.summary.api.config_manager") as mock_cm,
+                patch(
+                    "app.plugins.builtin.summary.api.summary_service"
+                ) as mock_service,
             ):
                 mock_cm.get_summary_configs.return_value = [_job_config_dict()]
                 mock_service.generate_summary = AsyncMock(

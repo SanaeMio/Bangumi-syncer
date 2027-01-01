@@ -1,12 +1,12 @@
-"""app.models.trakt Pydantic 模型与令牌时间逻辑。"""
+"""app.plugins.builtin.trakt.dto Pydantic 模型与令牌时间逻辑。"""
 
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.models import trakt as trakt_models
-from app.models.trakt import (
+from app.plugins.builtin.trakt import dto as trakt_models
+from app.plugins.builtin.trakt.dto import (
     TraktApiConfigUpdateRequest,
     TraktAuthRequest,
     TraktAuthResponse,

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .config_schema import (
+    MIGRATED_PLUGIN_SECTIONS,
     SECTIONS,
     all_env_overrides,
     non_account_bangumi_sections,
@@ -74,10 +75,15 @@ def _resolve_section_name(config: ConfigParser, section: str) -> str | None:
     alt = section.replace("-", "_") if "-" in section else section.replace("_", "-")
     if alt == section:
         return None
-    # 只对 schema 登记过的段名重试：动态段名（summary-<用户命名>、
-    # notify-email-N …）里的下划线属于用户数据，把 summary-a_b 重试成
-    # summary-a-b 会静默读到另一个任务的配置。
-    if section not in SECTIONS and alt not in SECTIONS:
+    # 只对 schema 登记过的段名（及已迁入插件的旧段）重试：动态段名
+    # （summary-<用户命名>、notify-email-N …）里的下划线属于用户数据，
+    # 把 summary-a_b 重试成 summary-a-b 会静默读到另一个任务的配置。
+    if (
+        section not in SECTIONS
+        and alt not in SECTIONS
+        and section not in MIGRATED_PLUGIN_SECTIONS
+        and alt not in MIGRATED_PLUGIN_SECTIONS
+    ):
         return None
     return alt if config.has_section(alt) else None
 
@@ -638,47 +644,65 @@ class ConfigManager:
         """获取配置段（段名兼容 - 与 _ 两种写法）"""
         config = self.get_config_parser()
         resolved = _resolve_section_name(config, section)
-        if resolved is None:
-            return fallback or {}
+        if resolved is not None:
+            result = {}
+            for key, value in config.items(resolved):
+                # 尝试转换为适当的数据类型
+                if value.lower() in ("true", "false"):
+                    result[key] = value.lower() == "true"
+                elif value.isdigit():
+                    result[key] = int(value)
+                else:
+                    result[key] = value
 
-        result = {}
-        for key, value in config.items(resolved):
-            # 尝试转换为适当的数据类型
-            if value.lower() in ("true", "false"):
-                result[key] = value.lower() == "true"
-            elif value.isdigit():
-                result[key] = int(value)
-            else:
-                result[key] = value
+            master = self._get_master_secret(config)
+            for k, v in list(result.items()):
+                if isinstance(v, str):
+                    result[k] = decrypt_if_sensitive(resolved, k, v, master=master)
 
-        master = self._get_master_secret(config)
-        for k, v in list(result.items()):
-            if isinstance(v, str):
-                result[k] = decrypt_if_sensitive(resolved, k, v, master=master)
+            return result
+        try:
+            from app.plugins.compat import read_plugin_section, resolve_plugin_id
 
-        return result
+            if resolve_plugin_id(section):
+                plugin_section = read_plugin_section(section)
+                if plugin_section is not None:
+                    return plugin_section
+        except Exception:
+            pass
+        return fallback or {}
 
     def get_config(self, section: str, key: str, fallback: Any = None) -> Any:
         """获取配置值（段名兼容 - 与 _ 两种写法）"""
         config = self.get_config_parser()
         resolved = _resolve_section_name(config, section)
-        if resolved is None:
-            return fallback
+        if resolved is not None and config.has_option(resolved, key):
+            value = config.get(resolved, key)
 
-        if not config.has_option(resolved, key):
-            return fallback
+            # 尝试转换为适当的数据类型
+            if value.lower() in ("true", "false"):
+                return value.lower() == "true"
+            elif value.isdigit():
+                return int(value)
+            else:
+                master = self._get_master_secret(config)
+                out = decrypt_if_sensitive(resolved, key, value, master=master)
+                return out if isinstance(out, str) else value
+        try:
+            from app.plugins.compat import (
+                _LLM_KEYS,
+                MISSING,
+                read_plugin_value,
+                resolve_plugin_id,
+            )
 
-        value = config.get(resolved, key)
-
-        # 尝试转换为适当的数据类型
-        if value.lower() in ("true", "false"):
-            return value.lower() == "true"
-        elif value.isdigit():
-            return int(value)
-        else:
-            master = self._get_master_secret(config)
-            out = decrypt_if_sensitive(resolved, key, value, master=master)
-            return out if isinstance(out, str) else value
+            if resolve_plugin_id(section) or (section == "sync" and key in _LLM_KEYS):
+                plugin_value = read_plugin_value(section, key, fallback)
+                if plugin_value is not MISSING:
+                    return plugin_value
+        except Exception:
+            pass
+        return fallback
 
     def get(self, section: str, key: str, fallback: Any = None) -> Any:
         """获取配置值（别名）"""
@@ -695,14 +719,42 @@ class ConfigManager:
           或 env_overrides 的段除外（它们有动态字段需求）。
         """
         _validate_section_key(section, key)
+        write_ini_section: str | None = None
         with self._lock:
             config = self._get_config_parser_nolock()
-            if not config.has_section(section):
-                config.add_section(section)
+            write_ini_section = _resolve_section_name(config, section)
+        if write_ini_section is None:
+            try:
+                from app.plugins.compat import (
+                    _LLM_KEYS,
+                    resolve_plugin_id,
+                    write_plugin_value,
+                )
+                from app.plugins.store import plugin_store
+
+                plugin_id = resolve_plugin_id(section)
+                should_write_plugin = bool(
+                    plugin_id and plugin_store.get_record(plugin_id)
+                )
+                if section == "sync" and key in _LLM_KEYS:
+                    should_write_plugin = (
+                        plugin_store.get_record("builtin-llm-match") is not None
+                    )
+                if should_write_plugin and write_plugin_value(section, key, value):
+                    return
+            except Exception:
+                pass
+            write_ini_section = section
+        with self._lock:
+            config = self._get_config_parser_nolock()
+            if not config.has_section(write_ini_section):
+                config.add_section(write_ini_section)
 
             master = self._get_master_secret(config)
-            stored = encrypt_if_sensitive(section, key, str(value), master=master)
-            config.set(section, key, stored)
+            stored = encrypt_if_sensitive(
+                write_ini_section, key, str(value), master=master
+            )
+            config.set(write_ini_section, key, stored)
             # getattr 兜底：部分测试绕过 __init__ 构造实例（patch __init__）
             if getattr(self, "_batch_depth", 0):
                 # 批量模式：只改内存，由 batch() 退出时统一写盘 + 触发一次回调

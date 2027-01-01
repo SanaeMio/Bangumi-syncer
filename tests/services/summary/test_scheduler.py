@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from apscheduler.triggers.cron import CronTrigger
 
-from app.services.summary.models import SummaryJobConfig
+from app.plugins.builtin.summary.models import SummaryJobConfig
 
 # ---------------------------------------------------------------------------
 # 辅助工厂函数
@@ -32,7 +32,7 @@ def _make_summary_config(**overrides):
 
 
 def test_parse_cron_valid_five_fields():
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     trigger = s._parse_cron("0 21 * * *")
@@ -40,7 +40,7 @@ def test_parse_cron_valid_five_fields():
 
 
 def test_parse_cron_invalid_raises_value_error():
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     with pytest.raises(ValueError, match="无效的 cron 表达式"):
@@ -48,7 +48,7 @@ def test_parse_cron_invalid_raises_value_error():
 
 
 def test_parse_cron_strips_whitespace():
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     s._timezone = "Asia/Shanghai"
@@ -58,7 +58,7 @@ def test_parse_cron_strips_whitespace():
 
 def test_parse_cron_uses_passed_timezone():
     """传入 timezone 参数时 CronTrigger 应使用该时区。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     s._timezone = "Asia/Shanghai"
@@ -70,7 +70,7 @@ def test_parse_cron_uses_passed_timezone():
 
 def test_parse_cron_accepts_string_timezone():
     """CronTrigger.timezone 返回 ZoneInfo 对象，验证 key 与传入一致。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     s._timezone = "Asia/Shanghai"
@@ -83,13 +83,13 @@ def test_parse_cron_accepts_string_timezone():
 
 def test_schedule_all_jobs_passes_timezone_to_trigger():
     """_schedule_all_jobs 创建的 trigger 应带有配置的时区。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     configs = [
         _make_summary_config(id=1, name="tz-test", cron="0 23 * * *"),
     ]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
         s = SummaryScheduler()
@@ -122,10 +122,10 @@ async def test_start_creates_scheduler_and_registers_enabled_jobs():
         _make_summary_config(id=2, name="job2", cron="30 8 * * *"),
     ]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         # Spy on add_job via a mock scheduler
@@ -149,10 +149,10 @@ async def test_start_skips_disabled_configs():
         ),
     ]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -171,10 +171,10 @@ async def test_start_skips_disabled_configs():
 async def test_start_when_no_configs_does_not_add_jobs():
     """配置列表为空时，start() 不应添加任何任务。"""
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=[],
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -192,10 +192,10 @@ async def test_start_when_already_running_refreshes_jobs():
     """当调度器已运行时，start() 应仅刷新任务。"""
     configs = [_make_summary_config(id=1)]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -214,15 +214,15 @@ async def test_start_constructor_raises_returns_false():
     configs = [_make_summary_config(id=1)]
     with (
         patch(
-            "app.services.summary.scheduler.config_manager.get_summary_configs",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
             return_value=configs,
         ),
         patch(
-            "app.services.summary.scheduler.AsyncIOScheduler",
+            "app.plugins.builtin.summary.scheduler.AsyncIOScheduler",
             side_effect=RuntimeError("boom"),
         ),
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         ok = await s.start()
@@ -237,7 +237,7 @@ async def test_start_constructor_raises_returns_false():
 @pytest.mark.asyncio
 async def test_stop_shuts_down_scheduler():
     """stop() 应关闭调度器并将其置空。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     mock_sched = MagicMock()
@@ -252,7 +252,7 @@ async def test_stop_shuts_down_scheduler():
 @pytest.mark.asyncio
 async def test_stop_when_no_scheduler_returns_true():
     """无调度器时 stop() 仍应返回 True。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     assert s.scheduler is None
@@ -263,7 +263,7 @@ async def test_stop_when_no_scheduler_returns_true():
 @pytest.mark.asyncio
 async def test_stop_shutdown_raises_returns_false():
     """如果 shutdown 抛出异常，stop() 返回 False。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     mock_sched = MagicMock()
@@ -283,10 +283,10 @@ def test_schedule_all_jobs_removes_orphaned_jobs():
     """配置被移除或停用的任务应被清理。"""
     configs = [_make_summary_config(id=1, name="keep-me")]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -311,12 +311,12 @@ def test_schedule_all_jobs_remove_job_logs_warning_on_exception():
     configs = [_make_summary_config(id=1)]
     with (
         patch(
-            "app.services.summary.scheduler.config_manager.get_summary_configs",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
             return_value=configs,
         ),
-        patch("app.services.summary.scheduler.logger") as mock_logger,
+        patch("app.plugins.builtin.summary.scheduler.logger") as mock_logger,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -337,7 +337,7 @@ def test_schedule_all_jobs_remove_job_logs_warning_on_exception():
 
 def test_schedule_all_jobs_does_nothing_when_scheduler_not_running():
     """当 scheduler 为 None 或未运行时，_schedule_all_jobs 是空操作。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     s.scheduler = None
@@ -357,10 +357,10 @@ def test_schedule_all_jobs_skips_invalid_cron_job():
         _make_summary_config(id=2, name="bad-cron-job", cron="bad"),
     ]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -384,7 +384,7 @@ def test_schedule_all_jobs_skips_invalid_cron_job():
 @pytest.mark.asyncio
 async def test_run_job_calls_execute_job_with_correct_config():
     """_run_job 应使用 job_config 调用 summary_service.execute_job。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     job_config = SummaryJobConfig.from_config_dict(
         _make_summary_config(id=1, name="test")
@@ -392,7 +392,7 @@ async def test_run_job_calls_execute_job_with_correct_config():
     s = SummaryScheduler()
 
     with patch(
-        "app.services.summary.scheduler.summary_service.execute_job",
+        "app.plugins.builtin.summary.scheduler.summary_service.execute_job",
         new_callable=AsyncMock,
     ) as mock_execute:
         await s._run_job(job_config)
@@ -403,7 +403,7 @@ async def test_run_job_calls_execute_job_with_correct_config():
 @pytest.mark.asyncio
 async def test_run_job_handles_timeout():
     """_run_job 应捕获 TimeoutError 并记录日志。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     job_config = SummaryJobConfig.from_config_dict(
         _make_summary_config(id=1, name="hanging")
@@ -418,20 +418,20 @@ async def test_run_job_handles_timeout():
 
     with (
         patch(
-            "app.services.summary.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 1},
         ),
         patch(
-            "app.services.summary.scheduler.asyncio.wait_for",
+            "app.plugins.builtin.summary.scheduler.asyncio.wait_for",
             side_effect=_timeout_and_close,
         ),
         patch(
-            "app.services.summary.scheduler.summary_service.execute_job",
+            "app.plugins.builtin.summary.scheduler.summary_service.execute_job",
             side_effect=hang,
             new_callable=AsyncMock,
         ) as mock_execute,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         s._scheduler_config = {"job_timeout": 1}
@@ -444,14 +444,14 @@ async def test_run_job_handles_timeout():
 @pytest.mark.asyncio
 async def test_run_job_handles_exception():
     """_run_job 应捕获通用异常并记录日志，不向上传播。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     job_config = SummaryJobConfig.from_config_dict(
         _make_summary_config(id=1, name="failing")
     )
 
     with patch(
-        "app.services.summary.scheduler.summary_service.execute_job",
+        "app.plugins.builtin.summary.scheduler.summary_service.execute_job",
         new_callable=AsyncMock,
         side_effect=ValueError("something went wrong"),
     ) as mock_execute:
@@ -465,12 +465,12 @@ async def test_run_job_handles_exception():
 @pytest.mark.asyncio
 async def test_run_job_default_timeout_is_300():
     """未配置 job_timeout 时，默认应为 300 秒。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     job_config = SummaryJobConfig.from_config_dict(_make_summary_config(id=1))
 
     with patch(
-        "app.services.summary.scheduler.summary_service.execute_job",
+        "app.plugins.builtin.summary.scheduler.summary_service.execute_job",
         new_callable=AsyncMock,
     ):
         s = SummaryScheduler()
@@ -481,7 +481,7 @@ async def test_run_job_default_timeout_is_300():
 @pytest.mark.asyncio
 async def test_run_job_skips_when_execute_returns_false():
     """execute_job 返回 False（同任务已在执行）→ 记警告日志且不发失败通知。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     job_config = SummaryJobConfig.from_config_dict(
         _make_summary_config(id=1, name="busy-job")
@@ -491,12 +491,14 @@ async def test_run_job_skips_when_execute_returns_false():
 
     with (
         patch(
-            "app.services.summary.scheduler.summary_service.execute_job",
+            "app.plugins.builtin.summary.scheduler.summary_service.execute_job",
             new_callable=AsyncMock,
             return_value=False,
         ) as mock_execute,
-        patch("app.services.summary.scheduler.notify_scheduler_failure") as mock_notify,
-        patch("app.services.summary.scheduler.logger") as mock_logger,
+        patch(
+            "app.plugins.builtin.summary.scheduler.notify_scheduler_failure"
+        ) as mock_notify,
+        patch("app.plugins.builtin.summary.scheduler.logger") as mock_logger,
     ):
         await s._run_job(job_config)
 
@@ -516,7 +518,7 @@ async def test_run_job_skips_when_execute_returns_false():
 
 def test_reload_job_if_running_calls_schedule():
     """调度器运行时，reload_job_if_running 应刷新任务。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     mock_sched = MagicMock()
@@ -531,7 +533,7 @@ def test_reload_job_if_running_calls_schedule():
 
 def test_reload_job_if_running_noop_when_not_running():
     """调度器未运行时，reload_job_if_running 不应执行任何操作。"""
-    from app.services.summary.scheduler import SummaryScheduler
+    from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
     s = SummaryScheduler()
     s.scheduler = None
@@ -550,10 +552,10 @@ async def test_apply_config_after_save_starts_if_not_running_but_jobs_exist():
     """调度器未运行但存在启用的任务时，应启动调度器。"""
     configs = [_make_summary_config(id=1, enabled=True)]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         s.scheduler = None
@@ -569,10 +571,10 @@ async def test_apply_config_after_save_refreshes_when_running():
     """调度器已运行时，应原地刷新任务。"""
     configs = [_make_summary_config(id=1, enabled=True)]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         mock_sched = MagicMock()
@@ -588,10 +590,10 @@ async def test_apply_config_after_save_no_start_when_no_enabled_jobs():
     """调度器未运行且无启用的任务时，不应启动。"""
     configs = [_make_summary_config(id=1, enabled=False)]
     with patch(
-        "app.services.summary.scheduler.config_manager.get_summary_configs",
+        "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
         return_value=configs,
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         s.scheduler = None
@@ -607,14 +609,17 @@ async def test_apply_config_after_save_no_start_when_no_enabled_jobs():
 
 def test_singleton_is_summary_scheduler_instance():
     """模块级单例应为 SummaryScheduler 实例。"""
-    from app.services.summary.scheduler import SummaryScheduler, summary_scheduler
+    from app.plugins.builtin.summary.scheduler import (
+        SummaryScheduler,
+        summary_scheduler,
+    )
 
     assert isinstance(summary_scheduler, SummaryScheduler)
 
 
 def test_singleton_starts_with_no_scheduler():
     """新创建的单例在启动前应无调度器。"""
-    from app.services.summary.scheduler import summary_scheduler
+    from app.plugins.builtin.summary.scheduler import summary_scheduler
 
     assert summary_scheduler.scheduler is None
 
@@ -630,15 +635,15 @@ async def test_full_start_stop_cycle():
     configs = [_make_summary_config(id=1, name="integration-test", cron="0 21 * * *")]
     with (
         patch(
-            "app.services.summary.scheduler.config_manager.get_summary_configs",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
             return_value=configs,
         ),
         patch(
-            "app.services.summary.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 300, "timezone": "Asia/Shanghai"},
         ),
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         ok = await s.start()
@@ -660,15 +665,15 @@ async def test_full_start_stop_with_multiple_jobs():
     ]
     with (
         patch(
-            "app.services.summary.scheduler.config_manager.get_summary_configs",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_summary_configs",
             return_value=configs,
         ),
         patch(
-            "app.services.summary.scheduler.config_manager.get_scheduler_config",
+            "app.plugins.builtin.summary.scheduler.config_manager.get_scheduler_config",
             return_value={"job_timeout": 300, "timezone": "Asia/Shanghai"},
         ),
     ):
-        from app.services.summary.scheduler import SummaryScheduler
+        from app.plugins.builtin.summary.scheduler import SummaryScheduler
 
         s = SummaryScheduler()
         ok = await s.start()

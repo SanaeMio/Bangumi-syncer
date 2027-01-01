@@ -1,0 +1,85 @@
+<div class="channel-pane">
+    <div class="channel-pane__header">
+        <div class="channel-pane__heading">
+            <span class="channel-pane__icon" aria-hidden="true">
+                <i class="bi bi-chat-dots" aria-hidden="true"></i>
+            </span>
+            <h5 class="channel-pane__title">企业微信配置列表</h5>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-primary channel-pane__add"
+                onclick="showAddWeComEditor()">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+        </button>
+    </div>
+    <div id="channel-wecom-list" class="channel-pane__list">
+        <div class="channel-pane__loading">
+            <div class="spinner-border spinner-border-sm"
+                 role="status"
+                 aria-hidden="true"></div>
+            <p class="text-muted">加载中...</p>
+        </div>
+    </div>
+    <div id="channel-wecom-editor"
+         class="channel-editor"
+         style="display: none">
+        <h5 class="channel-editor__title fw-semibold">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i><span id="inline-wecom-title">添加企业微信配置</span>
+        </h5>
+        <form id="inline-wecom-form"
+              class="channel-editor__form"
+              autocomplete="off">
+            <input type="hidden" id="inline-wecom-id" />
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="inline-wecom-enabled"
+                           checked />
+                    <label class="form-check-label fw-semibold" for="inline-wecom-enabled">启用此配置</label>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-wecom-key" class="form-label fw-semibold">
+                    Webhook Key <span class="text-danger">*</span>
+                </label>
+                <input type="text"
+                       class="form-control"
+                       id="inline-wecom-key"
+                       required
+                       placeholder="企业微信机器人 key"
+                       autocomplete="off"
+                       data-1p-ignore
+                       data-lpignore="true"
+                       data-bwignore
+                       data-protonpass-ignore
+                       data-form-type="other" />
+                <div class="form-text">企业微信群的机器人Webhook key</div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-wecom-msg-type" class="form-label fw-semibold">消息类型</label>
+                <select class="form-select" id="inline-wecom-msg-type" autocomplete="off">
+                    <option value="text">文本</option>
+                    <option value="markdown">Markdown</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="inline-wecom-template" class="form-label fw-semibold">
+                    <i class="bi bi-code-square me-1" aria-hidden="true"></i>请求内容模板（高阶，建议留空）
+                </label>
+                <textarea class="form-control"
+                          id="inline-wecom-template"
+                          rows="5"
+                          placeholder='{"msgtype": "text", "text": {"content": "{type_display_name}: {title}"}}'
+                          autocomplete="off"></textarea>
+                <div class="form-text">留空使用默认格式；可填写完整企业微信请求体 JSON</div>
+            </div>
+            <div class="channel-editor__actions">
+                <button type="button" class="btn btn-primary" onclick="saveWeComInline()">
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="hideWeComEditor()">取消</button>
+            </div>
+        </form>
+    </div>
+</div>

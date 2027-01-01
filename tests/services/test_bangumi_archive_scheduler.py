@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services.bangumi_archive_scheduler import (
+from app.plugins.builtin.bangumi_archive.scheduler import (
     ARCHIVE_UPDATE_TIMEOUT_SECONDS,
     BangumiArchiveScheduler,
 )
@@ -37,11 +37,11 @@ async def test_scheduled_update_timeout_covers_archive_workload():
     with (
         patch.object(scheduler, "_is_enabled", return_value=True),
         patch(
-            "app.services.bangumi_archive_scheduler.bangumi_archive.run_update",
+            "app.plugins.builtin.bangumi_archive.scheduler.bangumi_archive.run_update",
             new=AsyncMock(return_value="task-id"),
         ),
         patch(
-            "app.services.bangumi_archive_scheduler.asyncio.wait_for",
+            "app.plugins.builtin.bangumi_archive.scheduler.asyncio.wait_for",
             new=_capture_wait_for(captured),
         ),
     ):
@@ -61,11 +61,11 @@ async def test_scheduled_update_allows_higher_configured_timeout():
     with (
         patch.object(scheduler, "_is_enabled", return_value=True),
         patch(
-            "app.services.bangumi_archive_scheduler.bangumi_archive.run_update",
+            "app.plugins.builtin.bangumi_archive.scheduler.bangumi_archive.run_update",
             new=AsyncMock(return_value="task-id"),
         ),
         patch(
-            "app.services.bangumi_archive_scheduler.asyncio.wait_for",
+            "app.plugins.builtin.bangumi_archive.scheduler.asyncio.wait_for",
             new=_capture_wait_for(captured),
         ),
     ):
@@ -83,15 +83,15 @@ async def test_scheduled_update_timeout_notifies_failure():
     with (
         patch.object(scheduler, "_is_enabled", return_value=True),
         patch(
-            "app.services.bangumi_archive_scheduler.bangumi_archive.run_update",
+            "app.plugins.builtin.bangumi_archive.scheduler.bangumi_archive.run_update",
             new=AsyncMock(return_value="task-id"),
         ),
         patch(
-            "app.services.bangumi_archive_scheduler.asyncio.wait_for",
+            "app.plugins.builtin.bangumi_archive.scheduler.asyncio.wait_for",
             new=AsyncMock(side_effect=asyncio.TimeoutError),
         ),
         patch(
-            "app.services.bangumi_archive_scheduler.notify_scheduler_failure"
+            "app.plugins.builtin.bangumi_archive.scheduler.notify_scheduler_failure"
         ) as notify,
     ):
         await scheduler._run_sync_job()
@@ -110,7 +110,7 @@ async def test_disabled_skips_update():
     with (
         patch.object(scheduler, "_is_enabled", return_value=False),
         patch(
-            "app.services.bangumi_archive_scheduler.bangumi_archive.run_update",
+            "app.plugins.builtin.bangumi_archive.scheduler.bangumi_archive.run_update",
             new=run_update,
         ),
     ):

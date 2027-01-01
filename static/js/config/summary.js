@@ -3,6 +3,7 @@
 // ========== AI 追番总结 ==========
 
 async function loadSummaryJobs() {
+  if (!document.getElementById('summary-jobs-list')) return
   try {
     const d = await apiFetch('/api/summary/jobs')
     if (d.status === 'success') {
@@ -16,9 +17,10 @@ async function loadSummaryJobs() {
 function renderSummaryJobs(jobs) {
   const list = document.getElementById('summary-jobs-list')
   const empty = document.getElementById('summary-jobs-empty')
+  if (!list) return
   if (!jobs || jobs.length === 0) {
     list.innerHTML = ''
-    empty.style.display = 'block'
+    if (empty) empty.style.display = 'block'
     return
   }
   empty.style.display = 'none'

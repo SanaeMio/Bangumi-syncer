@@ -362,7 +362,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    from app.utils.bangumi_data import bangumi_data
+    from app.plugins.builtin.bangumi_data.data import bangumi_data
 
     trakt = Trakt(args.client_id)
     bangumi = Bangumi(args.bgm_api_base)

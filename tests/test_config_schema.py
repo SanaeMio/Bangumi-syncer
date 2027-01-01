@@ -4,8 +4,6 @@
 is_sensitive_ini_field）在改造为从 SectionMeta 派生后语义不变。
 """
 
-import pytest
-
 from app.core import config_schema
 from app.core.config_secret_crypto import is_sensitive_ini_field
 
@@ -17,11 +15,11 @@ class TestNonAccountBangumiSections:
         """系统功能段全部包含"""
         result = set(config_schema.non_account_bangumi_sections())
         assert result == {
-            "bangumi-data",
             "bangumi-mapping",
+            "bangumi-oauth",
+            "bangumi-data",
             "bangumi-archive",
             "bangumi-replay",
-            "bangumi-oauth",
         }
 
     def test_excludes_account_sections(self):
@@ -69,10 +67,11 @@ class TestEnvOverrides:
         assert overrides[("sync", "llm_match_cron")] == "LLM_MATCH_CRON"
 
     def test_count_matches_original(self):
-        """原硬编码共 14 条映射，新增 bangumi-oauth 的 client_id/client_secret 共 2 条、
-        log_level 共 1 条、sync 的 llm_match_cron 共 1 条"""
+        """宿主段 env 映射 + 已迁出插件段的兼容环境变量。"""
         overrides = config_schema.all_env_overrides()
-        assert len(overrides) == 18
+        assert ("plugins", "enabled") in overrides
+        assert ("plugins", "github_token") in overrides
+        assert len(overrides) == 22
 
 
 class TestIsSensitiveField:
@@ -138,6 +137,10 @@ class TestIsSensitiveField:
         assert config_schema.is_sensitive_field("llm", "api_key")
         assert is_sensitive_ini_field("llm", "api_key")
 
+    def test_plugins_github_token(self):
+        assert config_schema.is_sensitive_field("plugins", "github_token")
+        assert is_sensitive_ini_field("plugins", "github_token")
+
     def test_non_sensitive_fields(self):
         """普通字段不敏感"""
         assert not config_schema.is_sensitive_field("sync", "mode")
@@ -196,45 +199,26 @@ class TestIsSensitiveField:
 
 
 class TestSchedulerLinkage:
-    """段与调度器关联查询"""
+    """段与调度器关联查询。已迁出插件的调度由插件 on_enable 登记，不再走 INI。"""
 
-    def test_archive_links_to_scheduler(self):
-        assert (
-            config_schema.scheduler_id_for_section("bangumi-archive")
-            == "bangumi_archive"
-        )
-
-    def test_replay_links_to_scheduler(self):
-        assert (
-            config_schema.scheduler_id_for_section("bangumi-replay") == "bangumi_replay"
-        )
-
-    def test_feiniu_links_to_scheduler(self):
-        assert config_schema.scheduler_id_for_section("feiniu") == "feiniu"
-
-    def test_fongmi_links_to_scheduler(self):
-        assert config_schema.scheduler_id_for_section("fongmi") == "fongmi"
-
-    def test_trakt_no_scheduler(self):
-        """trakt 调度器为 instance 类型，配置不联动"""
-        assert config_schema.scheduler_id_for_section("trakt") is None
+    def test_migrated_plugin_sections_have_no_ini_scheduler(self):
+        for section in (
+            "bangumi-archive",
+            "bangumi-replay",
+            "feiniu",
+            "fongmi",
+            "trakt",
+            "sync",
+        ):
+            assert config_schema.scheduler_id_for_section(section) is None
 
     def test_summary_no_scheduler(self):
         """summary 调度器为 instance 类型，配置联动由 summary_jobs API 直调"""
         assert config_schema.scheduler_id_for_section("summary") is None
 
-    def test_sync_links_to_llm_match_scheduler(self):
-        """[sync] llm_match_assist 开关保存后需联动 LLM 匹配置信调度器启停"""
-        assert config_schema.scheduler_id_for_section("sync") == "llm_match"
-
-    def test_reverse_lookup(self):
-        """按调度器 id 反查段名"""
-        assert "bangumi-archive" in config_schema.sections_for_scheduler(
-            "bangumi_archive"
-        )
-        assert "bangumi-replay" in config_schema.sections_for_scheduler(
-            "bangumi_replay"
-        )
+    def test_reverse_lookup_empty_for_migrated(self):
+        assert config_schema.sections_for_scheduler("bangumi_archive") == []
+        assert config_schema.sections_for_scheduler("bangumi_replay") == []
 
 
 class TestMultiInstance:
@@ -270,22 +254,30 @@ class TestUIVisibility:
     def test_ui_visible_excludes_hidden(self):
         names = {s.name for s in config_schema.ui_visible_sections()}
         assert "bangumi-mapping" not in names
-        assert "bangumi-archive" in names
+        assert "plugins" not in names
+        assert "matching" in names
+
+    def test_plugins_section_hidden_with_reason(self):
+        meta = config_schema.SECTIONS["plugins"]
+        assert not meta.visible_in_ui
+        assert "插件中心" in meta.hidden_reason
 
 
 class TestFieldMeta:
     """字段级元数据（FieldMeta）注册与派生"""
 
-    def test_bangumi_data_fields_registered(self):
-        meta = config_schema.SECTIONS["bangumi-data"]
-        names = {f.name for f in meta.fields}
-        assert {
-            "enabled",
-            "use_cache",
-            "cache_ttl_days",
-            "data_url",
-            "local_cache_path",
-        } <= names
+    def test_migrated_plugin_sections_removed_from_schema(self):
+        for name in (
+            "bangumi-data",
+            "bangumi-archive",
+            "bangumi-replay",
+            "feiniu",
+            "fongmi",
+            "trakt",
+            "notify-airing-today",
+            "notify-in-app",
+        ):
+            assert name not in config_schema.SECTIONS
 
     def test_auth_default_username(self):
         assert config_schema.field_default("auth", "username") == "admin"
@@ -330,33 +322,11 @@ class TestFieldMeta:
         assert config_schema.field_default("llm", "temperature") == 0.7
         assert config_schema.field_default("llm", "timeout") == 60
 
-    def test_feiniu_defaults(self):
-        assert config_schema.field_default("feiniu", "min_percent") == 85
-        assert config_schema.field_default("feiniu", "limit") == 100
-        assert config_schema.field_default("feiniu", "sync_interval") == "*/15 * * * *"
-
-    def test_fongmi_defaults(self):
-        assert config_schema.field_default("fongmi", "min_percent") == 80
-        assert config_schema.field_default("fongmi", "sync_interval") == "*/3 * * * *"
-
-    def test_archive_defaults(self):
-        assert (
-            config_schema.field_default("bangumi-archive", "update_cron") == "0 8 * * 3"
+    def test_plugins_host_defaults(self):
+        assert config_schema.field_default("plugins", "github_topic") == (
+            "bangumi-syncer-plugin"
         )
-        assert (
-            config_schema.field_default("bangumi-archive", "data_dir")
-            == "./data/archive"
-        )
-        assert (
-            config_schema.field_default("bangumi-archive", "min_disk_space_mb") == 3000
-        )
-
-    def test_replay_defaults(self):
-        assert (
-            config_schema.field_default("bangumi-replay", "api_probe_interval") == 300
-        )
-        assert config_schema.field_default("bangumi-replay", "replay_batch_size") == 20
-        assert config_schema.field_default("bangumi-replay", "max_attempts") == 50
+        assert config_schema.field_default("plugins", "marketplace_cache_ttl") == 3600
 
     def test_sync_match_confidence_threshold_default(self):
         """功能三：置信度阈值默认 0.6（0~1 小数）。"""
@@ -378,20 +348,11 @@ class TestFieldMeta:
 class TestDefaultTrueFields:
     """default_true 字段派生（替代 DEFAULT_TRUE_FIELDS）"""
 
-    def test_includes_bangumi_data_enabled(self):
-        assert "bangumi_data.enabled" in config_schema.default_true_fields()
-
-    def test_includes_bangumi_data_use_cache(self):
-        assert "bangumi_data.use_cache" in config_schema.default_true_fields()
-
-    def test_includes_archive_ssl_verify(self):
-        assert "bangumi_archive.ssl_verify" in config_schema.default_true_fields()
-
-    def test_includes_replay_enabled(self):
-        assert "bangumi_replay.enabled" in config_schema.default_true_fields()
-
     def test_includes_auth_enabled(self):
         assert "auth.enabled" in config_schema.default_true_fields()
+
+    def test_includes_plugins_enabled(self):
+        assert "plugins.enabled" in config_schema.default_true_fields()
 
     def test_uses_underscore_section_name(self):
         """所有路径用下划线形式（匹配前端 form name）"""
@@ -399,39 +360,24 @@ class TestDefaultTrueFields:
             assert "-" not in path.split(".")[0], f"路径含连字符: {path}"
 
     def test_count_matches_legacy(self):
-        """default_true 字段：原 5 个 + sync.movie_*(2) + dev.ssl_verify + bangumi-data.*(2) + bangumi-archive.ssl_verify + bangumi-replay.enabled + notify-in-app.in_app_notification + notify-airing-today.enabled + notify-airing-today.only_watching"""
-        assert len(config_schema.default_true_fields()) == 11
+        """宿主剩余 default_true：movie_* ×2 + auth.enabled + dev.ssl_verify + plugins.enabled"""
+        assert len(config_schema.default_true_fields()) == 5
 
 
 class TestLooseTrueFields:
     """loose_true 字段派生（替代 STRING_TRUE_FIELDS）"""
 
-    def test_includes_feiniu_enabled(self):
-        assert "feiniu.enabled" in config_schema.loose_true_fields()
-
-    def test_includes_fongmi_enabled(self):
-        assert "fongmi.enabled" in config_schema.loose_true_fields()
-
-    def test_includes_fongmi_auto_scan(self):
-        assert "fongmi.auto_scan" in config_schema.loose_true_fields()
-
-    def test_includes_archive_enabled(self):
-        assert "bangumi_archive.enabled" in config_schema.loose_true_fields()
-
-    def test_includes_archive_use_bktree(self):
-        assert "bangumi_archive.use_bktree" in config_schema.loose_true_fields()
+    def test_includes_plugins_dev_mode(self):
+        assert "plugins.dev_mode" in config_schema.loose_true_fields()
+        assert "plugins.allow_pip_install" in config_schema.loose_true_fields()
 
     def test_uses_underscore_section_name(self):
         for path in config_schema.loose_true_fields():
             assert "-" not in path.split(".")[0], f"路径含连字符: {path}"
 
     def test_count_matches_legacy(self):
-        """原硬编码 4 个 loose_true 字段；ECH 改造新增 dev.ech_doh_use_proxy 第 5 个；
-        archive BK-tree 开关新增 bangumi_archive.use_bktree 第 6 个；
-        裁决层开关新增 matching.arbiter_enabled 第 7 个；
-        集数一致性加权新增 matching.episode_count_weight 第 8 个；
-        GitHub 镜像代理开关新增 dev.github_mirror_use_proxy 第 9 个"""
-        assert len(config_schema.loose_true_fields()) == 9
+        """宿主剩余 loose_true：镜像代理、ECH 代理、裁决层两项、插件两项。"""
+        assert len(config_schema.loose_true_fields()) == 6
 
     def test_includes_matching_arbiter_enabled(self):
         assert "matching.arbiter_enabled" in config_schema.loose_true_fields()
@@ -443,17 +389,10 @@ class TestLooseTrueFields:
 class TestConfigDefaults:
     """config_defaults() 派生（替代 CONFIG_DEFAULTS）"""
 
-    def test_includes_bangumi_data_defaults(self):
+    def test_includes_plugins_defaults(self):
         cd = config_schema.config_defaults()
-        assert cd["bangumi_data"]["cache_ttl_days"] == 7
-        assert cd["bangumi_data"]["data_url"].startswith("https://")
-        assert cd["bangumi_data"]["local_cache_path"] == "./bangumi_data_cache.json"
-
-    def test_includes_feiniu_defaults(self):
-        cd = config_schema.config_defaults()
-        assert cd["feiniu"]["min_percent"] == 85
-        assert cd["feiniu"]["limit"] == 100
-        assert cd["feiniu"]["sync_interval"] == "*/15 * * * *"
+        assert cd["plugins"]["github_topic"] == "bangumi-syncer-plugin"
+        assert cd["plugins"]["marketplace_cache_ttl"] == 3600
 
     def test_includes_llm_defaults(self):
         cd = config_schema.config_defaults()
@@ -464,20 +403,16 @@ class TestConfigDefaults:
     def test_excludes_default_true_fields(self):
         """default_true 字段不应出现在 config_defaults 中（避免双重回填）"""
         cd = config_schema.config_defaults()
-        # bangumi_data.enabled 是 default_true，不应在 config_defaults
-        assert "enabled" not in cd.get("bangumi_data", {})
-        # auth.enabled 是 default_true，不应在 config_defaults
+        # auth.enabled / plugins.enabled 是 default_true，不应在 config_defaults
         assert "enabled" not in cd.get("auth", {})
+        assert "enabled" not in cd.get("plugins", {})
 
     def test_excludes_loose_true_fields(self):
         """loose_true 字段不应出现在 config_defaults 中"""
         cd = config_schema.config_defaults()
-        # feiniu.enabled 是 loose_true，不应在 config_defaults
-        assert "enabled" not in cd.get("feiniu", {})
-        # bangumi_archive.enabled 是 loose_true，不应在 config_defaults
-        assert "enabled" not in cd.get("bangumi_archive", {})
-        # bangumi_archive.use_bktree 是 loose_true，不应在 config_defaults
-        assert "use_bktree" not in cd.get("bangumi_archive", {})
+        assert "allow_pip_install" not in cd.get("plugins", {})
+        assert "dev_mode" not in cd.get("plugins", {})
+        assert "arbiter_enabled" not in cd.get("matching", {})
 
     def test_uses_underscore_section_keys(self):
         """所有 section 键用下划线形式（匹配前端 form name）"""
@@ -510,12 +445,10 @@ class TestSerializeSchema:
 
     def test_section_fields_structure(self):
         schema = config_schema.serialize_schema()
-        bangumi_data = next(
-            s for s in schema["sections"] if s["name"] == "bangumi-data"
-        )
-        assert "cache_ttl_days" in bangumi_data["fields"]
-        field = bangumi_data["fields"]["cache_ttl_days"]
-        assert field["default"] == 7
+        plugins = next(s for s in schema["sections"] if s["name"] == "plugins")
+        assert "github_topic" in plugins["fields"]
+        field = plugins["fields"]["github_topic"]
+        assert field["default"] == "bangumi-syncer-plugin"
         assert field["default_true"] is False
         assert field["loose_true"] is False
 
@@ -538,52 +471,25 @@ class TestSerializeSchema:
         assert schema["loose_true_fields"] == config_schema.loose_true_fields()
 
 
-class TestLlmMatchManualKeys:
-    """[sync] 段 llm_match_* 四个专家项以 manual_keys 登记（方案 B：无 UI 入口）
-
-    四键均被 ``get_sync_llm_match_config()`` 读取并在调度器 / budget 生效，
-    但 ``config.example.ini`` 中以注释示例出现（非活跃键），故 **只登记 manual_keys**：
-    若登记进 ``fields``，TestConfigCoverage.test_schema_fields_exist_in_example_ini
-    会因示例键处于注释态而失败。这与 ``llm_match_retention_days`` 不同 —— 后者是
-    活跃示例键，故可同时进 fields 与 manual_keys。
-    """
+class TestLlmMatchMovedToPlugin:
+    """LLM 匹配专家项已迁入 builtin-llm-match，不再占用 [sync] INI 段。"""
 
     LLM_MATCH_KEYS = (
         "llm_match_thinking_level",
         "llm_match_max_iterations",
         "llm_match_recovery_timeout_s",
         "llm_match_concurrency",
+        "llm_match_assist",
+        "llm_match_cron",
+        "llm_match_retention_days",
     )
 
-    @pytest.mark.parametrize("key", LLM_MATCH_KEYS)
-    def test_llm_match_key_registered_in_manual_keys(self, key):
-        """四键必须在 [sync].manual_keys 中登记，否则成为「文档有、界面没有」的隐藏项。"""
+    def test_llm_match_keys_are_not_sync_fields_or_manual_keys(self):
         meta = config_schema.SECTIONS["sync"]
-        assert key in meta.manual_keys, f"[sync] {key} 未登记 manual_keys"
-
-    @pytest.mark.parametrize(
-        ("key", "default_hint"),
-        [
-            ("llm_match_thinking_level", "medium"),
-            ("llm_match_max_iterations", "空"),
-            ("llm_match_recovery_timeout_s", "120"),
-            ("llm_match_concurrency", "3"),
-        ],
-    )
-    def test_llm_match_manual_key_reason_has_usage_default_and_hint(
-        self, key, default_hint
-    ):
-        """原因字符串须含：用途 + 默认值 + 修改指引（编辑 config.ini 的 [sync] 段）。"""
-        reason = config_schema.SECTIONS["sync"].manual_keys[key]
-        assert reason.strip()
-        assert default_hint in reason, f"{key} 原因缺少默认值提示 {default_hint!r}"
-        assert "config.ini" in reason, f"{key} 原因缺少修改指引"
-
-    def test_llm_match_keys_are_not_ui_fields(self):
-        """方案 B：四键不做配置页表单入口（仅 manual_keys 说明原因）。"""
-        field_names = {f.name for f in config_schema.SECTIONS["sync"].fields}
+        field_names = {f.name for f in meta.fields}
         for key in self.LLM_MATCH_KEYS:
-            assert key not in field_names, f"[sync] {key} 不应登记为 UI 表单字段"
+            assert key not in field_names
+            assert key not in meta.manual_keys
 
 
 class TestLlmRetentionDaysManualKey:
@@ -619,13 +525,12 @@ class TestConfigCoverage:
     """
 
     # 配置段 -> 该段在配置页实际使用的 form field 前缀（下划线形式）
-    # 多数段与段名同名；以下段由弹窗/独立页面管理，不算内联表单。
+    # 多数段与段名同名；以下段由插件配置页或独立工作台管理，不算内联表单。
     MODAL_MANAGED = {
         "notify-webhook",
         "notify-email",
         "notify-wecom",
         "notify-dingtalk",
-        "notify-in-app",
         "notify-rule",
         "summary",
     }

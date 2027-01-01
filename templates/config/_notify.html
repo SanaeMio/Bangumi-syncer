@@ -9,18 +9,16 @@
                           data-bs-toggle="tooltip"
                           data-bs-container="body"
                           data-bs-custom-class="config-help-tooltip"
-                          title="提示：规则按顺序匹配，特定事件发生时会自动发送通知（60秒冷却时间）。先通过「渠道配置」添加底层渠道，再在规则中选择使用。"
+                          title="提示：规则按顺序匹配，特定事件发生时会自动发送通知（60秒冷却时间）。Webhook、邮件、企业微信和钉钉请到插件中心对应插件里添加，再在规则中选择使用。"
                           tabindex="0"
                           role="img"
-                          aria-label="提示：规则按顺序匹配，特定事件发生时会自动发送通知（60秒冷却时间）。先通过「渠道配置」添加底层渠道，再在规则中选择使用。"><i class="bi bi-question-circle ms-1 text-muted"
-                          aria-hidden="true"></i></span>
+                          aria-label="提示：规则按顺序匹配，特定事件发生时会自动发送通知（60秒冷却时间）。Webhook、邮件、企业微信和钉钉请到插件中心对应插件里添加，再在规则中选择使用。"><i class="bi bi-question-circle ms-1 text-muted" aria-hidden="true"></i></span>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            onclick="showChannelConfigModal()">
-                        <i class="bi bi-sliders me-1" aria-hidden="true"></i>渠道配置
-                    </button>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{{ '/plugins' | p }}?cat=notifier">
+                        <i class="bi bi-puzzle me-1" aria-hidden="true"></i>去插件中心配置渠道
+                    </a>
                     <button type="button"
                             class="btn btn-sm btn-primary"
                             onclick="showNotificationRuleModal()">

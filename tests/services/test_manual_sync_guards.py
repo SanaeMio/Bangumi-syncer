@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.feiniu.sync_service import FeiniuSyncService
-from app.services.fongmi.sync_service import FongmiSyncService
+from app.plugins.builtin.feiniu.sync_service import FeiniuSyncService
+from app.plugins.builtin.fongmi.sync_service import FongmiSyncService
 
 
 @pytest.mark.asyncio

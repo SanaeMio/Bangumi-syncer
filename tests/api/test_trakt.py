@@ -9,8 +9,9 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import deps, trakt
-from app.models.trakt import TraktConfig
+from app.api import deps
+from app.plugins.builtin.trakt import api as trakt
+from app.plugins.builtin.trakt.dto import TraktConfig
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def app_with_auth():
 @pytest.fixture
 def mock_trakt_auth_service():
     """模拟 Trakt 认证服务"""
-    with patch("app.api.trakt.trakt_auth_service") as mock_auth:
+    with patch("app.plugins.builtin.trakt.api.trakt_auth_service") as mock_auth:
         mock_auth.init_oauth = AsyncMock(
             return_value={
                 "auth_url": "https://auth.trakt.tv/oauth/authorize",
@@ -67,7 +68,7 @@ def mock_trakt_auth_service():
 @pytest.fixture
 def mock_trakt_scheduler():
     """模拟 Trakt 调度器"""
-    with patch("app.api.trakt.trakt_scheduler") as mock_scheduler:
+    with patch("app.plugins.builtin.trakt.api.trakt_scheduler") as mock_scheduler:
         mock_scheduler.get_user_job_status.return_value = {"next_run_time": 9999999999}
         mock_scheduler.remove_user_job.return_value = None
         mock_scheduler.add_user_job.return_value = None
@@ -78,7 +79,7 @@ def mock_trakt_scheduler():
 @pytest.fixture
 def mock_trakt_sync_service():
     """模拟 Trakt 同步服务"""
-    with patch("app.api.trakt.trakt_sync_service") as mock_sync:
+    with patch("app.plugins.builtin.trakt.api.trakt_sync_service") as mock_sync:
         mock_sync.start_user_sync_task = AsyncMock(return_value="test_job_123")
 
         yield mock_sync
@@ -87,7 +88,7 @@ def mock_trakt_sync_service():
 @pytest.fixture
 def mock_config_manager():
     """模拟配置管理器"""
-    with patch("app.api.trakt.config_manager") as mock_cm:
+    with patch("app.plugins.builtin.trakt.api.config_manager") as mock_cm:
         mock_cm.get_trakt_config.return_value = {
             "client_id": "test_client_id",
             "client_secret": "test_client_secret",
@@ -105,7 +106,7 @@ def mock_database_manager():
     get_sync_records 经由 sync_service.get_sync_records 调用，
     因此需要同时 patch 两个服务模块的 database_manager 引用。
     """
-    with patch("app.services.trakt.auth.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as mock_db:
         mock_db.save_trakt_config.return_value = True
         mock_db.get_sync_records.return_value = {
             "records": [
@@ -275,7 +276,7 @@ async def test_update_trakt_config_bearer_fields(
     reloaded.last_sync_time = None
     mock_trakt_auth_service.get_user_trakt_config.side_effect = [config, reloaded]
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         mock_validate.return_value = {
             "success": True,
@@ -307,7 +308,7 @@ async def test_update_trakt_config_bearer_invalid_400(
 ):
     """凭证验证失败 → 400 且不保存"""
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         mock_validate.return_value = {
             "success": False,
@@ -337,7 +338,7 @@ async def test_update_trakt_config_bearer_blank_keeps_existing(
 ):
     """token 留空表示不修改（不触发验证，保留现有凭证）"""
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth), base_url="http://test"
@@ -363,7 +364,7 @@ async def test_switch_to_bearer_without_tokens_400(
 ):
     """只切模式不提供新凭证：拒绝（避免拿 oauth 凭证打 apiz 域）"""
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth), base_url="http://test"
@@ -390,7 +391,7 @@ async def test_switch_to_oauth_from_bearer_requires_reauth(
     config = mock_trakt_auth_service.get_user_trakt_config.return_value
     config.auth_type = "bearer"
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth), base_url="http://test"
@@ -415,7 +416,7 @@ async def test_switch_to_bearer_with_tokens_ok(
 ):
     """切到 bearer 且本次提供凭证：校验通过后保存"""
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         mock_validate.return_value = {
             "success": True,
@@ -447,7 +448,7 @@ async def test_bearer_tokens_with_oauth_mode_rejected_no_side_effect(
 ):
     """提交 Bearer 凭证却要求 oauth 模式：在落库前拒绝（无副作用）"""
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         async with AsyncClient(
             transport=ASGITransport(app=app_with_auth), base_url="http://test"
@@ -488,7 +489,7 @@ async def test_update_bearer_refresh_only(
     reloaded.last_sync_time = None
     mock_trakt_auth_service.get_user_trakt_config.side_effect = [config, reloaded]
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         mock_validate.return_value = {
             "success": True,
@@ -599,7 +600,7 @@ async def test_update_trakt_config_creates_bearer_when_no_config(
     existing = mock_trakt_auth_service.get_user_trakt_config.return_value
     mock_trakt_auth_service.get_user_trakt_config.side_effect = [None, existing]
     with patch(
-        "app.api.trakt.validate_and_save_bearer", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.validate_and_save_bearer", new_callable=AsyncMock
     ) as mock_validate:
         mock_validate.return_value = {
             "success": True,
@@ -793,7 +794,9 @@ async def test_email_login_start_success(
     mock_database_manager,
 ):
     """邮箱登录：发送验证码成功 → 200 + retry_after 字段"""
-    with patch("app.api.trakt.start_email_login", new_callable=AsyncMock) as mock_start:
+    with patch(
+        "app.plugins.builtin.trakt.api.start_email_login", new_callable=AsyncMock
+    ) as mock_start:
         mock_start.return_value = {
             "success": True,
             "message": "验证码已发送至 u@example.com，请查收邮件（5 分钟内有效）",
@@ -826,7 +829,9 @@ async def test_email_login_start_rate_limited_429(
     mock_database_manager,
 ):
     """邮箱登录：冷却限流 → 429 + detail 携带 retry_after"""
-    with patch("app.api.trakt.start_email_login", new_callable=AsyncMock) as mock_start:
+    with patch(
+        "app.plugins.builtin.trakt.api.start_email_login", new_callable=AsyncMock
+    ) as mock_start:
         mock_start.return_value = {
             "success": False,
             "message": "发送过于频繁，请 58 秒后再试",
@@ -855,7 +860,9 @@ async def test_email_login_start_invalid_email_400(
     mock_database_manager,
 ):
     """邮箱登录：邮箱无效 → 400"""
-    with patch("app.api.trakt.start_email_login", new_callable=AsyncMock) as mock_start:
+    with patch(
+        "app.plugins.builtin.trakt.api.start_email_login", new_callable=AsyncMock
+    ) as mock_start:
         mock_start.return_value = {
             "success": False,
             "message": "邮箱格式无效",
@@ -882,7 +889,7 @@ async def test_email_login_complete_success(
 ):
     """邮箱登录：提交验证码成功 → 200 + expires_at"""
     with patch(
-        "app.api.trakt.complete_email_login", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.complete_email_login", new_callable=AsyncMock
     ) as mock_complete:
         mock_complete.return_value = {
             "success": True,
@@ -917,7 +924,7 @@ async def test_email_login_complete_failure_400(
 ):
     """邮箱登录：验证码无效 → 400"""
     with patch(
-        "app.api.trakt.complete_email_login", new_callable=AsyncMock
+        "app.plugins.builtin.trakt.api.complete_email_login", new_callable=AsyncMock
     ) as mock_complete:
         mock_complete.return_value = {
             "success": False,
@@ -1293,10 +1300,11 @@ async def test_trakt_sync_status_with_records(app_trakt):
         last_sync_time=100,
     )
     with patch(
-        "app.api.trakt.trakt_auth_service.get_user_trakt_config", return_value=tcfg
+        "app.plugins.builtin.trakt.api.trakt_auth_service.get_user_trakt_config",
+        return_value=tcfg,
     ):
         with patch(
-            "app.api.trakt.trakt_scheduler.get_user_job_status",
+            "app.plugins.builtin.trakt.api.trakt_scheduler.get_user_job_status",
             return_value=None,
         ):
             with patch(
@@ -1326,10 +1334,11 @@ async def test_trakt_sync_status_with_records(app_trakt):
 
 async def test_trakt_get_config_when_not_linked(app_trakt):
     with patch(
-        "app.api.trakt.trakt_auth_service.get_user_trakt_config", return_value=None
+        "app.plugins.builtin.trakt.api.trakt_auth_service.get_user_trakt_config",
+        return_value=None,
     ):
         with patch(
-            "app.api.trakt.config_manager.get_trakt_config",
+            "app.plugins.builtin.trakt.api.config_manager.get_trakt_config",
             return_value={"client_id": "cid", "client_secret": "", "redirect_uri": ""},
         ):
             transport = ASGITransport(app=app_trakt)

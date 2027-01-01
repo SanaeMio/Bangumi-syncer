@@ -1,0 +1,27 @@
+{
+  "id": "builtin-trakt",
+  "name": "Trakt",
+  "version": "1.0.0",
+  "category": "data_source",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "scheduler:register",
+    "sync:submit",
+    "routes:register",
+    "ui:nav",
+    "network:http",
+    "storage:kv"
+  ],
+  "config_version": 1,
+  "description": "把 Trakt 观看记录同步到 Bangumi。",
+  "authors": [
+    "SanaeMio",
+    "LFlops",
+    "wan0ge",
+    "kasuha07"
+  ],
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
+}

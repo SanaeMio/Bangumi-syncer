@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import pytest
 
-from app.utils.bangumi_archive._fts_query import archive_fts_query
+from app.plugins.builtin.bangumi_archive.archive._fts_query import archive_fts_query
 
 
 @pytest.fixture

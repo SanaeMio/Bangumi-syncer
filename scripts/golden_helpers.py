@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from app.utils.bangumi_data import BangumiData
+from app.plugins.builtin.bangumi_data.data import BangumiData
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden_data"
 L1_CASES_PATH = GOLDEN_DIR / "bangumi_data_cases.json"

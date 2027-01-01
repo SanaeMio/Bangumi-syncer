@@ -1,4 +1,4 @@
-<!-- 创建 PR 前请在右侧 Labels 中选择与标题类型对应的标签（feat / bug / perf / refactor / docs / chore），Actions 会按标签自动归类发布说明。标题风格见 AGENTS.md。-->
+<!-- 创建 PR 前请在右侧 Labels 中选择与标题类型对应的标签（feat / bug / perf / refactor / docs / chore），Actions 会按标签自动归类发布说明。标题风格见 AGENTS.md / CONTRIBUTING.md。-->
 
 ## 📝 PR 描述
 
@@ -10,6 +10,7 @@
 🔧 重构 (refactor)
 📚 文档更新 (docs)
 🧰 维护相关 (chore)
+🧩 插件更新 (plugin) <!-- 仅改单个内置/社区插件时勾选，并另选上面的 feat/bug/…；标题用 type(plugin/<插件名>) -->
 
 ### 变更内容
 <!-- 简要描述本次 PR 的主要变更 -->

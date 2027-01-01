@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 
-from app.utils.bangumi_data import BangumiData
+from app.plugins.builtin.bangumi_data.data import BangumiData
 
 
 def _make_data():
@@ -30,7 +30,7 @@ class TestBangumiData:
         data = _make_data()
         assert data is not None
 
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_fetch_data(self, mock_client):
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -96,7 +96,7 @@ class TestBangumiDataCacheValidity:
 class TestBangumiDataDownload:
     """测试数据下载"""
 
-    @patch("app.utils.bangumi_data._request_with_retry")
+    @patch("app.plugins.builtin.bangumi_data.data._request_with_retry")
     def test_download_data_success(self, mock_request):
         mock_response = MagicMock()
         mock_response.iter_content.return_value = [b"test data"]
@@ -106,13 +106,13 @@ class TestBangumiDataDownload:
         with patch("builtins.open", MagicMock()):
             assert data._download_data() is True
 
-    @patch("app.utils.bangumi_data._request_with_retry")
+    @patch("app.plugins.builtin.bangumi_data.data._request_with_retry")
     def test_download_data_failure(self, mock_request):
         mock_request.side_effect = Exception("Network error")
         data = _make_data()
         assert data._download_data() is False
 
-    @patch("app.utils.bangumi_data._request_with_retry")
+    @patch("app.plugins.builtin.bangumi_data.data._request_with_retry")
     def test_download_data_with_proxy(self, mock_request):
         mock_response = MagicMock()
         mock_response.iter_content.return_value = [b"data"]
@@ -129,7 +129,7 @@ class TestBangumiDataDownload:
                 "https": "http://proxy:8080",
             }
 
-    @patch("app.utils.bangumi_data._request_with_retry")
+    @patch("app.plugins.builtin.bangumi_data.data._request_with_retry")
     def test_download_data_no_cache(self, mock_request):
         mock_response = MagicMock()
         mock_response.iter_content.return_value = [b"data"]
@@ -432,15 +432,21 @@ class TestBangumiDataClearCache:
 class TestBangumiDataForceUpdate:
     """测试强制更新"""
 
-    @patch("app.utils.bangumi_data.BangumiData._download_data", return_value=True)
-    @patch("app.utils.bangumi_data.BangumiData.clear_cache")
+    @patch(
+        "app.plugins.builtin.bangumi_data.data.BangumiData._download_data",
+        return_value=True,
+    )
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData.clear_cache")
     def test_force_update_success(self, mock_clear, mock_download):
         data = _make_data()
         result = data.force_update()
         assert result is True
         mock_clear.assert_called_once()
 
-    @patch("app.utils.bangumi_data.BangumiData._download_data", return_value=False)
+    @patch(
+        "app.plugins.builtin.bangumi_data.data.BangumiData._download_data",
+        return_value=False,
+    )
     def test_force_update_failure(self, mock_download):
         data = _make_data()
         result = data.force_update()
@@ -626,7 +632,10 @@ class TestParseData:
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=True),
             patch("builtins.open", mock_open()),
-            patch("app.utils.bangumi_data.ijson.items", return_value=iter(mock_items)),
+            patch(
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
+                return_value=iter(mock_items),
+            ),
             patch.object(data, "_build_title_index"),
         ):
             items = list(data._parse_data())
@@ -644,7 +653,7 @@ class TestParseData:
             patch("os.path.exists", return_value=True),
             patch("builtins.open", mock_open()),
             patch(
-                "app.utils.bangumi_data.ijson.items",
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
                 side_effect=[Exception("parse err"), iter(mock_items)],
             ),
             patch.object(data, "_download_data", return_value=True),
@@ -661,8 +670,13 @@ class TestParseData:
         with (
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=False),
-            patch("app.utils.bangumi_data._request_with_retry") as mock_req,
-            patch("app.utils.bangumi_data.ijson.items", return_value=iter([])),
+            patch(
+                "app.plugins.builtin.bangumi_data.data._request_with_retry"
+            ) as mock_req,
+            patch(
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
+                return_value=iter([]),
+            ),
             patch.object(data, "_build_title_index"),
         ):
             mock_resp = MagicMock()
@@ -683,11 +697,14 @@ class TestParseData:
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=True),
             patch(
-                "app.utils.bangumi_data._request_with_retry",
+                "app.plugins.builtin.bangumi_data.data._request_with_retry",
                 side_effect=Exception("network err"),
             ),
             patch("builtins.open", mock_open()),
-            patch("app.utils.bangumi_data.ijson.items", return_value=iter(mock_items)),
+            patch(
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
+                return_value=iter(mock_items),
+            ),
             patch.object(data, "_build_title_index"),
         ):
             items = list(data._parse_data())
@@ -702,7 +719,7 @@ class TestParseData:
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=False),
             patch(
-                "app.utils.bangumi_data._request_with_retry",
+                "app.plugins.builtin.bangumi_data.data._request_with_retry",
                 side_effect=Exception("network err"),
             ),
             patch.object(data, "_build_title_index"),
@@ -779,7 +796,10 @@ class TestPreloadDataToMemory:
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=True),
             patch("builtins.open", mock_open()),
-            patch("app.utils.bangumi_data.ijson.items", return_value=iter(mock_items)),
+            patch(
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
+                return_value=iter(mock_items),
+            ),
         ):
             data._preload_data_to_memory()
             assert data._data_cache == mock_items
@@ -793,7 +813,7 @@ class TestPreloadDataToMemory:
             patch("os.path.exists", return_value=True),
             patch("builtins.open", mock_open()),
             patch(
-                "app.utils.bangumi_data.ijson.items",
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
                 side_effect=Exception("parse err"),
             ),
         ):
@@ -807,8 +827,13 @@ class TestPreloadDataToMemory:
         with (
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=False),
-            patch("app.utils.bangumi_data._request_with_retry") as mock_req,
-            patch("app.utils.bangumi_data.ijson.items", return_value=iter([])),
+            patch(
+                "app.plugins.builtin.bangumi_data.data._request_with_retry"
+            ) as mock_req,
+            patch(
+                "app.plugins.builtin.bangumi_data.data.ijson.items",
+                return_value=iter([]),
+            ),
         ):
             mock_resp = MagicMock()
             mock_resp.raw = MagicMock()
@@ -826,7 +851,7 @@ class TestPreloadDataToMemory:
             patch.object(data, "_ensure_fresh_data"),
             patch("os.path.exists", return_value=False),
             patch(
-                "app.utils.bangumi_data._request_with_retry",
+                "app.plugins.builtin.bangumi_data.data._request_with_retry",
                 side_effect=Exception("fail"),
             ),
         ):
@@ -1807,7 +1832,7 @@ class TestFindBangumiIdOptimizedTitleIndex:
 class TestRequestWithRetry:
     """测试带重试的请求"""
 
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_request_with_retry_success(self, mock_client_cls):
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -1816,13 +1841,13 @@ class TestRequestWithRetry:
         mock_response.headers = {}
         mock_response.text = ""
         mock_client_cls.return_value.request.return_value = mock_response
-        from app.utils.bangumi_data import _request_with_retry
+        from app.plugins.builtin.bangumi_data.data import _request_with_retry
 
         result = _request_with_retry("https://example.com")
         assert result.status_code == 200
 
-    @patch("app.utils.bangumi_data.time.sleep")
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_request_with_retry_server_error(self, mock_client_cls, mock_sleep):
         mock_response1 = MagicMock()
         mock_response1.status_code = 500
@@ -1837,13 +1862,13 @@ class TestRequestWithRetry:
             mock_response1,
             mock_response2,
         ]
-        from app.utils.bangumi_data import _request_with_retry
+        from app.plugins.builtin.bangumi_data.data import _request_with_retry
 
         result = _request_with_retry("https://example.com", max_retries=1)
         assert result.status_code == 200
 
-    @patch("app.utils.bangumi_data.time.sleep")
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_request_with_retry_connection_error(self, mock_client_cls, mock_sleep):
         import httpx
 
@@ -1855,12 +1880,12 @@ class TestRequestWithRetry:
             httpx.ConnectError("Connection failed"),
             ok,
         ]
-        from app.utils.bangumi_data import _request_with_retry
+        from app.plugins.builtin.bangumi_data.data import _request_with_retry
 
         result = _request_with_retry("https://example.com", max_retries=1)
         assert result.status_code == 200
 
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_request_with_retry_ssl_disabled(self, mock_client_cls):
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -1869,20 +1894,20 @@ class TestRequestWithRetry:
         mock_response.headers = {}
         mock_response.text = ""
         mock_client_cls.return_value.request.return_value = mock_response
-        from app.utils.bangumi_data import _request_with_retry
+        from app.plugins.builtin.bangumi_data.data import _request_with_retry
 
         _request_with_retry("https://example.com", ssl_verify=False)
         mock_client_cls.assert_called_once()
         call_kwargs = mock_client_cls.call_args[1]
         assert call_kwargs["verify"] is False
 
-    @patch("app.utils.bangumi_data.time.sleep")
-    @patch("app.utils.bangumi_data.httpx.Client")
+    @patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+    @patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
     def test_request_with_retry_exhausted(self, mock_client_cls, mock_sleep):
         import httpx
 
         mock_client_cls.return_value.request.side_effect = httpx.ConnectError("fail")
-        from app.utils.bangumi_data import _request_with_retry
+        from app.plugins.builtin.bangumi_data.data import _request_with_retry
 
         with pytest.raises(httpx.ConnectError):
             _request_with_retry("https://example.com", max_retries=0)
@@ -2014,7 +2039,7 @@ class TestReloadConfigRebuildTmdbMapping:
         data = _make_data()
         data._cache_tmdb_mapping = {"tv/old": "旧标题"}
         data._cache_tmdb_begin = {"tv/old": "旧日期"}
-        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.bangumi_data.data.config_manager") as mock_cm:
             mock_cm.get.return_value = ""
             data.reload_config()
             assert data._cache_tmdb_mapping == {}
@@ -2067,7 +2092,7 @@ class TestReloadConfigGranularInvalidation:
         data = _make_data()
         data._data_cache = [{"title": "x"}]
         data._cache_tmdb_mapping = {"tv/1": "旧标题"}
-        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.bangumi_data.data.config_manager") as mock_cm:
             self._reload_with(data, mock_cm)  # 全部与旧值一致
             data.reload_config()
         assert data._data_cache == [{"title": "x"}]
@@ -2079,7 +2104,7 @@ class TestReloadConfigGranularInvalidation:
         data = _make_data()
         data._data_cache = [{"title": "x"}]
         data._cache_tmdb_mapping = {"tv/1": "旧标题"}
-        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.bangumi_data.data.config_manager") as mock_cm:
             self._reload_with(data, mock_cm, **{"bangumi-data.cache_ttl_days": 30})
             data.reload_config()
         assert data._data_cache is None
@@ -2090,7 +2115,7 @@ class TestReloadConfigGranularInvalidation:
         """data_url 变化应清空缓存并置位强制重下标记"""
         data = _make_data()
         data._data_cache = [{"title": "x"}]
-        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.bangumi_data.data.config_manager") as mock_cm:
             self._reload_with(
                 data,
                 mock_cm,
@@ -2107,7 +2132,7 @@ class TestReloadConfigGranularInvalidation:
         old_cache_path = data.local_cache_path
         old_use_cache = data.use_cache
         data._data_cache = [{"title": "x"}]
-        with patch("app.utils.bangumi_data.config_manager") as mock_cm:
+        with patch("app.plugins.builtin.bangumi_data.data.config_manager") as mock_cm:
             mock_cm.get.return_value = 0
             data.reload_config()
         assert data.data_url == old_url
@@ -2324,8 +2349,8 @@ class TestFindBangumiCandidates:
 class TestBangumiDataComprehensiveMerged:
     """自 test_bangumi_data_comprehensive.py 并入的强断言用例。"""
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_find_bangumi_id_optimized_date_override(
         self, mock_parse_data, mock_preload
     ):
@@ -2354,8 +2379,8 @@ class TestBangumiDataComprehensiveMerged:
         assert result[1] == "玉响～hitotose～"
         assert result[2] is True
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_find_bangumi_id_date_override_rejected_by_safety_lock(
         self, mock_parse_data, mock_preload
     ):
@@ -2384,8 +2409,8 @@ class TestBangumiDataComprehensiveMerged:
         assert result[1] == "魔法少女小圆"
         assert result[2] is False
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_find_bangumi_id_ori_title_without_zh_hans(
         self, mock_parse_data, mock_preload
     ):
@@ -2409,8 +2434,8 @@ class TestBangumiDataComprehensiveMerged:
         assert result[0] == "123456"
         assert result[1] == "劇場版サンプル映画"
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_find_bangumi_id_returns_matched_item_as_fourth_element(
         self, mock_parse_data, mock_preload
     ):
@@ -2518,8 +2543,8 @@ def _truncation_all_partial_dataset():
 class TestPartialMatchScanTruncation:
     """部分匹配扫描截断修复：带 release_date 时保留全部候选供日期择优。"""
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_release_date_keeps_late_correct_season(self, mock_parse, mock_preload):
         """带 release_date 时，排在扫描末位的正确季应进入部分匹配池（11 个）。"""
         data = _make_data()
@@ -2534,8 +2559,8 @@ class TestPartialMatchScanTruncation:
         # S1 为完全匹配进入 exact，部分匹配池含 10 个干扰 + 正确季共 11 个
         assert len(partial) == 11
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_no_release_date_still_caps_at_ten(self, mock_parse, mock_preload):
         """无 release_date 时仍按 10 截断，避免线性扫描性能回归。"""
         data = _make_data()
@@ -2551,8 +2576,8 @@ class TestPartialMatchScanTruncation:
         ids = [bid for _, _, bid in partial]
         assert "300010" not in ids
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_rezero_s04_selects_season4_recapture(self, mock_parse, mock_preload):
         """Re:Zero S04 经日期择优应命中第四季 夺还篇（633836）而非第一季。"""
         data = _make_data()
@@ -2656,8 +2681,8 @@ class TestBangumiDataDateOptimalTamayura:
         ]
         return data._select_from_exact_matches("玉响", exact, partial, self.RELEASE, 1)
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_blank_ori_title_earns_no_containment_bonus(self, mock_parse, mock_preload):
         """空白原标题按缺失处理：名称含空格的无关条目不得因此获得包含判定加分。"""
         data = _make_data()
@@ -2675,8 +2700,8 @@ class TestBangumiDataDateOptimalTamayura:
         assert blank == absent
         assert blank < 0.4
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_emby_blank_ori_title_hits_hitotose(self, mock_parse, mock_preload):
         """Emby 传入空白原标题时，仍应命中正片 ～hitotose～（18605）。"""
         data = _make_data()
@@ -2740,8 +2765,8 @@ class TestBangumiDataDateOptimalTamayura:
         assert result[0] == "99001"
         assert result[2] is True
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_date_override_unchanged_when_archive_enabled(
         self, mock_parse, mock_preload
     ):
@@ -2765,8 +2790,8 @@ class TestBangumiDataDateOptimalTamayura:
         assert result[0] == self.HITOTOSE_ID
         assert result[2] is True
 
-    @patch("app.utils.bangumi_data.BangumiData._preload_data_to_memory")
-    @patch("app.utils.bangumi_data.BangumiData._parse_data")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._preload_data_to_memory")
+    @patch("app.plugins.builtin.bangumi_data.data.BangumiData._parse_data")
     def test_title_index_exact_match_picks_nearest_by_date(
         self, mock_parse, mock_preload
     ):
@@ -2860,20 +2885,20 @@ class TestBangumiDataCacheHelpersMerged:
 
         data = _make_data()
         with patch(
-            "app.utils.bangumi_data._request_with_retry",
+            "app.plugins.builtin.bangumi_data.data._request_with_retry",
             side_effect=httpx.HTTPError("fail"),
         ):
             assert data._download_data() is False
 
 
-@patch("app.utils.bangumi_data.time.sleep")
-@patch("app.utils.bangumi_data.httpx.Client")
+@patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+@patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
 def test_module_request_with_retry_raises_after_exhausted(mock_client_cls, _sleep):
 
     import httpx
     import pytest
 
-    from app.utils import bangumi_data
+    from app.plugins.builtin.bangumi_data import data as bangumi_data
 
     mock_client = mock_client_cls.return_value
     mock_client.request.side_effect = httpx.ConnectError("down")
@@ -2884,8 +2909,8 @@ def test_module_request_with_retry_raises_after_exhausted(mock_client_cls, _slee
     assert mock_client.request.call_count == 2
 
 
-@patch("app.utils.bangumi_data.time.sleep")
-@patch("app.utils.bangumi_data.httpx.Client")
+@patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+@patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
 def test_module_request_with_retry_connection_error_then_success(
     mock_client_cls, _sleep
 ):
@@ -2893,7 +2918,7 @@ def test_module_request_with_retry_connection_error_then_success(
 
     import httpx
 
-    from app.utils import bangumi_data
+    from app.plugins.builtin.bangumi_data import data as bangumi_data
 
     ok = MagicMock()
     ok.status_code = 200
@@ -2910,14 +2935,14 @@ def test_module_request_with_retry_connection_error_then_success(
     assert mock_client.request.call_count == 2
 
 
-@patch("app.utils.bangumi_data.time.sleep")
-@patch("app.utils.bangumi_data.httpx.Client")
+@patch("app.plugins.builtin.bangumi_data.data.time.sleep")
+@patch("app.plugins.builtin.bangumi_data.data.httpx.Client")
 def test_module_request_with_retry_ssl_verify_false_sets_warnings(
     mock_client_cls, _sleep
 ):
     from unittest.mock import MagicMock
 
-    from app.utils import bangumi_data
+    from app.plugins.builtin.bangumi_data import data as bangumi_data
 
     ok = MagicMock()
     ok.status_code = 200

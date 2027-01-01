@@ -7,8 +7,8 @@ import httpx
 import pytest
 
 from app.core.database import database_manager as _dbm
-from app.models.trakt import TraktCallbackRequest, TraktConfig
-from app.services.trakt.auth import TraktAuthService
+from app.plugins.builtin.trakt.auth import TraktAuthService
+from app.plugins.builtin.trakt.dto import TraktCallbackRequest, TraktConfig
 
 
 def _mock_token_post(*, return_value=None, side_effect=None):
@@ -126,7 +126,7 @@ class TestTraktAuthValidateAndOAuth:
     async def test_init_oauth_success(self, svc):
         with patch.object(svc, "_validate_config", return_value=True):
             with patch(
-                "app.services.trakt.auth.config_manager.get_trakt_config",
+                "app.plugins.builtin.trakt.auth.config_manager.get_trakt_config",
                 return_value={**_valid_trakt_cfg(), "client_secret": ""},
             ):
                 r = await svc.init_oauth("alice")
@@ -177,7 +177,7 @@ class TestTraktAuthValidateAndOAuth:
         assert svc.extract_user_id_from_state("old") is None  # 已过期清理
 
     def test_get_user_trakt_config(self, svc):
-        with patch("app.services.trakt.auth.database_manager") as db:
+        with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
             db.get_trakt_config.return_value = None
             assert svc.get_user_trakt_config("x") is None
             db.get_trakt_config.return_value = {
@@ -195,7 +195,7 @@ class TestTraktAuthValidateAndOAuth:
             assert isinstance(cfg, TraktConfig)
 
     def test_disconnect_trakt(self, svc):
-        with patch("app.services.trakt.auth.database_manager") as db:
+        with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
             db.delete_trakt_config.return_value = True
             assert svc.disconnect_trakt("u") is True
             db.delete_trakt_config.return_value = False
@@ -286,7 +286,7 @@ async def test_handle_callback_branches(svc):
                 "expires_in": 3600,
             },
         ):
-            with patch("app.services.trakt.auth.database_manager") as db:
+            with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
                 db.save_trakt_config.return_value = False
                 r = await svc.handle_callback(cb, "u")
                 assert r.success is False
@@ -297,18 +297,18 @@ async def test_handle_callback_branches(svc):
 
 @pytest.mark.asyncio
 async def test_refresh_token_branches(svc):
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = None
         assert await svc.refresh_token("u") is False
 
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         with patch.object(TraktConfig, "from_dict", return_value=None):
             assert await svc.refresh_token("u") is False
 
     cfg = MagicMock()
     cfg.refresh_if_needed.return_value = False
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         with patch.object(TraktConfig, "from_dict", return_value=cfg):
             assert await svc.refresh_token("u") is True
@@ -316,7 +316,7 @@ async def test_refresh_token_branches(svc):
     cfg2 = MagicMock()
     cfg2.refresh_if_needed.return_value = True
     cfg2.refresh_token = None
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         with patch.object(TraktConfig, "from_dict", return_value=cfg2):
             assert await svc.refresh_token("u") is False
@@ -325,7 +325,7 @@ async def test_refresh_token_branches(svc):
     cfg3.refresh_if_needed.return_value = True
     cfg3.refresh_token = "rt"
     cfg3.to_dict.return_value = {}
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         with patch.object(TraktConfig, "from_dict", return_value=cfg3):
             with patch.object(
@@ -337,7 +337,7 @@ async def test_refresh_token_branches(svc):
     cfg4.refresh_if_needed.return_value = True
     cfg4.refresh_token = "rt"
     cfg4.to_dict.return_value = {}
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         with patch.object(TraktConfig, "from_dict", return_value=cfg4):
             with patch.object(
@@ -399,7 +399,7 @@ async def test_refresh_token_concurrent_no_duplicate_refresh(svc):
         await asyncio.sleep(0.01)
         return {"access_token": "new", "expires_in": 3600}
 
-    with patch("app.services.trakt.auth.database_manager") as db:
+    with patch("app.plugins.builtin.trakt.auth.database_manager") as db:
         db.get_trakt_config.return_value = {"user_id": "u"}
         db.save_trakt_config.return_value = True
         with patch.object(TraktConfig, "from_dict", side_effect=_from_dict):

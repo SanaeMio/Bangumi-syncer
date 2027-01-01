@@ -12,10 +12,10 @@ class TestTraktClient:
 
     def test_init(self):
         """测试初始化"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             assert client.access_token == "test_token"
@@ -24,10 +24,10 @@ class TestTraktClient:
 
     def test_init_sets_headers(self):
         """测试初始化设置请求头"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             assert "Authorization" in client.headers
@@ -36,10 +36,10 @@ class TestTraktClient:
 
     def test_rate_limit_defaults(self):
         """测试速率限制默认值"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             assert client.rate_limit_remaining == 1000
@@ -47,10 +47,10 @@ class TestTraktClient:
 
     def test_retry_config(self):
         """测试重试配置"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             assert client.max_retries == 3
@@ -64,14 +64,16 @@ class TestTraktClientAsync:
     async def test_ensure_client(self):
         """测试确保客户端初始化"""
         with (
-            patch("app.services.trakt.client.config_manager") as mock_config,
-            patch("app.services.trakt.client.httpx.AsyncClient") as mock_async_client,
+            patch("app.plugins.builtin.trakt.client.config_manager") as mock_config,
+            patch(
+                "app.plugins.builtin.trakt.client.httpx.AsyncClient"
+            ) as mock_async_client,
         ):
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
             mock_client = AsyncMock()
             mock_async_client.return_value = mock_client
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             await client._ensure_client()
@@ -81,10 +83,10 @@ class TestTraktClientAsync:
     @pytest.mark.asyncio
     async def test_close(self):
         """测试关闭客户端"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             mock_client = AsyncMock()
@@ -109,8 +111,10 @@ class TestTraktClientMethods:
     async def test_get_all_watched_history(self):
         """测试获取所有观看历史"""
         with (
-            patch("app.services.trakt.client.config_manager") as mock_config,
-            patch("app.services.trakt.client.httpx.AsyncClient") as mock_async_client,
+            patch("app.plugins.builtin.trakt.client.config_manager") as mock_config,
+            patch(
+                "app.plugins.builtin.trakt.client.httpx.AsyncClient"
+            ) as mock_async_client,
         ):
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
@@ -125,7 +129,7 @@ class TestTraktClientMethods:
             mock_client.request = AsyncMock(return_value=mock_response)
             mock_async_client.return_value = mock_client
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
             result = await client.get_all_watched_history()
@@ -134,10 +138,10 @@ class TestTraktClientMethods:
 
     def test_update_rate_limit(self):
         """测试更新速率限制"""
-        with patch("app.services.trakt.client.config_manager") as mock_config:
+        with patch("app.plugins.builtin.trakt.client.config_manager") as mock_config:
             mock_config.get_trakt_config.return_value = {"client_id": "test_id"}
 
-            from app.services.trakt.client import TraktClient
+            from app.plugins.builtin.trakt.client import TraktClient
 
             client = TraktClient(access_token="test_token")
 

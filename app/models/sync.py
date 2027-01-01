@@ -112,9 +112,9 @@ class SyncResponse(BaseModel):
 
 
 # ===== Webhook 数据模型已迁移至各驱动子包，此处重新导出以向后兼容 =====
-from ..services.emby.models import EmbyWebhookData  # noqa: E402, F401
-from ..services.jellyfin.models import JellyfinWebhookData  # noqa: E402, F401
-from ..services.plex.models import PlexWebhookData  # noqa: E402, F401
+from app.plugins.builtin.emby.models import EmbyWebhookData  # noqa: E402, F401
+from app.plugins.builtin.jellyfin.models import JellyfinWebhookData  # noqa: E402, F401
+from app.plugins.builtin.plex.models import PlexWebhookData  # noqa: E402, F401
 
 
 class SyncRecord(BaseModel):

@@ -6,26 +6,27 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 pytestmark = pytest.mark.e2e
 
 
-def _open_config_page(page, base_url: str):
-    page.goto(f"{base_url}/config")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
-    # AI 追番总结卡片属于高级分区，测试中先展开高级设置
-    if not page.locator("#config-show-advanced").is_checked():
-        page.locator("#config-show-advanced").check()
-    page.wait_for_function(
-        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
-        timeout=5000,
+def _open_summary_page(page, base_url: str):
+    resp = page.request.post(
+        f"{base_url}/api/plugins/builtin-summary/enable",
+        headers={"Content-Type": "application/json"},
+        data=json.dumps({"enabled": True, "with_deps": True}),
     )
+    assert resp.ok, resp.text()
+    page.goto(f"{base_url}/plugins/builtin-summary/")
+    page.wait_for_load_state("load")
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
 
 
-def _open_new_summary_modal(page):
-    _open_config_page(page, "http://127.0.0.1:8000")
+def _open_new_summary_modal(page, base_url: str):
+    _open_summary_page(page, base_url)
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
 
@@ -33,7 +34,7 @@ def _open_new_summary_modal(page):
 def test_memory_inputs_default_zero(authed_page, base_url: str):
     """新建表单：记忆条数与同剧关联默认 0（关闭），输入框可用（0=关语义）。"""
     page = authed_page
-    _open_config_page(page, base_url)
+    _open_summary_page(page, base_url)
 
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
@@ -48,7 +49,7 @@ def test_memory_inputs_default_zero(authed_page, base_url: str):
 def test_save_creates_job_with_memory_fields(authed_page, base_url: str):
     """保存新建任务 → POST 携带 memory_limit/related_limit。"""
     page = authed_page
-    _open_config_page(page, base_url)
+    _open_summary_page(page, base_url)
 
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
@@ -81,7 +82,7 @@ def test_save_creates_job_with_memory_fields(authed_page, base_url: str):
 def test_clear_memory_button_confirms_and_posts(authed_page, base_url: str):
     """Scenario C5：清空记忆按钮 → 确认弹窗 → POST confirm=true。"""
     page = authed_page
-    _open_config_page(page, base_url)
+    _open_summary_page(page, base_url)
 
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)

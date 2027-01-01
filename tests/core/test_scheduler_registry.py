@@ -258,6 +258,7 @@ class TestGetStatusList:
         runner = _make_runner()
         runner.scheduler = None
         reg.register_spec(JobSpec(scheduler_id="feiniu", runner=runner))
+        reg.set_display_name("feiniu", "飞牛影视")
         result = reg.get_status_list()
         assert len(result) == 1
         assert result[0]["scheduler_id"] == "feiniu"
@@ -279,6 +280,7 @@ class TestGetStatusList:
         mock_sched.get_job.return_value = mock_job
         runner.scheduler = mock_sched
         reg.register_spec(JobSpec(scheduler_id="feiniu", runner=runner))
+        reg.set_display_name("feiniu", "飞牛影视")
 
         result = reg.get_status_list()
         assert len(result) == 1
@@ -344,11 +346,12 @@ class TestGetStatusList:
         assert result[0]["jobs"] == []
 
     def test_display_name_from_section_meta(self):
-        """display_name 从 SectionMeta 取（bangumi_archive → Bangumi Archive）"""
+        """display_name 优先用 set_display_name（插件中文名），不再依赖已迁出的 SectionMeta。"""
         reg = SchedulerRegistry()
         runner = _make_runner()
         runner.scheduler = None
         reg.register_spec(JobSpec(scheduler_id="bangumi_archive", runner=runner))
+        reg.set_display_name("bangumi_archive", "Bangumi Archive")
         result = reg.get_status_list()
         assert result[0]["display_name"] == "Bangumi Archive"
 

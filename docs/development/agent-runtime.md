@@ -94,7 +94,7 @@ LLM 匹配增强基于通用 Agent 运行时（`app/services/agent/`）：通用
 
 ---
 
-## 追番总结与记忆层（`app/services/summary/` & `app/services/memory/`）
+## 追番总结与记忆层（`app/plugins/builtin/summary/`）
 
 - **SummaryService**（`summary/service.py`）：按 `SummaryJobConfig` 分 4 阶段执行——`query`（查询未消费观影记录并注入历史记忆上下文）→ `chat`（流式调用 LLM 生成总结，`generate_summary_stream` 支持预览试生成）→ `store`（提炼摘要并写入记忆 + 消费标记）→ `notify`（派发通知）。失败时按阶段发出区分文案的站内信与通知。
 - **MemoryService**（`memory/service.py`）：封装 `MemoryExtractor`（写入热层 `agent_working_memory` 并在同一事务中更新 `sync_records_consumed`）与 `MemoryRetriever`（`recent` 最近摘要、`related` 同剧关联摘要含冷层 `agent_working_memory_archive`）。`agent_memory_fts` 虚拟表优先 `trigram` 分词器支持中文子串检索。

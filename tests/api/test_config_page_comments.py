@@ -28,7 +28,7 @@ from app.api import pages
 def _fetch_config_html():
     """以已认证用户访问 /config，返回 (full_text, llm_segment, modal_segment)。
 
-    - llm_segment：``#config-section-llm`` 到 ``#config-section-summary`` 之间，即 LLM 配置卡片。
+    - llm_segment：``#config-section-llm`` 到 ``#config-section-matching`` 之间，即 LLM 配置卡片。
     - modal_segment：``#summaryJobModal`` 到 ``#deleteSummaryModal`` 之间，即追番总结任务弹窗。
     """
     app = FastAPI()
@@ -42,7 +42,7 @@ def _fetch_config_html():
     text = response.text
 
     llm_start = text.index('id="config-section-llm"')
-    llm_end = text.index('id="config-section-summary"')
+    llm_end = text.index('id="config-section-matching"')
     llm_segment = text[llm_start:llm_end]
 
     modal_start = text.index('id="summaryJobModal"')

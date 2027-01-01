@@ -10,8 +10,8 @@
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
+from app.plugins.builtin.bangumi_archive.archive._store import archive_store
 from app.utils.bangumi_api import BangumiApi
-from app.utils.bangumi_archive._store import archive_store
 
 REL_SEQUEL = "续集"
 REL_PREQUEL = "前传"

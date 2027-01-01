@@ -123,7 +123,9 @@ def _hit_with_variants(
     变体序列与 VariantFallbackSearchStep 同源（build_search_variants），
     使验证覆盖「整串搜不到时换主段/去装饰」的兜底路径。
     """
-    from app.utils.bangumi_archive._title_normalize import build_search_variants
+    from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+        build_search_variants,
+    )
 
     variants = build_search_variants(sample["name"], sample["name_cn"])
     queries = [v.query for v in variants][:max_variants]

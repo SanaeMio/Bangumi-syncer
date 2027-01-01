@@ -52,7 +52,8 @@
         "gauge",
         "upgrade",
         "logout",
-        "time-capsule"
+        "time-capsule",
+        "plugins"
     ] -%}
     {%- set icon_name = alias_map.get(name, name) -%}
     {%- if icon_name not in supported -%}
@@ -249,6 +250,11 @@
                     <path class="ico-part ico-logout-door" d="M10.2 4.4H6.8A2.2 2.2 0 0 0 4.6 6.6v10.8a2.2 2.2 0 0 0 2.2 2.2h3.4" />
                     <path class="ico-part ico-logout-arrow" d="M10.4 12h8.6" />
                     <path class="ico-part ico-logout-head" d="M15.6 8.2 19.2 12l-3.6 3.8" />
+                {%- elif icon_name == "plugins" -%}
+                    <rect class="ico-part ico-plugin-tl" x="3.4" y="3.4" width="7.6" height="7.6" rx="1.6" />
+                    <rect class="ico-part ico-plugin-br" x="13" y="13" width="7.6" height="7.6" rx="1.6" />
+                    <rect class="ico-part ico-plugin-tr" x="14.4" y="4.8" width="5.4" height="5.4" rx="1.4" />
+                    <rect class="ico-part ico-plugin-bl" x="4.8" y="14.4" width="5.4" height="5.4" rx="1.4" />
                 {%- endif -%}
             </svg>
         </i>

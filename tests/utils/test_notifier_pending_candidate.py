@@ -70,8 +70,8 @@ class TestPendingCandidatePayload:
         旧实现（html_builders）曾是「候选待确认 - {title} S02E05」，本次
         重构一度退化为只有「📝 候选待确认」；已由注册表 title_template 恢复。
         """
+        from app.plugins.builtin.notify_webhook.channel import WebhookChannel
         from app.services.notification_service import NotificationService
-        from app.utils.notifier.channels_impl import WebhookChannel
 
         svc = NotificationService()
         channel = WebhookChannel(

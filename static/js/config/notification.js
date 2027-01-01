@@ -1,4 +1,4 @@
-/** 通知渠道配置弹窗与通知规则：Webhook / 邮件 / 企业微信 / 钉钉渠道的内联编辑、通知规则 CRUD、通知类型复选框。 */
+/** 通知渠道（插件配置页）与通知规则：Webhook / 邮件 / 企业微信 / 钉钉的内联编辑、规则 CRUD、通知类型复选框。 */
 
 // ========== 邮件配置管理 ==========
 
@@ -211,7 +211,7 @@ async function loadNotificationChannelsForRule() {
 
     if (channels.length === 0) {
       container.innerHTML =
-        '<p class="notification-rule-empty">暂无可用渠道，请先通过「渠道配置」添加。</p>'
+        '<p class="notification-rule-empty">暂无可用渠道，请先到插件中心对应插件里添加。</p>'
       return
     }
 
@@ -404,7 +404,7 @@ async function deleteNotificationRule() {
   }
 }
 
-// ========== 渠道配置模态框 ==========
+// ========== 渠道配置（插件页；旧弹窗入口已改跳转） ==========
 
 function bindChannelConfigTabSlide() {
   const modal = document.getElementById('channelConfigModal')
@@ -523,9 +523,8 @@ function bindChannelConfigTabSlide() {
 }
 
 function showChannelConfigModal() {
-  bindChannelConfigTabSlide()
-  showModal('channelConfigModal')
-  loadChannelConfigList()
+  var path = typeof window.appUrl === 'function' ? window.appUrl('/plugins') : '/plugins'
+  window.location.href = path + '?cat=notifier'
 }
 
 async function loadChannelConfigList() {
@@ -537,6 +536,7 @@ async function loadChannelConfigList() {
 
 async function loadWebhookListInChannelModal() {
   const container = document.getElementById('channel-webhook-list')
+  if (!container) return
   try {
     const data = await apiFetch('/api/notification/webhooks')
     if (data.status === 'success') {
@@ -697,6 +697,7 @@ function renderWebhookListInChannelModal(webhooks, container) {
 
 async function loadEmailListInChannelModal() {
   const container = document.getElementById('channel-email-list')
+  if (!container) return
   try {
     const data = await apiFetch('/api/notification/emails')
     if (data.status === 'success') {
@@ -766,6 +767,7 @@ async function loadWeComConfigs() {
 
 function renderWeComConfigs(wecoms) {
   const container = document.getElementById('channel-wecom-list')
+  if (!container) return
   if (!wecoms || wecoms.length === 0) {
     container.innerHTML = `
           <div class="app-empty-state app-empty-state--sm channel-pane__empty">
@@ -862,6 +864,7 @@ async function loadDingTalkConfigs() {
 
 function renderDingTalkConfigs(dingtalks) {
   const container = document.getElementById('channel-dingtalk-list')
+  if (!container) return
   if (!dingtalks || dingtalks.length === 0) {
     container.innerHTML = `
           <div class="app-empty-state app-empty-state--sm channel-pane__empty">
@@ -1551,8 +1554,26 @@ async function deleteDingTalkInline(dingtalkId) {
   }
 }
 
+function initPluginChannelBoard() {
+  const root = document.getElementById('pluginConfigPage')
+  if (!root) return
+  const kind = root.getAttribute('data-channel-kind')
+  const loaders = {
+    webhook: loadWebhookListInChannelModal,
+    email: loadEmailListInChannelModal,
+    wecom: loadWeComListInChannelModal,
+    dingtalk: loadDingTalkListInChannelModal,
+  }
+  const fn = loaders[kind]
+  if (typeof fn === 'function') fn()
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bindChannelConfigTabSlide)
+  document.addEventListener('DOMContentLoaded', function () {
+    bindChannelConfigTabSlide()
+    initPluginChannelBoard()
+  })
 } else {
   bindChannelConfigTabSlide()
+  initPluginChannelBoard()
 }

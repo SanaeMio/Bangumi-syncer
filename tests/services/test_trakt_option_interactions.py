@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _movie(title: str = "Spider-Man: No Way Home") -> TraktHistoryItem:
@@ -42,7 +42,7 @@ class TestAnimeOnlyOption:
 
     def test_disabled_still_fetches_movie_details_for_date(self):
         """关闭过滤后电影详情请求仍被收集（取 released）。"""
-        with patch("app.services.trakt.sync_service.bangumi_data"):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data"):
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [_movie()], False, {}, {}
             )
@@ -50,7 +50,7 @@ class TestAnimeOnlyOption:
 
     def test_disabled_episode_without_original_title_fetches_details(self):
         """关闭过滤后剧集缺原名时仍请求详情。"""
-        with patch("app.services.trakt.sync_service.bangumi_data"):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data"):
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [_episode()], False, {}, {}
             )
@@ -60,7 +60,7 @@ class TestAnimeOnlyOption:
         """关闭过滤且已有日期时不请求详情。"""
         item = _movie()
         item.movie["released"] = "2021-12-17"
-        with patch("app.services.trakt.sync_service.bangumi_data"):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data"):
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [item], False, {}, {}
             )
@@ -70,7 +70,7 @@ class TestAnimeOnlyOption:
         """关闭过滤 + 开启三次元：详情请求仍被收集以取得 genres 证据。"""
         item = _movie()
         item.movie["released"] = "2021-12-17"
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [item], False, {}, {}, collect_genres=True
@@ -81,7 +81,7 @@ class TestAnimeOnlyOption:
     async def test_disabled_filter_with_real_action_writes_genres_from_details(self):
         """关闭过滤 + 开启三次元：详情响应的 genres 写入 show_genres。"""
         show_genres: dict[str, list[str]] = {}
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [_episode()], False, {}, show_genres, collect_genres=True
@@ -93,7 +93,7 @@ class TestAnimeOnlyOption:
         client.get_show_info = AsyncMock(
             return_value={"title": "Friends", "genres": ["comedy", "drama"]}
         )
-        with patch("app.services.trakt.sync_service.bangumi_data"):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data"):
             await TraktSyncService()._fetch_details_batch(
                 tasks, client, False, {}, show_genres_after, [_episode()], True
             )
@@ -103,7 +103,7 @@ class TestAnimeOnlyOption:
     async def test_disabled_filter_without_real_action_still_skips_genres_writes(self):
         """关闭过滤且关闭三次元：genres 保持为空，详情回填不写入。"""
         show_genres: dict[str, list[str]] = {}
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             tasks = TraktSyncService()._collect_detail_fetch_tasks(
                 [_episode()], False, {}, show_genres, collect_genres=False
@@ -115,7 +115,7 @@ class TestAnimeOnlyOption:
         client.get_show_info = AsyncMock(
             return_value={"title": "Friends", "genres": ["comedy", "drama"]}
         )
-        with patch("app.services.trakt.sync_service.bangumi_data"):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data"):
             await TraktSyncService()._fetch_details_batch(
                 tasks, client, False, {}, show_genres_after, [_episode()], False
             )
@@ -141,7 +141,7 @@ class TestCustomMappingOption:
     def test_mapping_title_skips_translation_request(self):
         """自定义映射命中时本地库给出标题，不请求翻译接口。"""
         item = _movie()
-        with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
             bd.get_title_by_tmdb_id.return_value = "本地条目名"
             tasks = TraktSyncService()._collect_translation_tasks([item])
         assert tasks == []

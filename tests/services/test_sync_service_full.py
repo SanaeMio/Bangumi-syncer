@@ -10,10 +10,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.models.sync import CustomItem
+from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
 from app.services.mapping_service import mapping_service
 from app.services.sync_service import SyncService
 from app.services.sync_service.match_trace import MatchTrace
-from app.utils.bangumi_api._archive_shortcut import ShortcutResult
 
 
 @pytest.fixture
@@ -1938,7 +1938,7 @@ class TestVerifySeasonByRelation:
 
     @staticmethod
     def _ctx(season: int, subject_id: str = "11145", prequels=None, raise_exc=None):
-        from app.services.matching.steps.bangumi_data import BangumiDataStep
+        from app.plugins.builtin.bangumi_data.step import BangumiDataStep
 
         ctx = MagicMock()
         ctx.item.season = season

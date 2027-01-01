@@ -10,14 +10,16 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
+
+from app.plugins.builtin.custom.sync_service import custom_sync_service
 
 from ..core.background_tasks import register_background_task
 from ..core.database import database_manager
 from ..core.logging import logger, new_retry_sync_run_id, sync_log_context
 from ..core.security import security_manager
 from ..models.sync import SYNC_SOURCE_PATTERN, CustomItem, sanitize_sync_source
-from ..services.custom import custom_sync_service
 from ..services.sync_service import sync_service
 from ..utils.bgm_poster_service import get_poster_urls, normalize_subject_id
 from ..utils.data_util import extract_plex_json
@@ -62,6 +64,10 @@ async def _handle_custom_sync(
 
     鉴权在 API 层完成，同步逻辑委托给 custom_sync_service。
     """
+    disabled = _webhook_plugin_disabled("Custom")
+    if disabled:
+        response.status_code = 403
+        return disabled
     if not await _verify_webhook_auth(webhook_key):
         logger.warning("Custom webhook 认证失败，无效的 key")
         response.status_code = 401
@@ -1018,6 +1024,36 @@ async def stream_dashboard_stats(
 # ========== 媒体服务器专用接口 ==========
 
 
+_WEBHOOK_PLUGIN_IDS = {
+    "Plex": "builtin-plex",
+    "Emby": "builtin-emby",
+    "Jellyfin": "builtin-jellyfin",
+    "Custom": "builtin-custom",
+    "custom": "builtin-custom",
+}
+
+
+def _webhook_plugin_disabled(source_name: str) -> dict[str, str] | None:
+    plugin_id = _WEBHOOK_PLUGIN_IDS.get(source_name)
+    if not plugin_id:
+        return None
+    try:
+        from app.plugins.manager import plugin_manager
+        from app.plugins.store import plugin_store
+
+        runtime = plugin_manager.get_runtime(plugin_id)
+        if runtime is None:
+            record = plugin_store.get_record(plugin_id)
+            if record is None or record.enabled:
+                return None
+            return {"status": "error", "message": "该数据源插件未启用"}
+        if runtime.enabled:
+            return None
+        return {"status": "error", "message": "该数据源插件未启用"}
+    except Exception:
+        return None
+
+
 async def _verify_webhook_auth(webhook_key: str) -> bool:
     """验证webhook认证"""
     return security_manager.verify_webhook_key(webhook_key)
@@ -1044,6 +1080,9 @@ async def _dispatch_media_server_webhook(
         async_fn: async callable(data) -> str，异步同步方法
         sync_fn: callable(data) -> SyncResponse，同步回退方法
     """
+    disabled = _webhook_plugin_disabled(source_name)
+    if disabled:
+        return JSONResponse(disabled, status_code=403)
     if not await _verify_webhook_auth(webhook_key):
         logger.warning(f"{source_name} webhook 认证失败，无效的 key")
         return Response(

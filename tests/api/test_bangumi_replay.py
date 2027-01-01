@@ -14,7 +14,8 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import bangumi_replay, deps
+from app.api import deps
+from app.plugins.builtin.bangumi_replay import api as bangumi_replay
 
 
 @pytest.fixture
@@ -41,7 +42,8 @@ def mock_scheduler():
     }
     scheduler._probe_api = AsyncMock(return_value=True)
     with patch(
-        "app.services.bangumi_replay_scheduler.bangumi_replay_scheduler", scheduler
+        "app.plugins.builtin.bangumi_replay.scheduler.bangumi_replay_scheduler",
+        scheduler,
     ):
         yield scheduler
 
@@ -83,7 +85,7 @@ def mock_database():
     # 仅 patch 源模块不会替换路由作用域内的引用，会导致真实 DB 被调用。
     with (
         patch("app.core.database.database_manager", db),
-        patch("app.api.bangumi_replay.database_manager", db),
+        patch("app.plugins.builtin.bangumi_replay.api.database_manager", db),
     ):
         yield db
 
@@ -284,13 +286,13 @@ class TestResolveUserFilterIsolation:
 
     def test_auth_disabled_returns_none(self):
         """认证禁用时返回 None（管理员可见全部）"""
-        from app.api.bangumi_replay import _resolve_user_filter
+        from app.plugins.builtin.bangumi_replay.api import _resolve_user_filter
 
         assert _resolve_user_filter({"auth_disabled": True}) is None
 
     def test_multi_user_mapped_returns_login_name(self):
         """多用户模式下映射命中的媒体用户返回其登录名（只看自己）"""
-        from app.api.bangumi_replay import _resolve_user_filter
+        from app.plugins.builtin.bangumi_replay.api import _resolve_user_filter
 
         with (
             patch("app.core.accounts.count_bangumi_accounts", return_value=2),
@@ -304,7 +306,7 @@ class TestResolveUserFilterIsolation:
 
     def test_multi_user_unmapped_returns_sentinel_empty_set(self):
         """多用户模式下未映射的已认证用户返回哨兵（匹配空集，不泄露他人数据）"""
-        from app.api.bangumi_replay import _resolve_user_filter
+        from app.plugins.builtin.bangumi_replay.api import _resolve_user_filter
 
         with (
             patch("app.core.accounts.count_bangumi_accounts", return_value=2),
@@ -320,7 +322,7 @@ class TestResolveUserFilterIsolation:
 
     def test_single_user_returns_none(self):
         """单用户模式返回 None（无越权可能）"""
-        from app.api.bangumi_replay import _resolve_user_filter
+        from app.plugins.builtin.bangumi_replay.api import _resolve_user_filter
 
         with patch("app.core.accounts.count_bangumi_accounts", return_value=1):
             result = _resolve_user_filter({"username": "anyone"})

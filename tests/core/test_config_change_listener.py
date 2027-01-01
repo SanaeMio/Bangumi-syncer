@@ -135,7 +135,7 @@ class TestRegisteredCacheInvalidation:
     def test_bangumi_data_reload_config_updates_fields_and_clears_cache(
         self, monkeypatch
     ):
-        from app.utils import bangumi_data as bangumi_data_module
+        from app.plugins.builtin.bangumi_data import data as bangumi_data_module
 
         bd = bangumi_data_module.bangumi_data
         # 给定一个明显不同的缓存路径作为探测值，确认 reload 会重读配置
@@ -154,7 +154,7 @@ class TestRegisteredCacheInvalidation:
         cbs = list(config_manager._change_listeners)
         assert len(cbs) >= 3
         # 至少注册了 bangumi_data.reload_config（bound method）
-        from app.utils import bangumi_data as bangumi_data_module
+        from app.plugins.builtin.bangumi_data import data as bangumi_data_module
 
         bd = bangumi_data_module.bangumi_data
         assert any(getattr(cb, "__self__", None) is bd for cb in cbs)

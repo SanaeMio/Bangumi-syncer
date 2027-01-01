@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.fongmi.scheduler import FongmiScheduler
+from app.plugins.builtin.fongmi.scheduler import FongmiScheduler
 
 
 def _enabled_cfg(**kwargs) -> dict:
@@ -39,14 +39,14 @@ def test_parse_cron_invalid_falls_back():
 
 def test_fongmi_enabled_true():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         assert s._fongmi_enabled() is True
 
 
 def test_fongmi_enabled_false():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _disabled_cfg()
         assert s._fongmi_enabled() is False
 
@@ -54,7 +54,7 @@ def test_fongmi_enabled_false():
 @pytest.mark.asyncio
 async def test_start_when_disabled_no_scheduler_created():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _disabled_cfg()
         cm.get_scheduler_config.return_value = {"job_timeout": 300}
         ok = await s.start()
@@ -65,7 +65,7 @@ async def test_start_when_disabled_no_scheduler_created():
 @pytest.mark.asyncio
 async def test_start_when_enabled_creates_scheduler():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         cm.get_scheduler_config.return_value = {"job_timeout": 300}
         ok = await s.start()
@@ -79,7 +79,7 @@ async def test_start_when_enabled_creates_scheduler():
 @pytest.mark.asyncio
 async def test_stop_when_running():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         cm.get_scheduler_config.return_value = {"job_timeout": 300}
         await s.start()
@@ -98,7 +98,7 @@ async def test_stop_when_not_running():
 @pytest.mark.asyncio
 async def test_apply_config_after_save_disables():
     s = FongmiScheduler()
-    with patch("app.services.fongmi.scheduler.config_manager") as cm:
+    with patch("app.plugins.builtin.fongmi.scheduler.config_manager") as cm:
         cm.get_fongmi_config.return_value = _enabled_cfg()
         cm.get_scheduler_config.return_value = {"job_timeout": 300}
         await s.start()

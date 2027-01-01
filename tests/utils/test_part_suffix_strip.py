@@ -11,7 +11,7 @@ profile + `_PART_SUFFIX_PATTERNS`），本文件锁住：
 - 长度保护（核心 < 2 不剥）与已知弱误报（武林外传 → 武林，召回层无害）
 """
 
-from app.utils.bangumi_archive._title_normalize import (
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
     _PART_SUFFIX_PATTERNS,
     _strip_season_episode_suffix,
     build_search_variants,

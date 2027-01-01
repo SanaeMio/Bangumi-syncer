@@ -17,8 +17,8 @@ L1 黄金集实测：这类用例 30 条里 28 条从命中退化为未命中或
 
 from unittest.mock import patch
 
-from app.utils.bangumi_data import BangumiData
-from app.utils.bangumi_data.matching import MatchingMixin
+from app.plugins.builtin.bangumi_data.data import BangumiData
+from app.plugins.builtin.bangumi_data.data.matching import MatchingMixin
 
 BASE_ID = "25608"
 BASE_TITLE = "マジカノ"

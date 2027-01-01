@@ -1,0 +1,28 @@
+{
+  "id": "builtin-airing-today",
+  "name": "今日放送提醒",
+  "version": "1.0.0",
+  "category": "utility",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "scheduler:register",
+    "notify:type"
+  ],
+  "config_version": 1,
+  "description": "每天提醒今天要更新的在追番剧。",
+  "authors": [
+    "SanaeMio",
+    "musnow"
+  ],
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin",
+  "depends_on": [
+    {
+      "plugin_id": "builtin-bangumi-archive",
+      "reason": "放送数据来自离线库",
+      "on_enable": "prompt"
+    }
+  ],
+  "icon": "icon.svg"
+}

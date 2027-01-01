@@ -95,8 +95,8 @@ def _verify_multi_season(conn: sqlite3.Connection) -> bool:
     经 archive_store 读取（ep 由数据边界按 type=0 的 sort 升序合成），
     确认每季的日期与章节归属一一对应。
     """
+    from app.plugins.builtin.bangumi_archive.archive._store import archive_store
     from app.utils.bangumi_api import BangumiApi
-    from app.utils.bangumi_archive._store import archive_store
 
     api = BangumiApi(username="u", access_token="t")
     print("\n多季剧集每季首集定位:")

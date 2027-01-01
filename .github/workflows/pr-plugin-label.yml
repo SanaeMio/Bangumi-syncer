@@ -1,0 +1,59 @@
+name: PR Plugin Label
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 确保 plugin 标签存在并为插件 PR 打标
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const issue_number = context.payload.pull_request.number;
+            const title = context.payload.pull_request.title || "";
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: "plugin" });
+            } catch (err) {
+              if (err.status !== 404) throw err;
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: "plugin",
+                color: "6ca4e3",
+                description: "插件相关功能或修复",
+              });
+            }
+
+            let shouldLabel = /\(plugin\//.test(title);
+            if (!shouldLabel) {
+              const files = await github.paginate(
+                github.rest.pulls.listFiles,
+                { owner, repo, pull_number: issue_number, per_page: 100 },
+              );
+              shouldLabel = files.some((file) =>
+                file.filename.startsWith("app/plugins/builtin/"),
+              );
+            }
+
+            if (!shouldLabel) {
+              return;
+            }
+
+            await github.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number,
+              labels: ["plugin"],
+            });

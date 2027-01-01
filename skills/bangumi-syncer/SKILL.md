@@ -46,7 +46,7 @@ description: 部署、接入、配置与排障 Bangumi-syncer（把 Jellyfin/Emb
    - 完成后执行「场景 C：只读验证」
 5. **媒体源配置**（按类型分流）：
    - **Webhook 类**（Jellyfin / Emby / Plex / Tautulli / 通用 webhook）：在文档 `/usage/` 找到对应页面，指导用户在媒体服务器侧填写回调地址；这类配置无法通过 MCP 代改
-   - **配置类**（飞牛 / fongmi / Trakt）：先 `get_current_config` 侦察 → 给出「变更计划表」（`section.key`：现值 → 目标值 → 原因）→ 用户确认 → 用 `update_config` 逐项执行 → 复读验证
+   - **配置类**（飞牛 / fongmi / Trakt）：先 `get_current_config` 侦察（返回里有 `plugins` 映射；旧段名如 `feiniu` 仍可读写）→ 给出「变更计划表」（`section.key`：现值 → 目标值 → 原因）→ 用户确认 → 用 `update_config` 逐项执行 → 复读验证。插件启停请到网页「插件中心」或阅读文档 `/config/plugins`
 6. **验证**：引导用户触发一次测试同步（`POST {base}/api/test-sync`，需登录态）或播放一集；用 `get_logs` 查看结果；必要时到 Bangumi 个人主页确认
 
 ## 场景 C：只读验证（接入后自检）
@@ -82,6 +82,7 @@ description: 部署、接入、配置与排障 Bangumi-syncer（把 Jellyfin/Emb
 | 首次配置（Bangumi 授权、媒体服务器用户名） | `/getting-started` |
 | 媒体源接入（Jellyfin / Emby / Plex / Trakt / 飞牛 / fongmi / 通用 webhook） | `/usage/` |
 | 配置项说明 | `/config/` |
+| 插件中心 | `/config/plugins` |
 | MCP 能力、权限与常见问题 | `/config/mcp` |
 | 排障 | `/troubleshooting` |
 | 开发与部署约束（环境变量、单进程、密钥持久化） | `/development/mcp` |

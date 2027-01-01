@@ -13,13 +13,13 @@ from __future__ import annotations
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
-from app.utils.bangumi_api import BangumiApi
-from app.utils.bangumi_api._archive_shortcut import (
+from app.plugins.builtin.bangumi_archive.api_shortcut import (
     ArchiveShortcut,
     ShortcutResult,
     archive_shortcut,
 )
-from app.utils.bangumi_archive._store import ArchiveStore
+from app.plugins.builtin.bangumi_archive.archive._store import ArchiveStore
+from app.utils.bangumi_api import BangumiApi
 
 # ===== ArchiveShortcut 单元测试 =====
 
@@ -65,7 +65,7 @@ class TestArchiveShortcutHit:
         self.shortcut = ArchiveShortcut()
         self.shortcut.set_enabled(True)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_subject_hit(self, mock_store: MagicMock) -> None:
         mock_store.get_subject.return_value = {"id": 1, "name": "Test"}
         r = self.shortcut.try_get_subject(1)
@@ -74,14 +74,14 @@ class TestArchiveShortcutHit:
         assert r.reason == "archive_hit"
         mock_store.get_subject.assert_called_once_with(1)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_subject_miss(self, mock_store: MagicMock) -> None:
         mock_store.get_subject.return_value = None
         r = self.shortcut.try_get_subject(999)
         assert r.hit is False
         assert r.reason == "archive_miss"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_episodes_hit_empty_list(self, mock_store: MagicMock) -> None:
         """Archive 命中但章节为空列表时仍算命中（避免 API 重复调用）
 
@@ -97,7 +97,7 @@ class TestArchiveShortcutHit:
         # 空列表时应追加 subject 存在性校验
         mock_store.get_subject.assert_called_once_with(1)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_episodes_hit_with_data(self, mock_store: MagicMock) -> None:
         mock_store.get_episodes.return_value = [{"id": 101, "sort": 1, "type": 0}]
         r = self.shortcut.try_get_episodes(1, episode_type=0)
@@ -107,7 +107,7 @@ class TestArchiveShortcutHit:
         # 章节非空时不需校验 subject（短路提前返回）
         mock_store.get_subject.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_episodes_miss_when_subject_absent(
         self, mock_store: MagicMock
     ) -> None:
@@ -126,7 +126,7 @@ class TestArchiveShortcutHit:
         mock_store.get_episodes.assert_called_once_with(999, episode_type=None)
         mock_store.get_subject.assert_called_once_with(999)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_related_subjects_hit(self, mock_store: MagicMock) -> None:
         mock_store.get_related_subjects.return_value = [
             {"id": 2, "relation": "续集", "type": 3}
@@ -137,7 +137,7 @@ class TestArchiveShortcutHit:
         # 关联非空时不需校验 subject
         mock_store.get_subject.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_related_subjects_hit_empty_list(
         self, mock_store: MagicMock
     ) -> None:
@@ -151,7 +151,7 @@ class TestArchiveShortcutHit:
         # 空列表时应追加 subject 存在性校验
         mock_store.get_subject.assert_called_once_with(1)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_related_subjects_miss_when_subject_absent(
         self, mock_store: MagicMock
     ) -> None:
@@ -170,7 +170,7 @@ class TestArchiveShortcutHit:
         mock_store.get_related_subjects.assert_called_once_with(999)
         mock_store.get_subject.assert_called_once_with(999)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_next_sequel_id_hit(self, mock_store: MagicMock) -> None:
         mock_store.find_related_by_relation.return_value = [42]
         r = self.shortcut.try_find_next_sequel_id(1)
@@ -179,7 +179,7 @@ class TestArchiveShortcutHit:
         # 命中后不应再查 subject（短路提前返回）
         mock_store.get_subject.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_next_sequel_id_no_sequel(self, mock_store: MagicMock) -> None:
         """subject 存在但无续集关联时返回 hit=True, data=None"""
         mock_store.find_related_by_relation.return_value = []
@@ -188,7 +188,7 @@ class TestArchiveShortcutHit:
         assert r.hit is True
         assert r.data is None
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_next_sequel_id_miss(self, mock_store: MagicMock) -> None:
         """subject 不在 Archive 中时返回 miss（降级到 API）"""
         mock_store.find_related_by_relation.return_value = []
@@ -197,14 +197,14 @@ class TestArchiveShortcutHit:
         assert r.hit is False
         assert r.reason == "archive_miss"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_related_id_by_relation_hit(self, mock_store: MagicMock) -> None:
         mock_store.find_related_by_relation.return_value = [42]
         r = self.shortcut.try_find_related_id_by_relation(1, "前传")
         assert r.hit is True
         assert r.data == 42
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_related_id_by_relation_unknown_relation(
         self, mock_store: MagicMock
     ) -> None:
@@ -214,7 +214,7 @@ class TestArchiveShortcutHit:
         assert r.reason == "archive_miss"
         mock_store.find_related_by_relation.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_series_closure_hit(self, mock_store: MagicMock) -> None:
         """分支型 IP：闭包收回全部可达节点（含兄弟续集/前传）"""
         mock_store.find_series_closure.return_value = [2, 5, 3, 4]
@@ -223,7 +223,7 @@ class TestArchiveShortcutHit:
         assert r.data == [2, 5, 3, 4]
         mock_store.get_subject.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_series_closure_no_relation(self, mock_store: MagicMock) -> None:
         """subject 存在但无关联时返回 hit=True, data=[]"""
         mock_store.find_series_closure.return_value = []
@@ -232,7 +232,7 @@ class TestArchiveShortcutHit:
         assert r.hit is True
         assert r.data == []
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_series_closure_miss(self, mock_store: MagicMock) -> None:
         """subject 不在 Archive 中时返回 miss（降级到 API）"""
         mock_store.find_series_closure.return_value = []
@@ -249,21 +249,21 @@ class TestArchiveShortcutError:
         self.shortcut = ArchiveShortcut()
         self.shortcut.set_enabled(True)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_subject_error(self, mock_store: MagicMock) -> None:
         mock_store.get_subject.side_effect = RuntimeError("db locked")
         r = self.shortcut.try_get_subject(1)
         assert r.hit is False
         assert r.reason == "archive_error"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_get_episodes_error(self, mock_store: MagicMock) -> None:
         mock_store.get_episodes.side_effect = RuntimeError("db locked")
         r = self.shortcut.try_get_episodes(1)
         assert r.hit is False
         assert r.reason == "archive_error"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
     def test_try_find_next_sequel_id_error(self, mock_store: MagicMock) -> None:
         mock_store.find_related_by_relation.side_effect = RuntimeError("db locked")
         r = self.shortcut.try_find_next_sequel_id(1)
@@ -274,7 +274,7 @@ class TestArchiveShortcutError:
 class TestArchiveShortcutReloadConfig:
     """reload_config 从 config_manager 重新加载 enabled 状态"""
 
-    @patch("app.utils.bangumi_api._archive_shortcut.config_manager")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.config_manager")
     def test_reload_enables(self, mock_cfg: MagicMock) -> None:
         # 构造时返回 False（未启用）
         mock_cfg.get.return_value = False
@@ -285,7 +285,7 @@ class TestArchiveShortcutReloadConfig:
         shortcut.reload_config()
         assert shortcut.enabled is True
 
-    @patch("app.utils.bangumi_api._archive_shortcut.config_manager")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.config_manager")
     def test_reload_disables(self, mock_cfg: MagicMock) -> None:
         mock_cfg.get.return_value = True
         shortcut = ArchiveShortcut()
@@ -306,7 +306,7 @@ class TestArchiveShortcutSetEnabled:
         shortcut.set_enabled(False)
         assert shortcut.enabled is False
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_store"
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_store"
         ) as mock_store:
             r = shortcut.try_get_subject(1)
         assert r.hit is False
@@ -321,7 +321,7 @@ class TestArchiveShortcutSetEnabled:
         shortcut.set_enabled(True)
         assert shortcut.enabled is True
 
-    @patch("app.utils.bangumi_api._archive_shortcut.config_manager")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.config_manager")
     def test_reload_config_overrides_manual_set(self, mock_cfg: MagicMock) -> None:
         """reload_config 会按配置覆盖 set_enabled 的手动设置"""
         mock_cfg.get.return_value = False
@@ -647,8 +647,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is False
         assert r.reason == "archive_disabled"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_exact_match_hit(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -677,8 +677,8 @@ class TestArchiveShortcutTrySearch:
         # 精确命中后不应再调模糊匹配
         mock_index.find_subject_ids_fuzzy.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_fuzzy_match_hit(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -704,8 +704,8 @@ class TestArchiveShortcutTrySearch:
         # is_exact=False 的模糊命中应标注 match_method="fuzzy"
         assert r.match_method == "fuzzy"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_fuzzy_step5_match_method_tagged(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -729,7 +729,9 @@ class TestArchiveShortcutTrySearch:
         # 步骤 5 模糊兜底命中应标注 fuzzy（修复前默认空串）
         assert r.match_method == "fuzzy"
 
-    @patch("app.utils.bangumi_archive._title_index.archive_title_index")
+    @patch(
+        "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index"
+    )
     def test_no_match_returns_miss(self, mock_index: MagicMock) -> None:
         """精确和模糊都未命中时返回 miss"""
         mock_index.find_subject_ids_by_title.return_value = []
@@ -740,8 +742,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is False
         assert r.reason == "archive_miss"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_subject_type_filter_excludes(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -758,8 +760,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is False
         assert r.reason == "archive_miss"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_date_filter_excludes(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -779,8 +781,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is False
         assert r.reason == "archive_miss"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_date_filter_includes(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -805,8 +807,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is True
         assert r.data[0]["id"] == 1
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_date_missing_not_filtered(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -835,8 +837,8 @@ class TestArchiveShortcutTrySearch:
 
         assert r.hit is True
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_limit_respected(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -869,7 +871,7 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is True
         assert len(r.data) == 2
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_exception_returns_archive_error(self, mock_index: MagicMock) -> None:
         """查询异常时返回 archive_error"""
         mock_index.find_subject_ids_by_title.side_effect = RuntimeError("db locked")
@@ -879,8 +881,8 @@ class TestArchiveShortcutTrySearch:
         assert r.hit is False
         assert r.reason == "archive_error"
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_prefix_variant_hit_sets_match_method(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -906,8 +908,8 @@ class TestArchiveShortcutTrySearch:
         assert r.match_method == "prefix_variant"
         assert r.data[0]["id"] == 1
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_media_suffix_stripped_hit_sets_match_method(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -953,8 +955,8 @@ class TestArchiveShortcutTrySearchIdsLimit:
         self.shortcut = ArchiveShortcut()
         self.shortcut.set_enabled(True)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_caps_ids_traversal(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -984,8 +986,8 @@ class TestArchiveShortcutTrySearchIdsLimit:
         # 验证委托给了 get_subjects_by_ids_with_filter
         mock_store.get_subjects_by_ids_with_filter.assert_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_finds_result_within_limit(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1157,7 +1159,7 @@ class TestStripSeasonEpisodeSuffix:
     """_strip_season_episode_suffix 后缀剥离测试"""
 
     def test_strip_sxxexx(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1166,7 +1168,7 @@ class TestStripSeasonEpisodeSuffix:
         assert _strip_season_episode_suffix("Test S1E1") == "Test"
 
     def test_strip_chinese_season(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1175,7 +1177,7 @@ class TestStripSeasonEpisodeSuffix:
         assert _strip_season_episode_suffix("凡人修仙传 第十一季") == "凡人修仙传"
 
     def test_strip_season_english(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1183,7 +1185,7 @@ class TestStripSeasonEpisodeSuffix:
         assert _strip_season_episode_suffix("Test 2nd season") == "Test"
 
     def test_no_suffix_returns_original(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1192,7 +1194,7 @@ class TestStripSeasonEpisodeSuffix:
         assert _strip_season_episode_suffix("Test") == "Test"
 
     def test_empty_title(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1200,7 +1202,7 @@ class TestStripSeasonEpisodeSuffix:
 
     def test_strip_roman_numerals(self) -> None:
         """罗马数字版本号后缀剥离（II/III/IV 等）"""
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1220,7 +1222,7 @@ class TestStripSeasonEpisodeSuffix:
 
     def test_strip_version_number(self) -> None:
         """vN / Version N / Vol.N 版本号后缀剥离"""
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1231,7 +1233,7 @@ class TestStripSeasonEpisodeSuffix:
 
     def test_strip_chinese_part_number(self) -> None:
         """第N部 后缀剥离（中文数字 + 阿拉伯数字）"""
-        from app.utils.bangumi_api._archive_shortcut import (
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
             _strip_season_episode_suffix,
         )
 
@@ -1249,8 +1251,8 @@ class TestTrySearchSuffixStripping:
         self.shortcut = ArchiveShortcut()
         self.shortcut.set_enabled(True)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_strips_suffix_on_miss(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1283,8 +1285,8 @@ class TestTrySearchSuffixStripping:
         assert r.reason == "archive_hit"
         assert r.data[0]["id"] == 244224
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_no_retry_on_exact_hit(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1317,40 +1319,52 @@ class TestSplitTitleSegments:
     """_split_title_segments 单元测试"""
 
     def test_split_by_fullwidth_colon(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         # 全角冒号分隔主副标题
         segs = _split_title_segments("魔法少女小圆：叛逆的物语")
         assert segs == ["魔法少女小圆", "叛逆的物语"]
 
     def test_split_by_halfwidth_colon(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         segs = _split_title_segments("Fate: Unlimited Blade Works")
         assert segs == ["Fate", "Unlimited Blade Works"]
 
     def test_split_by_tilde(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         # 全角波浪号分隔
         segs = _split_title_segments("進撃の巨人〜覚醒の咆哮")
         assert segs == ["進撃の巨人", "覚醒の咆哮"]
 
     def test_split_by_dash(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         segs = _split_title_segments("Re:从零开始的异世界生活 - TV版")
         # 优先按冒号拆分（更早出现）
         assert segs == ["Re", "从零开始的异世界生活 - TV版"]
 
     def test_no_separator_returns_single(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         segs = _split_title_segments("完美世界")
         assert segs == ["完美世界"]
 
     def test_separator_at_start_ignored(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         # 分隔符在开头（idx=0）不算主副分隔
         segs = _split_title_segments(":Re:从零开始")
@@ -1365,14 +1379,18 @@ class TestSplitTitleSegments:
         assert segs == [":Re:从零开始"]
 
     def test_empty_title(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         assert _split_title_segments("") == []
         # None 属刻意覆盖的非法输入；cast(Any) 绕过静态类型
         assert _split_title_segments(cast(Any, None)) == []
 
     def test_short_main_segment_skipped(self) -> None:
-        from app.utils.bangumi_api._archive_shortcut import _split_title_segments
+        from app.plugins.builtin.bangumi_archive.api_shortcut import (
+            _split_title_segments,
+        )
 
         # 主段长度 < 2 时不拆分（避免单字符误匹配）
         # "A:B" → 主段 "A" 长度 1，跳过
@@ -1385,25 +1403,33 @@ class TestStripTitleWrappers:
     """_strip_title_wrappers 单元测试"""
 
     def test_strip_japanese_brackets(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         assert _strip_title_wrappers("「君の名は。」") == "君の名は。"
         assert _strip_title_wrappers("『進撃の巨人』") == "進撃の巨人"
 
     def test_strip_chinese_brackets(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         assert _strip_title_wrappers("【特别篇】") == "特别篇"
         assert _strip_title_wrappers("《魔道祖师》") == "魔道祖师"
 
     def test_strip_ascii_brackets(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         assert _strip_title_wrappers("[Test]") == "Test"
         assert _strip_title_wrappers("(Test)") == "Test"
 
     def test_no_wrapper_returns_original(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         assert _strip_title_wrappers("完美世界") == "完美世界"
         assert (
@@ -1412,18 +1438,24 @@ class TestStripTitleWrappers:
         )
 
     def test_only_outer_pair_stripped(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         # 仅剥离最外层一对，内层保持原样
         assert _strip_title_wrappers("「「嵌套」」") == "「嵌套」"
 
     def test_empty_title(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         assert _strip_title_wrappers("") == ""
 
     def test_short_inner_skipped(self) -> None:
-        from app.utils.bangumi_archive._title_normalize import _strip_title_wrappers
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
+            _strip_title_wrappers,
+        )
 
         # 内部内容长度 < 2 时不剥离
         assert _strip_title_wrappers("「A」") == "「A」"
@@ -1436,8 +1468,8 @@ class TestTrySearchTitleSplitting:
         self.shortcut = ArchiveShortcut()
         self.shortcut.set_enabled(True)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_splits_title_on_colon(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1474,8 +1506,8 @@ class TestTrySearchTitleSplitting:
         # 验证主段被查询过
         mock_index.find_subject_ids_by_title.assert_any_call("魔法少女小圆", year=None)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_strips_wrappers(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1507,8 +1539,8 @@ class TestTrySearchTitleSplitting:
         assert r.data[0]["id"] == 99
         mock_index.find_subject_ids_by_title.assert_any_call("君の名は。", year=None)
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_media_prefix_priority_over_fuzzy(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:
@@ -1559,8 +1591,8 @@ class TestTrySearchTitleSplitting:
         # 模糊兜底不应被调用（媒体前缀已命中）
         mock_index.find_subject_ids_fuzzy.assert_not_called()
 
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_store")
-    @patch("app.utils.bangumi_api._archive_shortcut.archive_title_index")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_store")
+    @patch("app.plugins.builtin.bangumi_archive.api_shortcut.archive_title_index")
     def test_try_search_fuzzy_fallback_still_works(
         self, mock_index: MagicMock, mock_store: MagicMock
     ) -> None:

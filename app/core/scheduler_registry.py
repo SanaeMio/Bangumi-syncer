@@ -72,6 +72,7 @@ class SchedulerRegistry:
     def __init__(self) -> None:
         self._specs: dict[str, JobSpec] = {}
         self._instances: dict[str, SchedulerInstance] = {}
+        self._display_names: dict[str, str] = {}
 
     # ===== 注册 =====
 
@@ -100,6 +101,16 @@ class SchedulerRegistry:
             )
             self._specs.pop(scheduler_id, None)
         self._instances[scheduler_id] = scheduler
+
+    def set_display_name(self, scheduler_id: str, display_name: str) -> None:
+        """覆盖状态卡上的展示名（插件中文名优先于 SectionMeta）。"""
+        self._display_names[scheduler_id] = display_name
+
+    def unregister(self, scheduler_id: str) -> None:
+        """移除登记（调用方应先 stop_one）。"""
+        self._specs.pop(scheduler_id, None)
+        self._instances.pop(scheduler_id, None)
+        self._display_names.pop(scheduler_id, None)
 
     # ===== 查询 =====
 
@@ -162,12 +173,13 @@ class SchedulerRegistry:
 
         result: list[dict] = []
         for sid in self.all_scheduler_ids():
-            display_name = sid
-            for sec_name in sections_for_scheduler(sid):
-                meta = SECTIONS.get(sec_name)
-                if meta:
-                    display_name = meta.display_name
-                    break
+            display_name = self._display_names.get(sid, sid)
+            if display_name == sid:
+                for sec_name in sections_for_scheduler(sid):
+                    meta = SECTIONS.get(sec_name)
+                    if meta:
+                        display_name = meta.display_name
+                        break
 
             jobs: list[dict] = []
             # spec 调度器：单 job
@@ -251,6 +263,85 @@ class SchedulerRegistry:
             except Exception as e:
                 logger.error("停止%s调度器失败: %s", sid, e)
 
+    async def start_one(self, scheduler_id: str) -> bool:
+        """启动单个已注册调度器。"""
+        spec = self._specs.get(scheduler_id)
+        if spec:
+            try:
+                await spec.runner.start()
+                return True
+            except Exception as e:
+                logger.error("%s 调度器启动异常: %s", scheduler_id, e)
+                return False
+        inst = self._instances.get(scheduler_id)
+        if inst:
+            try:
+                return bool(await inst.start())
+            except Exception as e:
+                logger.error("%s 调度器启动异常: %s", scheduler_id, e)
+                return False
+        return False
+
+    async def stop_one(self, scheduler_id: str) -> bool:
+        """停止单个已注册调度器。"""
+        spec = self._specs.get(scheduler_id)
+        if spec:
+            try:
+                await spec.runner.stop()
+                return True
+            except Exception as e:
+                logger.error("停止%s调度器失败: %s", scheduler_id, e)
+                return False
+        inst = self._instances.get(scheduler_id)
+        if inst:
+            try:
+                return bool(await inst.stop())
+            except Exception as e:
+                logger.error("停止%s调度器失败: %s", scheduler_id, e)
+                return False
+        return False
+
+    async def run_job_now(self, scheduler_id: str, job_id: str | None = None) -> bool:
+        """立即触发一次任务（若 runner 提供 run_now / run_once）。"""
+        runner = self.get(scheduler_id)
+        if runner is None:
+            return False
+        for name in ("run_now", "run_once", "run_job_now"):
+            fn = getattr(runner, name, None)
+            if callable(fn):
+                try:
+                    result = fn() if job_id is None else fn(job_id)
+                    if hasattr(result, "__await__"):
+                        await result
+                    return True
+                except TypeError:
+                    result = fn()
+                    if hasattr(result, "__await__"):
+                        await result
+                    return True
+                except Exception as e:
+                    logger.error("%s 立即运行失败: %s", scheduler_id, e)
+                    return False
+        sched = getattr(runner, "scheduler", None)
+        target_id = job_id or getattr(runner, "JOB_ID", "")
+        if sched is not None and target_id:
+            try:
+                job = sched.get_job(target_id)
+                if job is None:
+                    return False
+                from datetime import datetime
+
+                job.modify(
+                    next_run_time=datetime.now(
+                        job.next_run_time.tzinfo if job.next_run_time else None
+                    )
+                )
+                return True
+            except Exception as e:
+                logger.error("%s 立即运行失败: %s", scheduler_id, e)
+                return False
+        return False
+
     # ===== 配置联动 =====
 
     def refresh_scheduler_configs(self) -> None:
@@ -309,6 +400,15 @@ class SchedulerRegistry:
         instance 调度器：不参与 INI 联动（trakt 配置在 DB，由 API 直调）。
         """
         scheduler_id = scheduler_id_for_section(section)
+        if not scheduler_id:
+            for candidate in (
+                section,
+                section.replace("-", "_"),
+                section.replace("_", "-"),
+            ):
+                if candidate in self._specs or candidate in self._instances:
+                    scheduler_id = candidate
+                    break
         if not scheduler_id:
             return
         spec = self._specs.get(scheduler_id)

@@ -178,11 +178,10 @@ class TestPagesAuthenticated:
         assert 'id="inboxTabNotifCount"' in r.text
 
     def test_dashboard_airing_and_scheduler_cards_registered_hidden(self):
-        """放送日历与调度器状态卡已登记进注册表，但默认隐藏。
+        """调度器状态卡始终登记；放送日历仅在 Archive 插件启用时出现。
 
-        两张卡都在 DOM 里（自定义弹窗要能列出、用户可以自己打开），默认带
-        d-none；对应前端逻辑在卡片隐藏时不发 /api/airing-calendar 与
-        /api/scheduler/status 请求。
+        卡片在 DOM 里默认带 d-none；对应前端逻辑在卡片隐藏时不发
+        /api/airing-calendar 与 /api/scheduler/status 请求。
         """
         app = self._make_app()
         with patch.object(
@@ -192,15 +191,18 @@ class TestPagesAuthenticated:
             r = client.get("/dashboard", follow_redirects=False)
         assert r.status_code == 200
         body = r.text
-        for card_id in ("airing-calendar", "scheduler-status"):
-            marker = f'data-dashboard-card="{card_id}"'
-            assert marker in body, card_id
-            tag_start = body.rindex("<div", 0, body.index(marker))
-            assert "d-none" in body[tag_start : body.index(marker)], card_id
-        assert "我在追的放送" in body
+        marker = 'data-dashboard-card="scheduler-status"'
+        assert marker in body
+        tag_start = body.rindex("<div", 0, body.index(marker))
+        assert "d-none" in body[tag_start : body.index(marker)]
         assert "调度器状态" in body
-        assert "airing_calendar.js" in body
         assert "cron-desc.js" in body
+        if 'data-dashboard-card="airing-calendar"' in body:
+            airing = 'data-dashboard-card="airing-calendar"'
+            airing_start = body.rindex("<div", 0, body.index(airing))
+            assert "d-none" in body[airing_start : body.index(airing)]
+            assert "我在追的放送" in body
+            assert "airing_calendar.js" in body
 
     def test_config_authenticated(self):
         """已认证用户访问配置页"""
@@ -285,6 +287,13 @@ class TestPagesAuthenticated:
             client = TestClient(app)
             r = client.get("/trakt/config", follow_redirects=False)
         assert r.status_code == 200
+        html = r.text
+        marker = 'data-nav-id="config"'
+        if marker in html:
+            start = html.rfind("<a ", 0, html.index(marker))
+            cls = re.search(r'class="([^"]*)"', html[start : html.index(marker)])
+            assert cls is not None
+            assert "active" not in cls.group(1).split()
 
 
 class TestPagesGuestAndRedirects:
@@ -651,10 +660,20 @@ class TestConfigConsoleErrors:
     def test_legacy_notification_lists_removed(self):
         """模板与脚本中不含旧的 Webhook / Email 列表容器与渲染函数。
 
-        渠道配置由模态框内的 channel-*-list 承载；对不存在的容器赋值
+        渠道配置由插件配置页内的 channel-*-list 承载；对不存在的容器赋值
         innerHTML 会抛 TypeError。
         """
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
+        assert "channelConfigModal" not in config
+        notify = (_REPO_ROOT / "templates/config/_notify.html").read_text(
+            encoding="utf-8"
+        )
+        assert "渠道配置" not in notify
+        assert "去插件中心配置渠道" in notify
+        panes = (_REPO_ROOT / "templates/config/_channel_webhook.html").read_text(
+            encoding="utf-8"
+        )
+        assert "channel-webhook-list" in panes
         for legacy in (
             "webhook-configs-container",
             "email-configs-container",
@@ -692,11 +711,22 @@ class TestConfigConsoleErrors:
         assert "active.blur()" in js
 
     def test_config_forms_disable_autofill(self):
-        """配置页各表单声明 autocomplete=off，后代输入框不触发自动填充。"""
+        """配置页与通知渠道编辑表单声明 autocomplete=off，后代输入框不触发自动填充。"""
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
         forms = re.findall(r"<form\b[^>]*>", config)
-        assert len(forms) == 6
+        assert len(forms) == 2
         for tag in forms:
+            assert 'autocomplete="off"' in tag, tag
+        channel_forms = []
+        for name in ("webhook", "email", "wecom", "dingtalk"):
+            pane = (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            found = re.findall(r"<form\b[^>]*>", pane)
+            assert found, name
+            channel_forms.extend(found)
+        assert len(channel_forms) == 4
+        for tag in channel_forms:
             assert 'autocomplete="off"' in tag, tag
 
     def test_config_controls_disable_autofill(self):
@@ -731,6 +761,13 @@ class TestConfigConsoleErrors:
     def test_config_password_inputs_ignore_password_managers(self):
         """配置页密码类输入框声明 off 并带各密码管理器的忽略属性。"""
         html = self._config_html()
+        channels = "".join(
+            (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            for name in ("webhook", "email", "wecom", "dingtalk")
+        )
+        html = html + channels
         inputs = re.findall(r"<input\b[^>]*type=\"password\"[^>]*>", html)
         assert inputs
         for tag in inputs:
@@ -747,8 +784,14 @@ class TestConfigConsoleErrors:
     def test_config_identity_fields_disable_autofill(self):
         """Chrome 视为账号名的文本框声明 off：同表单存在 new-password 时会被提示补 username。"""
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
+        channels = "".join(
+            (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            for name in ("webhook", "email", "wecom", "dingtalk")
+        )
         # 账号条目由 static/js/config/accounts.js 渲染，一并纳入检查
-        source = config + self._config_js()
+        source = config + channels + self._config_js()
         for marker in (
             'id="inline-email-smtp-username"',
             'id="inline-dingtalk-access-token"',

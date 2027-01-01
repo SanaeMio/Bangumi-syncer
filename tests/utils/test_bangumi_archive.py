@@ -18,10 +18,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.utils.bangumi_archive._archive import ArchiveMeta, BangumiArchive
-from app.utils.bangumi_archive._download import ArchiveDownloader
-from app.utils.bangumi_archive._import import ArchiveImporter
-from app.utils.bangumi_archive._store import ArchiveStore
+from app.plugins.builtin.bangumi_archive.archive._archive import (
+    ArchiveMeta,
+    BangumiArchive,
+)
+from app.plugins.builtin.bangumi_archive.archive._download import ArchiveDownloader
+from app.plugins.builtin.bangumi_archive.archive._import import ArchiveImporter
+from app.plugins.builtin.bangumi_archive.archive._store import ArchiveStore
 
 # ===== ArchiveMeta 测试 =====
 
@@ -433,7 +436,7 @@ class TestExtractZipSecurity:
 
     def test_rejects_extracted_size_over_limit(self, tmp_path: Path, monkeypatch):
         """解压总量超过上限时应拒绝压缩包"""
-        from app.utils.bangumi_archive import _import as import_mod
+        from app.plugins.builtin.bangumi_archive.archive import _import as import_mod
 
         monkeypatch.setattr(import_mod, "MAX_ARCHIVE_EXTRACTED_BYTES", 5)
         zip_path = self._make_zip(
@@ -484,7 +487,7 @@ class TestArchiveStoreAiringQuery:
         conn.commit()
         conn.close()
 
-        from app.utils.bangumi_archive import _archive
+        from app.plugins.builtin.bangumi_archive.archive import _archive
 
         # 保存原值，teardown 时恢复，避免污染全局单例
         orig_db_a = _archive.bangumi_archive.db_a_path
@@ -773,7 +776,9 @@ class TestBangumiArchive:
         import os
         import time as _time
 
-        from app.utils.bangumi_archive._archive import _TMP_DIR_MAX_AGE_SEC
+        from app.plugins.builtin.bangumi_archive.archive._archive import (
+            _TMP_DIR_MAX_AGE_SEC,
+        )
 
         tmp_dir = isolated_archive.get_tmp_dir()
         # 模拟两个残留目录：一个过期，一个未过期
@@ -800,7 +805,9 @@ class TestBangumiArchive:
         import os
         import time as _time
 
-        from app.utils.bangumi_archive._archive import _TMP_DIR_MAX_AGE_SEC
+        from app.plugins.builtin.bangumi_archive.archive._archive import (
+            _TMP_DIR_MAX_AGE_SEC,
+        )
 
         tmp_dir = isolated_archive.get_tmp_dir()
         # 模拟正在进行的任务目录（已过期但不应被删）
@@ -845,14 +852,14 @@ class TestBackgroundIndexBuildOnStartup:
             return fallback
 
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.config_manager.get",
+            "app.plugins.builtin.bangumi_archive.archive._archive.config_manager.get",
             mock_get,
         )
 
         # mock archive_title_index.build_in_background
         mock_build = MagicMock()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._title_index.archive_title_index.build_in_background",
+            "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index.build_in_background",
             mock_build,
         )
 
@@ -873,13 +880,13 @@ class TestBackgroundIndexBuildOnStartup:
             return fallback
 
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.config_manager.get",
+            "app.plugins.builtin.bangumi_archive.archive._archive.config_manager.get",
             mock_get,
         )
 
         mock_build = MagicMock()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._title_index.archive_title_index.build_in_background",
+            "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index.build_in_background",
             mock_build,
         )
 
@@ -901,13 +908,13 @@ class TestBackgroundIndexBuildOnStartup:
             return fallback
 
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.config_manager.get",
+            "app.plugins.builtin.bangumi_archive.archive._archive.config_manager.get",
             mock_get,
         )
 
         mock_build = MagicMock()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._title_index.archive_title_index.build_in_background",
+            "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index.build_in_background",
             mock_build,
         )
 
@@ -930,13 +937,13 @@ class TestBackgroundIndexBuildOnStartup:
             return fallback
 
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._archive.config_manager.get",
+            "app.plugins.builtin.bangumi_archive.archive._archive.config_manager.get",
             mock_get,
         )
 
         mock_build = MagicMock()
         monkeypatch.setattr(
-            "app.utils.bangumi_archive._title_index.archive_title_index.build_in_background",
+            "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index.build_in_background",
             mock_build,
         )
 
@@ -1007,7 +1014,7 @@ def _archive_store(tmp_path: Path, rows: list[tuple], db_name: str):
     conn.commit()
     conn.close()
 
-    from app.utils.bangumi_archive import _archive
+    from app.plugins.builtin.bangumi_archive.archive import _archive
 
     orig_db_a = _archive.bangumi_archive.db_a_path
     orig_active = _archive.bangumi_archive._meta.active
@@ -1127,7 +1134,7 @@ def _subject_store(tmp_path: Path, subject_rows: list[tuple], db_name: str):
     conn.commit()
     conn.close()
 
-    from app.utils.bangumi_archive import _archive
+    from app.plugins.builtin.bangumi_archive.archive import _archive
 
     orig_db_a = _archive.bangumi_archive.db_a_path
     orig_active = _archive.bangumi_archive._meta.active

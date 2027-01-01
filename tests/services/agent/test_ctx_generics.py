@@ -21,10 +21,10 @@ import inspect
 import typing
 from pathlib import Path
 
+from app.plugins.builtin.llm_match import assist
 from app.services.agent.run import registry
 from app.services.agent.run.registry import ScenarioRuntime
 from app.services.agent.run.scenario import CtxT, ScenarioHooks, TerminalHandler
-from app.services.matching import llm_assist
 
 _AGENT_DIR = Path("app/services/agent")
 
@@ -85,7 +85,7 @@ def test_ctx_typevar_bounded_to_run_inputs():
 
 def test_scene_ctx_carries_seed():
     """匹配场景 ctx 携带 seed（与 sync_record / bgm 同类的本次 run 数据）。"""
-    fields = {f.name for f in dataclasses.fields(llm_assist._MatchContext)}
+    fields = {f.name for f in dataclasses.fields(assist._MatchContext)}
     assert {"sync_record", "bgm", "seed"} <= fields, (
         f"_MatchContext 应含 sync_record/bgm/seed，实际 {fields}"
     )
@@ -130,7 +130,7 @@ def test_scene_impl_matches_terminal_handler_signature():
     Protocol 受检的实价值：多出 ``dbm`` 这类多余实参会在此暴露。
     """
     proto = inspect.signature(TerminalHandler.__call__)
-    impl = inspect.signature(llm_assist._match_handle_terminal)
+    impl = inspect.signature(assist._match_handle_terminal)
     proto_names = [p for p in proto.parameters if p != "self"]
     impl_names = [p for p in impl.parameters if p != "self"]
     assert proto_names == impl_names, (
@@ -151,8 +151,8 @@ def test_scene_impl_matches_terminal_handler_signature():
 
 def test_scene_runtime_factory_declares_concrete_ctx():
     """场景工厂的返回注解绑定具体 ctx 类型（把类型信息带进通用层入口）。"""
-    hints = typing.get_type_hints(llm_assist.get_scenario_runtime)
-    assert hints["return"] == registry.ScenarioRuntime[llm_assist._MatchContext]
+    hints = typing.get_type_hints(assist.get_scenario_runtime)
+    assert hints["return"] == registry.ScenarioRuntime[assist._MatchContext]
 
 
 # ---------------------------------------------------------------------------

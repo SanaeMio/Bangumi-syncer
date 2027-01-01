@@ -10,10 +10,10 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from app.models.sync import CustomItem
+from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
+from app.plugins.builtin.bangumi_data.step import BangumiDataStep
 from app.services.matching.context import MatchContext
 from app.services.matching.steps.api_search_main import APISearchStep
-from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-from app.services.matching.steps.bangumi_data import BangumiDataStep
 from app.services.matching.steps.custom_mapping import CustomMappingStep
 from app.services.matching.steps.normalize import NormalizeStep
 from app.services.sync_service.match_trace import MatchTrace

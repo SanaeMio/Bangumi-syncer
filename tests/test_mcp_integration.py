@@ -2,7 +2,7 @@
 MCP 端到端集成测试
 
 覆盖 BDD 场景：
-1. list_tools → 3 工具且 schema 正确
+1. list_tools → 5 工具且 schema 正确
 2. 未认证调工具 → 401
 3. 走完授权流程 → token → 调工具成功
 4. /.well-known/oauth-authorization-server 含 client_id_metadata_document_supported: true
@@ -45,16 +45,16 @@ def _extract_csrf_token(html_content: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. list_tools → 3 工具且 schema 正确
+# 1. list_tools → 5 工具且 schema 正确
 # ---------------------------------------------------------------------------
 
 
 class TestListTools:
-    """验证 MCP server 注册了 3 个工具且 schema 正确。"""
+    """验证 MCP server 注册了 5 个工具且 schema 正确。"""
 
     @pytest.mark.asyncio
-    async def test_list_tools_返回3个工具(self):
-        """list_tools 应返回 3 个工具：get_logs / get_current_config / update_config。"""
+    async def test_list_tools_返回5个工具(self):
+        """list_tools 应返回核心 3 工具 + 插件热插拔 2 工具。"""
         from app.mcp.server import create_mcp_server
 
         mcp = create_mcp_server()
@@ -63,10 +63,12 @@ class TestListTools:
             tools = await client.list_tools()
 
         tool_names = [t.name for t in tools]
-        assert len(tool_names) == 3, f"应注册 3 个工具，实际: {len(tool_names)}"
+        assert len(tool_names) == 5, f"应注册 5 个工具，实际: {len(tool_names)}"
         assert "get_logs" in tool_names
         assert "get_current_config" in tool_names
         assert "update_config" in tool_names
+        assert "list_plugin_tools" in tool_names
+        assert "call_plugin_tool" in tool_names
 
     @pytest.mark.asyncio
     async def test_get_logs_schema_包含预期参数(self):

@@ -10,7 +10,8 @@
 
 from collections import deque
 
-from ..bangumi_archive._store import FRANCHISE_RELATION_CN_SET
+from app.plugins.builtin.bangumi_archive.archive._store import FRANCHISE_RELATION_CN_SET
+
 from ..bangumi_constants import (
     RELATION_ID_PREQUEL,
     RELATION_ID_SEQUEL,

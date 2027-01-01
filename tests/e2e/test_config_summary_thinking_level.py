@@ -9,26 +9,27 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 pytestmark = pytest.mark.e2e
 
 
-def _open_config_page(page, base_url: str):
-    page.goto(f"{base_url}/config")
-    page.wait_for_load_state("networkidle")
+def _open_summary_page(page, base_url: str):
+    resp = page.request.post(
+        f"{base_url}/api/plugins/builtin-summary/enable",
+        headers={"Content-Type": "application/json"},
+        data=json.dumps({"enabled": True, "with_deps": True}),
+    )
+    assert resp.ok, resp.text()
+    page.goto(f"{base_url}/plugins/builtin-summary/")
+    page.wait_for_load_state("load")
+    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
 
 
 def _open_new_summary_modal(page, base_url: str):
-    _open_config_page(page, base_url)
-    page.wait_for_function("() => !!window.ConfigPageUI", timeout=10000)
-    # AI 追番总结卡片属于高级分区，先展开高级设置
-    if not page.locator("#config-show-advanced").is_checked():
-        page.locator("#config-show-advanced").click()
-    page.wait_for_function(
-        "() => !document.querySelector('.config-page').classList.contains('config-reveal--animating')",
-        timeout=5000,
-    )
+    _open_summary_page(page, base_url)
     page.get_by_role("button", name="新建任务").first.click()
     page.wait_for_selector("#summaryJobModal.show", timeout=5000)
 

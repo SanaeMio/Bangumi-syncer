@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}插件未启用 - Bangumi Syncer{% endblock %}
+{% block page_title %}插件未启用{% endblock %}
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            {% if missing %}
+                <p>没有找到这个插件。</p>
+            {% else %}
+                <p>「{{ plugin_name }}」当前未启用，相关页面和功能已收起。</p>
+            {% endif %}
+            <a class="btn btn-primary" href="{{ '/plugins' | p }}">去插件中心</a>
+        </div>
+    </div>
+{% endblock %}

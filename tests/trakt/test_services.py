@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from app.core.database import database_manager as _dbm
-from app.services.trakt.auth import TraktAuthService
+from app.plugins.builtin.trakt.auth import TraktAuthService
 
 
 @pytest.fixture(autouse=True)
@@ -53,7 +53,7 @@ class TestTraktAuthService:
         assert service.auth_url == "https://auth.trakt.tv/oauth/authorize"
         assert service.token_url == "https://auth.trakt.tv/oauth/token"
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     def test_get_config(self, mock_config):
         """测试获取配置"""
         mock_config.get_trakt_config.return_value = {
@@ -64,7 +64,7 @@ class TestTraktAuthService:
         config = service._get_config()
         assert config["client_id"] == "test_id"
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     def test_validate_config_valid(self, mock_config):
         """测试验证有效配置"""
         mock_config.get_trakt_config.return_value = {
@@ -75,7 +75,7 @@ class TestTraktAuthService:
         service = TraktAuthService()
         assert service._validate_config() is True
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     def test_validate_config_missing_client_id(self, mock_config):
         """测试验证缺少 client_id"""
         mock_config.get_trakt_config.return_value = {
@@ -85,7 +85,7 @@ class TestTraktAuthService:
         service = TraktAuthService()
         assert service._validate_config() is False
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     def test_validate_config_empty_client_id(self, mock_config):
         """测试验证空 client_id"""
         mock_config.get_trakt_config.return_value = {
@@ -96,7 +96,7 @@ class TestTraktAuthService:
         service = TraktAuthService()
         assert service._validate_config() is False
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     def test_validate_config_allows_missing_secret_for_pkce(self, mock_config):
         """新版 PKCE 应用不发放 client_secret，缺少时仍应校验通过"""
         mock_config.get_trakt_config.return_value = {
@@ -106,7 +106,7 @@ class TestTraktAuthService:
         service = TraktAuthService()
         assert service._validate_config() is True
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     @pytest.mark.asyncio
     async def test_init_oauth(self, mock_config):
         """测试初始化 OAuth"""
@@ -119,7 +119,7 @@ class TestTraktAuthService:
         result = await service.init_oauth("test_user")
         assert result is not None
 
-    @patch("app.services.trakt.auth.config_manager")
+    @patch("app.plugins.builtin.trakt.auth.config_manager")
     @pytest.mark.asyncio
     async def test_init_oauth_invalid_config(self, mock_config):
         """测试无效配置初始化 OAuth"""
@@ -159,7 +159,7 @@ class TestTraktAuthService:
         expires_at = service._calculate_expires_at(None)
         assert expires_at is None
 
-    @patch("app.services.trakt.auth.database_manager")
+    @patch("app.plugins.builtin.trakt.auth.database_manager")
     def test_get_user_trakt_config(self, mock_db):
         """测试获取用户 Trakt 配置"""
         mock_db.get_trakt_config.return_value = {

@@ -378,11 +378,11 @@ class TestMultiAccountRoutingAndNotifications:
         ]
 
     def test_archive_hit_projects_subject_info_and_skips_get_subject(self):
+        from app.plugins.builtin.bangumi_archive.api_shortcut import ShortcutResult
+        from app.plugins.builtin.bangumi_archive.step import ArchiveShortcutStep
         from app.services.matching.context import MatchContext
         from app.services.matching.pipeline import MatchPipeline
         from app.services.matching.steps.api_search_main import APISearchStep
-        from app.services.matching.steps.archive_shortcut import ArchiveShortcutStep
-        from app.utils.bangumi_api._archive_shortcut import ShortcutResult
 
         svc = SyncService()
         bgm = _mock_bgm("alice")

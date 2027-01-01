@@ -37,7 +37,7 @@ notification_service.notify(event_type, item, source, **kwargs)
 
 ## 内置渠道
 
-`app/utils/notifier/channels.py` 定义抽象基类 `NotificationChannel`；`channels_impl.py` 内置 5 种实现：
+`app/utils/notifier/channels.py` 定义抽象基类 `NotificationChannel`。内置 5 种实现放在对应插件包：
 
 | `channel_type` | 类名 | 说明 |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ notification_service.notify(event_type, item, source, **kwargs)
 
 ### 1. 实现渠道类
 
-在 `app/utils/notifier/channels_impl.py` 继承 `NotificationChannel`，实现 `send()` 并返回 `ChannelSendResult`。注：`SyncHttpClient` 的日志文案须遵守 [日志分级约定](./logging)（勿在日志前缀使用表情符号）：
+社区渠道做成独立插件，在插件包内继承 `NotificationChannel`，实现 `send()` 并返回 `ChannelSendResult`。内置渠道对应 `app/plugins/builtin/notify_<name>/channel.py`。注：`SyncHttpClient` 的日志文案须遵守 [日志分级约定](./logging)（勿在日志前缀使用表情符号）：
 
 ```python
 class TelegramChannel(NotificationChannel):

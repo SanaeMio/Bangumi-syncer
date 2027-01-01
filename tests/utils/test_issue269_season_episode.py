@@ -31,7 +31,7 @@
 
 from unittest.mock import patch
 
-from app.utils.bangumi_data import BangumiData
+from app.plugins.builtin.bangumi_data.data import BangumiData
 
 # ---- 真实输入 ----
 MEDIA_TITLE = "正相反的你与我"  # 媒体库标题（= S1 的中文别名）
@@ -163,7 +163,7 @@ class TestSeasonFilterUnit:
     """``_filter_candidates_by_season`` 的规则边界"""
 
     def _mix(self):
-        from app.utils.bangumi_data.matching import MatchingMixin
+        from app.plugins.builtin.bangumi_data.data.matching import MatchingMixin
 
         s1 = {
             "title": "正反対な君と僕",
@@ -201,13 +201,13 @@ class TestSeasonFilterUnit:
         assert m._filter_candidates_by_season([(s1, S1_ID, "k")], 2) == []
 
     def test_empty_input_safe(self):
-        from app.utils.bangumi_data.matching import MatchingMixin
+        from app.plugins.builtin.bangumi_data.data.matching import MatchingMixin
 
         m = MatchingMixin()
         assert m._filter_candidates_by_season([], 2) == []
 
     def test_candidate_season_numbers_reads_all_translations(self):
-        from app.utils.bangumi_data.matching import MatchingMixin
+        from app.plugins.builtin.bangumi_data.data.matching import MatchingMixin
 
         m = MatchingMixin()
         s2 = {

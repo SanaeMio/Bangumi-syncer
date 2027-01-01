@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from app.utils.bangumi_archive._title_normalize import (
+from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
     _MEDIA_PREFIX_VARIANTS,
     MATCH_METHOD_EXACT,
     MATCH_METHOD_MAIN_SEGMENT,
@@ -202,7 +202,7 @@ class TestBuildSearchVariantsMediaStripping:
 
     def test_scoring_recall_parity(self) -> None:
         """召回生成的变体集合包含评分层会打高分的核心形态（偏移修复的本质）。"""
-        from app.utils.bangumi_archive._title_normalize import (
+        from app.plugins.builtin.bangumi_archive.archive._title_normalize import (
             _normalize_title_for_match as _ntm,
             _strip_media_suffix as _sms,
         )

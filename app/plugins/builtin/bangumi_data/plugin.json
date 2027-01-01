@@ -1,0 +1,20 @@
+{
+  "id": "builtin-bangumi-data",
+  "name": "Bangumi Data",
+  "version": "1.0.0",
+  "category": "matcher",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "hook:match",
+    "network:http"
+  ],
+  "config_version": 1,
+  "description": "用离线番组数据加速识别，命中后不再请求在线搜索。",
+  "authors": [
+    "SanaeMio"
+  ],
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": true,
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
+}

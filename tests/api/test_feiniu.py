@@ -6,9 +6,10 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api import deps, feiniu
-from app.services.feiniu.models import FeiniuUser
-from app.services.feiniu.sync_service import FeiniuSyncResult
+from app.api import deps
+from app.plugins.builtin.feiniu import api as feiniu
+from app.plugins.builtin.feiniu.models import FeiniuUser
+from app.plugins.builtin.feiniu.sync_service import FeiniuSyncResult
 
 
 def _feiniu_cfg(**overrides):
@@ -40,7 +41,7 @@ def app_feiniu():
 
 @pytest.mark.asyncio
 async def test_feiniu_status(app_feiniu):
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg()
         transport = ASGITransport(app=app_feiniu)
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -53,7 +54,7 @@ async def test_feiniu_status(app_feiniu):
 
 @pytest.mark.asyncio
 async def test_feiniu_manual_disabled(app_feiniu):
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(
             enabled=False, db_path="/nope.db"
         )
@@ -65,7 +66,7 @@ async def test_feiniu_manual_disabled(app_feiniu):
 
 @pytest.mark.asyncio
 async def test_feiniu_manual_db_missing_when_enabled(app_feiniu):
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(
             enabled=True, db_path="/nonexistent/trimmedia.db"
         )
@@ -81,10 +82,11 @@ async def test_feiniu_manual_success(tmp_path, app_feiniu):
     dbf = tmp_path / "trimmedia.db"
     dbf.write_bytes(b"")
     result = FeiniuSyncResult(True, "飞牛同步: 已提交 2, 跳过 0, 失败 0", 2, 0, 0)
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(enabled=True, db_path=str(dbf))
         with patch(
-            "app.api.feiniu.feiniu_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.feiniu.api.feiniu_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.return_value = result
             transport = ASGITransport(app=app_feiniu)
@@ -101,10 +103,11 @@ async def test_feiniu_manual_success(tmp_path, app_feiniu):
 async def test_feiniu_manual_sync_raises_500(tmp_path, app_feiniu):
     dbf = tmp_path / "e.db"
     dbf.write_bytes(b"")
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(enabled=True, db_path=str(dbf))
         with patch(
-            "app.api.feiniu.feiniu_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.feiniu.api.feiniu_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.side_effect = RuntimeError("db locked")
             transport = ASGITransport(app=app_feiniu)
@@ -119,10 +122,11 @@ async def test_feiniu_manual_with_user_query(tmp_path, app_feiniu):
     dbf = tmp_path / "t.db"
     dbf.write_bytes(b"")
     result = FeiniuSyncResult(True, "ok", 0, 0, 0)
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(enabled=True, db_path=str(dbf))
         with patch(
-            "app.api.feiniu.feiniu_sync_service.run_sync", new_callable=AsyncMock
+            "app.plugins.builtin.feiniu.api.feiniu_sync_service.run_sync",
+            new_callable=AsyncMock,
         ) as rs:
             rs.return_value = result
             transport = ASGITransport(app=app_feiniu)
@@ -134,7 +138,7 @@ async def test_feiniu_manual_with_user_query(tmp_path, app_feiniu):
 
 @pytest.mark.asyncio
 async def test_feiniu_users_empty_when_no_db(app_feiniu):
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(db_path="")
         transport = ASGITransport(app=app_feiniu)
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -148,9 +152,11 @@ async def test_feiniu_users_list(tmp_path, app_feiniu):
     dbf = tmp_path / "u.db"
     dbf.write_bytes(b"")
     users = [FeiniuUser(guid="g1", username="n1")]
-    with patch("app.api.feiniu.config_manager") as m:
+    with patch("app.plugins.builtin.feiniu.api.config_manager") as m:
         m.get_feiniu_config.return_value = _feiniu_cfg(db_path=str(dbf))
-        with patch("app.api.feiniu.list_feiniu_users", return_value=users):
+        with patch(
+            "app.plugins.builtin.feiniu.api.list_feiniu_users", return_value=users
+        ):
             transport = ASGITransport(app=app_feiniu)
             async with AsyncClient(transport=transport, base_url="http://test") as ac:
                 r = await ac.get("/api/feiniu/users")

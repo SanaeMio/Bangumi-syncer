@@ -128,8 +128,8 @@ async def test_get_config_schema(app_with_auth):
     # 默认值示例
     assert schema["config_defaults"]["llm"]["max_tokens"] == 2000
     # default_true / loose_true 字段使用下划线路径
-    assert "bangumi_data.enabled" in schema["default_true_fields"]
-    assert "feiniu.enabled" in schema["loose_true_fields"]
+    assert "plugins.enabled" in schema["default_true_fields"]
+    assert "matching.arbiter_enabled" in schema["loose_true_fields"]
 
 
 @pytest.mark.asyncio
@@ -229,7 +229,7 @@ async def test_update_config_ignores_bangumi_section(
         transport=ASGITransport(app=app_with_auth), base_url="http://test"
     ) as client:
         with patch(
-            "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
             new_callable=AsyncMock,
         ):
             response = await client.post(
@@ -292,7 +292,7 @@ async def test_update_config_already_encrypted_password(
         transport=ASGITransport(app=app_with_auth), base_url="http://test"
     ) as client:
         with patch(
-            "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+            "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
             new_callable=AsyncMock,
         ):
             response = await client.post(
@@ -326,7 +326,7 @@ async def test_update_config_feiniu_scheduler_exception(
     mock_config_manager.get_feiniu_config.return_value = {"enabled": False}
 
     with patch(
-        "app.services.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
+        "app.plugins.builtin.feiniu.scheduler.feiniu_scheduler.apply_config_after_save",
         new_callable=AsyncMock,
         side_effect=RuntimeError("scheduler error"),
     ):

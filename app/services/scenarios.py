@@ -13,8 +13,8 @@
 
 from __future__ import annotations
 
+from app.plugins.builtin.llm_match.assist import get_scenario_runtime
 from app.services.agent.run.registry import register_scenario
-from app.services.matching.llm_assist import get_scenario_runtime
 
 
 def wire_scenarios() -> None:

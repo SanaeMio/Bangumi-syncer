@@ -1,0 +1,22 @@
+{
+  "id": "builtin-feiniu",
+  "name": "飞牛影视",
+  "version": "1.0.0",
+  "category": "data_source",
+  "api_version": ">=1.0,<2.0",
+  "permissions": [
+    "scheduler:register",
+    "sync:submit",
+    "routes:register",
+    "ui:nav"
+  ],
+  "config_version": 1,
+  "description": "读取飞牛影视观看记录并同步到 Bangumi。",
+  "authors": [
+    "SanaeMio"
+  ],
+  "homepage": "https://github.com/SanaeMio/Bangumi-syncer",
+  "default_enabled": false,
+  "entry": "plugin:Plugin",
+  "icon": "icon.svg"
+}

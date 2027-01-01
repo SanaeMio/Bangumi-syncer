@@ -11,6 +11,12 @@
     var SIDEBAR_BREAKPOINT = 992;
     var ARCHIVE_NAV_KEY = 'app-nav-archive-on';
 
+    function safeNavHref(href) {
+        var text = String(href || '').trim();
+        if (text.charAt(0) === '/' && text.charAt(1) !== '/') return text;
+        return '#';
+    }
+
     function storedChoice() {
         try {
             var value = localStorage.getItem(STORAGE_KEY);
@@ -440,6 +446,56 @@
             applyWidthDefault();
         });
     }
+
+    function iconHtml(name) {
+        var safe = String(name || 'grid').replace(/[^a-z0-9-]/g, '');
+        return '<i class="anim-icon anim-icon--' + safe + ' me-2" aria-hidden="true"></i>';
+    }
+
+    function syncItems(items) {
+        var nav = navList();
+        if (!nav || !Array.isArray(items)) return;
+        var existing = {};
+        nav.querySelectorAll('[data-nav-id]').forEach(function (link) {
+            existing[link.getAttribute('data-nav-id')] = true;
+        });
+        var incoming = {};
+        items.forEach(function (item) {
+            incoming[item.id] = item;
+        });
+        Object.keys(existing).forEach(function (id) {
+            if (!incoming[id]) {
+                var link = nav.querySelector('[data-nav-id="' + id + '"]');
+                if (link && link.parentElement) link.parentElement.remove();
+            }
+        });
+        items.forEach(function (item) {
+            if (existing[item.id]) return;
+            var li = document.createElement('li');
+            li.className = (item.desktop_item_class || 'nav-item mb-1') +
+                (item.extra_item_class ? ' ' + item.extra_item_class : '');
+            li.classList.add('is-nav-entering');
+            var a = document.createElement('a');
+            a.className = 'nav-link';
+            a.setAttribute('data-nav-id', item.id);
+            a.href = safeNavHref(item.href);
+            a.innerHTML = iconHtml(item.icon) + '<span class="nav-link__text">' +
+                String(item.title || '').replace(/</g, '') + '</span>';
+            li.appendChild(a);
+            nav.appendChild(li);
+            window.setTimeout(function () {
+                li.classList.remove('is-nav-entering');
+            }, 400);
+        });
+        if (typeof window.showToast === 'function') {
+            window.showToast('侧栏已更新', 'info');
+        }
+        placeSlider(activeNavLink());
+    }
+
+    window.SidebarNav = {
+        syncItems: syncItems
+    };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

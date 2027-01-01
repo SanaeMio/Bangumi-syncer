@@ -32,13 +32,13 @@ BANGUMI_PROVIDER = OAuthProvider(
 
 
 def _trakt_credentials():
-    from app.services.trakt.auth import get_trakt_app_credentials
+    from app.plugins.builtin.trakt.auth import get_trakt_app_credentials
 
     return get_trakt_app_credentials()
 
 
 def _trakt_redirect():
-    from app.services.trakt.auth import get_trakt_redirect_uri
+    from app.plugins.builtin.trakt.auth import get_trakt_redirect_uri
 
     return get_trakt_redirect_uri()
 

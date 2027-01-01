@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.api import deps, sync as sync_api
-from app.services.feiniu import scheduler as feiniu_mod
+from app.plugins.builtin.feiniu import scheduler as feiniu_mod
 
 
 @pytest.mark.asyncio

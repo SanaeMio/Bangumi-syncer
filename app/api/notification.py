@@ -424,8 +424,19 @@ def _make_channel_test_fn(
     """
 
     async def test_fn(item_id: int) -> dict[str, Any]:
+        from app.plugins.builtin.notify_dingtalk.channel import DingTalkChannel
+        from app.plugins.builtin.notify_email.channel import EmailChannel
+        from app.plugins.builtin.notify_webhook.channel import WebhookChannel
+        from app.plugins.builtin.notify_wecom.channel import WeChatWorkChannel
+
         from ..services.notification_service import get_notification_service
-        from ..utils.notifier import channels_impl
+
+        channel_classes = {
+            "WebhookChannel": WebhookChannel,
+            "EmailChannel": EmailChannel,
+            "WeChatWorkChannel": WeChatWorkChannel,
+            "DingTalkChannel": DingTalkChannel,
+        }
 
         section_name = f"{section_prefix}{item_id}"
         config = config_manager.get_config_parser()
@@ -436,7 +447,7 @@ def _make_channel_test_fn(
             }
 
         cfg = config_manager.get_section(section_name)
-        channel_cls = getattr(channels_impl, channel_cls_name)
+        channel_cls = channel_classes[channel_cls_name]
         channel = channel_cls(channel_id=section_name, config=cfg)
 
         notification_type = "mark_success"

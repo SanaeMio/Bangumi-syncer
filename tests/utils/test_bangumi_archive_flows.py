@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.utils.bangumi_archive import _archive as ar
-from app.utils.bangumi_archive._archive import (
+from app.plugins.builtin.bangumi_archive.archive import _archive as ar
+from app.plugins.builtin.bangumi_archive.archive._archive import (
     _PROGRESS_LOG_MAX,
     _PROGRESS_QUEUE_MAX,
     ArchiveStage,
@@ -167,7 +167,7 @@ class TestDoUpdate:
         with (
             patch.object(archive, "check_disk_space"),
             patch(
-                "app.utils.bangumi_archive._download.ArchiveDownloader",
+                "app.plugins.builtin.bangumi_archive.archive._download.ArchiveDownloader",
                 return_value=downloader,
             ),
         ):
@@ -203,7 +203,7 @@ class TestDoUpdate:
         with (
             patch.object(archive, "check_disk_space"),
             patch(
-                "app.utils.bangumi_archive._download.ArchiveDownloader",
+                "app.plugins.builtin.bangumi_archive.archive._download.ArchiveDownloader",
                 return_value=downloader,
             ),
         ):
@@ -245,7 +245,7 @@ class TestDoUpdate:
         with (
             patch.object(archive, "check_disk_space"),
             patch(
-                "app.utils.bangumi_archive._download.ArchiveDownloader",
+                "app.plugins.builtin.bangumi_archive.archive._download.ArchiveDownloader",
                 return_value=downloader,
             ),
         ):
@@ -281,13 +281,17 @@ class TestDoImport:
         zip_path.write_bytes(b"z")
         with (
             patch(
-                "app.utils.bangumi_archive._import.ArchiveImporter",
+                "app.plugins.builtin.bangumi_archive.archive._import.ArchiveImporter",
                 return_value=importer,
             ),
             patch(
-                "app.utils.bangumi_archive._title_index.archive_title_index", fake_index
+                "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index",
+                fake_index,
             ),
-            patch("app.utils.bangumi_archive._store.archive_store", fake_store),
+            patch(
+                "app.plugins.builtin.bangumi_archive.archive._store.archive_store",
+                fake_store,
+            ),
         ):
             await archive._do_import(
                 "task-4",
@@ -325,11 +329,12 @@ class TestDoImport:
         fake_index = MagicMock()
         with (
             patch(
-                "app.utils.bangumi_archive._import.ArchiveImporter",
+                "app.plugins.builtin.bangumi_archive.archive._import.ArchiveImporter",
                 return_value=importer,
             ),
             patch(
-                "app.utils.bangumi_archive._title_index.archive_title_index", fake_index
+                "app.plugins.builtin.bangumi_archive.archive._title_index.archive_title_index",
+                fake_index,
             ),
         ):
             await archive._do_import(
@@ -348,7 +353,8 @@ class TestDoImport:
         archive = _make_archive(tmp_path, monkeypatch)
         importer = self._FakeImporter(row_counts={"subject": 0, "episode": 5})
         with patch(
-            "app.utils.bangumi_archive._import.ArchiveImporter", return_value=importer
+            "app.plugins.builtin.bangumi_archive.archive._import.ArchiveImporter",
+            return_value=importer,
         ):
             with pytest.raises(RuntimeError, match="subject 表行数为 0"):
                 await archive._do_import(
@@ -448,7 +454,7 @@ class TestProgressAndConfigEdges:
     def test_reload_config_handles_shortcut_error(self, tmp_path, monkeypatch):
         archive = _make_archive(tmp_path, monkeypatch)
         with patch(
-            "app.utils.bangumi_api._archive_shortcut.archive_shortcut.reload_config",
+            "app.plugins.builtin.bangumi_archive.api_shortcut.archive_shortcut.reload_config",
             side_effect=RuntimeError("shortcut boom"),
         ):
             archive.reload_config()  # 不应向上抛异常

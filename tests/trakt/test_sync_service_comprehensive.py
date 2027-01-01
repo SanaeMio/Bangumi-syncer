@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.trakt.models import TraktHistoryItem, TraktSyncResult
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.trakt.models import TraktHistoryItem, TraktSyncResult
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 class TestTraktSyncServiceComprehensive:
@@ -25,8 +25,8 @@ class TestTraktSyncServiceComprehensive:
 async def test_sync_user_trakt_data_no_config():
     """测试同步时配置不存在"""
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
     ):
         mock_auth.get_user_trakt_config.return_value = None
 
@@ -41,8 +41,8 @@ async def test_sync_user_trakt_data_no_config():
 async def test_sync_user_trakt_data_no_token():
     """测试同步时没有令牌"""
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
     ):
         mock_config = MagicMock()
         mock_config.access_token = None
@@ -59,9 +59,9 @@ async def test_sync_user_trakt_data_no_token():
 async def test_sync_user_trakt_data_token_expired():
     """测试令牌过期"""
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.database_manager"),
-        patch("app.services.trakt.sync_service.TraktClientFactory"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.TraktClientFactory"),
     ):
         mock_config = MagicMock()
         mock_config.access_token = "old_token"
@@ -98,14 +98,16 @@ class TestTraktSyncResult:
 
 def test_trakt_sync_service_module_import():
     """测试模块导入"""
-    from app.services.trakt.sync_service import TraktSyncService
+    from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
     assert TraktSyncService is not None
 
 
 @pytest.mark.asyncio
 async def test_sync_user_trakt_data_refresh_ok_but_config_missing_after():
-    with patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth:
+    with patch(
+        "app.plugins.builtin.trakt.sync_service.trakt_auth_service"
+    ) as mock_auth:
         first = MagicMock()
         first.access_token = "t"
         first.is_token_expired.return_value = True
@@ -121,9 +123,11 @@ async def test_sync_user_trakt_data_refresh_ok_but_config_missing_after():
 @pytest.mark.asyncio
 async def test_sync_user_trakt_data_client_factory_returns_none():
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-        patch("app.services.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch(
+            "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+        ) as mock_factory,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
     ):
         cfg = MagicMock()
         cfg.access_token = "tok"
@@ -140,9 +144,11 @@ async def test_sync_user_trakt_data_client_factory_returns_none():
 @pytest.mark.asyncio
 async def test_sync_user_trakt_data_outer_exception_from_history():
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-        patch("app.services.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch(
+            "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+        ) as mock_factory,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
     ):
         cfg = MagicMock()
         cfg.access_token = "tok"
@@ -163,10 +169,10 @@ async def test_sync_user_trakt_data_outer_exception_from_history():
 @pytest.mark.asyncio
 async def test_sync_watched_history_movie_calls_sync_custom_item():
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-movie")
@@ -206,9 +212,11 @@ async def test_sync_watched_history_movie_calls_sync_custom_item():
 @pytest.mark.asyncio
 async def test_sync_user_trakt_data_empty_history_success():
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch(
+            "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+        ) as mock_factory,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
     ):
         cfg = MagicMock()
         cfg.user_id = "u1"
@@ -235,9 +243,11 @@ async def test_sync_user_trakt_data_empty_history_success():
 async def test_sync_user_trakt_data_history_only():
     """测试 sync_user_trakt_data 仅同步观看历史（评分与收藏已移除）"""
     with (
-        patch("app.services.trakt.sync_service.trakt_auth_service") as mock_auth,
-        patch("app.services.trakt.sync_service.TraktClientFactory") as mock_factory,
-        patch("app.services.trakt.sync_service.database_manager"),
+        patch("app.plugins.builtin.trakt.sync_service.trakt_auth_service") as mock_auth,
+        patch(
+            "app.plugins.builtin.trakt.sync_service.TraktClientFactory"
+        ) as mock_factory,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager"),
     ):
         cfg = MagicMock()
         cfg.access_token = "tok"
@@ -257,7 +267,7 @@ async def test_sync_user_trakt_data_history_only():
 
 def test_trakt_synced_set_returns_true_when_empty():
     """测试批量加载已同步集合为空时，所有项目应被同步"""
-    with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db:
         mock_db.get_trakt_synced_set.return_value = set()
         # 直接测试集合查找：空集合意味着所有项目都未同步
         synced_set = mock_db.get_trakt_synced_set("u")
@@ -267,7 +277,7 @@ def test_trakt_synced_set_returns_true_when_empty():
 
 def test_trakt_synced_set_returns_false_when_duplicate():
     """测试批量加载已同步集合包含匹配项时，应跳过"""
-    with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db:
         mock_db.get_trakt_synced_set.return_value = {("e:1", 100)}
         synced_set = mock_db.get_trakt_synced_set("u")
         assert ("e:1", 100) in synced_set
@@ -275,7 +285,7 @@ def test_trakt_synced_set_returns_false_when_duplicate():
 
 def test_trakt_synced_set_empty_when_db_raises():
     """测试批量加载已同步集合失败时返回空集合，所有项目应被同步"""
-    with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db:
         mock_db.get_trakt_synced_set.side_effect = OSError("db")
         # 实际调用中异常被 catch 并返回空集合
         try:
@@ -286,7 +296,7 @@ def test_trakt_synced_set_empty_when_db_raises():
 
 
 def test_record_sync_history_save_false_logs():
-    with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db:
         mock_db.save_trakt_sync_history.return_value = False
         svc = TraktSyncService()
         item = MagicMock()
@@ -298,7 +308,7 @@ def test_record_sync_history_save_false_logs():
 
 
 def test_record_sync_history_exception_swallowed():
-    with patch("app.services.trakt.sync_service.database_manager") as mock_db:
+    with patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db:
         mock_db.save_trakt_sync_history.side_effect = RuntimeError("x")
         svc = TraktSyncService()
         item = MagicMock()
@@ -323,7 +333,7 @@ def test_convert_trakt_history_movie_incomplete_returns_none():
 
 
 def test_convert_trakt_history_movie_uses_trakt_title():
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
         bd.get_title_by_tmdb_id.return_value = None
         svc = TraktSyncService()
         item = TraktHistoryItem(
@@ -349,7 +359,7 @@ def test_convert_trakt_history_movie_uses_trakt_title():
 
 
 def test_convert_trakt_history_movie_prefers_bangumi_title():
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
 
         def fake_lookup(key: str):
             if key == "movie/777":
@@ -396,7 +406,7 @@ def test_convert_trakt_history_missing_tmdb_returns_none():
 
 def test_convert_trakt_history_no_bangumi_title_returns_none():
     """bangumi_data 未收录时降级使用 Trakt 自带标题并成功返回"""
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
         bd.get_title_by_tmdb_id.return_value = None
         svc = TraktSyncService()
         item = TraktHistoryItem(
@@ -414,7 +424,7 @@ def test_convert_trakt_history_no_bangumi_title_returns_none():
 
 
 def test_convert_trakt_history_success():
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
         bd.get_title_by_tmdb_id.return_value = "本地化标题"
         svc = TraktSyncService()
         item = TraktHistoryItem(
@@ -455,7 +465,8 @@ async def test_start_user_sync_task_stores_result():
     svc.sync_user_trakt_data = mock_sync
     try:
         with patch(
-            "app.services.trakt.sync_service.asyncio.sleep", new_callable=AsyncMock
+            "app.plugins.builtin.trakt.sync_service.asyncio.sleep",
+            new_callable=AsyncMock,
         ):
             tid = await svc.start_user_sync_task("u9", full_sync=False)
             inner_task = svc._active_syncs[tid]
@@ -509,7 +520,7 @@ def test_convert_trakt_history_all_fallback_fail_returns_none():
         show={"ids": {}, "title": ""},
         episode={"ids": {"trakt": 9}, "season": 1, "number": 1},
     )
-    with patch("app.services.trakt.sync_service.bangumi_data") as bd:
+    with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd:
         bd.get_title_by_tmdb_id.return_value = None
         result = svc._convert_trakt_history_to_custom_item("u", item)
         assert result is None
@@ -518,7 +529,7 @@ def test_convert_trakt_history_all_fallback_fail_returns_none():
 @pytest.mark.asyncio
 async def test_get_show_info_returns_original_title():
     """get_show_info 应返回包含 original_title 的完整节目数据"""
-    from app.services.trakt.client import TraktClient
+    from app.plugins.builtin.trakt.client import TraktClient
 
     client = TraktClient("fake_token")
     mock_resp = {
@@ -536,7 +547,7 @@ async def test_get_show_info_returns_original_title():
 @pytest.mark.asyncio
 async def test_get_show_info_returns_none_on_failure():
     """get_show_info 在请求失败时应返回 None"""
-    from app.services.trakt.client import TraktClient
+    from app.plugins.builtin.trakt.client import TraktClient
 
     client = TraktClient("fake_token")
     with patch.object(client, "_make_request", new=AsyncMock(return_value=None)):
@@ -551,10 +562,10 @@ async def test_get_show_info_returns_none_on_failure():
 async def test_genre_filter_skips_non_anime_episode():
     """genre 过滤开启时，非动画剧集应被跳过"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -596,10 +607,10 @@ async def test_genre_filter_skips_non_anime_episode():
 async def test_genre_filter_allows_anime_episode():
     """genre 过滤开启时，动画剧集应通过"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -643,10 +654,10 @@ async def test_genre_filter_allows_anime_episode():
 async def test_genre_filter_disabled_allows_non_anime():
     """genre 过滤关闭时，非动画条目应正常通过"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -684,10 +695,10 @@ async def test_genre_filter_disabled_allows_non_anime():
 async def test_genre_filter_mapping_bypass():
     """genre 过滤开启时，命中自定义映射的非动画条目应放行"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -727,10 +738,10 @@ async def test_genre_filter_mapping_bypass():
 async def test_genre_filter_empty_genres_passes():
     """genre 数据为空时不拦截条目（安全默认）"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -766,10 +777,10 @@ async def test_genre_filter_empty_genres_passes():
 async def test_genre_filter_mapping_bypass_original_title():
     """genre 过滤开启时，命中自定义映射的剧集原名应放行"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -814,10 +825,10 @@ async def test_genre_filter_mapping_bypass_original_title():
 async def test_genre_filter_mapping_bypass_movie_original_title():
     """genre 过滤开启时，命中自定义映射的电影原名应放行"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -857,10 +868,10 @@ async def test_genre_filter_mapping_bypass_movie_original_title():
 async def test_incremental_sync_skips_prefetch_for_synced_items():
     """增量同步时已同步记录不应触发 get_show_info 请求"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = None
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")
@@ -901,10 +912,10 @@ async def test_incremental_sync_skips_prefetch_for_synced_items():
 async def test_bangumidata_hit_skips_trakt_detail_request():
     """bangumi_data 命中 TMDB 时跳过 get_show_info / get_movie_info 请求"""
     with (
-        patch("app.services.trakt.sync_service.bangumi_data") as bd,
-        patch("app.services.trakt.sync_service.sync_service") as ss,
-        patch("app.services.trakt.sync_service.database_manager") as mock_db,
-        patch("app.services.trakt.sync_service.mapping_service") as mock_mapping,
+        patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as bd,
+        patch("app.plugins.builtin.trakt.sync_service.sync_service") as ss,
+        patch("app.plugins.builtin.trakt.sync_service.database_manager") as mock_db,
+        patch("app.plugins.builtin.trakt.sync_service.mapping_service") as mock_mapping,
     ):
         bd.get_title_by_tmdb_id.return_value = "攻殻機動隊"
         ss.sync_custom_item_async = AsyncMock(return_value="task-1")

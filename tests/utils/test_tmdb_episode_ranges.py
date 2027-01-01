@@ -15,18 +15,18 @@ import threading
 from unittest.mock import MagicMock, patch
 
 from app.models.sync import CustomItem
+from app.plugins.builtin.bangumi_data.data import BangumiData
+from app.plugins.builtin.bangumi_data.data.index import IndexMixin, TmdbEpisodeMatch
+from app.plugins.builtin.bangumi_data.step import BangumiDataStep
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 from app.services.matching.context import MatchContext
 from app.services.matching.pipeline import MatchPipeline
-from app.services.matching.steps.bangumi_data import BangumiDataStep
 from app.services.matching.steps.custom_mapping import CustomMappingStep
 from app.services.sync_service.context import ExecutionContext
 from app.services.sync_service.match_trace import MatchTrace
 from app.services.sync_service.steps.episode_resolve import EpisodeResolveStep
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
 from app.utils.bangumi_api import BangumiApi
-from app.utils.bangumi_data import BangumiData
-from app.utils.bangumi_data.index import IndexMixin, TmdbEpisodeMatch
 
 S1_ID = "525565"
 S2_ID = "638497"
@@ -274,7 +274,7 @@ class TestTraktEpisodeRangeConversion:
 
     def test_s01e13_carries_tmdb_id_and_second_season_date(self):
         idx = _index(_case_items())
-        with patch("app.services.trakt.sync_service.bangumi_data", idx):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", idx):
             item = TraktSyncService()._convert_trakt_history_to_custom_item(
                 "u", _trakt_item(13)
             )
@@ -285,7 +285,7 @@ class TestTraktEpisodeRangeConversion:
     def test_s01e01_keeps_first_season_date(self):
         """E1 落在起点之前 → 沿用 get_begin_by_tmdb_id 的第一季日期。"""
         idx = _index(_case_items())
-        with patch("app.services.trakt.sync_service.bangumi_data", idx):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", idx):
             item = TraktSyncService()._convert_trakt_history_to_custom_item(
                 "u", _trakt_item(1)
             )
@@ -296,7 +296,7 @@ class TestTraktEpisodeRangeConversion:
         idx = _index(_case_items())
         raw = _trakt_item(13)
         raw.episode["first_aired"] = "2026-08-01T00:00:00.000Z"
-        with patch("app.services.trakt.sync_service.bangumi_data", idx):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", idx):
             item = TraktSyncService()._convert_trakt_history_to_custom_item("u", raw)
         assert item.release_date == "2026-08-01"
 
@@ -309,7 +309,7 @@ class TestTraktEpisodeRangeConversion:
         idx = _index(_case_items())
         raw = _trakt_item(13)
         raw.show["first_aired"] = "2026-01-11T08:00:00.000Z"
-        with patch("app.services.trakt.sync_service.bangumi_data", idx):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", idx):
             item = TraktSyncService()._convert_trakt_history_to_custom_item("u", raw)
         assert item.release_date == "2026-01-11"
         assert idx.resolve_tmdb_episode(BASE, 1, 13).target_episode == 1
@@ -317,7 +317,7 @@ class TestTraktEpisodeRangeConversion:
     def test_no_tmdb_id_falls_back_to_year(self):
         """无 TMDB id 时不进入集边界换算，沿用 show.year 兜底。"""
         idx = _index([])
-        with patch("app.services.trakt.sync_service.bangumi_data", idx):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", idx):
             item = TraktSyncService()._convert_trakt_history_to_custom_item(
                 "u", _trakt_item(13, tmdb=None)
             )
@@ -329,7 +329,7 @@ class TestTraktEpisodeRangeConversion:
         mock_bd = MagicMock()
         mock_bd.get_title_by_tmdb_id.return_value = "标题"
         mock_bd.get_begin_by_tmdb_id.return_value = ""
-        with patch("app.services.trakt.sync_service.bangumi_data", mock_bd):
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data", mock_bd):
             item = TraktSyncService()._convert_trakt_history_to_custom_item(
                 "u", _trakt_item(13)
             )

@@ -22,13 +22,13 @@
 from typing import Any
 from unittest.mock import patch
 
-from app.services.emby.extractor import extract_emby_data
-from app.services.fongmi.client import media_to_record
-from app.services.fongmi.models import FongmiDevice, FongmiWatchRecord
-from app.services.jellyfin.extractor import extract_jellyfin_data
-from app.services.plex.extractor import extract_plex_data
-from app.services.trakt.models import TraktHistoryItem
-from app.services.trakt.sync_service import TraktSyncService
+from app.plugins.builtin.emby.extractor import extract_emby_data
+from app.plugins.builtin.fongmi.client import media_to_record
+from app.plugins.builtin.fongmi.models import FongmiDevice, FongmiWatchRecord
+from app.plugins.builtin.jellyfin.extractor import extract_jellyfin_data
+from app.plugins.builtin.plex.extractor import extract_plex_data
+from app.plugins.builtin.trakt.models import TraktHistoryItem
+from app.plugins.builtin.trakt.sync_service import TraktSyncService
 
 
 def _fongmi_record(device: FongmiDevice, media: dict) -> FongmiWatchRecord:
@@ -371,7 +371,7 @@ class TestFongmiMediaTypeDetection:
 
         fongmi 现只产 movie/episode（不细分 OAD），故此处断言 episode。
         """
-        from app.services.fongmi.sync_service import FongmiSyncService
+        from app.plugins.builtin.fongmi.sync_service import FongmiSyncService
 
         svc = FongmiSyncService()
         device = self._make_device()
@@ -386,8 +386,8 @@ class TestFongmiMediaTypeDetection:
 
     def test_fongmi_record_to_custom_item_fallback_is_movie(self):
         """Fongmi media_type 为空时回退到 is_movie 二分"""
-        from app.services.fongmi.models import FongmiWatchRecord
-        from app.services.fongmi.sync_service import FongmiSyncService
+        from app.plugins.builtin.fongmi.models import FongmiWatchRecord
+        from app.plugins.builtin.fongmi.sync_service import FongmiSyncService
 
         svc = FongmiSyncService()
         rec = FongmiWatchRecord(
@@ -415,7 +415,7 @@ class TestFeiniuMediaTypeDetection:
     """
 
     def _make_record(self, **kwargs):
-        from app.services.feiniu.models import FeiniuWatchRecord
+        from app.plugins.builtin.feiniu.models import FeiniuWatchRecord
 
         base: dict[str, Any] = dict(
             item_guid="it1",
@@ -433,7 +433,7 @@ class TestFeiniuMediaTypeDetection:
 
     def test_feiniu_movie_by_item_type(self):
         """飞牛 item_type=Movie → movie"""
-        from app.services.feiniu.sync_service import _feiniu_detect_media_type
+        from app.plugins.builtin.feiniu.sync_service import _feiniu_detect_media_type
 
         rec = self._make_record(
             display_title="劇場版 鬼滅の刃 無限列車編",
@@ -445,7 +445,7 @@ class TestFeiniuMediaTypeDetection:
 
     def test_feiniu_episode_by_item_type(self):
         """飞牛 item_type=Episode → episode（呪術廻戦场景）"""
-        from app.services.feiniu.sync_service import _feiniu_detect_media_type
+        from app.plugins.builtin.feiniu.sync_service import _feiniu_detect_media_type
 
         rec = self._make_record(
             display_title="呪術廻戦",
@@ -463,7 +463,7 @@ class TestFeiniuMediaTypeDetection:
         现在改为采信 item_type，OVA/OAD/三次元的细分交由**候选侧**的
         platform/type 字段判定。
         """
-        from app.services.feiniu.sync_service import _feiniu_detect_media_type
+        from app.plugins.builtin.feiniu.sync_service import _feiniu_detect_media_type
 
         # 标题含 OVA 但 item_type=Series → episode（源权威）
         rec = self._make_record(display_title="鬼滅の刃 OVA", item_type="Series")
@@ -475,7 +475,7 @@ class TestFeiniuMediaTypeDetection:
 
     def test_feiniu_real_action_requires_item_type(self):
         """飞牛三次元：仅当 item_type 显式声明（drama/日剧/真人）才判 real_action"""
-        from app.services.feiniu.sync_service import _feiniu_detect_media_type
+        from app.plugins.builtin.feiniu.sync_service import _feiniu_detect_media_type
 
         # 标题含「日剧」但 item_type=Series → 不再判 real_action
         rec = self._make_record(
@@ -494,7 +494,7 @@ class TestFeiniuMediaTypeDetection:
 
     def test_feiniu_no_type_no_season_ep_is_movie(self):
         """飞牛无 item_type 且无季集 → movie（启发式回退）"""
-        from app.services.feiniu.sync_service import _feiniu_detect_media_type
+        from app.plugins.builtin.feiniu.sync_service import _feiniu_detect_media_type
 
         rec = self._make_record(
             display_title="コード・ブルー",
@@ -506,7 +506,7 @@ class TestFeiniuMediaTypeDetection:
 
     def test_feiniu_record_to_custom_item_uses_item_type(self):
         """飞牛 _record_to_custom_item 采信 item_type（OVA 细分交候选侧）"""
-        from app.services.feiniu.sync_service import feiniu_sync_service
+        from app.plugins.builtin.feiniu.sync_service import feiniu_sync_service
 
         rec = self._make_record(
             display_title="鬼滅の刃 OVA",
@@ -636,7 +636,9 @@ class TestTraktMediaTypeDetection:
         svc = self._make_service()
         for title in ("鬼滅の刃 OVA", "進撃の巨人 OAD", "逃げるは恥だが役に立つ 日剧"):
             item = _make_trakt_episode_item(title=title)
-            with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+            with patch(
+                "app.plugins.builtin.trakt.sync_service.bangumi_data"
+            ) as mock_bd:
                 mock_bd.get_title_by_tmdb_id.return_value = title
                 result = svc._convert_trakt_history_to_custom_item("user1", item)
             assert result is not None
@@ -646,7 +648,7 @@ class TestTraktMediaTypeDetection:
         """普通剧集标题保持 episode（呪術廻戦场景）"""
         svc = self._make_service()
         item = _make_trakt_episode_item(title="呪術廻戦")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = "呪術廻戦"
             result = svc._convert_trakt_history_to_custom_item("user1", item)
         assert result is not None
@@ -656,7 +658,7 @@ class TestTraktMediaTypeDetection:
         """Trakt type=movie → movie，不被标题的「真人版」改判 real_action"""
         svc = self._make_service()
         item = _make_trakt_movie_item(title="真人版 鬼滅の刃")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = svc._convert_trakt_history_to_custom_item("user1", item)
         assert result is not None
@@ -666,7 +668,7 @@ class TestTraktMediaTypeDetection:
         """普通电影标题保持 movie（劇場版 鬼滅の刃 無限列車編场景）"""
         svc = self._make_service()
         item = _make_trakt_movie_item(title="劇場版 鬼滅の刃 無限列車編")
-        with patch("app.services.trakt.sync_service.bangumi_data") as mock_bd:
+        with patch("app.plugins.builtin.trakt.sync_service.bangumi_data") as mock_bd:
             mock_bd.get_title_by_tmdb_id.return_value = None
             result = svc._convert_trakt_history_to_custom_item("user1", item)
         assert result is not None
