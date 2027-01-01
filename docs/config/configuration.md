@@ -129,7 +129,7 @@ order: 22
 
 `基础` · 始终显示
 
-管理外部推送渠道（Webhook / 邮件 / 企业微信 / 钉钉）与通知规则（含内置站内信）。完整步骤与模板说明见 [🔔 通知系统配置](./notification-configuration)。
+管理 **通知规则**（含内置站内信）。Webhook / 邮件 / 企业微信 / 钉钉的渠道在 [插件中心](./plugins) 对应插件里添加。完整步骤与模板说明见 [🔔 通知系统配置](./notification-configuration)。
 
 ---
 

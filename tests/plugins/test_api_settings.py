@@ -55,6 +55,10 @@ def test_list_exposes_config_urls(plugins_client):
     assert by_id["builtin-plex"]["has_config"] is True
     assert by_id["builtin-notify-in-app"]["config_url"] == ""
     assert by_id["builtin-notify-in-app"]["has_config"] is False
+    assert by_id["builtin-notify-webhook"]["config_url"] == (
+        "/plugins/builtin-notify-webhook/config"
+    )
+    assert by_id["builtin-notify-webhook"]["has_config"] is True
 
 
 def test_host_settings_skip_empty_github_token(plugins_client):

@@ -172,6 +172,15 @@
     transition: opacity 0.2s var(--plugin-ease);
 }
 
+#pluginConfigPage {
+    --plugin-ease: var(--app-ease-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+    --plugin-dur: 0.32s;
+}
+
+#pluginConfigPage.is-enter {
+    animation: plugin-section-in var(--plugin-dur) var(--plugin-ease) both;
+}
+
 .plugin-config-lead {
     margin: 0 0 var(--app-space-4);
     max-width: 42rem;
@@ -330,6 +339,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--app-space-4);
+}
+
+.plugins-board.is-enter,
+.plugins-market.is-enter {
+    animation: plugin-section-in var(--plugin-dur) var(--plugin-ease) both;
+}
+
+.plugin-channel-board {
+    overflow: hidden;
+}
+
+.plugin-channel-board .channel-pane {
+    min-width: 0;
 }
 
 .plugins-hint {
@@ -647,7 +669,10 @@ a.plugin-sheet__chip:focus-visible {
     .plugin-chip,
     .plugins-switch__btn,
     .plugin-switch,
-    .plugin-card.is-pending {
+    .plugin-card.is-pending,
+    .plugins-board.is-enter,
+    .plugins-market.is-enter,
+    #pluginConfigPage.is-enter {
         animation: none;
         transition: none;
     }

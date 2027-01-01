@@ -255,8 +255,8 @@ SECTIONS: dict[str, SectionMeta] = {
         ),
     ),
     # ── 通知配置（order 500-599，多实例）──
-    # 说明：notify-* 各段不在配置页做内联表单，而是由「通知配置」卡片的
-    # 「渠道配置」弹窗经 /api/notification/* 读写，故 visible_in_ui=False。
+    # 说明：notify-* 各段不在配置页做内联表单，而是由插件中心对应通知插件
+    # 的配置页经 /api/notification/* 读写，故 visible_in_ui=False。
     # 用户文档见 docs/config/notification-configuration.md。
     "notify-webhook": SectionMeta(
         name="notify-webhook",
@@ -264,7 +264,7 @@ SECTIONS: dict[str, SectionMeta] = {
         order=500,
         is_multi_instance=True,
         visible_in_ui=False,
-        hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
+        hidden_reason="在插件中心「Webhook 通知」配置页管理",
     ),
     "notify-email": SectionMeta(
         name="notify-email",
@@ -273,7 +273,7 @@ SECTIONS: dict[str, SectionMeta] = {
         is_multi_instance=True,
         sensitive_fields=frozenset({"smtp_password"}),
         visible_in_ui=False,
-        hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
+        hidden_reason="在插件中心「邮件通知」配置页管理",
     ),
     "notify-wecom": SectionMeta(
         name="notify-wecom",
@@ -282,7 +282,7 @@ SECTIONS: dict[str, SectionMeta] = {
         is_multi_instance=True,
         sensitive_fields=frozenset({"key"}),
         visible_in_ui=False,
-        hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
+        hidden_reason="在插件中心「企业微信通知」配置页管理",
     ),
     "notify-dingtalk": SectionMeta(
         name="notify-dingtalk",
@@ -291,7 +291,7 @@ SECTIONS: dict[str, SectionMeta] = {
         is_multi_instance=True,
         sensitive_fields=frozenset({"access_token", "secret"}),
         visible_in_ui=False,
-        hidden_reason="在配置页「通知配置」卡片 →「渠道配置」弹窗中管理",
+        hidden_reason="在插件中心「钉钉通知」配置页管理",
     ),
     "notify-rule": SectionMeta(
         name="notify-rule",

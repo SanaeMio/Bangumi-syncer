@@ -1,0 +1,195 @@
+<div class="channel-pane">
+    <div class="channel-pane__header">
+        <div class="channel-pane__heading">
+            <span class="channel-pane__icon" aria-hidden="true">
+                <i class="bi bi-envelope" aria-hidden="true"></i>
+            </span>
+            <h5 class="channel-pane__title">邮件配置列表</h5>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-primary channel-pane__add"
+                onclick="showAddEmailEditor()">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>添加配置
+        </button>
+    </div>
+    <div id="channel-email-list" class="channel-pane__list">
+        <div class="channel-pane__loading">
+            <div class="spinner-border spinner-border-sm"
+                 role="status"
+                 aria-hidden="true"></div>
+            <p class="text-muted">加载中...</p>
+        </div>
+    </div>
+    <div id="channel-email-editor"
+         class="channel-editor"
+         style="display: none">
+        <h5 class="channel-editor__title fw-semibold">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i><span id="inline-email-title">添加邮件配置</span>
+        </h5>
+        <form id="inline-email-form"
+              class="channel-editor__form"
+              autocomplete="off">
+            <input type="hidden" id="inline-email-id" />
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="inline-email-enabled"
+                           checked />
+                    <label class="form-check-label fw-semibold" for="inline-email-enabled">
+                        <i class="bi bi-toggle-on me-1" aria-hidden="true"></i>启用此配置
+                    </label>
+                </div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-8">
+                    <label for="inline-email-smtp-server" class="form-label fw-semibold">
+                        <i class="bi bi-server me-1" aria-hidden="true"></i>SMTP 服务器
+                        <span class="text-danger">*</span>
+                    </label>
+                    <input type="text"
+                           class="form-control"
+                           id="inline-email-smtp-server"
+                           required
+                           placeholder="smtp.qq.com"
+                           autocomplete="off" />
+                </div>
+                <div class="col-md-4">
+                    <label for="inline-email-smtp-port" class="form-label fw-semibold">
+                        <i class="bi bi-hdd-network me-1" aria-hidden="true"></i>端口
+                        <span class="text-danger">*</span>
+                    </label>
+                    <input type="number"
+                           class="form-control"
+                           id="inline-email-smtp-port"
+                           required
+                           placeholder="465"
+                           min="1"
+                           max="65535"
+                           value="465"
+                           autocomplete="off" />
+                </div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label for="inline-email-smtp-username" class="form-label fw-semibold">
+                        <i class="bi bi-person me-1" aria-hidden="true"></i>SMTP 用户名
+                        <span class="text-danger">*</span>
+                    </label>
+                    <input type="email"
+                           class="form-control"
+                           id="inline-email-smtp-username"
+                           required
+                           placeholder="your-email@qq.com"
+                           autocomplete="off"
+                           data-1p-ignore
+                           data-lpignore="true"
+                           data-bwignore
+                           data-protonpass-ignore
+                           data-form-type="other" />
+                </div>
+                <div class="col-md-6">
+                    <label for="inline-email-smtp-password" class="form-label fw-semibold">
+                        <i class="bi bi-key me-1" aria-hidden="true"></i>SMTP 密码/授权码
+                        <span class="text-danger" id="inline-email-password-required">*</span>
+                    </label>
+                    <input type="password"
+                           class="form-control"
+                           id="inline-email-smtp-password"
+                           placeholder="授权码或密码"
+                           autocomplete="off"
+                           data-1p-ignore
+                           data-lpignore="true"
+                           data-bwignore
+                           data-protonpass-ignore
+                           data-form-type="other" />
+                </div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label for="inline-email-from" class="form-label fw-semibold">
+                        <i class="bi bi-envelope-at me-1" aria-hidden="true"></i>发件人地址（可选）
+                    </label>
+                    <input type="email"
+                           class="form-control"
+                           id="inline-email-from"
+                           placeholder="留空使用 SMTP 用户名"
+                           autocomplete="off" />
+                </div>
+                <div class="col-md-6">
+                    <label for="inline-email-to" class="form-label fw-semibold">
+                        <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>收件人地址
+                        <span class="text-danger">*</span>
+                    </label>
+                    <input type="email"
+                           class="form-control"
+                           id="inline-email-to"
+                           required
+                           placeholder="recipient@example.com"
+                           autocomplete="off" />
+                </div>
+            </div>
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="inline-email-smtp-use-tls"
+                           checked />
+                    <label class="form-check-label fw-semibold" for="inline-email-smtp-use-tls">
+                        <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>使用 TLS 加密
+                    </label>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-email-subject" class="form-label fw-semibold">
+                    <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>邮件标题模板（可选）
+                </label>
+                <input type="text"
+                       class="form-control"
+                       id="inline-email-subject"
+                       value="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
+                       placeholder="[Bangumi-Syncer] {error_type} - {title} S{season}E{episode}"
+                       autocomplete="off" />
+                <div class="form-text">
+                    通用变量：{timestamp}, {user_name}, {bgm_username}, {title}, {ori_title},
+                    {bgm_title}, {season}, {episode}, {source}, {error_type},
+                    {error_message}, {notification_type}, {subject_id}, {episode_id}
+                    <br>
+                    追番总结事件：{job_name}, {summary_text}, {date_range}, {record_count},
+                    {lookback_days}, {model}, {tokens_used}
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="inline-email-template-select" class="form-label fw-semibold">
+                    <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>邮件模板
+                </label>
+                <select class="form-select"
+                        id="inline-email-template-select"
+                        onchange="onEmailTemplateSelectChange()"
+                        autocomplete="off"></select>
+                <div class="form-text">
+                    选择模板；可在模板目录（./templates/notifications/email）放置
+                    .html 文件自定义模板
+                </div>
+            </div>
+            <div class="mb-3"
+                 id="inline-email-template-preview-wrap"
+                 style="display: none">
+                <label for="inline-email-template-preview" class="form-label fw-semibold">
+                    <i class="bi bi-eye me-1" aria-hidden="true"></i>模板预览
+                </label>
+                <iframe id="inline-email-template-preview"
+                        class="w-100 border rounded channel-editor__preview"
+                        style="height: 300px;
+                               background: #fff"
+                        sandbox="allow-same-origin"></iframe>
+            </div>
+            <div class="channel-editor__actions">
+                <button type="button" class="btn btn-primary" onclick="saveEmailInline()">
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>保存
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="hideEmailEditor()">取消</button>
+            </div>
+        </form>
+    </div>
+</div>

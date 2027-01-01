@@ -525,7 +525,7 @@ class TestConfigCoverage:
     """
 
     # 配置段 -> 该段在配置页实际使用的 form field 前缀（下划线形式）
-    # 多数段与段名同名；以下段由弹窗/独立页面管理，不算内联表单。
+    # 多数段与段名同名；以下段由插件配置页或独立工作台管理，不算内联表单。
     MODAL_MANAGED = {
         "notify-webhook",
         "notify-email",

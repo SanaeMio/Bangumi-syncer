@@ -1769,11 +1769,11 @@ def test_config_notify_basic_tooltip_and_unified_card_buttons(
     page.mouse.move(0, 0)
     trigger.evaluate("el => el.blur()")
 
-    channel_btn = notify.get_by_role("button", name="渠道配置")
+    channel_link = notify.get_by_role("link", name="去插件中心配置渠道")
     new_btn = notify.get_by_role("button", name="新建配置")
-    expect(channel_btn).to_be_visible()
+    expect(channel_link).to_be_visible()
     expect(new_btn).to_be_visible()
-    assert channel_btn.get_attribute("onclick") == "showChannelConfigModal()"
+    assert "cat=notifier" in (channel_link.get_attribute("href") or "")
     assert new_btn.get_attribute("onclick") == "showNotificationRuleModal()"
 
     metrics = page.evaluate(
@@ -2282,10 +2282,8 @@ def test_config_auth_safety_reminder_inline_tooltip(authed_page, base_url: str):
         ), width
 
 
-def test_config_channel_modal_layout_tabs_animation_and_editor(
-    authed_page, base_url: str
-):
-    """渠道配置弹窗：跨宽度布局、分段标签、左右滑动切换、空态/有配置态与内联编辑保存。"""
+def test_notify_plugin_channel_board_and_editor(authed_page, base_url: str):
+    """通知渠道改到插件配置页：列表、空态、内联编辑保存；配置管理不再放渠道弹窗。"""
     page = authed_page
     page.set_viewport_size({"width": 1440, "height": 950})
     page_errors: list[str] = []
@@ -2369,55 +2367,43 @@ def test_config_channel_modal_layout_tabs_animation_and_editor(
     page.route("**/api/notification/dingtalks", empty_handler([]))
 
     _open_config(page, base_url)
-    page.locator("#config-section-notify").get_by_role(
-        "button", name="渠道配置"
-    ).click()
-    modal = page.locator("#channelConfigModal")
-    expect(modal).to_be_visible()
-    expect(modal.locator("#channel-webhook-list .channel-item")).to_have_count(2)
-    expect(modal.locator("#channel-webhook-list")).to_contain_text("Webhook #1")
-    assert modal.locator("#channel-webhook-list .channel-item--enabled").count() == 1
-    assert modal.locator("#channel-webhook-list .channel-item__dot").count() == 2
+    expect(page.locator("#channelConfigModal")).to_have_count(0)
+    channel_link = page.locator("#config-section-notify").get_by_role(
+        "link", name="去插件中心配置渠道"
+    )
+    expect(channel_link).to_be_visible()
+    assert "cat=notifier" in (channel_link.get_attribute("href") or "")
+
+    page.goto(f"{base_url}/plugins/builtin-notify-webhook/config")
+    page.wait_for_load_state("load")
+    board = page.locator(".plugin-channel-board")
+    expect(board).to_be_visible()
+    expect(page.locator("#pluginConfigPage")).to_have_attribute(
+        "data-channel-kind", "webhook"
+    )
+    expect(board.locator("#channel-webhook-list .channel-item")).to_have_count(2)
+    expect(board.locator("#channel-webhook-list")).to_contain_text("Webhook #1")
+    assert board.locator("#channel-webhook-list .channel-item--enabled").count() == 1
+    assert board.locator("#channel-webhook-list .channel-item__dot").count() == 2
     assert (
-        modal.locator("#inline-webhook-url").get_attribute("placeholder")
+        board.locator("#inline-webhook-url").get_attribute("placeholder")
         == "https://your-webhook-url.com/hook"
     )
-    assert modal.locator("#tab-webhook").get_attribute("aria-selected") == "true"
-    assert modal.locator("#tab-webhook").get_attribute("aria-controls") == (
-        "channel-webhook-pane"
-    )
-    assert modal.locator("#channel-webhook-pane").get_attribute("aria-labelledby") == (
-        "tab-webhook"
-    )
 
-    # 各宽度下弹窗保持可用宽度且无横向溢出
     for width in (1440, 1024, 768, 390):
         page.set_viewport_size({"width": width, "height": 950})
         page.wait_for_timeout(140)
         metrics = page.evaluate(
             """() => {
-                const modal = document.getElementById('channelConfigModal');
-                const dialog = modal.querySelector('.modal-dialog');
-                const body = modal.querySelector('.modal-body');
-                const tabs = Array.from(
-                    modal.querySelectorAll('.channel-config-tabs .nav-link')
-                );
-                const tab = tabs[0];
-                const card = modal.querySelector('#channel-webhook-list .channel-item');
+                const board = document.querySelector('.plugin-channel-board');
+                const card = document.querySelector('#channel-webhook-list .channel-item');
+                const body = board ? board.querySelector('.card-body') : null;
                 return {
-                    dialogWidth: dialog.getBoundingClientRect().width,
-                    dialogLeft: dialog.getBoundingClientRect().left,
-                    dialogRight: dialog.getBoundingClientRect().right,
                     viewport: window.innerWidth,
                     docOverflow: document.documentElement.scrollWidth - window.innerWidth,
-                    bodyOverflow: body.scrollWidth - body.clientWidth,
-                    tabFont: parseFloat(getComputedStyle(tab).fontSize),
-                    tabInside: tabs.every((el) => {
-                        const r = el.getBoundingClientRect();
-                        return r.left >= 0 && r.right <= window.innerWidth + 1;
-                    }),
+                    bodyOverflow: body ? body.scrollWidth - body.clientWidth : 0,
                     cardInside:
-                        !!card &&
+                        !!card && !!body &&
                         card.getBoundingClientRect().right <= body.getBoundingClientRect().right + 1,
                     cardWidth: card ? card.getBoundingClientRect().width : 0,
                 };
@@ -2425,111 +2411,36 @@ def test_config_channel_modal_layout_tabs_animation_and_editor(
         )
         assert metrics["docOverflow"] <= 1, width
         assert metrics["bodyOverflow"] <= 1, width
-        assert metrics["tabInside"], width
         assert metrics["cardInside"], width
-        assert metrics["dialogLeft"] >= 0 and metrics["dialogRight"] <= width + 1
-        if width >= 768:
-            min_width = 1000 if width >= 1200 else width - 48
-            assert metrics["dialogWidth"] >= min_width, (width, metrics)
-        assert metrics["tabFont"] >= 11.5, (width, metrics)
-        assert metrics["cardWidth"] >= 300, (width, metrics)
+        assert metrics["cardWidth"] >= 240, (width, metrics)
 
     page.set_viewport_size({"width": 1440, "height": 950})
-    page.wait_for_timeout(140)
+    page.goto(f"{base_url}/plugins/builtin-notify-email/config")
+    page.wait_for_load_state("load")
+    expect(page.locator("#channel-email-list")).to_contain_text("暂无邮件配置")
+    assert page.locator("#channel-email-list .channel-pane__empty").count() == 1
 
-    # 切换标签播放左右滑动动画并同步 aria-selected / tabindex
-    modal.locator("#tab-email").click()
-    slide_left = page.evaluate(
-        """() => {
-            const c = document.getElementById('channelConfigTabContent');
-            return {
-                cls: c.className,
-                height: c.style.height,
-                leaving: c.querySelectorAll('.channel-pane-leaving').length,
-                entering: c.querySelectorAll('.channel-pane-entering').length,
-                selected: document.getElementById('tab-email').getAttribute('aria-selected'),
-                prevSelected: document.getElementById('tab-webhook').getAttribute('aria-selected'),
-            };
-        }"""
-    )
-    assert "is-sliding-left" in slide_left["cls"]
-    assert slide_left["leaving"] == 1 and slide_left["entering"] == 1
-    assert slide_left["height"] != ""
-    assert slide_left["selected"] == "true"
-    assert slide_left["prevSelected"] == "false"
-    page.wait_for_function(
-        """() => {
-            const c = document.getElementById('channelConfigTabContent');
-            return !c.classList.contains('is-tab-switching') &&
-                c.querySelectorAll('.channel-pane-leaving, .channel-pane-entering').length === 0 &&
-                c.style.height === '';
-        }""",
-        timeout=3000,
-    )
-    expect(modal.locator("#channel-email-pane")).to_be_visible()
-    expect(modal.locator("#channel-email-list")).to_contain_text("暂无邮件配置")
-    assert modal.locator("#channel-email-list .channel-pane__empty").count() == 1
+    page.goto(f"{base_url}/plugins/builtin-notify-wecom/config")
+    page.wait_for_load_state("load")
+    expect(page.locator("#channel-wecom-list .channel-item")).to_have_count(1)
+    expect(page.locator("#channel-wecom-list")).to_contain_text("企业微信 #7")
 
-    modal.locator("#tab-webhook").click()
-    page.wait_for_function(
-        "() => document.getElementById('channelConfigTabContent').classList.contains('is-sliding-right')",
-        timeout=1000,
-    )
-    page.wait_for_function(
-        "() => !document.getElementById('channelConfigTabContent').classList.contains('is-tab-switching')",
-        timeout=3000,
-    )
-
-    # 键盘左右键切换标签
-    modal.locator("#tab-webhook").focus()
-    page.keyboard.press("ArrowRight")
-    page.wait_for_timeout(350)
-    assert modal.locator("#tab-email").get_attribute("aria-selected") == "true"
-    expect(modal.locator("#channel-email-pane")).to_be_visible()
-    page.keyboard.press("Home")
-    page.wait_for_timeout(350)
-    assert modal.locator("#tab-webhook").get_attribute("aria-selected") == "true"
-    expect(modal.locator("#channel-webhook-pane")).to_be_visible()
-
-    # 减少动效：直接切换不挂滑动临时类
-    page.emulate_media(reduced_motion="reduce")
-    modal.locator("#tab-wecom").click()
-    expect(modal.locator("#channel-wecom-pane")).to_be_visible()
-    reduced_state = page.evaluate(
-        """() => {
-            const c = document.getElementById('channelConfigTabContent');
-            return {
-                cls: c.className,
-                height: c.style.height,
-                leaving: c.querySelectorAll('.channel-pane-leaving').length,
-                entering: c.querySelectorAll('.channel-pane-entering').length,
-            };
-        }"""
-    )
-    assert "is-tab-switching" not in reduced_state["cls"]
-    assert reduced_state["height"] == ""
-    assert reduced_state["leaving"] == 0 and reduced_state["entering"] == 0
-    page.emulate_media(reduced_motion="no-preference")
-
-    # 有配置态卡片 + 内联编辑添加并保存
-    expect(modal.locator("#channel-wecom-list .channel-item")).to_have_count(1)
-    expect(modal.locator("#channel-wecom-list")).to_contain_text("企业微信 #7")
-    assert modal.locator("#tab-wecom").get_attribute("aria-selected") == "true"
-    modal.locator("#tab-webhook").click()
-    page.wait_for_timeout(350)
-    modal.locator("#channel-webhook-pane .channel-pane__add").click()
-    editor = modal.locator("#channel-webhook-editor")
+    page.goto(f"{base_url}/plugins/builtin-notify-webhook/config")
+    page.wait_for_load_state("load")
+    board = page.locator(".plugin-channel-board")
+    board.locator(".channel-pane__add").click()
+    editor = board.locator("#channel-webhook-editor")
     expect(editor).to_be_visible()
     assert editor.locator(".channel-editor__title").inner_text().strip() == (
         "添加 Webhook 配置"
     )
-    assert modal.locator("#inline-webhook-method option").count() == 2
+    assert board.locator("#inline-webhook-method option").count() == 2
     assert (
-        modal.locator("#inline-webhook-template").get_attribute("placeholder")
+        board.locator("#inline-webhook-template").get_attribute("placeholder")
         == "留空则使用内置模板（推荐）"
     )
-    modal.locator("#inline-webhook-url").fill("https://example.com/hooks/new")
-    modal.locator("#inline-webhook-template").fill(
+    board.locator("#inline-webhook-url").fill("https://example.com/hooks/new")
+    board.locator("#inline-webhook-template").fill(
         '{"title": "{title}", "extra": "__type_fields__"}'
     )
     editor.get_by_role("button", name="保存").click()
@@ -2543,21 +2454,13 @@ def test_config_channel_modal_layout_tabs_animation_and_editor(
     assert saved_webhooks[0]["method"] == "POST"
     assert '"extra": "__type_fields__"' in saved_webhooks[0]["template"]
 
-    # 暗色主题下弹窗表面跟随主题，无横向溢出
-    light_bg = modal.locator(".modal-content").evaluate(
-        "el => getComputedStyle(el).backgroundColor"
-    )
+    light_bg = board.evaluate("el => getComputedStyle(el).backgroundColor")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
     page.wait_for_timeout(150)
-    dark_bg = modal.locator(".modal-content").evaluate(
-        "el => getComputedStyle(el).backgroundColor"
-    )
+    dark_bg = board.evaluate("el => getComputedStyle(el).backgroundColor")
     assert dark_bg != light_bg
     assert page.evaluate(
         "() => document.documentElement.scrollWidth <= window.innerWidth + 1"
     )
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
-
-    modal.locator(".modal-footer .btn").click()
-    expect(modal).to_be_hidden()
     assert page_errors == []

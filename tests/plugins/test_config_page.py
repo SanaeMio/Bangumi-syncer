@@ -52,6 +52,22 @@ def test_in_app_notify_has_no_config_page():
     assert resp.status_code == 404
 
 
+def test_notify_plugin_config_embeds_channel_pane():
+    client = _client()
+    with patch.object(
+        pages, "get_current_user_from_cookie", return_value={"username": "u"}
+    ):
+        resp = client.get("/plugins/builtin-notify-dingtalk/config")
+    assert resp.status_code == 200
+    assert 'data-channel-kind="dingtalk"' in resp.text
+    assert 'id="channel-dingtalk-list"' in resp.text
+    assert "添加配置" in resp.text
+    assert "通知规则" in resp.text
+    assert "打开配置管理" not in resp.text
+    assert "pluginConfigFooter" not in resp.text
+    assert "已有渠道会原样保留" in resp.text
+
+
 def test_missing_plugin_config_is_404():
     client = _client()
     with patch.object(

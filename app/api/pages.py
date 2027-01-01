@@ -153,6 +153,12 @@ async def plugin_config_page(request: Request, plugin_id: str) -> Response:
         fields = [f for f in schema.fields if f.type not in {"divider", "callout"}]
     if not fields:
         raise HTTPException(status_code=404, detail="该插件没有配置项")
+    channel_kind = {
+        "builtin-notify-webhook": "webhook",
+        "builtin-notify-email": "email",
+        "builtin-notify-wecom": "wecom",
+        "builtin-notify-dingtalk": "dingtalk",
+    }.get(pid, "")
     return templates.TemplateResponse(
         request,
         "plugin_config.html",
@@ -162,6 +168,7 @@ async def plugin_config_page(request: Request, plugin_id: str) -> Response:
             "plugin_name": rt.manifest.name,
             "plugin_description": rt.manifest.description or "",
             "plugin_enabled": bool(rt.enabled),
+            "channel_kind": channel_kind,
         },
     )
 

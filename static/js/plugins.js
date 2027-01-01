@@ -103,6 +103,23 @@
         } catch (e) { /* ignore */ }
     }
 
+    function applyPluginQuery() {
+        try {
+            var params = new URLSearchParams(window.location.search || '');
+            var cat = params.get('cat') || '';
+            if (cat) currentCat = cat;
+        } catch (e) { /* ignore */ }
+    }
+
+    function maybeOpenMarketTab() {
+        try {
+            var params = new URLSearchParams(window.location.search || '');
+            if (params.get('tab') !== 'market') return;
+            var btn = document.querySelector('.plugins-switch__btn[data-tab="market"]');
+            if (btn) btn.click();
+        } catch (e) { /* ignore */ }
+    }
+
     function consumeBoard() {
         try {
             var raw = sessionStorage.getItem(boardStoreKey);
@@ -213,6 +230,13 @@
             window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
+    function playPaneEnter(el) {
+        if (!el || !motionOk()) return;
+        el.classList.remove('is-enter');
+        void el.offsetWidth;
+        el.classList.add('is-enter');
+    }
+
     function cardRects(root) {
         var map = {};
         if (!root) return map;
@@ -316,28 +340,21 @@
             return;
         }
         if (q && marketItems.length) {
-            empty.innerHTML = '<h2>没有符合条件的社区插件</h2><p>试试换个关键词，或直接粘贴仓库地址安装。</p>' +
-                marketEmptyActs();
+            empty.innerHTML = '<h2>没有符合条件的社区插件</h2><p>试试换个关键词，或点右上角「手动安装」粘贴仓库地址。</p>' +
+                '<div class="plugins-hint__acts">' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="clear-filter">清除筛选</button>' +
+                '</div>';
             return;
         }
         if (marketError && !marketItems.length) {
             empty.innerHTML = '<h2>暂时没能自动发现社区插件</h2><p>' +
                 escapeHtml(marketError) +
-                '。可以手动粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>' +
-                marketEmptyActs();
+                '。可以点右上角「手动安装」粘贴仓库地址，或在「高级」里填写 GitHub 令牌后再试。</p>';
             return;
         }
         empty.innerHTML = '<h2>还没有公开的社区插件</h2><p>带 GitHub 主题 <code>' +
             escapeHtml(marketTopic) +
-            '</code> 的仓库会出现在这里。也可以给自己的仓库加上这个主题，或先手动安装。</p>' +
-            marketEmptyActs();
-    }
-
-    function marketEmptyActs() {
-        return '<div class="plugins-hint__acts">' +
-            '<button type="button" class="btn btn-sm btn-primary" data-act="manual-install">手动安装</button>' +
-            '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="open-settings">高级</button>' +
-            '</div>';
+            '</code> 的仓库会出现在这里。也可以给自己的仓库加上这个主题，或点右上角「手动安装」。</p>';
     }
 
     function renderCats() {
@@ -367,8 +384,10 @@
             var search = document.getElementById('pluginSearch');
             if (search && restored.q) search.value = restored.q;
         }
+        applyPluginQuery();
         renderCats();
         renderInstalled();
+        maybeOpenMarketTab();
         if (restored && restored.y) {
             window.requestAnimationFrame(function () {
                 window.scrollTo(0, restored.y);
@@ -448,9 +467,7 @@
                 name + '"' + (value ? ' checked' : '') + '></div>';
         }
         if (type === 'object_list') {
-            return '<p class="form-text mt-0 mb-2">请在「配置管理」里维护这项列表。</p>' +
-                '<a class="btn btn-sm btn-primary" href="' + escapeHtml(hrefFor('/config')) +
-                '">打开配置管理</a>';
+            return '<p class="form-text mt-0 mb-2">这项列表由插件自己的配置页维护。</p>';
         }
         if (type === 'textarea' || type === 'json') {
             var text = value;
@@ -591,9 +608,7 @@
             return fieldMeta.type !== 'object_list';
         });
         if (!editable.length && managed.length) {
-            return '<p class="mb-3">通知渠道请在「配置管理」里添加。</p>' +
-                '<a class="btn btn-primary" href="' + escapeHtml(hrefFor('/config')) +
-                '">打开配置管理</a>';
+            return '<p class="text-muted mb-0">这项列表由插件自己的配置页维护。</p>';
         }
         var basic = editable.filter(function (fieldMeta) { return !fieldMeta.advanced; });
         var advanced = editable.filter(function (fieldMeta) { return fieldMeta.advanced; });
@@ -913,7 +928,11 @@
         var page = document.getElementById('pluginsPage');
         if (page) page.classList.toggle('is-market', market);
         var manual = document.getElementById('pluginManualInstallBtn');
-        if (manual) manual.classList.toggle('d-none', !market);
+        if (manual) {
+            manual.classList.toggle('d-none', !market);
+            manual.classList.toggle('btn-primary', market);
+            manual.classList.toggle('btn-outline-secondary', !market);
+        }
         var advanced = document.getElementById('pluginSettingsBtn');
         if (advanced) advanced.classList.toggle('d-none', !market);
         var search = document.getElementById('pluginSearch');
@@ -940,8 +959,11 @@
                     el.setAttribute('aria-selected', on ? 'true' : 'false');
                 });
                 var market = tab.getAttribute('data-tab') === 'market';
-                document.getElementById('pluginInstalled').classList.toggle('d-none', market);
-                document.getElementById('pluginMarket').classList.toggle('d-none', !market);
+                var installed = document.getElementById('pluginInstalled');
+                var marketEl = document.getElementById('pluginMarket');
+                installed.classList.toggle('d-none', market);
+                marketEl.classList.toggle('d-none', !market);
+                playPaneEnter(market ? marketEl : installed);
                 setMarketTools(market);
                 if (market) loadMarket();
                 return;
@@ -979,7 +1001,8 @@
                 var search = document.getElementById('pluginSearch');
                 if (search) search.value = '';
                 renderCats();
-                renderInstalled();
+                if (isMarket()) renderMarket();
+                else renderInstalled();
                 return;
             }
             if (ev.target.closest('[data-act="config"]')) rememberBoard();
@@ -1045,8 +1068,31 @@
         var root = document.getElementById('pluginConfigPage');
         if (!root) return;
         var id = root.getAttribute('data-plugin-id');
+        var channelKind = root.getAttribute('data-channel-kind');
         var wrap = document.getElementById('pluginConfigFields');
         var lastConfig = {};
+        var enableNow = document.getElementById('btnPluginEnableNow');
+        if (enableNow) {
+            enableNow.addEventListener('click', async function () {
+                enableNow.disabled = true;
+                try {
+                    var data = await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/enable', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enabled: true })
+                    });
+                    applyNav(data.nav);
+                    toast('已启用');
+                    var banner = document.getElementById('pluginDisabledBanner');
+                    if (banner) banner.remove();
+                    root.setAttribute('data-plugin-enabled', '1');
+                } catch (err) {
+                    toast(err.message, 'error');
+                    enableNow.disabled = false;
+                }
+            });
+        }
+        if (channelKind) return;
         bindCopy(wrap);
         wrap.addEventListener('submit', function (ev) {
             ev.preventDefault();
@@ -1104,27 +1150,6 @@
         if (reset) {
             reset.addEventListener('click', function () {
                 render().catch(function (err) { toast(err.message, 'error'); });
-            });
-        }
-        var enableNow = document.getElementById('btnPluginEnableNow');
-        if (enableNow) {
-            enableNow.addEventListener('click', async function () {
-                enableNow.disabled = true;
-                try {
-                    var data = await apiFetch('/api/plugins/' + encodeURIComponent(id) + '/enable', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ enabled: true })
-                    });
-                    applyNav(data.nav);
-                    toast('已启用');
-                    var banner = document.getElementById('pluginDisabledBanner');
-                    if (banner) banner.remove();
-                    root.setAttribute('data-plugin-enabled', '1');
-                } catch (err) {
-                    toast(err.message, 'error');
-                    enableNow.disabled = false;
-                }
             });
         }
         render().catch(function (err) {

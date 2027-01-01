@@ -62,18 +62,24 @@ def test_plugins_js_and_css_exist():
     assert 'data-act="config"' in js
     assert "plugin-card__cfg" in js
     assert "plugin-card__cfg" in css
+    assert "#pluginConfigPage.is-enter" in css
     assert "btn-outline-secondary plugin-card__cfg" in js
     assert "is-off" in js
     assert "is-off" in css
     assert "plugins-hint__acts" in css
     assert "显示高级选项" in js
-    assert "打开配置管理" in js
+    assert "打开配置管理" not in js
+    assert "通知渠道请在「配置管理」里添加。" not in js
     assert "textarea' || type === 'json' || type === 'object_list'" not in js
     assert 'data-act="detail"' not in js
     assert "playCardFlip" in js
     assert "打开工作台" not in js
     assert ">详情<" not in js
     assert "正在加载插件" in html
+    assert "playPaneEnter" in js
+    assert "applyPluginQuery" in js
+    assert "右上角「手动安装」" in js
+    assert "marketEmptyActs" not in js
 
 
 def test_plugin_config_page_template():
@@ -86,7 +92,12 @@ def test_plugin_config_page_template():
     assert "放弃更改" in html
     assert "立即启用" in html
     assert "plugin-config-lead" in html
+    assert "data-channel-kind" in html
+    assert "_channel_webhook.html" in html
+    assert "notification.js" in html
     assert "plugins.js" in html
+    assert "通知规则" in html
+    assert "is-enter" in html
 
 
 def test_plugins_js_not_loaded_from_base_template():

@@ -660,10 +660,20 @@ class TestConfigConsoleErrors:
     def test_legacy_notification_lists_removed(self):
         """模板与脚本中不含旧的 Webhook / Email 列表容器与渲染函数。
 
-        渠道配置由模态框内的 channel-*-list 承载；对不存在的容器赋值
+        渠道配置由插件配置页内的 channel-*-list 承载；对不存在的容器赋值
         innerHTML 会抛 TypeError。
         """
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
+        assert "channelConfigModal" not in config
+        notify = (_REPO_ROOT / "templates/config/_notify.html").read_text(
+            encoding="utf-8"
+        )
+        assert "渠道配置" not in notify
+        assert "去插件中心配置渠道" in notify
+        panes = (_REPO_ROOT / "templates/config/_channel_webhook.html").read_text(
+            encoding="utf-8"
+        )
+        assert "channel-webhook-list" in panes
         for legacy in (
             "webhook-configs-container",
             "email-configs-container",
@@ -701,11 +711,22 @@ class TestConfigConsoleErrors:
         assert "active.blur()" in js
 
     def test_config_forms_disable_autofill(self):
-        """配置页各表单声明 autocomplete=off，后代输入框不触发自动填充。"""
+        """配置页与通知渠道编辑表单声明 autocomplete=off，后代输入框不触发自动填充。"""
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
         forms = re.findall(r"<form\b[^>]*>", config)
-        assert len(forms) == 6
+        assert len(forms) == 2
         for tag in forms:
+            assert 'autocomplete="off"' in tag, tag
+        channel_forms = []
+        for name in ("webhook", "email", "wecom", "dingtalk"):
+            pane = (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            found = re.findall(r"<form\b[^>]*>", pane)
+            assert found, name
+            channel_forms.extend(found)
+        assert len(channel_forms) == 4
+        for tag in channel_forms:
             assert 'autocomplete="off"' in tag, tag
 
     def test_config_controls_disable_autofill(self):
@@ -740,6 +761,13 @@ class TestConfigConsoleErrors:
     def test_config_password_inputs_ignore_password_managers(self):
         """配置页密码类输入框声明 off 并带各密码管理器的忽略属性。"""
         html = self._config_html()
+        channels = "".join(
+            (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            for name in ("webhook", "email", "wecom", "dingtalk")
+        )
+        html = html + channels
         inputs = re.findall(r"<input\b[^>]*type=\"password\"[^>]*>", html)
         assert inputs
         for tag in inputs:
@@ -756,8 +784,14 @@ class TestConfigConsoleErrors:
     def test_config_identity_fields_disable_autofill(self):
         """Chrome 视为账号名的文本框声明 off：同表单存在 new-password 时会被提示补 username。"""
         config = (_REPO_ROOT / "templates/config.html").read_text(encoding="utf-8")
+        channels = "".join(
+            (_REPO_ROOT / f"templates/config/_channel_{name}.html").read_text(
+                encoding="utf-8"
+            )
+            for name in ("webhook", "email", "wecom", "dingtalk")
+        )
         # 账号条目由 static/js/config/accounts.js 渲染，一并纳入检查
-        source = config + self._config_js()
+        source = config + channels + self._config_js()
         for marker in (
             'id="inline-email-smtp-username"',
             'id="inline-dingtalk-access-token"',

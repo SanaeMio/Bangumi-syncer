@@ -1,15 +1,33 @@
 {% extends "base.html" %}
-{% block page_css %}<link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">{% endblock %}
+{% block page_css %}
+    <link href="{{ '/static/css/plugins.css' | static_v }}" rel="stylesheet">
+    {% if channel_kind %}<link href="{{ '/static/css/config.css' | static_v }}" rel="stylesheet">{% endif %}
+{% endblock %}
 {% block title %}{{ plugin_name }} · 配置 - Bangumi Syncer{% endblock %}
 {% block page_title %}{{ plugin_name }}{% endblock %}
 {% block page_actions %}
-    <a class="btn btn-sm btn-outline-secondary" href="{{ '/plugins' | p }}">返回插件中心</a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if channel_kind %}
+            <a class="btn btn-sm btn-outline-secondary"
+               href="{{ '/config' | p }}#config-section-notify">通知规则</a>
+        {% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ '/plugins' | p }}">返回插件中心</a>
+    </div>
 {% endblock %}
 {% block content %}
     <div id="pluginConfigPage"
+         class="is-enter"
          data-plugin-id="{{ plugin_id }}"
-         data-plugin-enabled="{{ '1' if plugin_enabled else '0' }}">
-        {% if plugin_description %}<p class="text-muted plugin-config-lead">{{ plugin_description }}</p>{% endif %}
+         data-plugin-enabled="{{ '1' if plugin_enabled else '0' }}"
+         {% if channel_kind %}data-channel-kind="{{ channel_kind }}"{% endif %}>
+        {% if channel_kind %}
+            <p class="text-muted plugin-config-lead">
+                {% if plugin_description %}{{ plugin_description }}{% endif %}
+                添加渠道后，再到「配置管理 → 通知规则」里勾选要推送的事件。已有渠道会原样保留。
+            </p>
+        {% elif plugin_description %}
+            <p class="text-muted plugin-config-lead">{{ plugin_description }}</p>
+        {% endif %}
         {% if not plugin_enabled %}
             <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"
                  id="pluginDisabledBanner"
@@ -18,19 +36,38 @@
                 <button type="button" class="btn btn-sm btn-primary" id="btnPluginEnableNow">立即启用</button>
             </div>
         {% endif %}
-        <div class="card shadow-sm">
-            <div class="card-body" id="pluginConfigFields">
-                <p class="text-muted mb-0">正在加载配置…</p>
+        {% if channel_kind %}
+            <div class="card shadow-sm channel-config-modal plugin-channel-board">
+                <div class="card-body" id="pluginConfigFields">
+                    {% if channel_kind == "webhook" %}
+                        {% include "config/_channel_webhook.html" %}
+                    {% elif channel_kind == "email" %}
+                        {% include "config/_channel_email.html" %}
+                    {% elif channel_kind == "wecom" %}
+                        {% include "config/_channel_wecom.html" %}
+                    {% elif channel_kind == "dingtalk" %}
+                        {% include "config/_channel_dingtalk.html" %}
+                    {% endif %}
+                </div>
             </div>
-            <div class="card-footer d-flex gap-2 justify-content-end"
-                 id="pluginConfigFooter">
-                <button type="button"
-                        class="btn btn-outline-secondary"
-                        id="btnPluginConfigReset"
-                        title="放弃未保存的修改，恢复为上次保存的内容">放弃更改</button>
-                <button type="button" class="btn btn-primary" id="btnPluginConfigSave">保存</button>
+        {% else %}
+            <div class="card shadow-sm">
+                <div class="card-body" id="pluginConfigFields">
+                    <p class="text-muted mb-0">正在加载配置…</p>
+                </div>
+                <div class="card-footer d-flex gap-2 justify-content-end"
+                     id="pluginConfigFooter">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            id="btnPluginConfigReset"
+                            title="放弃未保存的修改，恢复为上次保存的内容">放弃更改</button>
+                    <button type="button" class="btn btn-primary" id="btnPluginConfigSave">保存</button>
+                </div>
             </div>
-        </div>
+        {% endif %}
     </div>
 {% endblock %}
-{% block scripts %}<script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>{% endblock %}
+{% block scripts %}
+    <script defer src="{{ '/static/js/plugins.js' | static_v }}"></script>
+    {% if channel_kind %}<script defer src="{{ '/static/js/config/notification.js' | static_v }}"></script>{% endif %}
+{% endblock %}

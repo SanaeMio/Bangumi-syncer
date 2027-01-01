@@ -124,6 +124,40 @@ def test_plugin_cards_show_authors(authed_page, base_url: str):
     expect(docs).to_contain_text("1.0.0")
 
 
+def test_market_empty_does_not_duplicate_install_buttons(authed_page, base_url: str):
+    page = authed_page
+    page.goto(f"{base_url}/plugins")
+    page.wait_for_selector(".plugin-card", timeout=10000)
+    page.locator('[data-tab="market"]').click()
+    expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
+    expect(page.locator("#pluginSettingsBtn")).to_be_visible()
+    empty = page.locator("#pluginMarketEmpty")
+    expect(empty.get_by_role("button", name="手动安装")).to_have_count(0)
+    expect(empty.get_by_role("button", name="高级")).to_have_count(0)
+    expect(page.locator("#pluginManualInstallBtn")).to_have_count(1)
+
+
+def test_notifier_query_and_channel_config_page(authed_page, base_url: str):
+    page = authed_page
+    page.goto(f"{base_url}/plugins?cat=notifier")
+    page.wait_for_selector(".plugin-card", timeout=10000)
+    expect(page.locator(".plugin-card").filter(has_text="Webhook 通知")).to_be_visible()
+    expect(page.locator(".plugin-card").filter(has_text="Plex")).to_have_count(0)
+    webhook = page.locator(".plugin-card").filter(has_text="Webhook 通知").first
+    expect(webhook.get_by_role("link", name="配置")).to_be_visible()
+    webhook.get_by_role("link", name="配置").click()
+    page.wait_for_url(
+        re.compile(r".*/plugins/builtin-notify-webhook/config/?$"), timeout=10000
+    )
+    expect(page.locator("#pluginConfigPage")).to_have_attribute(
+        "data-channel-kind", "webhook"
+    )
+    expect(page.locator("#channel-webhook-list")).to_be_visible()
+    expect(page.get_by_role("button", name="添加配置")).to_be_visible()
+    expect(page.get_by_role("link", name="通知规则")).to_be_visible()
+    expect(page.get_by_text("已有渠道会原样保留")).to_be_visible()
+
+
 def test_disabled_plugin_page_guides_back(authed_page, base_url: str):
     page = authed_page
     page.request.post(

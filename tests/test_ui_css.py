@@ -3729,31 +3729,21 @@ class TestConfigPagePolish:
         assert ".config-auth-safety-tip," in reduced
 
     def test_channel_config_modal_layout_tabs_and_slide_contract(self):
-        """渠道配置弹窗：宽屏不再退回 500px、分段标签、左右滑动切换与减少动效降级。"""
-        html = self._tpl("config.html")
-        modal = html.split('id="channelConfigModal"', 1)[1].split("{% endblock %}", 1)[
-            0
-        ]
-        assert "modal fade channel-config-modal" in html
-        for token in (
-            'class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"',
-            'id="channelConfigTabs"',
-            'class="nav nav-tabs channel-config-tabs"',
-            'id="channelConfigTabContent"',
-            'class="tab-content channel-config-panes"',
-            'class="modal-header channel-config-modal__header"',
-            'class="modal-body channel-config-modal__body"',
-            'aria-controls="channel-webhook-pane"',
-            'aria-labelledby="tab-webhook"',
-            'tabindex="0"',
-        ):
-            assert token in html, token
-        assert modal.count('role="tab"') == 4
-        assert modal.count('role="tabpanel"') == 4
-        assert modal.count('aria-selected="true"') == 1
-        assert modal.count('aria-selected="false"') == 3
-        assert "channel-pane-leaving" not in modal
-        assert "channel-pane-entering" not in modal
+        """渠道配置改到插件页：内联字段仍在、配置管理不再放弹窗、样式与减少动效保留。"""
+        page = self._tpl("plugin_config.html")
+        assert "plugin-channel-board" in page
+        assert "channel-config-modal" in page
+        assert "config/_channel_webhook.html" in page
+        config = self._tpl("config.html")
+        assert "channelConfigModal" not in config
+        assert "channelConfigTabs" not in config
+        notify = self._tpl("config/_notify.html")
+        assert "去插件中心配置渠道" in notify
+        assert "cat=notifier" in notify
+        panes = "".join(
+            self._tpl(f"config/_channel_{name}.html")
+            for name in ("webhook", "email", "wecom", "dingtalk")
+        )
         for needle in (
             'id="inline-webhook-url"',
             'id="inline-webhook-template"',
@@ -3766,69 +3756,34 @@ class TestConfigPagePolish:
             'onclick="showAddEmailEditor()"',
             'onclick="showAddWeComEditor()"',
             'onclick="showAddDingTalkEditor()"',
-            'data-bs-dismiss="modal"',
+            'id="channel-webhook-list"',
+            'id="channel-email-list"',
+            'id="channel-wecom-list"',
+            'id="channel-dingtalk-list"',
         ):
-            assert needle in modal, needle
+            assert needle in panes, needle
+        assert "data-bs-dismiss" not in panes
+        assert "channel-pane-leaving" not in panes
+        assert "channel-pane-entering" not in panes
 
         css = _css("config.css")
-        dialog = _block(css, ".channel-config-modal .modal-dialog")
-        assert "width: calc(100% - 2rem);" in dialog
-        assert "max-width: 1040px;" in dialog
-        tabs = _block(css, ".channel-config-modal .channel-config-tabs")
-        assert "display: grid;" in tabs
-        assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in tabs
-        panes = _block(css, ".channel-config-modal .channel-config-panes")
-        assert "position: relative;" in panes
-        fade_rule = _block(
-            css, ".channel-config-modal .channel-config-panes .tab-pane.fade"
-        )
-        assert "transition: none;" in fade_rule
-        for selector in (
-            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,\n"
-            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-entering",
-            ".channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-leaving",
-            ".channel-config-modal .channel-config-panes.is-sliding-left .tab-pane.channel-pane-entering",
-            ".channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-leaving",
-            ".channel-config-modal .channel-config-panes.is-sliding-right .tab-pane.channel-pane-entering",
-        ):
-            assert selector in css, selector
-        for keyframe in (
-            "@keyframes channel-pane-out-left {",
-            "@keyframes channel-pane-in-left {",
-            "@keyframes channel-pane-out-right {",
-            "@keyframes channel-pane-in-right {",
-        ):
-            assert keyframe in css, keyframe
-        out_left = css.split("@keyframes channel-pane-out-left {", 1)[1].split(
-            "\n}", 1
-        )[0]
-        assert "translate3d(-100%, 0, 0)" in out_left
-        in_left = css.split("@keyframes channel-pane-in-left {", 1)[1].split("\n}", 1)[
-            0
-        ]
-        assert "translate3d(100%, 0, 0)" in in_left
+        pane = _block(css, ".channel-config-modal .channel-pane")
+        assert "min-width: 0;" in pane
+        item = _block(css, ".channel-config-modal .channel-item")
+        assert "overflow: hidden;" in item
+        editor = _block(css, ".channel-config-modal .channel-editor")
+        assert "animation: channel-editor-in" in editor
+        assert "@keyframes channel-editor-in {" in css
         reduced = _last_media_block(css, "(prefers-reduced-motion: reduce)")
-        assert ".channel-config-modal .channel-config-tabs .nav-link," in reduced
-        assert (
-            ".channel-config-modal .channel-config-panes .tab-pane.channel-pane-leaving,"
-            in reduced
-        )
         assert ".channel-config-modal .channel-editor {" in reduced
 
         js = (_REPO_ROOT / "static/js/config/notification.js").read_text(
             encoding="utf-8"
         )
         for needle in (
-            "function bindChannelConfigTabSlide()",
-            "show.bs.tab",
-            "channel-pane-leaving",
-            "channel-pane-entering",
-            "is-sliding-left",
-            "is-sliding-right",
-            "prefersReducedMotion()",
-            "aria-selected",
-            "ArrowLeft",
-            "ArrowRight",
+            "function initPluginChannelBoard()",
+            "function showChannelConfigModal()",
+            "cat=notifier",
             "channel-item--enabled",
             "channel-pane__empty",
             'aria-label="启用 Webhook 配置 #${wh.id}"',
