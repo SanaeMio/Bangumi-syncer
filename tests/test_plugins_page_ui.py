@@ -97,6 +97,8 @@ def test_plugins_js_and_css_exist():
     assert "点「手动安装」" in js
     assert "右上角「手动安装」" not in js
     assert "marketEmptyActs" not in js
+    assert "hideBsModal" in js
+    assert 'id="pluginSettingsCancel"' in html
 
 
 def test_plugin_config_page_template():

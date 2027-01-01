@@ -11,6 +11,29 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.e2e
 
 
+def _wait_bootstrap_modal(locator, *, shown: bool) -> None:
+    """等 Bootstrap 入场/离场动画结束。入场未完成时 hide() 会被忽略。"""
+    locator.evaluate(
+        """(el, shown) => new Promise((resolve) => {
+            const inst = window.bootstrap && window.bootstrap.Modal.getInstance(el);
+            const event = shown ? 'shown.bs.modal' : 'hidden.bs.modal';
+            const ready = () => {
+                if (!inst) return !shown;
+                if (inst._isTransitioning) return false;
+                return shown ? !!inst._isShown : !inst._isShown;
+            };
+            if (ready()) {
+                resolve();
+                return;
+            }
+            el.addEventListener(event, () => resolve(), { once: true });
+            if (ready()) resolve();
+        })""",
+        shown,
+        timeout=8000,
+    )
+
+
 def test_plugins_page_lists_builtin_and_toggles_feiniu(authed_page, base_url: str):
     page = authed_page
     page.goto(f"{base_url}/plugins")
@@ -46,7 +69,9 @@ def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
     expect(settings).to_be_visible()
     expect(settings.get_by_text("加载社区插件")).to_be_visible()
     expect(settings.get_by_text("目录缓存（秒）")).to_be_visible()
-    settings.locator(".modal-footer [data-bs-dismiss]").click()
+    _wait_bootstrap_modal(settings, shown=True)
+    settings.get_by_role("button", name="取消").click()
+    _wait_bootstrap_modal(settings, shown=False)
     expect(settings).to_be_hidden()
     expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
     page.locator("#pluginManualInstallBtn").click()

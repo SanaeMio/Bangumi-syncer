@@ -629,9 +629,20 @@
         );
     }
 
+    function hideBsModal(el) {
+        if (!el || !window.bootstrap) return;
+        var inst = window.bootstrap.Modal.getOrCreateInstance(el);
+        inst.hide();
+        // 入场动画期间 hide() 会被忽略，等 shown 后再关
+        if (el.classList.contains('show')) {
+            el.addEventListener('shown.bs.modal', function () {
+                inst.hide();
+            }, { once: true });
+        }
+    }
+
     function hideSheet() {
-        var el = document.getElementById('pluginSheetModal');
-        if (el && window.bootstrap) sheetModal().hide();
+        hideBsModal(document.getElementById('pluginSheetModal'));
     }
 
     function statCell(label, value) {
@@ -973,10 +984,7 @@
     }
 
     function hideInstallModal() {
-        var el = document.getElementById('pluginInstallModal');
-        if (el && window.bootstrap) {
-            window.bootstrap.Modal.getOrCreateInstance(el).hide();
-        }
+        hideBsModal(document.getElementById('pluginInstallModal'));
     }
 
     async function installZip(file, challenge) {
@@ -1183,6 +1191,9 @@
         });
         document.getElementById('pluginSettingsBtn').addEventListener('click', openSettings);
         document.getElementById('pluginSettingsSave').addEventListener('click', saveSettings);
+        document.getElementById('pluginSettingsCancel').addEventListener('click', function () {
+            hideBsModal(document.getElementById('pluginSettingsModal'));
+        });
         document.addEventListener('click', function (ev) {
             if (ev.target.closest('#pluginSheetFoot [data-act="config"]')) rememberBoard();
         });
@@ -1322,9 +1333,7 @@
             body: JSON.stringify(body)
         });
         toast('已保存');
-        window.bootstrap.Modal.getOrCreateInstance(
-            document.getElementById('pluginSettingsModal')
-        ).hide();
+        hideBsModal(document.getElementById('pluginSettingsModal'));
     }
 
     if (document.getElementById('pluginsPage')) bind();
