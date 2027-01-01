@@ -396,9 +396,9 @@ class TestA11yStaticScan:
                 assert 'aria-modal="true"' in tag, (
                     f"{path.name}: modal 根节点缺 aria-modal -> {tag[:120]}"
                 )
-        # 26 处模态框根节点：页面 / 局部模板手写根节点（含制作地区纠正、还原点、插件中心 4 个弹层）+ 1 份 _macros/ui.html 的 modal 骨架。
-        # 新增弹窗忘写 aria-labelledby 时上面的断言先拦，这里兜底防误删。
-        assert roots == 26, roots
+        # 25 处模态框根节点：页面 / 局部模板手写根节点（含制作地区纠正、还原点、插件中心 4 个弹层）+ 1 份 _macros/ui.html 的 modal 骨架。
+        # 通知渠道编辑已迁到插件配置页，不再占用配置页弹层。新增弹窗忘写 aria-labelledby 时上面的断言先拦，这里兜底防误删。
+        assert roots == 25, roots
 
     def test_skip_link_and_main_ids(self):
         """base.html 与 login.html 都有 skip-link 与 main#mainContent tabindex=-1。"""

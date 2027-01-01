@@ -46,7 +46,7 @@ def test_plugin_center_settings_and_manual_install(authed_page, base_url: str):
     expect(settings).to_be_visible()
     expect(settings.get_by_text("加载社区插件")).to_be_visible()
     expect(settings.get_by_text("目录缓存（秒）")).to_be_visible()
-    settings.locator(".btn-close").click()
+    settings.locator(".modal-footer [data-bs-dismiss]").click()
     expect(settings).to_be_hidden()
     expect(page.locator("#pluginManualInstallBtn")).to_be_visible()
     page.locator("#pluginManualInstallBtn").click()
